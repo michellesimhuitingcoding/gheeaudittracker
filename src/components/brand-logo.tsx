@@ -51,7 +51,7 @@ export function BrandLogo({ variant }: { variant: "login" | "sidebar" }) {
       </div>
       <div className="flex min-w-0 flex-col leading-tight">
         <span className="truncate text-[11px] font-semibold tracking-wide">{FIRM_NAME}</span>
-        <span className="text-sm font-bold tracking-[0.18em]">{PRODUCT_NAME}</span>
+        <span className="font-brand text-sm font-bold tracking-[0.18em]">{PRODUCT_NAME}</span>
       </div>
     </div>
   );
@@ -67,7 +67,7 @@ function LoginBrand() {
         <LogoImage className="h-16 w-auto object-contain md:h-20" onStatus={setStatus} />
       </div>
       <div className="flex flex-col items-center gap-4 md:items-start">
-        <span className="text-5xl font-bold leading-[1.05] tracking-[0.18em] text-white md:text-6xl">
+        <span className="font-brand text-5xl font-bold leading-[1.05] tracking-[0.18em] text-white md:text-6xl">
           <span className="block">GHEE </span>
           <span className="block text-gold">SPACE</span>
         </span>
