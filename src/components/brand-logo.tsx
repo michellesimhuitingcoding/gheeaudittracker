@@ -43,16 +43,22 @@ export function LogoImage({ className, onStatus }: { className: string; onStatus
 
 export function BrandLogo({ variant }: { variant: "login" | "sidebar" }) {
   if (variant === "login") return <LoginBrand />;
+  return <SidebarBrand />;
+}
 
+// Sidebar wordmark on a white panel. The logo slot only takes space once
+// public/logo.png has loaded, so the name stays centred until then.
+function SidebarBrand() {
+  const [status, setStatus] = useState<LogoStatus>("loading");
+  const hasLogo = status === "loaded";
   return (
-    <div className="flex items-center gap-2.5 rounded-md bg-white px-2.5 py-2 text-navy">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center">
-        <LogoImage className="h-9 w-9 object-contain" />
+    <div
+      className={`flex items-center gap-2.5 rounded-md bg-white px-2.5 py-2 text-navy ${hasLogo ? "" : "justify-center"}`}
+    >
+      <div className={hasLogo ? "flex h-9 w-9 shrink-0 items-center justify-center" : "hidden"}>
+        <LogoImage className="h-9 w-9 object-contain" onStatus={setStatus} />
       </div>
-      <div className="flex min-w-0 flex-col leading-tight">
-        <span className="truncate text-[11px] font-semibold tracking-wide">{FIRM_NAME}</span>
-        <span className="font-brand text-sm font-bold tracking-[0.18em]">{PRODUCT_NAME}</span>
-      </div>
+      <span className="font-brand text-lg font-bold tracking-[0.18em]">{PRODUCT_NAME}</span>
     </div>
   );
 }
