@@ -30,25 +30,25 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1 text-sm text-navy">
+    <form onSubmit={onSubmit} className="flex flex-col gap-5">
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-navy">
         Email
         <input
           name="email"
           type="email"
           autoComplete="email"
           required
-          className="rounded border border-line px-3 py-2 text-navy focus:border-cobalt focus:outline-none"
+          className="rounded-md border border-line bg-white px-3.5 py-2.5 text-base text-navy focus:border-cobalt focus:ring-2 focus:ring-cobalt/20 focus:outline-none"
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm text-navy">
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-navy">
         Password
         <input
           name="password"
           type="password"
           autoComplete="current-password"
           required
-          className="rounded border border-line px-3 py-2 text-navy focus:border-cobalt focus:outline-none"
+          className="rounded-md border border-line bg-white px-3.5 py-2.5 text-base text-navy focus:border-cobalt focus:ring-2 focus:ring-cobalt/20 focus:outline-none"
         />
       </label>
       {error && (
@@ -59,7 +59,7 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-cobalt px-3 py-2 text-sm font-medium text-white hover:bg-navy disabled:opacity-50"
+        className="mt-2 rounded-md bg-cobalt px-4 py-3 text-base font-semibold text-white shadow-sm hover:bg-navy disabled:opacity-50"
       >
         {pending ? "Signing in…" : "Sign In"}
       </button>

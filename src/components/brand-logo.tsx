@@ -42,19 +42,7 @@ export function LogoImage({ className, onStatus }: { className: string; onStatus
 }
 
 export function BrandLogo({ variant }: { variant: "login" | "sidebar" }) {
-  if (variant === "login") {
-    return (
-      <div className="flex flex-col items-center gap-3 text-center">
-        <div className="flex h-16 items-center justify-center">
-          <LogoImage className="h-16 w-auto object-contain" />
-        </div>
-        <div className="flex flex-col gap-0.5 text-navy">
-          <span className="text-sm font-semibold tracking-wide">{FIRM_NAME}</span>
-          <span className="text-lg font-bold tracking-[0.2em]">{PRODUCT_NAME}</span>
-        </div>
-      </div>
-    );
-  }
+  if (variant === "login") return <LoginBrand />;
 
   return (
     <div className="flex items-center gap-2.5 rounded-md bg-white px-2.5 py-2 text-navy">
@@ -64,6 +52,26 @@ export function BrandLogo({ variant }: { variant: "login" | "sidebar" }) {
       <div className="flex min-w-0 flex-col leading-tight">
         <span className="truncate text-[11px] font-semibold tracking-wide">{FIRM_NAME}</span>
         <span className="text-sm font-bold tracking-[0.18em]">{PRODUCT_NAME}</span>
+      </div>
+    </div>
+  );
+}
+
+// Login wordmark for the navy panel. The logo sits on a white tile, which only
+// appears once public/logo.png has loaded — otherwise nothing is shown.
+function LoginBrand() {
+  const [status, setStatus] = useState<LogoStatus>("loading");
+  return (
+    <div className="flex flex-col items-center gap-6 text-center md:items-start md:text-left">
+      <div className={status === "loaded" ? "rounded-xl bg-white p-3 shadow-sm" : "hidden"}>
+        <LogoImage className="h-16 w-auto object-contain md:h-20" onStatus={setStatus} />
+      </div>
+      <div className="flex flex-col items-center gap-4 md:items-start">
+        <span className="text-5xl font-bold leading-[1.05] tracking-[0.18em] text-white md:text-6xl">
+          <span className="block">GHEE </span>
+          <span className="block text-gold">SPACE</span>
+        </span>
+        <span className="h-1 w-20 rounded-full bg-gold" aria-hidden />
       </div>
     </div>
   );
