@@ -6,8 +6,8 @@ import { useFormAction } from "@/components/use-form-action";
 import { MIN_PASSWORD_LENGTH } from "@/lib/staff-schema";
 import { changePasswordAction } from "./actions";
 
-const inputClass = "rounded border border-zinc-300 px-3 py-2 text-zinc-900";
-const labelClass = "flex flex-col gap-1 text-sm text-zinc-700";
+const inputClass = "rounded border border-line px-3 py-2 text-navy";
+const labelClass = "flex flex-col gap-1 text-sm text-navy";
 
 export function ChangePasswordForm({ temporary }: { temporary: boolean }) {
   const [state, onSubmit, pending] = useFormAction(changePasswordAction);
@@ -16,7 +16,7 @@ export function ChangePasswordForm({ temporary }: { temporary: boolean }) {
     return (
       <div className="flex flex-col gap-4">
         <FormMessage state={state} />
-        <Link href="/" className="rounded bg-zinc-900 px-3 py-2 text-center text-sm font-medium text-white">
+        <Link href="/" className="rounded bg-cobalt px-3 py-2 text-center text-sm font-medium text-white">
           Continue
         </Link>
       </div>
@@ -26,7 +26,7 @@ export function ChangePasswordForm({ temporary }: { temporary: boolean }) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {temporary && (
-        <p className="text-sm text-zinc-700">
+        <p className="text-sm text-navy">
           You logged in with a temporary password. Choose your own password to continue.
         </p>
       )}
@@ -38,7 +38,7 @@ export function ChangePasswordForm({ temporary }: { temporary: boolean }) {
       <label className={labelClass}>
         New password
         <input name="password" type="password" autoComplete="new-password" required className={inputClass} />
-        <span className="text-xs text-zinc-500">At least {MIN_PASSWORD_LENGTH} characters.</span>
+        <span className="text-xs text-navy/60">At least {MIN_PASSWORD_LENGTH} characters.</span>
         <FieldError state={state} name="password" />
       </label>
       <label className={labelClass}>
@@ -50,7 +50,7 @@ export function ChangePasswordForm({ temporary }: { temporary: boolean }) {
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-zinc-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="rounded bg-cobalt px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
       >
         {pending ? "Saving…" : "Change password"}
       </button>

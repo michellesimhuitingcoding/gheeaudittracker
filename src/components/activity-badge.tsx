@@ -18,7 +18,7 @@ export function ActivityBadge({ lastActivity, now = new Date() }: { lastActivity
   const alert = activityAlert(days);
   const text = days === 0 ? "Active today" : `${days} day${days === 1 ? "" : "s"} since update`;
 
-  if (!badge) return <span className="text-xs text-zinc-600">{text}</span>;
+  if (!badge) return <span className="text-xs text-navy/70">{text}</span>;
   return (
     <span className={`rounded px-2 py-0.5 text-xs font-medium ${BADGE_CLASSES[badge]}`}>
       {text}

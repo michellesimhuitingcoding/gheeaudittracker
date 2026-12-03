@@ -1,98 +1,45 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { LogoutButton } from "@/components/logout-button";
-import { NotificationBell } from "@/components/notification-bell";
-import { MANAGE_AUDIT_FIRMS } from "@/lib/audit-firms/schema";
-import { clientListFilter } from "@/lib/clients/permissions";
+import { NavIcon } from "@/components/nav-icon";
+import { PageShell } from "@/components/page-shell";
 import { requireStaff } from "@/lib/current-staff";
-import { hasRole } from "@/lib/permissions";
-import { RECORD_LAST_DAY } from "@/lib/resignation/schema";
-import { ROLE_LABELS, VIEW_AUDIT_LOG } from "@/lib/roles";
-import { VIEW_HOURLY_RATES } from "@/lib/timecost/permissions";
-import { canUseTimesheet } from "@/lib/timesheet/permissions";
+import { navItemsFor } from "@/lib/navigation";
+import { ROLE_LABELS } from "@/lib/roles";
 
-async function CurrentStaff() {
+async function Welcome() {
   const staff = await requireStaff();
+  const shortcuts = navItemsFor(staff).filter((item) => item.key !== "home");
 
   return (
-    <div className="flex items-center gap-4 text-sm text-zinc-700">
-      {clientListFilter(staff) && (
-        <>
-          <Link href="/clients" className="underline">
-            Clients
+    <div className="flex flex-col gap-6">
+      <section className="rounded-lg border border-line bg-white p-5">
+        <p className="text-lg font-semibold text-navy">Welcome, {staff.name}</p>
+        <p className="text-sm text-navy/70">{ROLE_LABELS[staff.role]}</p>
+      </section>
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        {shortcuts.map((item) => (
+          <Link
+            key={item.key}
+            href={item.href}
+            className="flex items-center gap-3 rounded-lg border border-line bg-white px-4 py-3 text-sm font-medium text-navy hover:border-cobalt"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-alabaster text-cobalt">
+              <NavIcon name={item.key} />
+            </span>
+            {item.label}
           </Link>
-          <Link href="/jobs" className="underline">
-            Jobs board
-          </Link>
-          <Link href="/calendar" className="underline">
-            Calendar
-          </Link>
-        </>
-      )}
-      {staff.role === "MANAGER" && (
-        <Link href="/dashboard" className="underline">
-          Dashboard
-        </Link>
-      )}
-      {staff.role === "MANAGER" && (
-        <Link href="/progress" className="underline">
-          My Progress
-        </Link>
-      )}
-      {staff.role === "MANAGER" && (
-        <Link href="/team" className="underline">
-          Team Overview
-        </Link>
-      )}
-      {canUseTimesheet(staff.role) && (
-        <Link href="/timesheet" className="underline">
-          Timesheet
-        </Link>
-      )}
-      <Link href="/leave" className="underline">
-        Leave
-      </Link>
-      {hasRole(staff.role, RECORD_LAST_DAY) && (
-        <Link href="/staff" className="underline">
-          Staff
-        </Link>
-      )}
-      {hasRole(staff.role, VIEW_HOURLY_RATES) && (
-        <Link href="/rates" className="underline">
-          Rates &amp; holidays
-        </Link>
-      )}
-      {hasRole(staff.role, MANAGE_AUDIT_FIRMS) && (
-        <Link href="/auditors" className="underline">
-          Auditors
-        </Link>
-      )}
-      {hasRole(staff.role, VIEW_AUDIT_LOG) && (
-        <Link href="/audit" className="underline">
-          Audit log
-        </Link>
-      )}
-      <span>
-        {staff.name} · {ROLE_LABELS[staff.role]}
-      </span>
-      <NotificationBell />
-      <Link href="/account/password" className="underline">
-        Change password
-      </Link>
-      <LogoutButton />
+        ))}
+      </section>
     </div>
   );
 }
 
 export default function Home() {
   return (
-    <main className="flex flex-1 flex-col gap-6 bg-zinc-50 p-8">
-      <header className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-zinc-900">Ghee Audit Tracker</h1>
-        <Suspense fallback={null}>
-          <CurrentStaff />
-        </Suspense>
-      </header>
-    </main>
+    <PageShell title="Home">
+      <Suspense fallback={null}>
+        <Welcome />
+      </Suspense>
+    </PageShell>
   );
 }

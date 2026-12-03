@@ -22,13 +22,13 @@ async function Auditors() {
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-sm text-zinc-600">
+      <p className="text-sm text-navy/70">
         Firms listed here are the choices for a client&apos;s &ldquo;Audit by&rdquo;. A hidden firm is no longer offered,
         but clients already using it keep it.
       </p>
       <table className="w-full max-w-3xl border-collapse bg-white text-left text-sm">
         <thead>
-          <tr className="border-b border-zinc-200 text-zinc-600">
+          <tr className="border-b border-line text-navy/70">
             <th className="p-3 font-medium">Firm</th>
             <th className="p-3 font-medium">Type</th>
             <th className="p-3 font-medium">Status</th>
@@ -48,7 +48,7 @@ async function Auditors() {
         </tbody>
       </table>
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">Add an external auditor</h2>
+        <h2 className="font-medium text-navy">Add an external auditor</h2>
         <AddAuditFirmForm action={addAuditFirmAction} />
       </section>
     </div>

@@ -23,13 +23,13 @@ async function Team() {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-zinc-600">
+      <p className="text-sm text-navy/70">
         Seniors and Juniors currently assigned to your clients. Utilisation is billable hours (Work and Overtime on
         any job) ÷ available hours (8 per weekday, less public holidays and leave).
       </p>
       <table className="w-full max-w-6xl border-collapse bg-white text-left text-sm">
         <thead>
-          <tr className="border-b border-zinc-200 text-zinc-600">
+          <tr className="border-b border-line text-navy/70">
             <th className="p-3 font-medium">Name</th>
             <th className="p-3 font-medium">Role</th>
             <th className="p-3 font-medium">Your clients</th>
@@ -42,7 +42,7 @@ async function Team() {
         </thead>
         <tbody>
           {team.map((member) => (
-            <tr key={member.id} className="border-b border-zinc-100 align-top text-zinc-900">
+            <tr key={member.id} className="border-b border-line align-top text-navy">
               <td className="p-3">{member.name}</td>
               <td className="p-3">{ROLE_LABELS[member.role]}</td>
               <td className="p-3">
@@ -68,7 +68,7 @@ async function Team() {
                     <ActivityBadge lastActivity={member.lastCheckIn} now={now} />
                   </div>
                 ) : (
-                  <span className="text-zinc-600">No check-ins</span>
+                  <span className="text-navy/70">No check-ins</span>
                 )}
               </td>
               <td className="p-3">
@@ -81,14 +81,14 @@ async function Team() {
                     ))}
                   </ul>
                 ) : (
-                  <span className="text-zinc-600">—</span>
+                  <span className="text-navy/70">—</span>
                 )}
               </td>
             </tr>
           ))}
           {team.length === 0 && (
             <tr>
-              <td colSpan={8} className="p-3 text-zinc-600">
+              <td colSpan={8} className="p-3 text-navy/70">
                 No Seniors or Juniors are assigned to your clients.
               </td>
             </tr>

@@ -7,10 +7,10 @@ import type { FormState } from "@/lib/form-state";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
-const inputClass = "rounded border border-zinc-300 px-3 py-2 text-zinc-900";
-const buttonClass = "rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50";
+const inputClass = "rounded border border-line px-3 py-2 text-navy";
+const buttonClass = "rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50";
 const secondaryClass =
-  "rounded border border-zinc-300 px-3 py-2 text-sm text-zinc-800 hover:bg-zinc-100 disabled:opacity-50";
+  "rounded border border-line px-3 py-2 text-sm text-navy hover:bg-alabaster disabled:opacity-50";
 
 export function AddAuditFirmForm({ action }: { action: Action }) {
   const [state, onSubmit, pending] = useFormAction(action);
@@ -21,7 +21,7 @@ export function AddAuditFirmForm({ action }: { action: Action }) {
 
   return (
     <form ref={ref} onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
-      <label className="flex flex-col gap-1 text-sm text-zinc-700">
+      <label className="flex flex-col gap-1 text-sm text-navy">
         Firm name
         <input name="name" required className={`${inputClass} w-72`} />
       </label>
@@ -53,7 +53,7 @@ export function AuditFirmRow({
   const [toggleState, toggle, toggling] = useActionState(toggleAction, null);
 
   return (
-    <tr className="border-b border-zinc-100 align-top text-zinc-900">
+    <tr className="border-b border-line align-top text-navy">
       <td className="p-3">
         <form onSubmit={onSubmit} className="flex flex-wrap items-start gap-2">
           <input name="name" defaultValue={name} required aria-label="Firm name" className={`${inputClass} w-72`} />

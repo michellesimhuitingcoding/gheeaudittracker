@@ -49,14 +49,14 @@ export type ClientFormValues = {
   address: string | null;
 };
 
-const inputClass = "rounded border border-zinc-300 px-3 py-2 text-zinc-900 disabled:bg-zinc-100";
-const labelClass = "flex flex-col gap-1 text-sm text-zinc-700";
+const inputClass = "rounded border border-line px-3 py-2 text-navy disabled:bg-alabaster";
+const labelClass = "flex flex-col gap-1 text-sm text-navy";
 const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <fieldset className="flex flex-col gap-4">
-      <legend className="mb-2 font-medium text-zinc-900">{title}</legend>
+      <legend className="mb-2 font-medium text-navy">{title}</legend>
       {children}
     </fieldset>
   );
@@ -177,7 +177,7 @@ export function ClientForm({
             ))}
           </select>
           {ownerLocked && values && <input type="hidden" name="ownerId" value={values.ownerId} />}
-          {ownerLocked && <span className="text-xs text-zinc-500">Locked after intake. Ask Admin to change it.</span>}
+          {ownerLocked && <span className="text-xs text-navy/60">Locked after intake. Ask Admin to change it.</span>}
           <FieldError state={state} name="ownerId" />
         </label>
         <div className="grid grid-cols-2 gap-4">
@@ -218,7 +218,7 @@ export function ClientForm({
           </select>
           <FieldError state={state} name="seniorId" />
         </label>
-        <div className="flex flex-col gap-1 text-sm text-zinc-700">
+        <div className="flex flex-col gap-1 text-sm text-navy">
           Assigned staff (Juniors and Seniors on the job or assisting)
           <div className="flex flex-wrap gap-4">
             {people.assignable.map((person) => (
@@ -232,14 +232,14 @@ export function ClientForm({
                 {person.name}
               </label>
             ))}
-            {people.assignable.length === 0 && <span className="text-zinc-500">No Juniors or Seniors yet.</span>}
+            {people.assignable.length === 0 && <span className="text-navy/60">No Juniors or Seniors yet.</span>}
           </div>
           <FieldError state={state} name="assignedStaffIds" />
         </div>
       </Section>
 
       <Section title="Work">
-        <div className="flex flex-col gap-1 text-sm text-zinc-700">
+        <div className="flex flex-col gap-1 text-sm text-navy">
           Services
           <div className="flex flex-wrap gap-4">
             {SERVICES.map((service) => (
@@ -278,15 +278,15 @@ export function ClientForm({
                 ))}
               </select>
             ) : (
-              <span className="py-2 text-zinc-900">
+              <span className="py-2 text-navy">
                 {PAYMENT_STATUS_LABELS[values?.paymentStatus ?? "NOT_INVOICED"]}
-                <span className="block text-xs text-zinc-500">Set by Admin.</span>
+                <span className="block text-xs text-navy/60">Set by Admin.</span>
               </span>
             )}
             <FieldError state={state} name="paymentStatus" />
           </label>
         </div>
-        <div className="flex flex-wrap gap-6 text-sm text-zinc-700">
+        <div className="flex flex-wrap gap-6 text-sm text-navy">
           <label className="flex items-center gap-2">
             <input type="checkbox" name="dormant" defaultChecked={values?.dormant} />
             Dormant
@@ -311,7 +311,7 @@ export function ClientForm({
           </select>
           <FieldError state={state} name="auditFirmId" />
         </label>
-        <div className="flex flex-col gap-1 text-sm text-zinc-700">
+        <div className="flex flex-col gap-1 text-sm text-navy">
           Signing partners
           <div className="flex flex-wrap gap-4">
             {people.signingPartners.map((person) => (
@@ -325,7 +325,7 @@ export function ClientForm({
                 {person.name}
               </label>
             ))}
-            {people.signingPartners.length === 0 && <span className="text-zinc-500">No Partners yet.</span>}
+            {people.signingPartners.length === 0 && <span className="text-navy/60">No Partners yet.</span>}
           </div>
           <FieldError state={state} name="signingPartnerIds" />
         </div>
@@ -362,7 +362,7 @@ export function ClientForm({
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="self-start rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
       >
         {pending ? "Saving…" : submitLabel}
       </button>

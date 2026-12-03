@@ -37,14 +37,14 @@ async function Rates() {
   return (
     <div className="flex flex-col gap-10">
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">Hourly rates</h2>
-        <p className="text-sm text-zinc-600">
+        <h2 className="font-medium text-navy">Hourly rates</h2>
+        <p className="text-sm text-navy/70">
           Manual estimates used for timecost (hours × hourly rate).
           {!canEditRates && " View only."}
         </p>
         <table className="w-full max-w-3xl border-collapse bg-white text-left text-sm">
           <thead>
-            <tr className="border-b border-zinc-200 text-zinc-600">
+            <tr className="border-b border-line text-navy/70">
               <th className="p-3 font-medium">Name</th>
               <th className="p-3 font-medium">Role</th>
               <th className="p-3 font-medium">Hourly rate</th>
@@ -52,7 +52,7 @@ async function Rates() {
           </thead>
           <tbody>
             {staff.map((member) => (
-              <tr key={member.id} className="border-b border-zinc-100 align-top text-zinc-900">
+              <tr key={member.id} className="border-b border-line align-top text-navy">
                 <td className="p-3">{member.name}</td>
                 <td className="p-3">{ROLE_LABELS[member.role]}</td>
                 <td className="p-3">
@@ -64,14 +64,14 @@ async function Rates() {
                   ) : member.hourlyRate ? (
                     formatRinggit(Number(member.hourlyRate))
                   ) : (
-                    <span className="text-zinc-500">Not set</span>
+                    <span className="text-navy/60">Not set</span>
                   )}
                 </td>
               </tr>
             ))}
             {staff.length === 0 && (
               <tr>
-                <td colSpan={3} className="p-3 text-zinc-600">
+                <td colSpan={3} className="p-3 text-navy/70">
                   No active staff log time.
                 </td>
               </tr>
@@ -81,14 +81,14 @@ async function Rates() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">Public holidays</h2>
-        <p className="text-sm text-zinc-600">
+        <h2 className="font-medium text-navy">Public holidays</h2>
+        <p className="text-sm text-navy/70">
           Available hours for utilisation are {STANDARD_HOURS_PER_DAY} per weekday, less these holidays.
         </p>
         {canEditHolidays && <PublicHolidayForm action={addPublicHolidayAction} />}
         <table className="w-full max-w-3xl border-collapse bg-white text-left text-sm">
           <thead>
-            <tr className="border-b border-zinc-200 text-zinc-600">
+            <tr className="border-b border-line text-navy/70">
               <th className="p-3 font-medium">Date</th>
               <th className="p-3 font-medium">Name</th>
               {canEditHolidays && <th className="p-3 font-medium" />}
@@ -96,7 +96,7 @@ async function Rates() {
           </thead>
           <tbody>
             {holidays.map((holiday) => (
-              <tr key={holiday.id} className="border-b border-zinc-100 align-top text-zinc-900">
+              <tr key={holiday.id} className="border-b border-line align-top text-navy">
                 <td className="p-3">{formatDate(holiday.date)}</td>
                 <td className="p-3">{holiday.name}</td>
                 {canEditHolidays && (
@@ -108,7 +108,7 @@ async function Rates() {
             ))}
             {holidays.length === 0 && (
               <tr>
-                <td colSpan={canEditHolidays ? 3 : 2} className="p-3 text-zinc-600">
+                <td colSpan={canEditHolidays ? 3 : 2} className="p-3 text-navy/70">
                   No public holidays set.
                 </td>
               </tr>

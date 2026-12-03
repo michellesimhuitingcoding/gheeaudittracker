@@ -46,23 +46,23 @@ async function EditStaff({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="flex flex-col gap-10">
       {lastChange && (
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-navy/70">
           Last updated by {lastChange.actor?.name ?? "—"} at {formatDateTime(lastChange.at)}
         </p>
       )}
       {isMasterAdmin ? (
         <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-zinc-900">Details</h2>
+          <h2 className="font-medium text-navy">Details</h2>
           <StaffForm action={updateStaffAction.bind(null, staff.id)} values={staff} submitLabel="Save changes" />
         </section>
       ) : (
-        <p className="text-sm text-zinc-700">
+        <p className="text-sm text-navy">
           {staff.name} ({staff.staffId})
         </p>
       )}
       {staff.active && (
         <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-zinc-900">Last day</h2>
+          <h2 className="font-medium text-navy">Last day</h2>
           <LastDayForm
             action={setLastDayAction.bind(null, staff.id)}
             lastDay={staff.lastDay ? isoDate(staff.lastDay) : ""}
@@ -72,17 +72,17 @@ async function EditStaff({ params }: { params: Promise<{ id: string }> }) {
       {isMasterAdmin && (
         <>
           <section className="flex flex-col gap-3">
-            <h2 className="font-medium text-zinc-900">Access</h2>
+            <h2 className="font-medium text-navy">Access</h2>
             <ActiveToggle action={setStaffActiveAction.bind(null, staff.id)} active={staff.active} />
           </section>
           <section className="flex flex-col gap-3">
-            <h2 className="font-medium text-zinc-900">Password</h2>
+            <h2 className="font-medium text-navy">Password</h2>
             {staff.passwordResetRequests[0] && (
               <p role="status" className="text-sm text-red-700">
                 Asked for a password reset at {formatDateTime(staff.passwordResetRequests[0].createdAt)}.
               </p>
             )}
-            <p className="text-sm text-zinc-600">
+            <p className="text-sm text-navy/70">
               Set a temporary password and give it to the staff member. They must choose their own when they log in.
               {staff.mustChangePassword && " They have not chosen their own password yet."}
             </p>

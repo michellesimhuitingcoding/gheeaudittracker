@@ -73,9 +73,9 @@ async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
   return (
     <div className="flex flex-col gap-4">
       <form className="flex flex-wrap items-end gap-3 text-sm">
-        <label className="flex flex-col gap-1 text-zinc-700">
+        <label className="flex flex-col gap-1 text-navy">
           Person
-          <select name="actor" defaultValue={actor ?? ""} className="rounded border border-zinc-300 px-3 py-2 text-zinc-900">
+          <select name="actor" defaultValue={actor ?? ""} className="rounded border border-line px-3 py-2 text-navy">
             <option value="">Everyone</option>
             {staff.map((member) => (
               <option key={member.id} value={member.id}>
@@ -84,9 +84,9 @@ async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-zinc-700">
+        <label className="flex flex-col gap-1 text-navy">
           Action
-          <select name="action" defaultValue={action ?? ""} className="rounded border border-zinc-300 px-3 py-2 text-zinc-900">
+          <select name="action" defaultValue={action ?? ""} className="rounded border border-line px-3 py-2 text-navy">
             <option value="">All actions</option>
             {Object.entries(AUDIT_ACTIONS).map(([key, label]) => (
               <option key={key} value={key}>
@@ -95,14 +95,14 @@ async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
             ))}
           </select>
         </label>
-        <button type="submit" className="rounded bg-zinc-900 px-4 py-2 font-medium text-white">
+        <button type="submit" className="rounded bg-cobalt px-4 py-2 font-medium text-white">
           Filter
         </button>
       </form>
 
       <table className="w-full max-w-6xl border-collapse bg-white text-left text-sm">
         <thead>
-          <tr className="border-b border-zinc-200 text-zinc-600">
+          <tr className="border-b border-line text-navy/70">
             <th className="p-3 font-medium">When (MYT)</th>
             <th className="p-3 font-medium">Who</th>
             <th className="p-3 font-medium">Action</th>
@@ -112,7 +112,7 @@ async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
         </thead>
         <tbody>
           {entries.slice(0, PAGE_SIZE).map((entry) => (
-            <tr key={entry.id} className="border-b border-zinc-100 align-top text-zinc-900">
+            <tr key={entry.id} className="border-b border-line align-top text-navy">
               <td className="whitespace-nowrap p-3">{formatDateTime(entry.at)}</td>
               <td className="p-3">{entry.actor?.name ?? "—"}</td>
               <td className="p-3">{isAuditAction(entry.action) ? AUDIT_ACTIONS[entry.action] : entry.action}</td>
@@ -129,7 +129,7 @@ async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
           ))}
           {entries.length === 0 && (
             <tr>
-              <td colSpan={5} className="p-3 text-zinc-600">
+              <td colSpan={5} className="p-3 text-navy/70">
                 No entries.
               </td>
             </tr>

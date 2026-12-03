@@ -15,7 +15,7 @@ export async function NotificationBell() {
     <Link
       href={`/notifications${tab}`}
       aria-label={total > 0 ? `Notifications: ${total} open` : "Notifications: nothing needs attention"}
-      className="relative inline-flex text-zinc-700"
+      className="relative inline-flex text-navy"
     >
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-6 w-6" aria-hidden>
         <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
@@ -24,7 +24,7 @@ export async function NotificationBell() {
       {total > 0 && (
         <span
           className={`absolute -right-2 -top-1 rounded-full px-1.5 text-xs font-medium text-white ${
-            actionRequired > 0 ? "bg-red-600" : "bg-zinc-500"
+            actionRequired > 0 ? "bg-red-600" : "bg-navy/60"
           }`}
         >
           {total}

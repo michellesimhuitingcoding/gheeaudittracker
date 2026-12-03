@@ -47,19 +47,19 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<Record<string
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <nav aria-label="View" className="flex items-center gap-1">
-          <span className="rounded bg-zinc-900 px-3 py-1.5 text-white" aria-current="page">
+          <span className="rounded bg-cobalt px-3 py-1.5 text-white" aria-current="page">
             Board
           </span>
-          <Link href="/calendar" className="rounded border border-zinc-300 px-3 py-1.5 text-zinc-700">
+          <Link href="/calendar" className="rounded border border-line px-3 py-1.5 text-navy">
             Calendar
           </Link>
-          <Link href="/clients" className="rounded border border-zinc-300 px-3 py-1.5 text-zinc-700">
+          <Link href="/clients" className="rounded border border-line px-3 py-1.5 text-navy">
             Client list
           </Link>
         </nav>
         {viewer.role === "PARTNER" && (
           <nav aria-label="Show" className="flex items-center gap-1">
-            <span className="mr-1 text-zinc-600">Show:</span>
+            <span className="mr-1 text-navy/70">Show:</span>
             {[
               { value: false, label: "All Clients", href: "/jobs" },
               { value: true, label: "My Clients only", href: "/jobs?show=mine" },
@@ -70,8 +70,8 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<Record<string
                 aria-current={mine === option.value ? "page" : undefined}
                 className={
                   mine === option.value
-                    ? "rounded bg-zinc-900 px-3 py-1.5 text-white"
-                    : "rounded border border-zinc-300 px-3 py-1.5 text-zinc-700"
+                    ? "rounded bg-cobalt px-3 py-1.5 text-white"
+                    : "rounded border border-line px-3 py-1.5 text-navy"
                 }
               >
                 {option.label}
@@ -79,31 +79,31 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<Record<string
             ))}
           </nav>
         )}
-        <span className="text-zinc-600">Open a job to move its stage.</span>
+        <span className="text-navy/70">Open a job to move its stage.</span>
       </div>
 
       <div className="flex gap-3 overflow-x-auto pb-2">
         {BOARD_COLUMNS.map((key) => {
           const cards = columns.get(key)!;
           return (
-            <section key={key} className="flex w-60 shrink-0 flex-col gap-2 rounded bg-zinc-100 p-2">
-              <h2 className="flex justify-between px-1 text-sm font-medium text-zinc-700">
+            <section key={key} className="flex w-60 shrink-0 flex-col gap-2 rounded bg-line/60 p-2">
+              <h2 className="flex justify-between px-1 text-sm font-medium text-navy">
                 <span>{COLUMN_LABELS[key]}</span>
-                <span className="text-zinc-500">{cards.length}</span>
+                <span className="text-navy/60">{cards.length}</span>
               </h2>
               {cards.map((job) => (
                 <Link
                   key={job.id}
                   href={`/jobs/${job.id}`}
-                  className="flex flex-col gap-1 rounded border border-zinc-200 bg-white p-2 text-sm hover:border-zinc-400"
+                  className="flex flex-col gap-1 rounded border border-line bg-white p-2 text-sm hover:border-cobalt"
                 >
-                  <span className="font-medium text-zinc-900">{job.client.name}</span>
-                  <span className="text-xs text-zinc-600">
+                  <span className="font-medium text-navy">{job.client.name}</span>
+                  <span className="text-xs text-navy/70">
                     FY {job.year}
                     {job.client.manager && ` · ${job.client.manager.name}`}
                   </span>
                   {job.preAuditDeadline && (
-                    <span className="text-xs text-zinc-600">Pre-audit {formatDate(job.preAuditDeadline)}</span>
+                    <span className="text-xs text-navy/70">Pre-audit {formatDate(job.preAuditDeadline)}</span>
                   )}
                   <span>
                     <ActivityBadge lastActivity={job.lastActivity} />

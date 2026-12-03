@@ -40,8 +40,8 @@ const dateOnly = (date: Date | null) => (date ? date.toISOString().slice(0, 10) 
 function Detail({ label, value }: { label: string; value: string | null | undefined }) {
   return (
     <div className="flex flex-col">
-      <dt className="text-xs text-zinc-500">{label}</dt>
-      <dd className="text-zinc-900">{value || "—"}</dd>
+      <dt className="text-xs text-navy/60">{label}</dt>
+      <dd className="text-navy">{value || "—"}</dd>
     </div>
   );
 }
@@ -88,7 +88,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="flex flex-col gap-10">
       {lastChange && (
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-navy/70">
           Last updated by {lastChange.actor?.name ?? "—"} at {formatDateTime(lastChange.at)}
         </p>
       )}
@@ -139,8 +139,8 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
 
       {isAuditable(client) && (
         <section className="flex max-w-2xl flex-col gap-3">
-          <h2 className="font-medium text-zinc-900">Audit jobs</h2>
-          {client.auditJobs.length === 0 && <p className="text-sm text-zinc-600">No audit jobs yet.</p>}
+          <h2 className="font-medium text-navy">Audit jobs</h2>
+          {client.auditJobs.length === 0 && <p className="text-sm text-navy/70">No audit jobs yet.</p>}
           <ul className="flex flex-col gap-1 text-sm">
             {client.auditJobs.map((job) => (
               <li key={job.id}>
@@ -166,8 +166,8 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       <section className="flex max-w-2xl flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">External auditors</h2>
-        {client.externalAuditors.length === 0 && <p className="text-sm text-zinc-600">None recorded.</p>}
+        <h2 className="font-medium text-navy">External auditors</h2>
+        {client.externalAuditors.length === 0 && <p className="text-sm text-navy/70">None recorded.</p>}
         {client.externalAuditors.map((auditor) =>
           editable ? (
             <ExternalAuditorRow
@@ -177,7 +177,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
               removeAction={removeExternalAuditorAction.bind(null, auditor.id)}
             />
           ) : (
-            <dl key={auditor.id} className="grid grid-cols-2 gap-3 rounded border border-zinc-200 bg-white p-4 text-sm">
+            <dl key={auditor.id} className="grid grid-cols-2 gap-3 rounded border border-line bg-white p-4 text-sm">
               <Detail label="Firm" value={auditor.firmName} />
               <Detail label="Contact" value={auditor.contact} />
               <Detail label="Audit deadline" value={dateOnly(auditor.auditDeadline)} />

@@ -14,9 +14,9 @@ export const metadata: Metadata = { title: "Manager Dashboard" };
 
 function Tile({ label, value, href }: { label: string; value: string | number; href: string }) {
   return (
-    <Link href={href} className="flex flex-col gap-1 rounded border border-zinc-200 bg-white px-4 py-3 hover:border-zinc-400">
-      <span className="text-xs text-zinc-600">{label}</span>
-      <span className="text-xl font-semibold text-zinc-900">{value}</span>
+    <Link href={href} className="flex flex-col gap-1 rounded border border-line bg-white px-4 py-3 hover:border-cobalt">
+      <span className="text-xs text-navy/70">{label}</span>
+      <span className="text-xl font-semibold text-navy">{value}</span>
     </Link>
   );
 }
@@ -24,14 +24,14 @@ function Tile({ label, value, href }: { label: string; value: string | number; h
 function DeadlineList({ title, deadlines, empty }: { title: string; deadlines: Deadline[]; empty: string }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-medium text-zinc-900">{title}</h2>
+      <h2 className="font-medium text-navy">{title}</h2>
       {deadlines.length === 0 ? (
-        <p className="text-sm text-zinc-600">{empty}</p>
+        <p className="text-sm text-navy/70">{empty}</p>
       ) : (
-        <ul className="flex flex-col gap-1 text-sm text-zinc-900">
+        <ul className="flex flex-col gap-1 text-sm text-navy">
           {deadlines.map((deadline) => (
             <li key={`${deadline.href}-${deadline.kind}-${deadline.date.toISOString()}`}>
-              <span className="text-zinc-600">{formatDate(deadline.date)}</span> ·{" "}
+              <span className="text-navy/70">{formatDate(deadline.date)}</span> ·{" "}
               <Link href={deadline.href} className="underline">
                 {deadline.label}
               </Link>
@@ -55,7 +55,7 @@ async function Dashboard() {
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">Workflow</h2>
+        <h2 className="font-medium text-navy">Workflow</h2>
         <div className="flex flex-wrap gap-3">
           <Tile label="Audit jobs" value={progress.total} href="/progress" />
           <Tile label="Waiting on you (stages 5, 8, 9)" value={progress.waitingOnManager} href="/progress" />
@@ -65,12 +65,12 @@ async function Dashboard() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">Team capacity</h2>
+        <h2 className="font-medium text-navy">Team capacity</h2>
         <div className="flex flex-wrap gap-3">
           <Tile label="Seniors and Juniors on your clients" value={team.people} href="/team" />
           <Tile label="Team hours this week" value={team.hoursThisWeek} href="/team" />
-          <Link href="/team" className="flex flex-col gap-1 rounded border border-zinc-200 bg-white px-4 py-3 text-sm hover:border-zinc-400">
-            <span className="text-xs text-zinc-600">Team utilisation (month to date)</span>
+          <Link href="/team" className="flex flex-col gap-1 rounded border border-line bg-white px-4 py-3 text-sm hover:border-cobalt">
+            <span className="text-xs text-navy/70">Team utilisation (month to date)</span>
             <UtilisationCell utilisation={team.utilisation} />
           </Link>
         </div>
@@ -88,10 +88,10 @@ async function Dashboard() {
       />
 
       <section id="over-budget" className="flex flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">Jobs over budget</h2>
+        <h2 className="font-medium text-navy">Jobs over budget</h2>
         <table className="w-full max-w-6xl border-collapse bg-white text-left text-sm">
           <thead>
-            <tr className="border-b border-zinc-200 text-zinc-600">
+            <tr className="border-b border-line text-navy/70">
               <th className="p-3 font-medium">Job</th>
               <th className="p-3 font-medium">Hours (budget)</th>
               <th className="p-3 font-medium">Hours variance</th>
@@ -101,7 +101,7 @@ async function Dashboard() {
           </thead>
           <tbody>
             {overBudget.map((job) => (
-              <tr key={job.id} className="border-b border-zinc-100 align-top text-zinc-900">
+              <tr key={job.id} className="border-b border-line align-top text-navy">
                 <td className="p-3">
                   <Link href={`/jobs/${job.id}`} className="underline">
                     {job.clientName} FY {job.year}
@@ -120,7 +120,7 @@ async function Dashboard() {
             ))}
             {overBudget.length === 0 && (
               <tr>
-                <td colSpan={5} className="p-3 text-zinc-600">
+                <td colSpan={5} className="p-3 text-navy/70">
                   No jobs on your clients are over budget.
                 </td>
               </tr>

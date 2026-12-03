@@ -15,8 +15,8 @@ export type AuditorValues = {
   status: string | null;
 };
 
-const inputClass = "rounded border border-zinc-300 px-3 py-2 text-zinc-900";
-const labelClass = "flex flex-col gap-1 text-sm text-zinc-700";
+const inputClass = "rounded border border-line px-3 py-2 text-navy";
+const labelClass = "flex flex-col gap-1 text-sm text-navy";
 
 function AuditorFields({ state, values }: { state: FormState; values?: AuditorValues }) {
   return (
@@ -56,14 +56,14 @@ export function ExternalAuditorRow({
   const [removeState, remove, removing] = useActionState(removeAction, null);
 
   return (
-    <div className="flex flex-col gap-3 rounded border border-zinc-200 bg-white p-4">
+    <div className="flex flex-col gap-3 rounded border border-line bg-white p-4">
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <AuditorFields state={state} values={values} />
         <FormMessage state={state} />
         <button
           type="submit"
           disabled={pending}
-          className="self-start rounded border border-zinc-300 px-3 py-1.5 text-sm text-zinc-800 hover:bg-zinc-100 disabled:opacity-50"
+          className="self-start rounded border border-line px-3 py-1.5 text-sm text-navy hover:bg-alabaster disabled:opacity-50"
         >
           Save auditor
         </button>
@@ -92,13 +92,13 @@ export function AddExternalAuditor({ action }: { action: Action }) {
   }, [state]);
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} className="flex flex-col gap-3 rounded border border-dashed border-zinc-300 p-4">
+    <form ref={formRef} onSubmit={onSubmit} className="flex flex-col gap-3 rounded border border-dashed border-line p-4">
       <AuditorFields state={state} />
       <FormMessage state={state} />
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+        className="self-start rounded bg-cobalt px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
       >
         Add external auditor
       </button>
