@@ -5,7 +5,6 @@ import { hasRole } from "@/lib/permissions";
 import { RECORD_LAST_DAY } from "@/lib/resignation/schema";
 import { VIEW_AUDIT_LOG } from "@/lib/roles";
 import { VIEW_HOURLY_RATES } from "@/lib/timecost/permissions";
-import { canUseTimesheet } from "@/lib/timesheet/permissions";
 
 export type NavKey =
   | "home"
@@ -44,8 +43,8 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
       { key: "team", label: "Team Overview", href: "/team" },
     );
   }
-  if (canUseTimesheet(staff.role)) items.push({ key: "timesheet", label: "Timesheet", href: "/timesheet" });
   items.push(
+    { key: "timesheet", label: "Timesheet", href: "/timesheet" },
     { key: "leave", label: "Leave", href: "/leave" },
     { key: "notifications", label: "Notifications", href: "/notifications" },
   );

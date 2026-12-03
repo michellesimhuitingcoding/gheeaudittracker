@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
-import { canUseTimesheet, timesheetCategories } from "@/lib/timesheet/permissions";
+import { canUseTimesheet, TIMESHEET_ROLES, timesheetCategories } from "@/lib/timesheet/permissions";
 
 describe("timesheet permissions", () => {
   it("lets Junior, Senior and Manager log every category", () => {
@@ -24,5 +24,10 @@ describe("timesheet permissions", () => {
     ] as Role[]) {
       expect(canUseTimesheet(role)).toBe(false);
     }
+  });
+
+  it("lists exactly the roles that keep a timesheet", () => {
+    expect([...TIMESHEET_ROLES].sort()).toEqual(["JUNIOR", "MANAGER", "PARTNER", "SENIOR"]);
+    for (const role of TIMESHEET_ROLES) expect(canUseTimesheet(role)).toBe(true);
   });
 });

@@ -19,3 +19,7 @@ export function timesheetCategories(role: Role): readonly TimesheetCategory[] {
 export function canUseTimesheet(role: Role): boolean {
   return timesheetCategories(role).length > 0;
 }
+
+// Roles that keep a timesheet. Everyone can view these timesheets on the
+// Timesheet page; only the owner can add, edit or remove their own entries.
+export const TIMESHEET_ROLES: readonly Role[] = ["JUNIOR", "SENIOR", "MANAGER", "PARTNER"];

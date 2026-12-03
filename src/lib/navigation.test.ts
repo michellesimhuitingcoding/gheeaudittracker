@@ -16,6 +16,12 @@ describe("navItemsFor", () => {
     expect(keys("PARTNER")).not.toContain("dashboard");
   });
 
+  it("shows the Timesheet to everyone, including the Master Admin", () => {
+    for (const role of ["JUNIOR", "PARTNER", "ADMIN", "SECRETARIAL", "MASTER_ADMIN"] as Role[]) {
+      expect(keys(role)).toContain("timesheet");
+    }
+  });
+
   it("shows Auditors only to the Master Admin", () => {
     expect(keys("MASTER_ADMIN")).toContain("auditors");
     expect(keys("ADMIN")).not.toContain("auditors");

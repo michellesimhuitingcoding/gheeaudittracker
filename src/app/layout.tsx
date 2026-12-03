@@ -20,7 +20,7 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Ghee Audit Tracker", template: "%s · Ghee Audit Tracker" },
+  title: { default: "GHEE SPACE", template: "%s · GHEE SPACE" },
   description: "Audit, tax and bookkeeping tracker",
 };
 
