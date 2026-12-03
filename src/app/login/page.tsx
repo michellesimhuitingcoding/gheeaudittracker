@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Log in" };
 
 export default function LoginPage() {
   return (
-    <AuthCard title="Ghee Audit Tracker">
+    <AuthCard title="Sign in">
       <LoginForm />
     </AuthCard>
   );

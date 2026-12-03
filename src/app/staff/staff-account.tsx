@@ -11,14 +11,14 @@ export function ActiveToggle({ action, active }: { action: Action; active: boole
 
   return (
     <form action={formAction} className="flex flex-col gap-2">
-      <p className="text-sm text-zinc-700">
+      <p className="text-sm text-navy">
         Status: <strong>{active ? "Active" : "Inactive"}</strong>
       </p>
       <input type="hidden" name="active" value={String(!active)} />
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded border border-zinc-300 px-4 py-2 text-sm text-zinc-800 hover:bg-zinc-100 disabled:opacity-50"
+        className="self-start rounded border border-line px-4 py-2 text-sm text-navy hover:bg-alabaster disabled:opacity-50"
       >
         {active ? "Deactivate" : "Reactivate"}
       </button>
@@ -32,21 +32,21 @@ export function ResetPasswordForm({ action }: { action: Action }) {
 
   return (
     <form action={formAction} className="flex max-w-md flex-col gap-2">
-      <label className="flex flex-col gap-1 text-sm text-zinc-700">
+      <label className="flex flex-col gap-1 text-sm text-navy">
         Temporary password
         <input
           name="password"
           type="password"
           autoComplete="new-password"
           required
-          className="rounded border border-zinc-300 px-3 py-2 text-zinc-900"
+          className="rounded border border-line px-3 py-2 text-navy"
         />
         <FieldError state={state} name="password" />
       </label>
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded border border-zinc-300 px-4 py-2 text-sm text-zinc-800 hover:bg-zinc-100 disabled:opacity-50"
+        className="self-start rounded border border-line px-4 py-2 text-sm text-navy hover:bg-alabaster disabled:opacity-50"
       >
         Reset password
       </button>
@@ -60,21 +60,21 @@ export function LastDayForm({ action, lastDay }: { action: Action; lastDay: stri
 
   return (
     <form action={formAction} className="flex max-w-md flex-col gap-2">
-      <label className="flex flex-col gap-1 text-sm text-zinc-700">
+      <label className="flex flex-col gap-1 text-sm text-navy">
         Last working day (leave blank to clear)
         <input
           name="lastDay"
           type="date"
           defaultValue={lastDay}
-          className="rounded border border-zinc-300 px-3 py-2 text-zinc-900"
+          className="rounded border border-line px-3 py-2 text-navy"
         />
         <FieldError state={state} name="lastDay" />
       </label>
-      <p className="text-xs text-zinc-500">They are deactivated automatically the day after. Their history is kept.</p>
+      <p className="text-xs text-navy/60">They are deactivated automatically the day after. Their history is kept.</p>
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded border border-zinc-300 px-4 py-2 text-sm text-zinc-800 hover:bg-zinc-100 disabled:opacity-50"
+        className="self-start rounded border border-line px-4 py-2 text-sm text-navy hover:bg-alabaster disabled:opacity-50"
       >
         Save last day
       </button>

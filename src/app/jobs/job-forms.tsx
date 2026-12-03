@@ -7,8 +7,8 @@ import type { FormState } from "@/lib/form-state";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
-const inputClass = "rounded border border-zinc-300 px-3 py-2 text-zinc-900";
-const labelClass = "flex flex-col gap-1 text-sm text-zinc-700";
+const inputClass = "rounded border border-line px-3 py-2 text-navy";
+const labelClass = "flex flex-col gap-1 text-sm text-navy";
 
 function useResetOnSuccess(state: FormState) {
   const ref = useRef<HTMLFormElement>(null);
@@ -63,7 +63,7 @@ export function StageMoveForm({
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="self-start rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
       >
         {pending ? "Saving…" : `Move to ${toLabel}`}
       </button>
@@ -83,7 +83,7 @@ export function CreateJobForm({ action, defaultYear }: { action: Action; default
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
       >
         Create audit job
       </button>
@@ -103,7 +103,7 @@ export function CheckInButton({ action, checkedIn }: { action: Action; checkedIn
       <button
         type="submit"
         disabled={pending || checkedIn}
-        className="self-start rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="self-start rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
       >
         {checkedIn ? "Checked in today" : pending ? "Saving…" : "I'm working on this today"}
       </button>
@@ -120,7 +120,7 @@ export function TimesheetLockButton({ action, label }: { action: Action; label: 
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="self-start rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
       >
         {pending ? "Saving…" : label}
       </button>
@@ -141,7 +141,7 @@ export function PreAuditDeadlineForm({ action, current }: { action: Action; curr
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
       >
         {current ? "Update deadline" : "Confirm deadline"}
       </button>
@@ -188,7 +188,7 @@ export function JobBudgetForm({
           className={`${inputClass} w-40`}
         />
       </label>
-      <button type="submit" disabled={pending} className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+      <button type="submit" disabled={pending} className="rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
         Save budget
       </button>
       <div className="w-full">

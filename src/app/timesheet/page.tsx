@@ -67,17 +67,17 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
           Previous day
         </Link>
         <form className="flex items-end gap-2">
-          <label className="flex flex-col gap-1 text-zinc-700">
+          <label className="flex flex-col gap-1 text-navy">
             Date
             <input
               name="date"
               type="date"
               defaultValue={date}
               max={today}
-              className="rounded border border-zinc-300 px-3 py-2 text-zinc-900"
+              className="rounded border border-line px-3 py-2 text-navy"
             />
           </label>
-          <button type="submit" className="rounded bg-zinc-900 px-4 py-2 font-medium text-white">
+          <button type="submit" className="rounded bg-cobalt px-4 py-2 font-medium text-white">
             Go
           </button>
         </form>
@@ -86,9 +86,9 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             Next day
           </Link>
         )}
-        {viewer.role === "PARTNER" && <span className="text-zinc-600">Partners log overtime only.</span>}
+        {viewer.role === "PARTNER" && <span className="text-navy/70">Partners log overtime only.</span>}
         {utilisation && (
-          <span className="text-zinc-600">
+          <span className="text-navy/70">
             Utilisation this month: {utilisation.percent === null ? "—" : `${utilisation.percent}%`} (
             {utilisation.billableHours} billable of {utilisation.availableHours} available hours)
           </span>
@@ -96,7 +96,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
       </div>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">Log time</h2>
+        <h2 className="font-medium text-navy">Log time</h2>
         <EntryForm
           key={date}
           action={addTimesheetEntryAction}
@@ -108,10 +108,10 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">Entries · {total} hours</h2>
+        <h2 className="font-medium text-navy">Entries · {total} hours</h2>
         <table className="w-full max-w-6xl border-collapse bg-white text-left text-sm">
           <thead>
-            <tr className="border-b border-zinc-200 text-zinc-600">
+            <tr className="border-b border-line text-navy/70">
               <th className="p-3 font-medium">Job</th>
               <th className="p-3 font-medium">Category</th>
               <th className="p-3 font-medium">Hours</th>
@@ -121,14 +121,14 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
           </thead>
           <tbody>
             {entries.map((entry) => (
-              <tr key={entry.id} className="border-b border-zinc-100 align-top text-zinc-900">
+              <tr key={entry.id} className="border-b border-line align-top text-navy">
                 <td className="p-3">{entry.job ? `${entry.job.client.name} · FY ${entry.job.year}` : "—"}</td>
                 <td className="p-3">{CATEGORY_LABELS[entry.category]}</td>
                 <td className="p-3">{entry.hours.toString()}</td>
                 <td className="whitespace-pre-wrap p-3">{entry.note ?? "—"}</td>
                 <td className="p-3">
                   {entry.job && entry.job.timesheetLock !== "OPEN" ? (
-                    <span className="text-sm text-zinc-500">Locked ({LOCK_LABELS[entry.job.timesheetLock]})</span>
+                    <span className="text-sm text-navy/60">Locked ({LOCK_LABELS[entry.job.timesheetLock]})</span>
                   ) : (
                     <div className="flex flex-col gap-2">
                       <details>
@@ -157,7 +157,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             ))}
             {entries.length === 0 && (
               <tr>
-                <td colSpan={5} className="p-3 text-zinc-600">
+                <td colSpan={5} className="p-3 text-navy/70">
                   No time logged on this day.
                 </td>
               </tr>

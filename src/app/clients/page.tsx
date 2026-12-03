@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: "Clients" };
 
 type RawSearch = Record<string, string | string[] | undefined>;
 
-const selectClass = "rounded border border-zinc-300 px-3 py-2 text-zinc-900";
+const selectClass = "rounded border border-line px-3 py-2 text-navy";
 
 function showHref(search: ClientListSearch, mine: boolean) {
   const params = new URLSearchParams();
@@ -52,7 +52,7 @@ function Filter<T extends string>({
   labels: Record<T, string>;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-zinc-700">
+    <label className="flex flex-col gap-1 text-navy">
       {label}
       <select name={name} defaultValue={value ?? ""} className={selectClass}>
         <option value="">All</option>
@@ -97,13 +97,13 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-4">
         {canCreateClient(viewer) && (
-          <Link href="/clients/new" className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white">
+          <Link href="/clients/new" className="rounded bg-cobalt px-4 py-2 text-sm font-medium text-white">
             Add client
           </Link>
         )}
         {isPartner && (
           <nav aria-label="Show" className="flex items-center gap-1 text-sm">
-            <span className="mr-1 text-zinc-600">Show:</span>
+            <span className="mr-1 text-navy/70">Show:</span>
             {[
               { mine: false, label: "All Clients" },
               { mine: true, label: "My Clients only" },
@@ -114,8 +114,8 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
                 aria-current={search.mine === option.mine ? "page" : undefined}
                 className={
                   search.mine === option.mine
-                    ? "rounded bg-zinc-900 px-3 py-1.5 text-white"
-                    : "rounded border border-zinc-300 px-3 py-1.5 text-zinc-700"
+                    ? "rounded bg-cobalt px-3 py-1.5 text-white"
+                    : "rounded border border-line px-3 py-1.5 text-navy"
                 }
               >
                 {option.label}
@@ -127,7 +127,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
 
       <form className="flex flex-wrap items-end gap-3 text-sm">
         {search.mine && <input type="hidden" name="show" value="mine" />}
-        <label className="flex flex-col gap-1 text-zinc-700">
+        <label className="flex flex-col gap-1 text-navy">
           Search
           <input
             name="q"
@@ -140,27 +140,27 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         <Filter name="service" label="Service" value={search.service} options={SERVICES} labels={SERVICE_LABELS} />
         <Filter name="status" label="Status" value={search.status} options={CLIENT_STATUSES} labels={CLIENT_STATUS_LABELS} />
         <Filter name="payment" label="Payment" value={search.payment} options={PAYMENT_STATUSES} labels={PAYMENT_STATUS_LABELS} />
-        <button type="submit" className="rounded bg-zinc-900 px-4 py-2 font-medium text-white">
+        <button type="submit" className="rounded bg-cobalt px-4 py-2 font-medium text-white">
           Apply
         </button>
-        <Link href={showHref({ mine: search.mine }, search.mine)} className="py-2 text-zinc-600 underline">
+        <Link href={showHref({ mine: search.mine }, search.mine)} className="py-2 text-navy/70 underline">
           Clear
         </Link>
       </form>
 
-      <p className="text-sm text-zinc-600">
+      <p className="text-sm text-navy/70">
         {clients.length} {clients.length === 1 ? "client" : "clients"}
       </p>
 
-      {groups.length === 0 && <p className="text-sm text-zinc-600">No clients match.</p>}
+      {groups.length === 0 && <p className="text-sm text-navy/70">No clients match.</p>}
       {groups.map((group) => (
         <section key={group.manager} className="flex flex-col gap-2">
-          <h2 className="font-medium text-zinc-900">
-            {group.manager} <span className="font-normal text-zinc-500">({group.clients.length})</span>
+          <h2 className="font-medium text-navy">
+            {group.manager} <span className="font-normal text-navy/60">({group.clients.length})</span>
           </h2>
           <table className="w-full max-w-6xl border-collapse bg-white text-left text-sm">
             <thead>
-              <tr className="border-b border-zinc-200 text-zinc-600">
+              <tr className="border-b border-line text-navy/70">
                 <th className="p-3 font-medium">Client</th>
                 <th className="p-3 font-medium">Entity</th>
                 <th className="p-3 font-medium">Reg. no.</th>
@@ -174,7 +174,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
             </thead>
             <tbody>
               {group.clients.map((client) => (
-                <tr key={client.id} className="border-b border-zinc-100 text-zinc-900">
+                <tr key={client.id} className="border-b border-line text-navy">
                   <td className="p-3">
                     <Link href={`/clients/${client.id}`} className="underline">
                       {client.name}

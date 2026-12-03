@@ -7,8 +7,8 @@ import type { FormState } from "@/lib/form-state";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
-const inputClass = "rounded border border-zinc-300 px-3 py-2 text-zinc-900";
-const labelClass = "flex flex-col gap-1 text-sm text-zinc-700";
+const inputClass = "rounded border border-line px-3 py-2 text-navy";
+const labelClass = "flex flex-col gap-1 text-sm text-navy";
 
 export function LeaveForm({ action, staffId, today }: { action: Action; staffId: string; today: string }) {
   const [state, onSubmit, pending] = useFormAction(action);
@@ -21,7 +21,7 @@ export function LeaveForm({ action, staffId, today }: { action: Action; staffId:
   return (
     <form ref={ref} onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-4">
       <input type="hidden" name="staffId" value={staffId} />
-      <fieldset className="flex gap-6 text-sm text-zinc-700">
+      <fieldset className="flex gap-6 text-sm text-navy">
         <label className="flex items-center gap-2">
           <input
             type="radio"
@@ -73,7 +73,7 @@ export function LeaveForm({ action, staffId, today }: { action: Action; staffId:
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="self-start rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
       >
         {pending ? "Saving…" : "Record leave"}
       </button>

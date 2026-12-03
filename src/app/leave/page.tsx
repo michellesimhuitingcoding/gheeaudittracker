@@ -42,12 +42,12 @@ async function Leave({ searchParams }: { searchParams: Promise<Search> }) {
     <div className="flex flex-col gap-8">
       {managesAll && (
         <form className="flex items-end gap-2 text-sm">
-          <label className="flex flex-col gap-1 text-zinc-700">
+          <label className="flex flex-col gap-1 text-navy">
             Staff member
             <select
               name="staff"
               defaultValue={target.id}
-              className="rounded border border-zinc-300 px-3 py-2 text-zinc-900"
+              className="rounded border border-line px-3 py-2 text-navy"
             >
               {staffList.map((person) => (
                 <option key={person.id} value={person.id}>
@@ -56,27 +56,27 @@ async function Leave({ searchParams }: { searchParams: Promise<Search> }) {
               ))}
             </select>
           </label>
-          <button type="submit" className="rounded bg-zinc-900 px-4 py-2 font-medium text-white">
+          <button type="submit" className="rounded bg-cobalt px-4 py-2 font-medium text-white">
             Go
           </button>
         </form>
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">
+        <h2 className="font-medium text-navy">
           Record leave{target.id === viewer.id ? "" : ` for ${target.name}`}
         </h2>
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-navy/70">
           Whole days skip weekends and public holidays. Leave is taken off available hours for utilisation.
         </p>
         <LeaveForm key={target.id} action={addLeaveAction} staffId={target.id} today={today} />
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">Leave from this month</h2>
+        <h2 className="font-medium text-navy">Leave from this month</h2>
         <table className="w-full max-w-3xl border-collapse bg-white text-left text-sm">
           <thead>
-            <tr className="border-b border-zinc-200 text-zinc-600">
+            <tr className="border-b border-line text-navy/70">
               <th className="p-3 font-medium">Date</th>
               <th className="p-3 font-medium">Leave</th>
               <th className="p-3 font-medium">Note</th>
@@ -85,7 +85,7 @@ async function Leave({ searchParams }: { searchParams: Promise<Search> }) {
           </thead>
           <tbody>
             {entries.map((entry) => (
-              <tr key={entry.id} className="border-b border-zinc-100 align-top text-zinc-900">
+              <tr key={entry.id} className="border-b border-line align-top text-navy">
                 <td className="p-3">{formatDate(entry.date)}</td>
                 <td className="p-3">{leaveLabel(Number(entry.hours))}</td>
                 <td className="whitespace-pre-wrap p-3">{entry.note ?? "—"}</td>
@@ -96,7 +96,7 @@ async function Leave({ searchParams }: { searchParams: Promise<Search> }) {
             ))}
             {entries.length === 0 && (
               <tr>
-                <td colSpan={4} className="p-3 text-zinc-600">
+                <td colSpan={4} className="p-3 text-navy/70">
                   No leave recorded from this month.
                 </td>
               </tr>

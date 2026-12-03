@@ -90,8 +90,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-1 text-sm text-zinc-700">
-        <Link href={`/clients/${job.client.id}`} className="font-medium text-zinc-900 underline">
+      <div className="flex flex-col gap-1 text-sm text-navy">
+        <Link href={`/clients/${job.client.id}`} className="font-medium text-navy underline">
           {job.client.name}
         </Link>
         <span>Financial year {job.year}</span>
@@ -99,7 +99,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           Current stage: <strong>{stageLabel(job.stage)}</strong>
         </span>
         {last && (
-          <span className="text-zinc-600">
+          <span className="text-navy/70">
             Last updated by {last.by.name} at {formatDateTime(last.at)}
           </span>
         )}
@@ -107,7 +107,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
 
       <section className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
-          <h2 className="font-medium text-zinc-900">Daily check-in</h2>
+          <h2 className="font-medium text-navy">Daily check-in</h2>
           <ActivityBadge lastActivity={activity} />
         </div>
         {canCheckIn(viewer.role) && (
@@ -116,7 +116,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             checkedIn={todaysCheckIns.some((row) => row.staffId === viewer.id)}
           />
         )}
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-navy/70">
           {todaysCheckIns.length > 0
             ? `Working on this today: ${todaysCheckIns.map((row) => row.staff.name).join(", ")}`
             : "No one has checked in today."}
@@ -130,10 +130,10 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             aria-current={index === currentIndex ? "step" : undefined}
             className={
               index < currentIndex
-                ? "rounded bg-zinc-200 px-2 py-1 text-zinc-700"
+                ? "rounded bg-line px-2 py-1 text-navy"
                 : index === currentIndex
-                  ? "rounded bg-zinc-900 px-2 py-1 text-white"
-                  : "rounded border border-zinc-300 px-2 py-1 text-zinc-500"
+                  ? "rounded bg-cobalt px-2 py-1 text-white"
+                  : "rounded border border-line px-2 py-1 text-navy/60"
             }
           >
             {STAGE_LABELS[stage]}
@@ -142,16 +142,16 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       </ol>
 
       <section className="flex flex-col gap-2">
-        <h2 className="font-medium text-zinc-900">Pre-audit deadline</h2>
+        <h2 className="font-medium text-navy">Pre-audit deadline</h2>
         {job.preAuditDeadline ? (
-          <p className="text-sm text-zinc-700">
+          <p className="text-sm text-navy">
             {formatDate(job.preAuditDeadline)}
             {job.preAuditDeadlineConfirmedBy && (
-              <span className="text-zinc-500"> · confirmed by {job.preAuditDeadlineConfirmedBy.name}</span>
+              <span className="text-navy/60"> · confirmed by {job.preAuditDeadlineConfirmedBy.name}</span>
             )}
           </p>
         ) : (
-          <p className="text-sm text-zinc-500">Not confirmed by the Partner yet.</p>
+          <p className="text-sm text-navy/60">Not confirmed by the Partner yet.</p>
         )}
         {canConfirmPreAuditDeadline(viewer, { partnerId: job.client.partnerId, signingPartnerIds }) && (
           <PreAuditDeadlineForm
@@ -162,18 +162,18 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">Timesheet lock</h2>
-        <p className="text-sm text-zinc-700">
+        <h2 className="font-medium text-navy">Timesheet lock</h2>
+        <p className="text-sm text-navy">
           Status: <strong>{LOCK_LABELS[job.timesheetLock]}</strong>
-          {job.timesheetLock === "OPEN" && <span className="text-zinc-500"> · entries can still be changed</span>}
+          {job.timesheetLock === "OPEN" && <span className="text-navy/60"> · entries can still be changed</span>}
         </p>
         {job.timesheetReviewedBy && job.timesheetReviewedAt && (
-          <p className="text-sm text-zinc-600">
+          <p className="text-sm text-navy/70">
             Reviewed by {job.timesheetReviewedBy.name} at {formatDateTime(job.timesheetReviewedAt)}
           </p>
         )}
         {job.timesheetBilledBy && job.timesheetBilledAt && (
-          <p className="text-sm text-zinc-600">
+          <p className="text-sm text-navy/70">
             Billed by {job.timesheetBilledBy.name} at {formatDateTime(job.timesheetBilledAt)}
           </p>
         )}
@@ -186,10 +186,10 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">Budget vs actual</h2>
+        <h2 className="font-medium text-navy">Budget vs actual</h2>
         <table className="w-full max-w-2xl border-collapse bg-white text-left text-sm">
           <thead>
-            <tr className="border-b border-zinc-200 text-zinc-600">
+            <tr className="border-b border-line text-navy/70">
               <th className="p-3 font-medium" />
               <th className="p-3 font-medium">Budget</th>
               <th className="p-3 font-medium">Actual</th>
@@ -197,8 +197,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             </tr>
           </thead>
           <tbody>
-            <tr className="border-b border-zinc-100 text-zinc-900">
-              <td className="p-3 text-zinc-600">Hours</td>
+            <tr className="border-b border-line text-navy">
+              <td className="p-3 text-navy/70">Hours</td>
               <td className="p-3">{timecost.budgetHours ?? "—"}</td>
               <td className="p-3">{timecost.hours}</td>
               <td className="p-3">
@@ -206,8 +206,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
               </td>
             </tr>
             {showCost && (
-              <tr className="border-b border-zinc-100 text-zinc-900">
-                <td className="p-3 text-zinc-600">Timecost</td>
+              <tr className="border-b border-line text-navy">
+                <td className="p-3 text-navy/70">Timecost</td>
                 <td className="p-3">{timecost.budgetCost === null ? "—" : formatRinggit(timecost.budgetCost)}</td>
                 <td className="p-3">{formatRinggit(timecost.cost)}</td>
                 <td className="p-3">
@@ -217,7 +217,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             )}
           </tbody>
         </table>
-        <p className="text-sm text-zinc-600">
+        <p className="text-sm text-navy/70">
           Actual is Work and Overtime logged to this job. Training/CPD is excluded.
           {frozen && " Frozen when the timesheet was reviewed."}
         </p>
@@ -236,7 +236,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">Move stage</h2>
+        <h2 className="font-medium text-navy">Move stage</h2>
         {move.ok ? (
           <StageMoveForm
             action={moveAuditStageAction.bind(null, job.id)}
@@ -245,17 +245,17 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             needsReviewNote={needsReviewNote(job.stage)}
           />
         ) : (
-          <p className="rounded border border-zinc-200 bg-zinc-100 px-3 py-2 text-sm text-zinc-500">{move.reason}</p>
+          <p className="rounded border border-line bg-line/60 px-3 py-2 text-sm text-navy/60">{move.reason}</p>
         )}
       </section>
 
       <NotesSection clientId={job.client.id} jobId={job.id} />
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-zinc-900">History</h2>
+        <h2 className="font-medium text-navy">History</h2>
         <table className="w-full max-w-6xl border-collapse bg-white text-left text-sm">
           <thead>
-            <tr className="border-b border-zinc-200 text-zinc-600">
+            <tr className="border-b border-line text-navy/70">
               <th className="p-3 font-medium">When (MYT)</th>
               <th className="p-3 font-medium">Who</th>
               <th className="p-3 font-medium">Stage</th>
@@ -267,7 +267,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           </thead>
           <tbody>
             {job.stageChanges.map((change) => (
-              <tr key={change.id} className="border-b border-zinc-100 align-top text-zinc-900">
+              <tr key={change.id} className="border-b border-line align-top text-navy">
                 <td className="whitespace-nowrap p-3">{formatDateTime(change.at)}</td>
                 <td className="p-3">{change.by.name}</td>
                 <td className="p-3">
@@ -281,7 +281,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             ))}
             {job.stageChanges.length === 0 && (
               <tr>
-                <td colSpan={7} className="p-3 text-zinc-600">
+                <td colSpan={7} className="p-3 text-navy/70">
                   No stage changes yet.
                 </td>
               </tr>
@@ -294,7 +294,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
 }
 
 function Variance({ value, format }: { value: number | null; format: (value: number) => string }) {
-  if (value === null) return <span className="text-zinc-500">No budget</span>;
+  if (value === null) return <span className="text-navy/60">No budget</span>;
   if (value > 0) return <span className="text-red-700">{format(value)} over</span>;
   if (value < 0) return <span className="text-green-700">{format(-value)} under</span>;
   return <span>On budget</span>;

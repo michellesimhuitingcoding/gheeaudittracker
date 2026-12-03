@@ -26,14 +26,14 @@ async function StaffList() {
       {actor.role === "MASTER_ADMIN" && (
         <Link
           href="/staff/new"
-          className="self-start rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white"
+          className="self-start rounded bg-cobalt px-4 py-2 text-sm font-medium text-white"
         >
           Add staff
         </Link>
       )}
       <table className="w-full max-w-5xl border-collapse bg-white text-left text-sm">
         <thead>
-          <tr className="border-b border-zinc-200 text-zinc-600">
+          <tr className="border-b border-line text-navy/70">
             <th className="p-3 font-medium">Staff ID</th>
             <th className="p-3 font-medium">Name</th>
             <th className="p-3 font-medium">Email</th>
@@ -43,7 +43,7 @@ async function StaffList() {
         </thead>
         <tbody>
           {staff.map((member) => (
-            <tr key={member.id} className="border-b border-zinc-100 text-zinc-900">
+            <tr key={member.id} className="border-b border-line text-navy">
               <td className="p-3">{member.staffId}</td>
               <td className="p-3">
                 <Link href={`/staff/${member.id}`} className="underline">

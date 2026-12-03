@@ -19,7 +19,7 @@ async function ChangePassword() {
         {staff.mustChangePassword ? (
           <span />
         ) : (
-          <Link href="/" className="text-sm text-zinc-600 underline">
+          <Link href="/" className="text-sm text-navy/70 underline">
             Back
           </Link>
         )}

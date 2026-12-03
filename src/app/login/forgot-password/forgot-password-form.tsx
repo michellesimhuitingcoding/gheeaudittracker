@@ -10,15 +10,15 @@ export function ForgotPasswordForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <p className="text-sm text-zinc-600">Enter your work email and we&apos;ll ask the Master Admin to reset your password.</p>
-      <label className="flex flex-col gap-1 text-sm text-zinc-700">
+      <p className="text-sm text-navy/70">Enter your work email and we&apos;ll ask the Master Admin to reset your password.</p>
+      <label className="flex flex-col gap-1 text-sm text-navy">
         Email
         <input
           name="email"
           type="email"
           autoComplete="email"
           required
-          className="rounded border border-zinc-300 px-3 py-2 text-zinc-900"
+          className="rounded border border-line px-3 py-2 text-navy"
         />
         <FieldError state={state} name="email" />
       </label>
@@ -26,11 +26,11 @@ export function ForgotPasswordForm() {
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-zinc-900 px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="rounded bg-cobalt px-3 py-2 text-sm font-medium text-white disabled:opacity-50"
       >
         {pending ? "Sending…" : "Ask Master Admin"}
       </button>
-      <Link href="/login" className="text-sm text-zinc-600 underline">
+      <Link href="/login" className="text-sm text-navy/70 underline">
         Back to log in
       </Link>
     </form>

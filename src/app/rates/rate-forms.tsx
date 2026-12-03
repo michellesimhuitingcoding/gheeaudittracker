@@ -7,9 +7,9 @@ import type { FormState } from "@/lib/form-state";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
-const inputClass = "rounded border border-zinc-300 px-3 py-2 text-zinc-900";
-const labelClass = "flex flex-col gap-1 text-sm text-zinc-700";
-const buttonClass = "rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50";
+const inputClass = "rounded border border-line px-3 py-2 text-navy";
+const labelClass = "flex flex-col gap-1 text-sm text-navy";
+const buttonClass = "rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50";
 
 export function HourlyRateForm({ action, current }: { action: Action; current: string }) {
   const [state, onSubmit, pending] = useFormAction(action);

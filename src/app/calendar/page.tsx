@@ -88,11 +88,11 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
         <Link href={`/calendar?month=${monthParam(shiftMonth(month, -1))}`} className="text-sm underline">
           ← Previous
         </Link>
-        <h2 className="text-lg font-medium text-zinc-900">{MONTH_NAMES.format(from)}</h2>
+        <h2 className="text-lg font-medium text-navy">{MONTH_NAMES.format(from)}</h2>
         <Link href={`/calendar?month=${monthParam(shiftMonth(month, 1))}`} className="text-sm underline">
           Next →
         </Link>
-        <Link href="/calendar" className="text-sm text-zinc-600 underline">
+        <Link href="/calendar" className="text-sm text-navy/70 underline">
           Today
         </Link>
         <div className="ml-auto flex gap-3 text-xs">
@@ -102,9 +102,9 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
         </div>
       </div>
 
-      <div className="grid grid-cols-7 border-l border-t border-zinc-200 bg-white text-sm">
+      <div className="grid grid-cols-7 border-l border-t border-line bg-white text-sm">
         {WEEKDAYS.map((day) => (
-          <div key={day} className="border-b border-r border-zinc-200 bg-zinc-50 p-2 text-xs font-medium text-zinc-600">
+          <div key={day} className="border-b border-r border-line bg-alabaster p-2 text-xs font-medium text-navy/70">
             {day}
           </div>
         ))}
@@ -116,10 +116,10 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
             return (
               <div
                 key={key}
-                className={`flex min-h-28 flex-col gap-1 border-b border-r border-zinc-200 p-1.5 ${inMonth ? "" : "bg-zinc-50 text-zinc-400"}`}
+                className={`flex min-h-28 flex-col gap-1 border-b border-r border-line p-1.5 ${inMonth ? "" : "bg-alabaster text-navy/50"}`}
               >
                 <span
-                  className={`self-end text-xs ${key === todayKey ? "rounded-full bg-zinc-900 px-1.5 text-white" : ""}`}
+                  className={`self-end text-xs ${key === todayKey ? "rounded-full bg-cobalt px-1.5 text-white" : ""}`}
                 >
                   {day.getUTCDate()}
                 </span>
