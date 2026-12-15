@@ -105,6 +105,32 @@ describe("timesheet (database)", () => {
     expect(await addTimesheetEntry(outsider, entry({ category: "INTERNAL_AI_OPS", jobId: "" }))).toMatchObject({ ok: true });
   });
 
+  it("logs time to a tax job under the same own-portfolio rule", async () => {
+    const [mine] = await db.client.findMany({ where: { seniorId: senior.id, services: { has: "AUDIT" } }, take: 1 });
+    const taxJob = await db.taxJob.create({
+      data: {
+        clientId: mine.id,
+        form: "FORM_C",
+        periodEnd: new Date("2026-12-31"),
+        createdById: manager.id,
+      },
+    });
+    const ok = await addTimesheetEntry(senior, { ...entry({ date: "2026-01-12", hours: "2" }), jobId: "", taxJobId: taxJob.id });
+    expect(ok).toMatchObject({ ok: true });
+    expect(await db.timesheetEntry.count({ where: { staffId: senior.id, taxJobId: taxJob.id } })).toBe(1);
+    const logged = await db.auditLog.findFirstOrThrow({ where: { action: "TIMESHEET_ENTRY_ADDED", actorId: senior.id }, orderBy: { at: "desc" } });
+    expect(String((logged.changes as { job: string }).job)).toContain("Form C 2026");
+
+    expect(await addTimesheetEntry(outsider, { ...entry({ date: "2026-01-12" }), jobId: "", taxJobId: taxJob.id })).toMatchObject({
+      ok: false,
+      fieldErrors: { jobId: ["You can only log Work or Overtime to jobs you are assigned to."] },
+    });
+    expect(await addTimesheetEntry(senior, { ...entry({ date: "2026-01-12" }), jobId, taxJobId: taxJob.id })).toMatchObject({
+      ok: false,
+      fieldErrors: { jobId: ["Choose one job."] },
+    });
+  });
+
   it("caps a day at 24 hours", async () => {
     const date = "2026-01-06";
     expect(await addTimesheetEntry(manager, entry({ date, hours: "20" }))).toMatchObject({ ok: true });

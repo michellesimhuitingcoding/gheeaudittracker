@@ -1,0 +1,221 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { PageShell } from "@/components/page-shell";
+import { Card, DataTable, StatusPill } from "@/components/ui";
+import { requireStaff } from "@/lib/current-staff";
+import { db } from "@/lib/db";
+import { formatDate } from "@/lib/deadlines";
+import { formatDateTime, todayInMyt } from "@/lib/format";
+import {
+  TAX_FORM_LABELS,
+  TAX_STAGE_LABELS,
+  checkTaxMove,
+  daysUntil,
+  dueTone,
+  needsTaxReviewNote,
+  skipsPartnerReview,
+  stagesFor,
+} from "@/lib/tax/forms";
+import { canEditDueDate } from "@/lib/tax/permissions";
+import { teamOf } from "@/lib/tax/service";
+import { canViewClient } from "@/lib/clients/permissions";
+import { StageMoveForm } from "../../jobs/job-forms";
+import { NotesSection } from "../../notes/notes-section";
+import { moveTaxStageAction, resetTaxDueDateAction, setTaxDueDateAction, setTaxExtrasAction } from "../actions";
+import { DueDateForm, TaxExtrasForm } from "../tax-forms";
+
+export const metadata: Metadata = { title: "Tax job" };
+
+const EA_OPTIONS = [
+  { value: "NOT_YET", label: "Not yet received" },
+  { value: "RECEIVED", label: "Received from client" },
+  { value: "PREPARED_BY_US", label: "Prepared by us" },
+];
+
+async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
+  const viewer = await requireStaff();
+  const { id } = await params;
+  const job = await db.taxJob.findUnique({
+    where: { id },
+    include: {
+      client: {
+        include: {
+          signingPartners: true,
+          assignedStaff: true,
+          manager: { select: { name: true } },
+          senior: { select: { name: true } },
+        },
+      },
+      dueDateEditedBy: { select: { name: true } },
+      stageChanges: { orderBy: { at: "desc" }, include: { by: { select: { name: true } } } },
+    },
+  });
+  if (!job) notFound();
+
+  const team = teamOf(job.client);
+  // Everyone can read a tax job. Only the client's team moves it or adds notes.
+  const canWork = canViewClient(viewer, { ...job.client, assignedStaffIds: team.assignedStaffIds });
+  const skip = skipsPartnerReview(job.form, job.client.entityType);
+  const move = checkTaxMove(viewer, job.stage, team, skip);
+  const stages = stagesFor(skip);
+  const currentIndex = stages.indexOf(job.stage);
+  const today = todayInMyt();
+  const due = job.dueDate ? job.dueDate.toISOString().slice(0, 10) : null;
+  const days = due ? daysUntil(due, today) : null;
+  const calculated = job.calculatedDueDate ? job.calculatedDueDate.toISOString().slice(0, 10) : null;
+  const edited = Boolean(job.dueDateEditedAt);
+  const formName = job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form];
+
+  return (
+    <div className="flex flex-col gap-8">
+      <section className="flex flex-col gap-4 rounded-lg border border-t-4 border-line border-t-cobalt bg-white p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <Link href={`/clients/${job.client.id}`} className="text-lg font-semibold text-navy hover:text-cobalt hover:underline">
+              {job.client.name}
+            </Link>
+            <span className="text-sm text-navy/70">
+              {formName} · year end {formatDate(job.periodEnd)}
+            </span>
+            <span className="text-sm text-navy/70">
+              Manager {job.client.manager?.name ?? "—"} · PIC {job.client.senior?.name ?? "—"}
+            </span>
+          </div>
+          <StatusPill tone={job.stage === "DONE" ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
+            {TAX_STAGE_LABELS[job.stage]}
+          </StatusPill>
+        </div>
+        <ol className="flex flex-wrap gap-2 text-xs">
+          {stages.map((stage, index) => (
+            <li
+              key={stage}
+              aria-current={index === currentIndex ? "step" : undefined}
+              className={`rounded-full border px-2.5 py-0.5 font-semibold ${
+                index < currentIndex
+                  ? "border-cobalt/30 bg-cobalt/10 text-cobalt"
+                  : index === currentIndex
+                    ? "border-cobalt bg-cobalt text-white"
+                    : "border-line bg-alabaster text-navy/60"
+              }`}
+            >
+              {TAX_STAGE_LABELS[stage]}
+            </li>
+          ))}
+        </ol>
+        {skip && <p className="text-xs text-navy/60">This job has no Partner Review: Manager Review goes straight to Client OK.</p>}
+      </section>
+
+      <Card title="Due date">
+        {due && job.dueDate ? (
+          <p className="flex flex-wrap items-center gap-3 text-sm text-navy">
+            <strong>{formatDate(job.dueDate)}</strong>
+            {job.stage !== "DONE" && days !== null && (
+              <StatusPill tone={dueTone(days)}>{days < 0 ? `${-days} days overdue` : `${days} days left`}</StatusPill>
+            )}
+            {edited && <span className="text-navy/70">edited by {job.dueDateEditedBy?.name ?? "—"}</span>}
+          </p>
+        ) : (
+          <p className="text-sm text-navy/70">No due date yet. The system cannot calculate one for this form.</p>
+        )}
+        {edited && (
+          <p className="text-sm text-navy/70">
+            The system calculated {calculated ? formatDate(job.calculatedDueDate!) : "no date"}. Reason: {job.dueDateReason}
+          </p>
+        )}
+        {canEditDueDate(viewer.role) && (
+          <DueDateForm
+            action={setTaxDueDateAction.bind(null, job.id)}
+            reset={resetTaxDueDateAction.bind(null, job.id)}
+            current={due ?? ""}
+            canReset={edited && Boolean(calculated)}
+          />
+        )}
+      </Card>
+
+      {job.form === "FORM_BE" && (
+        <Card title="Form EA and rental income">
+          <TaxExtrasForm
+            action={setTaxExtrasAction.bind(null, job.id)}
+            defaults={{
+              eaStatus: job.eaStatus ?? "NOT_YET",
+              hasRentalIncome: job.hasRentalIncome,
+              rentalStatementDone: job.rentalStatementDone,
+            }}
+            eaOptions={EA_OPTIONS}
+            canEdit={canWork}
+          />
+        </Card>
+      )}
+
+      <Card title="Move stage">
+        {!canWork ? (
+          <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
+            Only the client’s team can move this job’s stage.
+          </p>
+        ) : move.ok ? (
+          <StageMoveForm
+            action={moveTaxStageAction.bind(null, job.id)}
+            fromStage={job.stage}
+            toLabel={TAX_STAGE_LABELS[move.to]}
+            needsReviewNote={needsTaxReviewNote(job.stage)}
+          />
+        ) : (
+          <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">{move.reason}</p>
+        )}
+      </Card>
+
+      <NotesSection clientId={job.client.id} canAdd={canWork} />
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">History</h2>
+        <DataTable>
+          <thead>
+            <tr>
+              <th>When (MYT)</th>
+              <th>Who</th>
+              <th>Stage</th>
+              <th>Hours</th>
+              <th>Progress note</th>
+              <th>Next action</th>
+              <th>Review note</th>
+            </tr>
+          </thead>
+          <tbody>
+            {job.stageChanges.map((change) => (
+              <tr key={change.id}>
+                <td className="whitespace-nowrap">{formatDateTime(change.at)}</td>
+                <td>{change.by.name}</td>
+                <td>
+                  {change.fromStage ? TAX_STAGE_LABELS[change.fromStage] : "—"} → {TAX_STAGE_LABELS[change.toStage]}
+                </td>
+                <td>{change.hours.toString()}</td>
+                <td className="whitespace-pre-wrap">{change.progressNote}</td>
+                <td>{change.nextAction}</td>
+                <td className="whitespace-pre-wrap">{change.reviewNote ?? "—"}</td>
+              </tr>
+            ))}
+            {job.stageChanges.length === 0 && (
+              <tr>
+                <td colSpan={7} className="text-navy/70">
+                  No stage changes yet.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </DataTable>
+      </section>
+    </div>
+  );
+}
+
+export default function TaxJobPage({ params }: PageProps<"/tax-jobs/[id]">) {
+  return (
+    <PageShell title="Tax job" parent={{ label: "Tax jobs", href: "/tax-jobs" }}>
+      <Suspense fallback={null}>
+        <TaxJobDetails params={params} />
+      </Suspense>
+    </PageShell>
+  );
+}

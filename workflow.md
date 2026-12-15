@@ -270,9 +270,36 @@ dismissed, gives the counts of items needing action, updates to read, and open a
 - Form P (Partnership) — 30 Jun / 15 Jul
 - Form B (Enterprise, Individual) — 30 Jun / 15 Jul
 - Form BE (Individual) — 30 Apr / 15 May
-- Form E (Employer) — 31 March
+- Form E (Employer) — end of April (firm's rule, 2026-12-15; the public date is 31 March, 30 April for e-filing)
 - Form EA (Employee) — end February
 - CP204/CP204A — 30 days before basis period
+
+**Tax jobs (built).** A tax job is one return for one client and one period end (a company's accounting year end;
+31 December for individuals and Form E). Forms: Form C, B, P, TP, BE, E, CP204, CP500 and "Other tax service" (named by
+hand, e.g. RPGT or withholding tax). The client needs the Tax service. Anyone on the client's team, and the intake roles,
+can open one from the client's page; each client type suggests its usual form (Sdn Bhd and PLT Form C, Enterprise Form B,
+Partnership Form P, Association Form TP, Individual Form BE). "Association" is a new client type.
+
+Stages: Docs In, Preparing, Manager Review, Partner Review, Client OK, Filed, Done. Enterprise and Individual clients, and
+CP204, CP500 and other tax services, have no Partner Review (Manager Review goes straight to Client OK); Sdn Bhd, PLT,
+Partnership and Association keep it. As with audit jobs, only the people who do the job move it: the client's own
+Junior/Senior staff at Docs In, Preparing, Client OK and Filed; the client's Manager at Manager Review; the client's
+Partner or a signing partner at Partner Review. Each move needs a progress note, hours and a next action, and a review note
+when finishing a review stage. Everyone who handles jobs can read every tax job.
+
+Due dates are worked out from the public ruling and shown with days left or overdue: Form C 7 months after the year end
+(end of that month); Form B and P 30 June after the year end; Form BE and Form E 30 April after the calendar year. Form TP,
+CP204, CP500 and other services start blank. Master Admin and Admin can change a due date (a wrong calculation or a
+government notice) and must give a reason; the calculated date stays on the job, the change is in the audit log, and
+"Reset to calculated date" puts it back. Form BE jobs also track the EA statement (not yet received, received from client,
+prepared by us) and, for clients with rental income, whether the rental income statement is prepared.
+
+Form E is not an automatic job. Each client has "Has employees" (Yes, No, Not checked) and "Form E service" (Ours, Client
+does it), which the client's team, any Manager, Admin and Master Admin can set; they replace the old "Prepare Form EA" tick
+(clients that had it ticked became Has employees = Yes, Ours). A Manager, Partner or Admin presses "Open Form E jobs" for
+a calendar year to open one job, due 30 April the next year, for every active client that has employees and where we file
+it. Tax jobs also appear under Tax Jobs in the timesheet job list, with the same own-portfolio rule as audit jobs. Not yet
+built: notifications for tax jobs, tax time in the job timecost, and timesheet locks on tax jobs.
 
 ## 18. Collections (10 total)
 portfolios, jobs (includes progress), timesheet, staff, settings, billing, payments, auditlog, queries

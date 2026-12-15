@@ -43,7 +43,6 @@ const FIELD_LABELS: Record<string, string> = {
   paymentStatus: "Payment status",
   status: "Status",
   dormant: "Dormant",
-  prepareFormEA: "Prepare Form EA",
   contactName: "Contact name",
   contactPhone: "Contact phone",
   contactEmail: "Contact email",

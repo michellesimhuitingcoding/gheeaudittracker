@@ -16,6 +16,7 @@ describe("timesheet entry", () => {
       date: new Date("2026-01-05T00:00:00Z"),
       category: "WORK",
       jobId: "job1",
+      taxJobId: null,
       hours: 7.5,
       includeAllFirm: false,
       aiAssisted: false,

@@ -72,7 +72,6 @@ export function clientAuditView(client: ClientValues, names: Map<string, string>
     services: client.services.map((service) => SERVICE_LABELS[service]).join(", "),
     dormant: yesNo(client.dormant),
     status: CLIENT_STATUS_LABELS[client.status],
-    prepareFormEA: yesNo(client.prepareFormEA),
     paymentStatus: PAYMENT_STATUS_LABELS[client.paymentStatus],
     auditBy: name(client.auditFirmId),
     signingPartners: client.signingPartnerIds
@@ -101,7 +100,6 @@ const AUDIT_VIEW_FIELDS = [
   "services",
   "dormant",
   "status",
-  "prepareFormEA",
   "paymentStatus",
   "auditBy",
   "signingPartners",

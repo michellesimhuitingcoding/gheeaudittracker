@@ -29,6 +29,10 @@ import { stageLabel } from "@/lib/jobs/stages";
 import { canCreateAuditJob, isAuditable } from "@/lib/jobs/service";
 import { stageTone } from "@/lib/status-tones";
 import { createAuditJobAction } from "../../jobs/actions";
+import { createTaxJobAction, setFormEFieldsAction } from "../../tax-jobs/actions";
+import { CreateTaxJobForm, FormEFieldsForm } from "../../tax-jobs/tax-forms";
+import { TAX_FORM_LABELS, TAX_FORMS, TAX_STAGE_LABELS, mainFormFor } from "@/lib/tax/forms";
+import { canCreateTaxJob, canSetFormEFields } from "@/lib/tax/permissions";
 import { NotesSection } from "../../notes/notes-section";
 import { CreateJobForm } from "../../jobs/job-forms";
 import {
@@ -67,6 +71,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       signingPartners: { include: { partner: { select: { name: true } } } },
       assignedStaff: { include: { staff: { select: { name: true } } } },
       externalAuditors: { orderBy: { createdAt: "asc" } },
+      taxJobs: { orderBy: [{ periodEnd: "desc" }, { form: "asc" }], select: { id: true, form: true, title: true, periodEnd: true, stage: true, dueDate: true } },
       auditJobs: {
         orderBy: { year: "desc" },
         select: {
@@ -135,7 +140,6 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <Detail label="Status" value={CLIENT_STATUS_LABELS[client.status]} />
           <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
           <Detail label="Dormant" value={client.dormant ? "Yes" : "No"} />
-          <Detail label="Prepare Form EA" value={client.prepareFormEA ? "Yes" : "No"} />
           <Detail label="Audit by" value={client.auditFirm?.name} />
           <Detail
             label="Signing partners"
@@ -174,6 +178,42 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
               defaultYear={new Date().getFullYear()}
             />
           )}
+        </Card>
+      )}
+
+      {client.services.includes("TAX") && (
+        <Card title="Tax jobs">
+          {client.taxJobs.length === 0 && <p className="text-sm text-navy/70">No tax jobs yet.</p>}
+          <ul className="flex flex-col divide-y divide-line text-sm">
+            {client.taxJobs.map((job) => (
+              <li key={job.id} className="flex flex-wrap items-center gap-2 py-2">
+                <Link href={`/tax-jobs/${job.id}`} className="font-medium text-navy underline">
+                  {job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form]} · {job.periodEnd.getUTCFullYear()}
+                </Link>
+                <StatusPill tone={job.stage === "DONE" ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
+                  {TAX_STAGE_LABELS[job.stage]}
+                </StatusPill>
+              </li>
+            ))}
+          </ul>
+          {canCreateTaxJob(viewer, { ...team, signingPartnerIds }) && (
+            <CreateTaxJobForm
+              action={createTaxJobAction.bind(null, client.id)}
+              forms={TAX_FORMS.map((form) => ({ value: form, label: TAX_FORM_LABELS[form] }))}
+              defaultForm={mainFormFor(client.entityType)}
+              defaultYear={new Date().getFullYear()}
+            />
+          )}
+        </Card>
+      )}
+
+      {client.services.includes("TAX") && (
+        <Card title="Form E (employer's return)">
+          <FormEFieldsForm
+            action={setFormEFieldsAction.bind(null, client.id)}
+            defaults={{ hasEmployees: client.hasEmployees, formEService: client.formEService ?? "" }}
+            canEdit={canSetFormEFields(viewer, { ...team, signingPartnerIds })}
+          />
         </Card>
       )}
 

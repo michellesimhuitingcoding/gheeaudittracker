@@ -5,6 +5,7 @@ const PATHS: Record<NavKey | "logout", string[]> = {
   clients: ["M4 20V8l8-4 8 4v12", "M9 20v-5h6v5", "M8 10h.01M12 10h.01M16 10h.01"],
   jobs: ["M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z"],
   workload: ["M4 6h16", "M4 12h16", "M4 18h16", "M7 4v4M13 10v4M10 16v4"],
+  taxjobs: ["M6 3h9l4 4v14H6z", "M14 3v5h5", "M9 12h6M9 16h6"],
   calendar: ["M4 6h16v14H4z", "M4 10h16", "M8 3v4M16 3v4"],
   dashboard: ["M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"],
   progress: ["M4 19h16", "M6 15l4-4 3 3 5-6"],

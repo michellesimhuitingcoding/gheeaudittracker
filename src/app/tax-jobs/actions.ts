@@ -1,0 +1,72 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireStaff } from "@/lib/current-staff";
+import type { FormState } from "@/lib/form-state";
+import {
+  createTaxJobFormValues,
+  dueDateFormValues,
+  formEFormValues,
+  taxExtrasFormValues,
+  taxStageFormValues,
+} from "@/lib/tax/schema";
+import {
+  createTaxJob,
+  moveTaxStage,
+  openFormEJobs,
+  resetTaxDueDate,
+  setFormEFields,
+  setTaxDueDate,
+  setTaxExtras,
+} from "@/lib/tax/service";
+
+const refresh = () => revalidatePath("/", "layout");
+
+export async function createTaxJobAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await createTaxJob(actor, clientId, createTaxJobFormValues(formData));
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function moveTaxStageAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await moveTaxStage(actor, jobId, taxStageFormValues(formData));
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function setTaxDueDateAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await setTaxDueDate(actor, jobId, dueDateFormValues(formData));
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function resetTaxDueDateAction(jobId: string): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await resetTaxDueDate(actor, jobId);
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function setTaxExtrasAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await setTaxExtras(actor, jobId, taxExtrasFormValues(formData));
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function setFormEFieldsAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await setFormEFields(actor, clientId, formEFormValues(formData));
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function openFormEJobsAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await openFormEJobs(actor, Number(formData.get("year")));
+  if (result.ok) refresh();
+  return result;
+}

@@ -27,29 +27,29 @@ enum Role {
 }
 
 model Staff {
-  id           String    @id @default(cuid())
-  staffId      String    @unique
-  name         String
-  email        String    @unique
-  role         Role
-  passwordHash String
+  id                 String    @id @default(cuid())
+  staffId            String    @unique
+  name               String
+  email              String    @unique
+  role               Role
+  passwordHash       String
   // WORKFLOW.md §10: manual estimate set by Admin / Master Admin / Audit Admin Manager.
-  hourlyRate   Decimal?  @db.Decimal(10, 2)
+  hourlyRate         Decimal?  @db.Decimal(10, 2)
   // Leavers are deactivated, never deleted (RULES.md 5, audit trail).
-  active       Boolean   @default(true)
+  active             Boolean   @default(true)
   // Resignation: deactivated by the daily cron once this date has passed.
-  lastDay      DateTime? @db.Date
+  lastDay            DateTime? @db.Date
   // Away from the office, both dates inclusive. Drives the Available / Away status.
-  unavailableFrom   DateTime? @db.Date
-  unavailableTo     DateTime? @db.Date
-  unavailableReason String?
+  unavailableFrom    DateTime? @db.Date
+  unavailableTo      DateTime? @db.Date
+  unavailableReason  String?
   // The day the Morning Briefing was last dismissed, so it shows once a day.
-  briefingSeenOn    DateTime? @db.Date
+  briefingSeenOn     DateTime? @db.Date
   // Set when the Master Admin gives a temporary password; the staff member
   // must choose their own before using the app.
-  mustChangePassword Boolean @default(false)
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  mustChangePassword Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   auditEntries          AuditLog[]
   ownedClients          Client[]               @relation("ClientOwner")
@@ -59,6 +59,9 @@ model Staff {
   seniorClients         Client[]               @relation("ClientSenior")
   assignedClients       ClientAssignedStaff[]
   createdAuditJobs      AuditJob[]
+  createdTaxJobs        TaxJob[]               @relation("TaxJobCreatedBy")
+  editedTaxDueDates     TaxJob[]               @relation("TaxDueDateEditedBy")
+  taxStageChanges       TaxStageChange[]
   confirmedDeadlines    AuditJob[]             @relation("PreAuditDeadlineConfirmedBy")
   reviewedTimesheets    AuditJob[]             @relation("TimesheetReviewedBy")
   billedTimesheets      AuditJob[]             @relation("TimesheetBilledBy")
@@ -130,6 +133,7 @@ enum EntityType {
   ENTERPRISE
   PARTNERSHIP
   INDIVIDUAL
+  ASSOCIATION
 }
 
 enum Service {
@@ -178,7 +182,11 @@ model Client {
   services          Service[]
   dormant           Boolean       @default(false)
   status            ClientStatus  @default(ACTIVE)
+  // Replaced by formEService below; kept (unused) until removal is approved (RULES.md 5).
   prepareFormEA     Boolean       @default(false)
+  // Form E (employer's return): whether the client has staff and who files it.
+  hasEmployees      HasEmployees  @default(NOT_CHECKED)
+  formEService      FormEService?
   paymentStatus     PaymentStatus @default(NOT_INVOICED)
   // Replaced by auditFirm; kept (unused) until removal is approved (RULES.md 5).
   auditBy           AuditBy?
@@ -195,6 +203,7 @@ model Client {
   assignedStaff    ClientAssignedStaff[]
   externalAuditors ExternalAuditor[]
   auditJobs        AuditJob[]
+  taxJobs          TaxJob[]
   notifications    Notification[]
   internalNotes    InternalNote[]
 
@@ -318,6 +327,97 @@ model AuditJob {
   @@index([preAuditDeadline])
 }
 
+enum TaxForm {
+  FORM_C
+  FORM_B
+  FORM_P
+  FORM_TP
+  FORM_BE
+  FORM_E
+  CP204
+  CP500
+  OTHER
+}
+
+enum TaxStage {
+  DOCS_IN
+  PREPARING
+  MANAGER_REVIEW
+  PARTNER_REVIEW
+  CLIENT_OK
+  FILED
+  DONE
+}
+
+enum TaxEaStatus {
+  NOT_YET
+  RECEIVED
+  PREPARED_BY_US
+}
+
+enum HasEmployees {
+  YES
+  NO
+  NOT_CHECKED
+}
+
+enum FormEService {
+  OURS
+  CLIENT
+}
+
+// One tax return (or special tax service) for one client and one period end.
+model TaxJob {
+  id                  String       @id @default(cuid())
+  clientId            String
+  client              Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  form                TaxForm
+  // Names a special tax service (form OTHER); empty for the standard returns.
+  title               String       @default("")
+  // The company's accounting year end, or 31 December for individuals and Form E.
+  periodEnd           DateTime     @db.Date
+  stage               TaxStage     @default(DOCS_IN)
+  // What the system worked out from the public ruling, and the date actually in use.
+  calculatedDueDate   DateTime?    @db.Date
+  dueDate             DateTime?    @db.Date
+  dueDateReason       String?
+  dueDateEditedById   String?
+  dueDateEditedBy     Staff?       @relation("TaxDueDateEditedBy", fields: [dueDateEditedById], references: [id], onDelete: Restrict)
+  dueDateEditedAt     DateTime?
+  // Form BE only: Form EA from the employer, and the optional rental income statement.
+  eaStatus            TaxEaStatus?
+  hasRentalIncome     Boolean      @default(false)
+  rentalStatementDone Boolean      @default(false)
+  createdById         String
+  createdBy           Staff        @relation("TaxJobCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  stageChanges     TaxStageChange[]
+  timesheetEntries TimesheetEntry[]
+
+  @@unique([clientId, form, periodEnd, title])
+  @@index([stage])
+  @@index([dueDate])
+}
+
+model TaxStageChange {
+  id           String    @id @default(cuid())
+  jobId        String
+  job          TaxJob    @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  fromStage    TaxStage?
+  toStage      TaxStage
+  byId         String
+  by           Staff     @relation(fields: [byId], references: [id], onDelete: Restrict)
+  at           DateTime  @default(now())
+  progressNote String
+  hours        Decimal   @db.Decimal(6, 2)
+  nextAction   String
+  reviewNote   String?
+
+  @@index([jobId, at])
+}
+
 // WORKFLOW.md §7 stage change gate: note + hours + next action (+ review note at 5, 6).
 model AuditStageChange {
   id           String      @id @default(cuid())
@@ -347,23 +447,26 @@ enum TimesheetCategory {
 
 // WORKFLOW.md §10: daily time logged by staff. Separate from stage-gate hours.
 model TimesheetEntry {
-  id        String            @id @default(cuid())
-  staffId   String
-  staff     Staff             @relation(fields: [staffId], references: [id], onDelete: Restrict)
-  // Required for Work and OT; null for Training/CPD.
-  jobId     String?
-  job       AuditJob?         @relation(fields: [jobId], references: [id], onDelete: Restrict)
-  date      DateTime          @db.Date
-  hours     Decimal           @db.Decimal(4, 2)
-  category  TimesheetCategory
-  note      String?
+  id         String            @id @default(cuid())
+  staffId    String
+  staff      Staff             @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  // Required for Work and OT (an audit job or a tax job); null for the other categories.
+  jobId      String?
+  job        AuditJob?         @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  taxJobId   String?
+  taxJob     TaxJob?           @relation(fields: [taxJobId], references: [id], onDelete: Restrict)
+  date       DateTime          @db.Date
+  hours      Decimal           @db.Decimal(4, 2)
+  category   TimesheetCategory
+  note       String?
   // True when AI tools helped with this time.
-  aiAssisted Boolean          @default(false)
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
+  aiAssisted Boolean           @default(false)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
 
   @@index([staffId, date])
   @@index([jobId])
+  @@index([taxJobId])
 }
 
 // WORKFLOW.md §8: "I'm working on this today" — one per person per job per day (MYT).

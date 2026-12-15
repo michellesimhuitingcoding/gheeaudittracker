@@ -41,7 +41,6 @@ export type ClientFormValues = {
   services: Service[];
   dormant: boolean;
   status: ClientStatus;
-  prepareFormEA: boolean;
   paymentStatus: PaymentStatus;
   auditFirmId: string | null;
   signingPartnerIds: string[];
@@ -273,10 +272,6 @@ export function ClientForm({
           <label className="flex items-center gap-2">
             <input type="checkbox" name="dormant" defaultChecked={values?.dormant} />
             Dormant
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" name="prepareFormEA" defaultChecked={values?.prepareFormEA} />
-            Prepare Form EA
           </label>
         </div>
       </FormSection>
