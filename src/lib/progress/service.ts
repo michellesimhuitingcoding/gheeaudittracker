@@ -1,6 +1,6 @@
 import type { AuditStage, Role } from "@/generated/prisma/enums";
 import { daysSince, lastActivity } from "@/lib/checkin/activity";
-import { ownClientsFilter } from "@/lib/clients/permissions";
+import { clientListFilter } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
 import { isManagerRole } from "@/lib/roles";
 import { ForbiddenError } from "@/lib/permissions";
@@ -25,7 +25,7 @@ export async function myProgress(
   now = new Date(),
 ): Promise<{ jobs: ProgressJob[]; summary: ProgressSummary }> {
   if (!isManagerRole(viewer.role)) throw new ForbiddenError();
-  const clientFilter = ownClientsFilter(viewer);
+  const clientFilter = clientListFilter(viewer);
   if (!clientFilter) throw new ForbiddenError();
 
   const rows = await db.auditJob.findMany({

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
 import { Card, DataTable } from "@/components/ui";
-import { ownClientsFilter } from "@/lib/clients/permissions";
+import { clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { todayInMyt } from "@/lib/format";
@@ -55,7 +55,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
 
   const today = todayInMyt();
   const date = parseDate(search.date, today);
-  const clientFilter = isOwn ? ownClientsFilter(viewer) : null;
+  const clientFilter = isOwn ? clientListFilter(viewer) : null;
   const staffQuery = isOwn ? "" : `&staff=${subject.id}`;
 
   const [jobs, entries, utilisation] = await Promise.all([

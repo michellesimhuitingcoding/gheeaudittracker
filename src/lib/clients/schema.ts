@@ -33,19 +33,6 @@ const optionalDate = (label: string) =>
       return date;
     });
 
-// The people on a client's work. Managers and Partners can change just these.
-const teamFields = {
-  managerId: optionalId,
-  partnerId: optionalId,
-  seniorId: optionalId,
-  assignedStaffIds: z
-    .array(z.string().min(1))
-    .default([])
-    .transform((ids) => [...new Set(ids)]),
-};
-
-export const teamSchema = z.object(teamFields);
-
 export const clientSchema = z
   .object({
     name: z.string({ error: "Name is required." }).trim().min(1, { error: "Name is required." }).max(200),
@@ -60,7 +47,13 @@ export const clientSchema = z
       .max(12),
     incorporationDate: optionalDate("incorporation date"),
     ownerId: z.string({ error: "Choose who sourced this client." }).min(1, { error: "Choose who sourced this client." }),
-    ...teamFields,
+    managerId: optionalId,
+    partnerId: optionalId,
+    seniorId: optionalId,
+    assignedStaffIds: z
+      .array(z.string().min(1))
+      .default([])
+      .transform((ids) => [...new Set(ids)]),
     services: z.array(z.enum(Service)).min(1, { error: "Choose at least one service." }),
     dormant: z.boolean(),
     status: z.enum(ClientStatus),
@@ -128,19 +121,6 @@ export function clientFormValues(formData: FormData) {
     contactPhone: text("contactPhone"),
     contactEmail: text("contactEmail"),
     address: text("address"),
-  };
-}
-
-export function teamFormValues(formData: FormData) {
-  const text = (name: string) => {
-    const value = formData.get(name);
-    return typeof value === "string" ? value : undefined;
-  };
-  return {
-    managerId: text("managerId"),
-    partnerId: text("partnerId"),
-    seniorId: text("seniorId"),
-    assignedStaffIds: formData.getAll("assignedStaffIds").filter((value) => typeof value === "string"),
   };
 }
 

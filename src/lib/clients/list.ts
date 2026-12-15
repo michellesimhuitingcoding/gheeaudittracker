@@ -1,15 +1,16 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { ClientStatus, EntityType, PaymentStatus, Service } from "@/generated/prisma/enums";
 
+export type Show = "all" | "mine" | "unassigned";
+
 export type ClientListSearch = {
   q?: string;
   entityType?: EntityType;
   service?: Service;
   status?: ClientStatus;
   payment?: PaymentStatus;
-  mine: boolean;
-  // Only clients with no Manager yet.
-  unassigned: boolean;
+  // Which clients to list. Left out, the page picks a default for the viewer's role.
+  show?: Show;
 };
 
 type RawSearch = Record<string, string | string[] | undefined>;
@@ -31,13 +32,17 @@ export function parseClientListSearch(raw: RawSearch): ClientListSearch {
     service: oneOf(Service, first(raw.service)),
     status: oneOf(ClientStatus, first(raw.status)),
     payment: oneOf(PaymentStatus, first(raw.payment)),
-    mine: first(raw.show) === "mine",
-    unassigned: first(raw.show) === "unassigned",
+    show: oneOf({ all: "all", mine: "mine", unassigned: "unassigned" } as const, first(raw.show)),
   };
 }
 
 // Search and filter conditions, combined with the viewer's visibility filter.
-export function clientListWhere(visible: Prisma.ClientWhereInput, search: ClientListSearch): Prisma.ClientWhereInput {
+// `includeTin` is false for viewers who may not see TINs, so a search cannot find one.
+export function clientListWhere(
+  visible: Prisma.ClientWhereInput,
+  search: ClientListSearch,
+  { includeTin = true }: { includeTin?: boolean } = {},
+): Prisma.ClientWhereInput {
   const and: Prisma.ClientWhereInput[] = [visible];
   if (search.q) {
     const code = search.q.toUpperCase().replace(/\s+/g, "");
@@ -45,11 +50,11 @@ export function clientListWhere(visible: Prisma.ClientWhereInput, search: Client
       OR: [
         { name: { contains: search.q, mode: "insensitive" } },
         { regNo: { contains: code } },
-        { tin: { contains: code } },
+        ...(includeTin ? [{ tin: { contains: code } }] : []),
       ],
     });
   }
-  if (search.unassigned) and.push({ managerId: null });
+  if (search.show === "unassigned") and.push({ managerId: null });
   if (search.entityType) and.push({ entityType: search.entityType });
   if (search.service) and.push({ services: { has: search.service } });
   if (search.status) and.push({ status: search.status });

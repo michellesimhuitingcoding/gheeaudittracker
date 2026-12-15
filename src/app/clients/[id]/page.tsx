@@ -3,8 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
-import { FormMessage } from "@/components/form-message";
-import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { Card, StatusPill } from "@/components/ui";
 import { lastActivity } from "@/lib/checkin/activity";
@@ -15,7 +13,14 @@ import {
   SERVICE_LABELS,
   formatFye,
 } from "@/lib/clients/options";
-import { canAssignTeam, canChangeOwner, canChangePaymentStatus, canEditClient, canViewClient } from "@/lib/clients/permissions";
+import {
+  canChangeClientLeads,
+  canChangeOwner,
+  canChangePaymentStatus,
+  canEditClient,
+  canSeeClientPrivate,
+  canViewClient,
+} from "@/lib/clients/permissions";
 import { auditFirmOptions } from "@/lib/audit-firms/service";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { requireStaff } from "@/lib/current-staff";
@@ -29,13 +34,11 @@ import { NotesSection } from "../../notes/notes-section";
 import { CreateJobForm } from "../../jobs/job-forms";
 import {
   addExternalAuditorAction,
-  assignTeamAction,
   removeExternalAuditorAction,
   updateClientAction,
   updateExternalAuditorAction,
 } from "../actions";
 import { ClientForm } from "../client-form";
-import { TeamForm } from "../team-form";
 import { AddExternalAuditor, ExternalAuditorRow } from "../external-auditors";
 
 export const metadata: Metadata = { title: "Client" };
@@ -51,16 +54,9 @@ function Detail({ label, value }: { label: string; value: string | null | undefi
   );
 }
 
-async function ClientDetails({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ team?: string | string[] }>;
-}) {
+async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   const viewer = await requireStaff();
   const { id } = await params;
-  const teamSaved = (await searchParams).team === "saved";
   const client = await db.client.findUnique({
     where: { id },
     include: {
@@ -87,7 +83,10 @@ async function ClientDetails({
   });
   if (!client) notFound();
   const assignedStaffIds = client.assignedStaff.map((row) => row.staffId);
-  if (!canViewClient(viewer, { ...client, assignedStaffIds })) return <NoPermission />;
+  // Everyone sees the client; the work and private details need more (see permissions).
+  const team = { ...client, assignedStaffIds };
+  const canWork = canViewClient(viewer, team);
+  const showPrivate = canSeeClientPrivate(viewer, team);
 
   const lastChange = await db.auditLog.findFirst({
     where: { entityType: "Client", entityId: client.id },
@@ -96,11 +95,9 @@ async function ClientDetails({
   });
   const signingPartnerIds = client.signingPartners.map((row) => row.partnerId);
   const editable = canEditClient(viewer, client);
-  const canAssign = !editable && canAssignTeam(viewer, { ...client, assignedStaffIds });
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
-      {teamSaved && <FormMessage state={{ ok: true, message: "Team saved." }} />}
       {lastChange && (
         <p className="text-sm text-navy/70">
           Last updated by {lastChange.actor?.name ?? "—"} at {formatDateTime(lastChange.at)}
@@ -119,23 +116,16 @@ async function ClientDetails({
           people={await clientPeopleOptions({ ...client, signingPartnerIds, assignedStaffIds })}
           auditFirms={await auditFirmOptions(client.auditFirmId)}
           ownerLocked={!canChangeOwner(viewer)}
+          leadsLocked={!canChangeClientLeads(viewer)}
           canEditPayment={canChangePaymentStatus(viewer)}
           submitLabel="Save changes"
         />
       ) : (
-        <>
-        {canAssign && (
-          <TeamForm
-            action={assignTeamAction.bind(null, client.id)}
-            values={{ ...client, assignedStaffIds }}
-            people={await clientPeopleOptions({ ...client, signingPartnerIds, assignedStaffIds })}
-          />
-        )}
         <Card title="Client details">
           <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <Detail label="Entity type" value={ENTITY_TYPE_LABELS[client.entityType]} />
           <Detail label="Registration no." value={client.regNo} />
-          <Detail label="TIN" value={client.tin} />
+          {showPrivate && <Detail label="TIN" value={client.tin} />}
           <Detail label="FYE" value={formatFye(client.fyeDay, client.fyeMonth)} />
           <Detail label="Incorporation date" value={dateOnly(client.incorporationDate)} />
           <Detail label="Sourced by" value={client.owner.name} />
@@ -145,7 +135,7 @@ async function ClientDetails({
           <Detail label="Assigned staff" value={client.assignedStaff.map((row) => row.staff.name).join(", ")} />
           <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
           <Detail label="Status" value={CLIENT_STATUS_LABELS[client.status]} />
-          <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
+          {showPrivate && <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />}
           <Detail label="Dormant" value={client.dormant ? "Yes" : "No"} />
           <Detail label="Prepare Form EA" value={client.prepareFormEA ? "Yes" : "No"} />
           <Detail label="Audit by" value={client.auditFirm?.name} />
@@ -153,17 +143,20 @@ async function ClientDetails({
             label="Signing partners"
             value={client.signingPartners.map((row) => row.partner.name).join(", ")}
           />
-          <Detail label="Contact name" value={client.contactName} />
-          <Detail label="Contact phone" value={client.contactPhone} />
-          <Detail label="Contact email" value={client.contactEmail} />
-          <Detail label="Address" value={client.address} />
+          {showPrivate && (
+            <>
+              <Detail label="Contact name" value={client.contactName} />
+              <Detail label="Contact phone" value={client.contactPhone} />
+              <Detail label="Contact email" value={client.contactEmail} />
+              <Detail label="Address" value={client.address} />
+            </>
+          )}
           </dl>
         </Card>
-        </>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      {isAuditable(client) && (
+      {canWork && isAuditable(client) && (
         <Card title="Audit jobs">
           {client.auditJobs.length === 0 && <p className="text-sm text-navy/70">No audit jobs yet.</p>}
           <ul className="flex flex-col divide-y divide-line text-sm">
@@ -213,16 +206,16 @@ async function ClientDetails({
       </Card>
       </div>
 
-      <NotesSection clientId={client.id} />
+      {canWork && <NotesSection clientId={client.id} />}
     </div>
   );
 }
 
-export default function ClientPage({ params, searchParams }: PageProps<"/clients/[id]">) {
+export default function ClientPage({ params }: PageProps<"/clients/[id]">) {
   return (
     <PageShell title="Client" parent={{ label: "Clients", href: "/clients" }}>
       <Suspense fallback={null}>
-        <ClientDetails params={params} searchParams={searchParams} />
+        <ClientDetails params={params} />
       </Suspense>
     </PageShell>
   );

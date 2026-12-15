@@ -3,7 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import {
   addExternalAuditor,
-  assignClientTeam,
   createClient,
   removeExternalAuditor,
   updateClient,
@@ -136,6 +135,35 @@ describe("clients (database)", () => {
     expect(await updateClient(manager, id, { ...input, contactPhone: "082-111222" })).toMatchObject({ ok: true });
   });
 
+  it("lets a Manager assign staff on clients they sourced, and any Partner on any client", async () => {
+    const { id, input } = await newClient({ ownerId: otherManager.id, managerId: manager.id });
+    const assign = { ...input, assignedStaffIds: [junior.id] };
+    expect(await updateClient(otherManager, id, assign)).toMatchObject({ ok: true });
+    expect(await updateClient(partner2, id, { ...assign, assignedStaffIds: [] })).toMatchObject({ ok: true });
+    const { id: other, input: otherInput } = await newClient();
+    expect(await updateClient(otherManager, other, { ...otherInput, assignedStaffIds: [junior.id] })).toEqual({
+      ok: false,
+      error: "You do not have permission to edit this client.",
+    });
+  });
+
+  it("lets only Admin or a Partner move a client to another Manager", async () => {
+    const { id, input } = await newClient();
+    const toOther = { ...input, managerId: otherManager.id };
+    expect(await updateClient(manager, id, toOther)).toEqual({
+      ok: false,
+      fieldErrors: { managerId: ["Only Admin or a Partner can change the Manager or Partner."] },
+    });
+    expect(await updateClient(manager, id, { ...input, partnerId: partner2.id })).toMatchObject({
+      ok: false,
+      fieldErrors: { partnerId: [expect.any(String)] },
+    });
+    expect(await updateClient(partner2, id, toOther)).toMatchObject({ ok: true });
+    expect(await updateClient(admin, id, { ...input, managerId: manager.id })).toMatchObject({ ok: true });
+    // Saving with the Manager unchanged is still fine.
+    expect(await updateClient(manager, id, { ...input, contactPhone: "082-333444" })).toMatchObject({ ok: true });
+  });
+
   it("logs signing partner changes", async () => {
     const { id, input } = await newClient();
     await updateClient(intake, id, { ...input, signingPartnerIds: [partner.id, partner2.id] });
@@ -215,55 +243,5 @@ describe("client visibility (database)", () => {
         assignedStaffIds: ["Assigned staff must be active Juniors, Seniors or Audit Administrative staff."],
       },
     });
-  });
-});
-
-describe("assigning a client's team (database)", () => {
-  const blank = { managerId: "", partnerId: "", signingPartnerIds: [], assignedStaffIds: [] };
-  const team = (ids: string[], overrides: Record<string, unknown> = {}) => ({
-    managerId: "",
-    partnerId: "",
-    seniorId: "",
-    assignedStaffIds: ids,
-    ...overrides,
-  });
-
-  it("lets any Manager or Partner assign staff to a client with no Manager yet", async () => {
-    const { id } = await newClient(blank);
-    expect(await assignClientTeam(otherManager, id, team([junior.id], { managerId: otherManager.id }))).toEqual({
-      ok: true,
-      message: "Team saved.",
-    });
-    const saved = await db.client.findUniqueOrThrow({ where: { id }, include: { assignedStaff: true } });
-    expect([saved.managerId, saved.assignedStaff.map((row) => row.staffId)]).toEqual([otherManager.id, [junior.id]]);
-    expect(await lastEntry(id)).toMatchObject({
-      action: "CLIENT_UPDATED",
-      actorId: otherManager.id,
-      changes: { manager: { from: null, to: "Olive Manager" }, assignedStaff: { from: "", to: "Jim Junior" } },
-    });
-
-    const second = (await newClient(blank)).id;
-    expect(await assignClientTeam(partner, second, team([junior.id]))).toMatchObject({ ok: true });
-  });
-
-  it("does not let a Manager reach a client run by another Manager, or Juniors reach any", async () => {
-    const { id } = await newClient();
-    expect(await assignClientTeam(otherManager, id, team([junior.id]))).toEqual({
-      ok: false,
-      error: "You do not have permission to assign staff to this client.",
-    });
-    expect(await assignClientTeam(junior, id, team([junior.id]))).toMatchObject({ ok: false });
-  });
-
-  it("changes only the team, and still checks the roles chosen", async () => {
-    const { id } = await newClient(blank);
-    expect(await assignClientTeam(manager, id, team([manager.id]))).toMatchObject({
-      ok: false,
-      fieldErrors: { assignedStaffIds: [expect.any(String)] },
-    });
-    const before = await db.client.findUniqueOrThrow({ where: { id } });
-    await assignClientTeam(manager, id, team([junior.id], { name: "Hacked", paymentStatus: "PAID" }));
-    const after = await db.client.findUniqueOrThrow({ where: { id } });
-    expect([after.name, after.paymentStatus]).toEqual([before.name, before.paymentStatus]);
   });
 });

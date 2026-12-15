@@ -21,9 +21,9 @@ import {
   SERVICE_LABELS,
 } from "@/lib/clients/options";
 import type { AuditFirmOption } from "@/lib/audit-firms/service";
-import type { ClientPeopleOptions } from "@/lib/clients/queries";
+import type { ClientPeopleOptions, PersonOption } from "@/lib/clients/queries";
 import type { FormState } from "@/lib/form-state";
-import { optionLabel, StaffPicker } from "./staff-picker";
+import { StaffPicker } from "./staff-picker";
 
 export type ClientFormValues = {
   name: string;
@@ -55,12 +55,16 @@ const wideLabelClass = `${labelClass} md:col-span-2`;
 const groupClass = "flex min-w-0 flex-col gap-1.5 text-sm font-medium text-navy md:col-span-2";
 const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
 
+// Dropdown options flag people who are away today.
+const optionLabel = (person: PersonOption) => (person.away ? `${person.name} — AWAY (${person.awayPeriod})` : person.name);
+
 export function ClientForm({
   action,
   values,
   people,
   auditFirms,
   ownerLocked,
+  leadsLocked = false,
   canEditPayment,
   submitLabel,
 }: {
@@ -69,6 +73,8 @@ export function ClientForm({
   people: ClientPeopleOptions;
   auditFirms: AuditFirmOption[];
   ownerLocked: boolean;
+  // The Manager and Partner can only be changed by Admin or a Partner.
+  leadsLocked?: boolean;
   canEditPayment: boolean;
   submitLabel: string;
 }) {
@@ -173,7 +179,7 @@ export function ClientForm({
         </label>
         <label className={labelClass}>
           Manager
-          <select name="managerId" defaultValue={values?.managerId ?? ""} className={inputClass}>
+          <select name="managerId" defaultValue={values?.managerId ?? ""} disabled={leadsLocked} className={inputClass}>
             <option value="">Not assigned</option>
             {people.managers.map((person) => (
               <option key={person.id} value={person.id}>
@@ -181,11 +187,13 @@ export function ClientForm({
               </option>
             ))}
           </select>
+          {leadsLocked && <input type="hidden" name="managerId" value={values?.managerId ?? ""} />}
+          {leadsLocked && <span className="text-xs text-navy/60">Ask Admin or a Partner to change it.</span>}
           <FieldError state={state} name="managerId" />
         </label>
         <label className={labelClass}>
           Partner
-          <select name="partnerId" defaultValue={values?.partnerId ?? ""} className={inputClass}>
+          <select name="partnerId" defaultValue={values?.partnerId ?? ""} disabled={leadsLocked} className={inputClass}>
             <option value="">Not assigned</option>
             {people.partners.map((person) => (
               <option key={person.id} value={person.id}>
@@ -193,6 +201,7 @@ export function ClientForm({
               </option>
             ))}
           </select>
+          {leadsLocked && <input type="hidden" name="partnerId" value={values?.partnerId ?? ""} />}
           <FieldError state={state} name="partnerId" />
         </label>
         <label className={labelClass}>

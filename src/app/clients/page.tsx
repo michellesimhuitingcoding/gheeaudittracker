@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { DataTable, StatusPill } from "@/components/ui";
-import { clientListWhere, groupByManager, parseClientListSearch, type ClientListSearch } from "@/lib/clients/list";
+import { clientListWhere, groupByManager, parseClientListSearch, type ClientListSearch, type Show } from "@/lib/clients/list";
 import {
   CLIENT_STATUSES,
   CLIENT_STATUS_LABELS,
@@ -19,6 +18,7 @@ import {
 import { canCreateClient, clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
+import { isManagerRole, isOperationalRole } from "@/lib/roles";
 import { clientStatusTone, paymentTone } from "@/lib/status-tones";
 import { formCApplies, formatDate, nextFormCDue, todayDate } from "@/lib/deadlines";
 
@@ -28,10 +28,6 @@ type RawSearch = Record<string, string | string[] | undefined>;
 
 const selectClass = "rounded-md border border-line bg-white px-3 py-2 text-sm text-navy";
 
-type Show = "all" | "mine" | "unassigned";
-
-const showOf = (search: ClientListSearch): Show => (search.mine ? "mine" : search.unassigned ? "unassigned" : "all");
-
 function showHref(search: ClientListSearch, show: Show) {
   const params = new URLSearchParams();
   if (search.q) params.set("q", search.q);
@@ -39,7 +35,7 @@ function showHref(search: ClientListSearch, show: Show) {
   if (search.service) params.set("service", search.service);
   if (search.status) params.set("status", search.status);
   if (search.payment) params.set("payment", search.payment);
-  if (show !== "all") params.set("show", show);
+  params.set("show", show);
   const query = params.toString();
   return query ? `/clients?${query}` : "/clients";
 }
@@ -75,11 +71,15 @@ function Filter<T extends string>({
 async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }) {
   const viewer = await requireStaff();
   const search = parseClientListSearch(await searchParams);
-  const visible = clientListFilter(viewer, { mine: search.mine });
-  if (!visible) return <NoPermission />;
+  // Everyone sees every client. Staff and Managers start on their own.
+  const hasOwnList = viewer.role === "PARTNER" || isManagerRole(viewer.role) || isOperationalRole(viewer.role);
+  const requested = search.show ?? (isManagerRole(viewer.role) || isOperationalRole(viewer.role) ? "mine" : "all");
+  const show: Show = requested === "mine" && !hasOwnList ? "all" : requested;
+  const visible = (show === "mine" && clientListFilter(viewer, { mine: true })) || {};
+  const seesPrivate = !isOperationalRole(viewer.role);
 
   const clients = await db.client.findMany({
-    where: clientListWhere(visible, search),
+    where: clientListWhere(visible, { ...search, show }, { includeTin: seesPrivate }),
     orderBy: { name: "asc" },
     select: {
       id: true,
@@ -95,13 +95,12 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       partner: { select: { name: true } },
     },
   });
-  const unassignedCount = await db.client.count({ where: { AND: [visible, { managerId: null }] } });
+  const unassignedCount = await db.client.count({ where: { managerId: null } });
   const groups = groupByManager(clients);
   const today = todayDate();
-  const isPartner = viewer.role === "PARTNER";
   const shows: { show: Show; label: string }[] = [
     { show: "all", label: "All Clients" },
-    ...(isPartner ? [{ show: "mine" as const, label: "My Clients only" }] : []),
+    ...(hasOwnList ? [{ show: "mine" as const, label: "My Clients" }] : []),
     { show: "unassigned", label: `No Manager yet (${unassignedCount})` },
   ];
 
@@ -119,9 +118,9 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
             <Link
               key={option.show}
               href={showHref(search, option.show)}
-              aria-current={showOf(search) === option.show ? "page" : undefined}
+              aria-current={show === option.show ? "page" : undefined}
               className={
-                showOf(search) === option.show
+                show === option.show
                   ? "rounded-md bg-cobalt px-3 py-1.5 text-white"
                   : "rounded-md border border-line bg-white px-3 py-1.5 text-navy"
               }
@@ -133,24 +132,26 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       </div>
 
       <form className="flex flex-wrap items-end gap-3 text-sm">
-        {showOf(search) !== "all" && <input type="hidden" name="show" value={showOf(search)} />}
+        <input type="hidden" name="show" value={show} />
         <label className="flex flex-col gap-1 text-navy">
           Search
           <input
             name="q"
             defaultValue={search.q ?? ""}
-            placeholder="Name, reg. no. or TIN"
+            placeholder={seesPrivate ? "Name, reg. no. or TIN" : "Name or reg. no."}
             className={selectClass}
           />
         </label>
         <Filter name="entityType" label="Entity" value={search.entityType} options={ENTITY_TYPES} labels={ENTITY_TYPE_LABELS} />
         <Filter name="service" label="Service" value={search.service} options={SERVICES} labels={SERVICE_LABELS} />
         <Filter name="status" label="Status" value={search.status} options={CLIENT_STATUSES} labels={CLIENT_STATUS_LABELS} />
-        <Filter name="payment" label="Payment" value={search.payment} options={PAYMENT_STATUSES} labels={PAYMENT_STATUS_LABELS} />
+        {seesPrivate && (
+          <Filter name="payment" label="Payment" value={search.payment} options={PAYMENT_STATUSES} labels={PAYMENT_STATUS_LABELS} />
+        )}
         <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           Apply
         </button>
-        <Link href={showHref({ mine: search.mine, unassigned: search.unassigned }, showOf(search))} className="py-2 text-navy/70 underline">
+        <Link href={showHref({}, show)} className="py-2 text-navy/70 underline">
           Clear
         </Link>
       </form>
@@ -175,7 +176,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
                 <th>Form C due</th>
                 <th>Partner</th>
                 <th>Services</th>
-                <th>Payment</th>
+                {seesPrivate && <th>Payment</th>}
                 <th>Status</th>
               </tr>
             </thead>
@@ -197,11 +198,13 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
                   </td>
                   <td>{client.partner?.name ?? "—"}</td>
                   <td>{client.services.map((service) => SERVICE_LABELS[service]).join(", ")}</td>
-                  <td>
-                    <StatusPill tone={paymentTone(client.paymentStatus)}>
-                      {PAYMENT_STATUS_LABELS[client.paymentStatus]}
-                    </StatusPill>
-                  </td>
+                  {seesPrivate && (
+                    <td>
+                      <StatusPill tone={paymentTone(client.paymentStatus)}>
+                        {PAYMENT_STATUS_LABELS[client.paymentStatus]}
+                      </StatusPill>
+                    </td>
+                  )}
                   <td>
                     <StatusPill tone={clientStatusTone(client.status)}>{CLIENT_STATUS_LABELS[client.status]}</StatusPill>
                   </td>

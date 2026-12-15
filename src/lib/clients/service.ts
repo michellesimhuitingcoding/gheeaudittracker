@@ -9,11 +9,10 @@ import {
   SERVICE_LABELS,
   formatFye,
 } from "@/lib/clients/options";
-import { canAssignTeam, canChangeOwner, canChangePaymentStatus, canEditClient } from "@/lib/clients/permissions";
+import { canChangeClientLeads, canChangeOwner, canChangePaymentStatus, canEditClient } from "@/lib/clients/permissions";
 import {
   clientSchema,
   externalAuditorSchema,
-  teamSchema,
   type ClientInput,
   type ExternalAuditorInput,
 } from "@/lib/clients/schema";
@@ -115,10 +114,7 @@ const AUDIT_VIEW_FIELDS = [
 // Only people being newly set are checked, so later role changes do not block edits.
 async function checkPeople(
   tx: Tx,
-  input: Pick<
-    ClientInput,
-    "ownerId" | "managerId" | "partnerId" | "seniorId" | "signingPartnerIds" | "assignedStaffIds" | "auditFirmId"
-  >,
+  input: ClientInput,
   before?: {
     ownerId: string;
     managerId: string | null;
@@ -244,6 +240,16 @@ export async function updateClient(actor: Actor, id: string, input: unknown): Pr
       if (data.ownerId !== current.ownerId && !canChangeOwner(actor)) {
         return { ok: false, fieldErrors: { ownerId: ["Sourced by is locked after intake. Ask Admin to change it."] } };
       }
+      if ((data.managerId !== current.managerId || data.partnerId !== current.partnerId) && !canChangeClientLeads(actor)) {
+        const message = ["Only Admin or a Partner can change the Manager or Partner."];
+        return {
+          ok: false,
+          fieldErrors: {
+            ...(data.managerId !== current.managerId ? { managerId: message } : {}),
+            ...(data.partnerId !== current.partnerId ? { partnerId: message } : {}),
+          },
+        };
+      }
       const paymentStatus = data.paymentStatus ?? current.paymentStatus;
       if (paymentStatus !== current.paymentStatus && !canChangePaymentStatus(actor)) {
         return { ok: false, fieldErrors: { paymentStatus: ["Only Admin can change the payment status."] } };
@@ -288,54 +294,6 @@ export async function updateClient(actor: Actor, id: string, input: unknown): Pr
     if (conflict) return conflict;
     throw error;
   }
-}
-
-// Sets just the Manager, Partner, Senior and assigned staff, for people who may
-// assign a client's team without being able to edit the whole client.
-export async function assignClientTeam(actor: Actor, id: string, input: unknown): Promise<Result> {
-  const parsed = teamSchema.safeParse(input);
-  if (!parsed.success) return invalid(parsed.error);
-  const team = parsed.data;
-
-  return db.$transaction(async (tx) => {
-    const current = await tx.client.findUnique({
-      where: { id },
-      include: { signingPartners: true, assignedStaff: true },
-    });
-    if (!current) return { ok: false, error: "Client not found." };
-    const before = {
-      ...current,
-      signingPartnerIds: current.signingPartners.map((row) => row.partnerId),
-      assignedStaffIds: current.assignedStaff.map((row) => row.staffId),
-    };
-    if (!canAssignTeam(actor, before)) {
-      return { ok: false, error: "You do not have permission to assign staff to this client." };
-    }
-
-    const after = { ...before, ...team };
-    const { errors, names } = await checkPeople(tx, after, before);
-    if (Object.keys(errors).length > 0) return { ok: false, fieldErrors: errors };
-
-    const view = (value: ClientValues) => clientAuditView(value, names);
-    const changes = diffFields(
-      view({ ...before, paymentStatus: before.paymentStatus }),
-      view({ ...after, paymentStatus: before.paymentStatus }),
-      ["manager", "partner", "senior", "assignedStaff"],
-    );
-    if (Object.keys(changes).length === 0) return { ok: true, message: "No changes to save." };
-
-    await tx.client.update({
-      where: { id },
-      data: {
-        managerId: team.managerId,
-        partnerId: team.partnerId,
-        seniorId: team.seniorId,
-        assignedStaff: { deleteMany: {}, create: team.assignedStaffIds.map((staffId) => ({ staffId })) },
-      },
-    });
-    await recordAudit(tx, { action: "CLIENT_UPDATED", actorId: actor.id, entityType: "Client", entityId: id, changes });
-    return { ok: true, message: "Team saved." };
-  });
 }
 
 function auditorView(auditor: ExternalAuditorInput) {

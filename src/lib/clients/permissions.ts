@@ -1,6 +1,6 @@
 import type { Role } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
-import { isManagerRole, isOperationalRole, MANAGER_ROLES } from "@/lib/roles";
+import { isManagerRole, isOperationalRole } from "@/lib/roles";
 
 // WORKFLOW.md §4: intake is done by Audit Admin and Admin.
 export const CLIENT_INTAKE_ROLES: readonly Role[] = [
@@ -9,6 +9,9 @@ export const CLIENT_INTAKE_ROLES: readonly Role[] = [
   "ADMIN",
   "MASTER_ADMIN",
 ];
+
+// WORKFLOW.md §4: only these roles move a client to another Manager or Partner.
+export const CHANGE_CLIENT_LEADS_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN", "PARTNER", "AUDIT_ADMIN_MANAGER"];
 
 // WORKFLOW.md §4: Admin sets the owner and handles payments.
 export const CLIENT_OWNER_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN"];
@@ -22,10 +25,6 @@ const SEE_ALL_CLIENTS: readonly Role[] = [
   "SECRETARIAL_ASSISTANT",
 ];
 
-// WORKFLOW.md §4: who may set a client's Manager, Partner, Senior and assigned
-// staff. Anyone who can edit the whole client may too.
-export const ASSIGN_TEAM_ROLES: readonly Role[] = [...MANAGER_ROLES, "PARTNER", "ADMIN", "AUDIT_ADMIN_MANAGER", "MASTER_ADMIN"];
-
 type Viewer = { id: string; role: Role };
 type ClientPeople = { ownerId: string; managerId: string | null; partnerId: string | null };
 type ClientTeam = ClientPeople & { seniorId: string | null; assignedStaffIds: string[] };
@@ -37,24 +36,29 @@ export function canCreateClient(viewer: Viewer): boolean {
   return CLIENT_INTAKE_ROLES.includes(viewer.role);
 }
 
+// Everyone sees every client in the master listing. Editing is for intake roles,
+// Partners (any client) and Managers (clients they manage or sourced).
 export function canEditClient(viewer: Viewer, client: ClientPeople): boolean {
-  return (
-    CLIENT_INTAKE_ROLES.includes(viewer.role) ||
-    client.managerId === viewer.id ||
-    client.partnerId === viewer.id
-  );
+  if (CLIENT_INTAKE_ROLES.includes(viewer.role) || viewer.role === "PARTNER") return true;
+  return isManagerRole(viewer.role) && (client.managerId === viewer.id || client.ownerId === viewer.id);
+}
+
+export function canChangeClientLeads(viewer: Viewer): boolean {
+  return CHANGE_CLIENT_LEADS_ROLES.includes(viewer.role);
+}
+
+// TIN, payment status and contact details are hidden from Juniors, Seniors and
+// Audit Administrative staff unless the client is theirs. canViewClient is
+// the same test for working on a client's jobs, notes and time.
+export function canSeeClientPrivate(viewer: Viewer, client: ClientTeam): boolean {
+  return !isOperationalRole(viewer.role) || canViewClient(viewer, client);
 }
 
 export function canViewClient(viewer: Viewer, client: ClientTeam): boolean {
   if (SEE_ALL_CLIENTS.includes(viewer.role)) return true;
-  // A client with no Manager yet is open to every Manager, so one can take it on.
-  if (isManagerRole(viewer.role)) return client.managerId === viewer.id || client.ownerId === viewer.id || client.managerId === null;
+  if (isManagerRole(viewer.role)) return client.managerId === viewer.id || client.ownerId === viewer.id;
   if (isOperationalRole(viewer.role)) return isOnTeam(viewer, client);
   return false;
-}
-
-export function canAssignTeam(viewer: Viewer, client: ClientTeam): boolean {
-  return canEditClient(viewer, client) || (ASSIGN_TEAM_ROLES.includes(viewer.role) && canViewClient(viewer, client));
 }
 
 export function canChangeOwner(viewer: Viewer): boolean {
@@ -65,13 +69,6 @@ export function canChangePaymentStatus(viewer: Viewer): boolean {
   return PAYMENT_STATUS_ROLES.includes(viewer.role);
 }
 
-// The viewer's own clients: for a Manager, those they manage or sourced, not
-// clients still waiting for a Manager. Used where "your clients" is meant.
-export function ownClientsFilter(viewer: Viewer): Prisma.ClientWhereInput | null {
-  if (isManagerRole(viewer.role)) return { OR: [{ managerId: viewer.id }, { ownerId: viewer.id }] };
-  return clientListFilter(viewer);
-}
-
 // Prisma filter for the clients a viewer may list, or null if none.
 // `mine` narrows a Partner to clients they partner or sourced.
 export function clientListFilter(viewer: Viewer, options: { mine?: boolean } = {}): Prisma.ClientWhereInput | null {
@@ -79,7 +76,7 @@ export function clientListFilter(viewer: Viewer, options: { mine?: boolean } = {
     return { OR: [{ partnerId: viewer.id }, { ownerId: viewer.id }] };
   }
   if (SEE_ALL_CLIENTS.includes(viewer.role)) return {};
-  if (isManagerRole(viewer.role)) return { OR: [{ managerId: viewer.id }, { ownerId: viewer.id }, { managerId: null }] };
+  if (isManagerRole(viewer.role)) return { OR: [{ managerId: viewer.id }, { ownerId: viewer.id }] };
   if (isOperationalRole(viewer.role)) {
     return { OR: [{ seniorId: viewer.id }, { assignedStaff: { some: { staffId: viewer.id } } }] };
   }

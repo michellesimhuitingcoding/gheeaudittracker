@@ -1,5 +1,5 @@
 import type { AuditStage, Role } from "@/generated/prisma/enums";
-import { ownClientsFilter } from "@/lib/clients/permissions";
+import { clientListFilter } from "@/lib/clients/permissions";
 import { type Deadline, DUE_SOON_DAYS, isOverBudget, splitDeadlines, teamTotals } from "@/lib/dashboard/summary";
 import { db } from "@/lib/db";
 import { isManagerRole } from "@/lib/roles";
@@ -29,7 +29,7 @@ export type ManagerDashboard = {
 // budget vs actual and deadlines on the Manager's own clients.
 export async function managerDashboard(viewer: { id: string; role: Role }, now = new Date()): Promise<ManagerDashboard> {
   if (!isManagerRole(viewer.role)) throw new ForbiddenError();
-  const clientFilter = ownClientsFilter(viewer);
+  const clientFilter = clientListFilter(viewer);
   if (!clientFilter) throw new ForbiddenError();
 
   const today = todayDate(now);
