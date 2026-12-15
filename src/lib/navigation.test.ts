@@ -39,3 +39,12 @@ describe("navItemsFor", () => {
     }
   });
 });
+
+describe("Workload link", () => {
+  it("shows to everyone who handles jobs, and not to Secretarial", () => {
+    for (const role of ["JUNIOR_1", "SENIOR_2", "AUDIT_ADMINISTRATIVE", "MANAGER", "PARTNER", "ADMIN", "MASTER_ADMIN"] as Role[]) {
+      expect(keys(role)).toContain("workload");
+    }
+    expect(keys("SECRETARIAL")).not.toContain("workload");
+  });
+});

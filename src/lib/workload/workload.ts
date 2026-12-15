@@ -1,0 +1,76 @@
+import type { AuditStage, Role } from "@/generated/prisma/enums";
+import { STUCK_AFTER_DAYS } from "@/lib/jobs/board";
+import { MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
+import { GROUPS } from "@/lib/staff-directory/directory";
+
+// Everyone who handles audit jobs may open the workload page. It lists who has
+// which jobs and how far along they are; notes, hours, TINs and payment stay
+// on each client's own page.
+export const WORKLOAD_ROLES: readonly Role[] = [
+  ...OPERATIONAL_ROLES,
+  ...MANAGER_ROLES,
+  "PARTNER",
+  "ADMIN",
+  "MASTER_ADMIN",
+  "AUDIT_ADMIN_ASSISTANT",
+  "AUDIT_ADMIN_MANAGER",
+];
+
+export const canViewWorkload = (role: Role) => WORKLOAD_ROLES.includes(role);
+
+// Staff who are listed even with no jobs: the people who work, manage or sign off jobs.
+const LISTED_ROLES: readonly Role[] = [...OPERATIONAL_ROLES, ...MANAGER_ROLES, "PARTNER"];
+
+export type WorkloadStaff = { id: string; name: string; role: Role };
+
+export type WorkloadJob = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  year: number;
+  stage: AuditStage | null;
+  daysInStage: number;
+  ownerId: string;
+  managerId: string | null;
+  partnerId: string | null;
+  seniorId: string | null;
+  assignedStaffIds: string[];
+};
+
+// The jobs a person handles: Juniors and Seniors those they are assigned to,
+// Managers those they manage, Partners those of their clients.
+export function jobsHandledBy<T extends WorkloadJob>(person: WorkloadStaff, jobs: readonly T[]): T[] {
+  const handles = (job: T) => {
+    if (person.role === "PARTNER") return job.partnerId === person.id;
+    if (MANAGER_ROLES.includes(person.role)) return job.managerId === person.id;
+    return job.seniorId === person.id || job.assignedStaffIds.includes(person.id);
+  };
+  return jobs.filter(handles).sort(byStalest);
+}
+
+const byStalest = (a: WorkloadJob, b: WorkloadJob) =>
+  b.daysInStage - a.daysInStage || a.clientName.localeCompare(b.clientName, "en", { sensitivity: "base" });
+
+// Jobs nobody works on yet: no PIC and no assigned staff.
+export function unassignedJobs<T extends WorkloadJob>(jobs: readonly T[]): T[] {
+  return jobs.filter((job) => !job.seniorId && job.assignedStaffIds.length === 0).sort(byStalest);
+}
+
+export function buildWorkload<T extends WorkloadJob>(staff: readonly WorkloadStaff[], jobs: readonly T[]) {
+  const groups = GROUPS.map((group) => ({
+    key: group.key,
+    label: group.label,
+    members: staff
+      .filter((person) => group.roles.includes(person.role) && LISTED_ROLES.includes(person.role))
+      .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }))
+      .map((person) => ({ person, jobs: jobsHandledBy(person, jobs) })),
+  })).filter((group) => group.members.length > 0);
+  return {
+    groups,
+    unassigned: unassignedJobs(jobs),
+    totals: {
+      open: jobs.length,
+      stuck: jobs.filter((job) => job.daysInStage > STUCK_AFTER_DAYS).length,
+    },
+  };
+}
