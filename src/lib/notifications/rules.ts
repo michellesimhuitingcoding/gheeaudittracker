@@ -55,7 +55,7 @@ export function popupFor(row: PopupRow) {
     id: row.id,
     kind: row.kind,
     title: KIND_TITLES[row.kind],
-    message: `${row.client.name}: ${row.message}`,
+    message: row.message.includes(row.client.name) ? row.message : `${row.client.name}: ${row.message}`,
     href: drawerHref("/clients", {}, { clientId: row.clientId, year: row.job?.year }),
     createdAt: row.createdAt.toISOString(),
   };

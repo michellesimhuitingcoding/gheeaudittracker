@@ -186,7 +186,7 @@ describe("new notification kinds (database)", () => {
     const first = await unreadPopups(watcher.id);
     expect(first).toHaveLength(1);
     expect(first[0]).toMatchObject({ kind: "JOB_ASSIGNED", title: "New assignment" });
-    expect(first[0].message).toContain("You have been assigned to");
+    expect(first[0].message).toContain("you have been assigned to");
     expect(first[0].href).toBe(`/clients?drawer=${id}`);
 
     expect(await markShown(manager.id, [first[0].id])).toBe(0);

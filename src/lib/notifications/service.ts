@@ -4,6 +4,7 @@ import { MANAGER_ALERT_DAYS, PARTNER_ALERT_DAYS, daysSince, lastActivity } from 
 import { db } from "@/lib/db";
 import { stageLabel } from "@/lib/jobs/stages";
 import { availability } from "@/lib/away/status";
+import { ROLE_LABELS } from "@/lib/roles";
 import {
   type JobPeople,
   KINDS_BY_TAB,
@@ -154,6 +155,8 @@ export async function notifyAssignedTeam(tx: Tx, actorId: string, client: Client
     select: { id: true, name: true, unavailableFrom: true, unavailableTo: true, unavailableReason: true },
   });
 
+  const actor = await tx.staff.findUnique({ where: { id: actorId }, select: { name: true, role: true } });
+  const assignedBy = actor ? `${actor.name} (${ROLE_LABELS[actor.role]}) - ` : "";
   await tx.notification.createMany({
     data: people
       .filter((person) => person.id !== actorId)
@@ -161,7 +164,7 @@ export async function notifyAssignedTeam(tx: Tx, actorId: string, client: Client
         recipientId: person.id,
         clientId: client.id,
         kind: "JOB_ASSIGNED" as const,
-        message: "You have been assigned to this client.",
+        message: `${assignedBy}you have been assigned to ${client.name}`,
       })),
   });
 
