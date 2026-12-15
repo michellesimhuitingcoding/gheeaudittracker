@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
+import { AvailabilityBadge } from "@/components/availability-badge";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { DataTable } from "@/components/ui";
 import { UtilisationCell } from "@/components/utilisation";
+import { availability } from "@/lib/away/status";
 import { requireStaff } from "@/lib/current-staff";
 import { isManagerRole } from "@/lib/roles";
 import { formatDateTime } from "@/lib/format";
@@ -42,7 +44,12 @@ async function Team() {
         <tbody>
           {team.map((member) => (
             <tr key={member.id}>
-              <td>{member.name}</td>
+              <td>
+                <div className="flex flex-col items-start gap-1">
+                  {member.name}
+                  <AvailabilityBadge {...availability(member, now)} />
+                </div>
+              </td>
               <td>{ROLE_LABELS[member.role]}</td>
               <td>
                 <ul className="flex flex-col gap-1">

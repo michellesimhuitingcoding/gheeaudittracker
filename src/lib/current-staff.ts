@@ -17,7 +17,18 @@ export async function requireStaff(allowed?: readonly Role[], options?: { passwo
 
   const staff = await db.staff.findUnique({
     where: { id: staffId },
-    select: { id: true, staffId: true, name: true, email: true, role: true, active: true, mustChangePassword: true },
+    select: {
+      id: true,
+      staffId: true,
+      name: true,
+      email: true,
+      role: true,
+      active: true,
+      mustChangePassword: true,
+      unavailableFrom: true,
+      unavailableTo: true,
+      unavailableReason: true,
+    },
   });
   if (!staff || !staff.active) redirect("/login");
   if (staff.mustChangePassword && !options?.passwordChange) redirect(CHANGE_PASSWORD_PATH);

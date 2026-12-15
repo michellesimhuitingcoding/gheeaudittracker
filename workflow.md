@@ -51,7 +51,9 @@ Grades share permissions. Below, **Junior** means Junior 1 and 2, **Senior** mea
 **Manager** means Assistant Manager, Manager and Senior Manager. **Audit Administrative** is operational
 staff with the same permissions as Junior and Senior.
 
-Staff can be marked away with a from date, a to date and a reason.
+Staff can be marked away with a from date, a to date and a reason. Admin, Master Admin, Partners and
+Managers see the staff directory and can set or clear away dates; only Admin and Master Admin open a
+staff record.
 
 | Role | Sees | Can Do | Cannot Do |
 |------|------|--------|-----------|

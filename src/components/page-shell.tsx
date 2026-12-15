@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { AppNav } from "@/components/app-nav";
+import { HeaderAvailability } from "@/components/header-availability";
 import { NotificationBell } from "@/components/notification-bell";
 import { DrawerButton, ShellProvider, SidebarPlaceholder } from "@/components/shell-state";
 
@@ -41,6 +42,9 @@ export function PageShell({
             <span className="hidden rounded-full border border-gold px-2.5 py-0.5 text-xs font-semibold tracking-[0.15em] text-navy sm:inline">
               GHEE SPACE
             </span>
+            <Suspense fallback={null}>
+              <HeaderAvailability />
+            </Suspense>
             <Suspense fallback={null}>
               <NotificationBell />
             </Suspense>
