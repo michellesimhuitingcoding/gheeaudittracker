@@ -17,6 +17,7 @@ describe("timesheet entry", () => {
       category: "WORK",
       jobId: "job1",
       hours: 7.5,
+      includeAllFirm: false,
       aiAssisted: false,
       note: "Fieldwork",
     });
@@ -56,8 +57,12 @@ describe("todayInMyt", () => {
   });
 });
 
-describe("AI & Internal Ops and the AI-assisted flag", () => {
-  const base = { date: "2026-12-01", hours: "1.5", category: "AI_INTERNAL" };
+describe("Admin & Internal Ops and the AI-assisted flag", () => {
+  const base = { date: "2026-12-01", hours: "1.5", category: "INTERNAL_AI_OPS", note: "Filing & Dispatch — Posted letters" };
+
+  it("needs a work description", () => {
+    expect(errors({ ...base, note: "" }).note).toEqual(["Describe what you did."]);
+  });
 
   it("needs no job and never keeps one", () => {
     const parsed = timesheetEntrySchema.parse({ ...base, jobId: "job1" });

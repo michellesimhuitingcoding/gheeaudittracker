@@ -181,9 +181,11 @@ Retention: 7 years (MIA minimum is 6)
 
 **Timesheet:**
 - Staff log daily (Junior, Senior, Audit Administrative, Manager); entries are typed in by hand, there is no stopwatch or timer
-- Partner logs only OT
-- Admin/Audit Admin Assistant/Secretarial: no timesheet, and no Timesheet link in the menu
-- Categories: Work, Overtime, AI & Internal Ops (no job), Training/CPD (no job, information only); an "AI-assisted" tick can be set on any entry
+- Partners, Admin, Audit Admin Assistant and Audit Admin Manager also log time, in every category; Master Admin and the Secretarial roles do not (no Timesheet link in the menu, and Master Admin only reads)
+- **Work and Overtime are limited to the person's own portfolio**: only jobs of clients where they are named as Partner, Signing Partner, Manager, Senior or assisting staff. This is enforced on the server when an entry is added or changed, not only in the list. Assistant Manager, Manager, Senior Manager, Partner, Admin and Audit Admin Manager can tick "Include all firm jobs" to cover another file; nobody else can
+- Admin & Internal Ops needs no job and is not billable; it requires a Work Description. Starter buttons (Calling / Follow-up, Typing Letter / Correspondence, Scanning & Binding, Filing & Dispatch, AI & Internal Ops, Other Admin) start the description with their name, and the person types the rest
+- "Frequent:" buttons show the person's own six most repeated notes for the chosen category (same note ignoring case and spacing, most used first, ties to the most recent); they come only from that person's own entries
+- Categories: Work, Overtime, Admin & Internal Ops (no job), Training/CPD (no job, information only); an "AI-assisted" tick can be set on any entry
 - The Timesheet page has a List view (one day, with Previous/Next day) and a Weekly Grid (Monday to Saturday, Sunday only if something was logged, one row per job or category, with totals); a day heading opens that day in the List
 - Logging: the person's last four different jobs sit under the job box as one-click buttons, hours can be picked from quick buttons 0.5h to 7.5h (any value in quarter hours can still be typed), and note presets add a phrase to the note
 - The "Viewing" box lists only the people the viewer may read (see "Who reads whose timesheet", section 6); the Master Admin and others who only read see no log form

@@ -342,7 +342,7 @@ enum TimesheetCategory {
   OT
   TRAINING_CPD
   // AI and internal operations: never charged to a job.
-  AI_INTERNAL
+  INTERNAL_AI_OPS
 }
 
 // WORKFLOW.md §10: daily time logged by staff. Separate from stage-gate hours.

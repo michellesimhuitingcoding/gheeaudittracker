@@ -3,13 +3,19 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
 import { Card, DataTable } from "@/components/ui";
-import { clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { todayInMyt } from "@/lib/format";
 import { monthToDateUtilisation } from "@/lib/timecost/service";
 import { ROLE_LABELS } from "@/lib/roles";
-import { CATEGORY_LABELS, TIMESHEET_ROLES, timesheetCategories } from "@/lib/timesheet/permissions";
+import { frequentNotes } from "@/lib/timesheet/frequent";
+import {
+  CATEGORY_LABELS,
+  TIMESHEET_ROLES,
+  assignedClientWhere,
+  canCoverFirmJobs,
+  timesheetCategories,
+} from "@/lib/timesheet/permissions";
 import { canViewTimesheetOf } from "@/lib/timesheet/visibility";
 import { addHours, shiftDate, weekDays, weekStart } from "@/lib/timesheet/week";
 import { LOCK_LABELS } from "@/lib/timesheet/lock";
@@ -52,19 +58,34 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
 
   const today = todayInMyt();
   const date = parseDate(search.date, today);
-  const clientFilter = isOwn ? clientListFilter(viewer) : null;
+  const jobSelect = { id: true, year: true, client: { select: { name: true } } } as const;
+  const jobOrder = [{ client: { name: "asc" } }, { year: "desc" }] as const;
+  const canCover = isOwn && canCoverFirmJobs(viewer.role);
   const staffQuery = isOwn ? "" : `&staff=${subject.id}`;
   const view = first(search.view) === "week" ? "week" : "list";
   const start = weekStart(date);
   const href = (params: { date?: string; view?: string }) =>
     `/timesheet?date=${params.date ?? date}&view=${params.view ?? view}${staffQuery}`;
 
-  const [jobs, entries, utilisation, weekEntries, recent] = await Promise.all([
-    clientFilter
+  const [jobs, firmJobs, history, entries, utilisation, weekEntries, recent] = await Promise.all([
+    // Work and Overtime are limited to the jobs you are assigned to.
+    isOwn
       ? db.auditJob.findMany({
-          where: { client: clientFilter, timesheetLock: "OPEN" },
-          orderBy: [{ client: { name: "asc" } }, { year: "desc" }],
-          select: { id: true, year: true, client: { select: { name: true } } },
+          where: { client: assignedClientWhere(viewer.id), timesheetLock: "OPEN" },
+          orderBy: [...jobOrder],
+          select: jobSelect,
+        })
+      : [],
+    canCover
+      ? db.auditJob.findMany({ where: { timesheetLock: "OPEN" }, orderBy: [...jobOrder], select: jobSelect })
+      : [],
+    // Your own past notes, to learn the phrases you use most.
+    isOwn
+      ? db.timesheetEntry.findMany({
+          where: { staffId: subject.id, note: { not: null } },
+          orderBy: { createdAt: "desc" },
+          take: 2000,
+          select: { category: true, note: true, createdAt: true },
         })
       : [],
     db.timesheetEntry.findMany({
@@ -101,7 +122,10 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
   const openJobIds = new Set(jobs.map((job) => job.id));
   const pinnedIds = recent.map((row) => row.jobId).filter((id): id is string => Boolean(id) && openJobIds.has(id as string)).slice(0, 4);
   const jobOptions = jobs.map((job) => ({ value: job.id, label: `${job.client.name} · FY ${job.year}` }));
-  const pinned = pinnedIds.flatMap((id) => jobOptions.filter((job) => job.value === id));
+  const firmOptions = canCover
+    ? firmJobs.map((job) => ({ value: job.id, label: `${job.client.name} · FY ${job.year}` }))
+    : null;
+  const frequent = frequentNotes(history) as Record<string, string[]>;
   const categoryOptions = allowed.map((category) => ({ value: category, label: CATEGORY_LABELS[category] }));
   const total = entries.reduce((sum, entry) => sum + Math.round(Number(entry.hours) * 100), 0) / 100;
 
@@ -181,7 +205,6 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             Next day
           </Link>
         )}
-        {subject.role === "PARTNER" && <span className="text-navy/70">Partners log overtime only.</span>}
         {utilisation && (
           <span className="text-navy/70">
             Utilisation this month: {utilisation.percent === null ? "—" : `${utilisation.percent}%`} (
@@ -197,8 +220,10 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             key={date}
             action={addTimesheetEntryAction}
             date={date}
-            jobs={jobOptions}
-            pinned={pinned}
+            ownJobs={jobOptions}
+            firmJobs={firmOptions}
+            pinnedIds={pinnedIds}
+            frequent={frequent}
             categories={categoryOptions}
             submitLabel="Add entry"
           />
@@ -245,7 +270,9 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
                             <EntryForm
                               action={updateTimesheetEntryAction.bind(null, entry.id)}
                               date={date}
-                              jobs={jobOptions}
+                              ownJobs={jobOptions}
+                              firmJobs={firmOptions}
+                              frequent={frequent}
                               categories={categoryOptions}
                               defaults={{
                                 category: entry.category,
@@ -253,6 +280,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
                                 hours: entry.hours.toString(),
                                 note: entry.note ?? "",
                                 aiAssisted: entry.aiAssisted,
+                                includeAllFirm: Boolean(entry.jobId && !openJobIds.has(entry.jobId) && firmOptions),
                               }}
                               submitLabel="Save"
                             />

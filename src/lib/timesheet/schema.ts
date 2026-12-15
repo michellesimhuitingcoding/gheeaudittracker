@@ -34,6 +34,11 @@ export const timesheetEntrySchema = z
       .refine((hours) => Math.abs(hours * 100 - Math.round(hours * 100)) < 1e-6, {
         error: "Use at most 2 decimal places.",
       }),
+    // Ticked when a Manager, Partner or Admin covers a file they are not assigned to.
+    includeAllFirm: z
+      .union([z.boolean(), z.string()])
+      .optional()
+      .transform((value) => value === true || value === "on" || value === "true"),
     aiAssisted: z
       .union([z.boolean(), z.string()])
       .optional()
@@ -49,8 +54,11 @@ export const timesheetEntrySchema = z
     if (!NO_JOB_CATEGORIES.includes(entry.category) && !entry.jobId) {
       ctx.addIssue({ code: "custom", path: ["jobId"], message: "Choose a job." });
     }
+    if (entry.category === "INTERNAL_AI_OPS" && !entry.note) {
+      ctx.addIssue({ code: "custom", path: ["note"], message: "Describe what you did." });
+    }
   })
-  // Training/CPD and AI & Internal Ops are never charged to a job.
+  // Training/CPD and Admin & Internal Ops are never charged to a job.
   .transform((entry) => (NO_JOB_CATEGORIES.includes(entry.category) ? { ...entry, jobId: null } : entry));
 
 export type TimesheetEntryInput = z.infer<typeof timesheetEntrySchema>;
@@ -67,5 +75,6 @@ export function timesheetFormValues(formData: FormData) {
     hours: text("hours"),
     note: text("note"),
     aiAssisted: text("aiAssisted"),
+    includeAllFirm: text("includeAllFirm"),
   };
 }
