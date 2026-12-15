@@ -62,6 +62,15 @@ Entity, Manager, Partner and Payment (hidden from staff who may not see payment)
 stage with "Updated Xd ago by Name" (hidden on clients outside a Junior or Senior's team). People who may edit a client can tick
 rows and set the PIC (Senior) in bulk; only Admin, Master Admin, Audit Admin Manager and Partners can also set the Manager.
 Nothing changes unless every ticked client passes the edit rules.
+**The jobs board** has one scrollable column per audit stage (plus Not started) with a navy header that stays in view.
+Each card shows the client and FY, the PIC / Manager, a days-in-stage badge and "Updated Xd ago by Name". Days in stage
+count from the last stage move: up to 7 days is calm, 8 to 14 gold, over 14 alert. Each role starts on its own queue:
+Juniors, Seniors and Audit Administrative staff on My Assigned Jobs only (jobs on other clients stay hidden from them);
+Managers on My Portfolio, with Needs My Review (stage 5), Docs Received (Unassigned) (stage 1, no PIC or staff) and
+Stuck > 14d; Partners on Awaiting Partner Sign-Off (stages 6 to 8), with Full Firm Portfolio; everyone else on the full
+firm. Managers and above can also filter by Manager and FY year. "Select" lets people who may edit a client tick cards and
+set the PIC (and, for Admin and Partners, the Manager) in bulk. People are assigned to a client, so ticking two jobs of
+one client assigns that client once.
 
 **Editing a client:** Admin, Master Admin, Audit Admin Manager and Audit Admin Assistant (intake) and Partners can edit
 any client. A Manager can edit and assign staff only on clients they manage or sourced. Only Admin, Master Admin, Audit
