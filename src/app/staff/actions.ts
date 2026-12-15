@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { SET_AWAY } from "@/lib/away/schema";
+import { clearStaffAway, setStaffAway } from "@/lib/away/service";
 import { requireStaff } from "@/lib/current-staff";
 import type { FormState } from "@/lib/form-state";
 import { RECORD_LAST_DAY } from "@/lib/resignation/schema";
@@ -55,6 +57,25 @@ export async function resetPasswordAction(
   const actor = await requireStaff(MANAGE_STAFF);
   const result = await resetStaffPassword(actor.id, id, formData.get("password"));
   // Clears the request from everyone's notification bell too.
+  if (result?.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function setAwayAction(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff(SET_AWAY);
+  const result = await setStaffAway(actor.id, id, {
+    from: formData.get("from"),
+    to: formData.get("to"),
+    reason: formData.get("reason"),
+  });
+  // The header badge shows on every page.
+  if (result?.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function clearAwayAction(id: string): Promise<FormState> {
+  const actor = await requireStaff(SET_AWAY);
+  const result = await clearStaffAway(actor.id, id);
   if (result?.ok) revalidatePath("/", "layout");
   return result;
 }

@@ -10,6 +10,9 @@ export type TeamMember = {
   id: string;
   name: string;
   role: Role;
+  unavailableFrom: Date | null;
+  unavailableTo: Date | null;
+  unavailableReason: string | null;
   clients: { id: string; name: string }[];
   jobs: number;
   hoursThisWeek: number;
@@ -49,7 +52,7 @@ export async function teamOverview(viewer: { id: string; role: Role }, now = new
 
   const people = await db.staff.findMany({
     where: { id: { in: [...clientsByStaff.keys()] }, active: true, role: { in: [...OPERATIONAL_ROLES] } },
-    select: { id: true, name: true, role: true },
+    select: { id: true, name: true, role: true, unavailableFrom: true, unavailableTo: true, unavailableReason: true },
     orderBy: { name: "asc" },
   });
   if (people.length === 0) return [];

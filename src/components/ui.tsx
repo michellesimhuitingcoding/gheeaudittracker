@@ -18,10 +18,11 @@ const PILL_CLASSES: Record<Tone, string> = {
   muted: "border-line bg-alabaster text-navy/70",
 };
 
-export function StatusPill({ tone, children }: { tone: Tone; children: ReactNode }) {
+// `wrap` lets a long label run onto a second line instead of overflowing.
+export function StatusPill({ tone, wrap, children }: { tone: Tone; wrap?: boolean; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PILL_CLASSES[tone]}`}
+      className={`inline-flex items-center ${wrap ? "whitespace-normal rounded-xl" : "whitespace-nowrap rounded-full"} border px-2.5 py-0.5 text-xs font-semibold ${PILL_CLASSES[tone]}`}
     >
       {children}
     </span>

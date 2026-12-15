@@ -4,6 +4,8 @@ export const AUDIT_ACTIONS = {
   STAFF_CREATED: "Added staff",
   STAFF_UPDATED: "Changed staff details",
   STAFF_DEACTIVATED: "Deactivated staff",
+  STAFF_AWAY_SET: "Marked staff away",
+  STAFF_AWAY_CLEARED: "Cleared away dates",
   STAFF_REACTIVATED: "Reactivated staff",
   STAFF_PASSWORD_RESET: "Reset staff password",
   STAFF_PASSWORD_RESET_BY_LINK: "Reset own password by email link",

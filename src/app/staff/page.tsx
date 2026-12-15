@@ -3,24 +3,57 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
-import { DataTable, StatusPill } from "@/components/ui";
+import { SET_AWAY, VIEW_STAFF_DIRECTORY } from "@/lib/away/schema";
+import { availability } from "@/lib/away/status";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
-import { formatDate } from "@/lib/deadlines";
+import { formatDate, isoDate } from "@/lib/deadlines";
 import { hasRole } from "@/lib/permissions";
 import { RECORD_LAST_DAY } from "@/lib/resignation/schema";
 import { ROLE_LABELS } from "@/lib/roles";
+import { StaffDirectory, type StaffRow, StaffTable } from "./directory";
 
 export const metadata: Metadata = { title: "Staff" };
 
 async function StaffList() {
   const actor = await requireStaff();
-  if (!hasRole(actor.role, RECORD_LAST_DAY)) return <NoPermission />;
+  if (!hasRole(actor.role, VIEW_STAFF_DIRECTORY)) return <NoPermission />;
 
   const staff = await db.staff.findMany({
+    select: {
+      id: true,
+      staffId: true,
+      name: true,
+      email: true,
+      role: true,
+      active: true,
+      lastDay: true,
+      unavailableFrom: true,
+      unavailableTo: true,
+      unavailableReason: true,
+    },
     orderBy: { name: "asc" },
-    select: { id: true, staffId: true, name: true, email: true, role: true, active: true, lastDay: true },
   });
+  const rows: StaffRow[] = staff.map((member) => ({
+    id: member.id,
+    staffId: member.staffId,
+    name: member.name,
+    email: member.email,
+    role: member.role,
+    roleLabel: ROLE_LABELS[member.role],
+    active: member.active,
+    leaving: member.active && member.lastDay ? formatDate(member.lastDay) : null,
+    availability: availability(member),
+    away: {
+      id: member.id,
+      name: member.name,
+      from: member.unavailableFrom ? isoDate(member.unavailableFrom) : "",
+      to: member.unavailableTo ? isoDate(member.unavailableTo) : "",
+      reason: member.unavailableReason ?? "",
+    },
+  }));
+  const canOpen = hasRole(actor.role, RECORD_LAST_DAY);
+  const masterAdmins = rows.filter((row) => row.role === "MASTER_ADMIN");
 
   return (
     <div className="flex flex-col gap-4">
@@ -32,39 +65,13 @@ async function StaffList() {
           Add staff
         </Link>
       )}
-      <DataTable>
-        <thead>
-          <tr>
-            <th>Staff ID</th>
-            <th>Name</th>
-            <th>Email</th>
-            <th>Role</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {staff.map((member) => (
-            <tr key={member.id}>
-              <td>{member.staffId}</td>
-              <td>
-                <Link href={`/staff/${member.id}`} className="underline">
-                  {member.name}
-                </Link>
-              </td>
-              <td>{member.email}</td>
-              <td>{ROLE_LABELS[member.role]}</td>
-              <td>
-                <span className="flex flex-wrap gap-2">
-                  <StatusPill tone={member.active ? "cobalt" : "muted"}>{member.active ? "Active" : "Inactive"}</StatusPill>
-                  {member.active && member.lastDay && (
-                    <StatusPill tone="gold">Leaving {formatDate(member.lastDay)}</StatusPill>
-                  )}
-                </span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </DataTable>
+      <StaffDirectory rows={rows.filter((row) => row.role !== "MASTER_ADMIN")} canOpen={canOpen} canSetAway={hasRole(actor.role, SET_AWAY)} />
+      {actor.role === "MASTER_ADMIN" && (
+        <section className="flex flex-col gap-2 border-t border-line pt-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Master Admin accounts</h2>
+          <StaffTable rows={masterAdmins} canOpen />
+        </section>
+      )}
     </div>
   );
 }

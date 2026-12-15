@@ -1,8 +1,8 @@
 import type { Role } from "@/generated/prisma/enums";
 import { MANAGE_AUDIT_FIRMS } from "@/lib/audit-firms/schema";
+import { VIEW_STAFF_DIRECTORY } from "@/lib/away/schema";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { hasRole } from "@/lib/permissions";
-import { RECORD_LAST_DAY } from "@/lib/resignation/schema";
 import { VIEW_AUDIT_LOG, isManagerRole } from "@/lib/roles";
 import { VIEW_HOURLY_RATES } from "@/lib/timecost/permissions";
 
@@ -46,7 +46,7 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
     { key: "timesheet", label: "Timesheet", href: "/timesheet" },
     { key: "notifications", label: "Notifications", href: "/notifications" },
   );
-  if (hasRole(staff.role, RECORD_LAST_DAY)) items.push({ key: "staff", label: "Staff", href: "/staff" });
+  if (hasRole(staff.role, VIEW_STAFF_DIRECTORY)) items.push({ key: "staff", label: "Staff", href: "/staff" });
   if (hasRole(staff.role, VIEW_HOURLY_RATES)) items.push({ key: "rates", label: "Rates & holidays", href: "/rates" });
   if (hasRole(staff.role, MANAGE_AUDIT_FIRMS)) items.push({ key: "auditors", label: "Auditors", href: "/auditors" });
   if (hasRole(staff.role, VIEW_AUDIT_LOG)) items.push({ key: "audit", label: "Audit log", href: "/audit" });
