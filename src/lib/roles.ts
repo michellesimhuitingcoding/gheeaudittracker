@@ -29,5 +29,8 @@ export const MANAGER_ROLES: readonly Role[] = ["ASSISTANT_MANAGER", "MANAGER", "
 export const isOperationalRole = (role: Role) => OPERATIONAL_ROLES.includes(role);
 export const isManagerRole = (role: Role) => MANAGER_ROLES.includes(role);
 
+// Managers see the dashboards for their own clients; Partners see the whole firm.
+export const isLeadershipRole = (role: Role) => isManagerRole(role) || role === "PARTNER";
+
 // WORKFLOW.md §9: who can open the full audit log.
 export const VIEW_AUDIT_LOG: readonly Role[] = ["MASTER_ADMIN", "PARTNER", ...MANAGER_ROLES];

@@ -47,13 +47,8 @@ export function canChangeClientLeads(viewer: Viewer): boolean {
   return CHANGE_CLIENT_LEADS_ROLES.includes(viewer.role);
 }
 
-// TIN, payment status and contact details are hidden from Juniors, Seniors and
-// Audit Administrative staff unless the client is theirs. canViewClient is
-// the same test for working on a client's jobs, notes and time.
-export function canSeeClientPrivate(viewer: Viewer, client: ClientTeam): boolean {
-  return !isOperationalRole(viewer.role) || canViewClient(viewer, client);
-}
-
+// Everyone sees every client in full, read-only. canViewClient is the test for
+// working on a client: its jobs, notes and time.
 export function canViewClient(viewer: Viewer, client: ClientTeam): boolean {
   if (SEE_ALL_CLIENTS.includes(viewer.role)) return true;
   if (isManagerRole(viewer.role)) return client.managerId === viewer.id || client.ownerId === viewer.id;

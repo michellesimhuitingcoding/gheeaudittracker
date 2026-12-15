@@ -8,10 +8,10 @@ import { requireStaff } from "@/lib/current-staff";
 import { type Deadline, DUE_SOON_DAYS } from "@/lib/dashboard/summary";
 import { managerDashboard } from "@/lib/dashboard/service";
 import { formatDate } from "@/lib/deadlines";
-import { isManagerRole } from "@/lib/roles";
+import { isLeadershipRole } from "@/lib/roles";
 import { formatRinggit } from "@/lib/timecost/timecost";
 
-export const metadata: Metadata = { title: "Manager Dashboard" };
+export const metadata: Metadata = { title: "Dashboard" };
 
 function DeadlineList({ title, deadlines, empty }: { title: string; deadlines: Deadline[]; empty: string }) {
   return (
@@ -39,7 +39,8 @@ const variance = (value: number | null, format: (value: number) => string) =>
 
 async function Dashboard() {
   const viewer = await requireStaff();
-  if (!isManagerRole(viewer.role)) return <NoPermission />;
+  if (!isLeadershipRole(viewer.role)) return <NoPermission />;
+  const firm = viewer.role === "PARTNER";
 
   const { progress, team, overBudget, overdue, dueSoon } = await managerDashboard(viewer);
 
@@ -48,11 +49,11 @@ async function Dashboard() {
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Workflow</h2>
         <StatGrid>
-          <StatCard label="Audit jobs" value={progress.total} context="On the clients you manage" href="/progress" />
+          <StatCard label="Audit jobs" value={progress.total} context={firm ? "Across the whole firm" : "On the clients you manage"} href="/progress" />
           <StatCard
             label="Waiting on you"
-            value={progress.waitingOnManager}
-            context="At stages 5, 8 or 9"
+            value={progress.waitingOnYou}
+            context={firm ? "At stage 6" : "At stages 5, 8 or 9"}
             href="/progress"
             accent="gold"
           />
@@ -76,8 +77,8 @@ async function Dashboard() {
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Team capacity</h2>
         <StatGrid>
-          <StatCard label="Team members" value={team.people} context="Operational staff on your clients" href="/team" />
-          <StatCard label="Team hours this week" value={team.hoursThisWeek} context="Logged on your clients' jobs" href="/team" />
+          <StatCard label="Team members" value={team.people} context={firm ? "Operational staff on any client" : "Operational staff on your clients"} href="/team" />
+          <StatCard label="Team hours this week" value={team.hoursThisWeek} context={firm ? "Logged on the firm's jobs" : "Logged on your clients' jobs"} href="/team" />
           <StatCard
             label="Team utilisation"
             value={team.utilisation.percent === null ? "—" : `${team.utilisation.percent}%`}
@@ -134,7 +135,7 @@ async function Dashboard() {
             {overBudget.length === 0 && (
               <tr>
                 <td colSpan={5} className="text-navy/70">
-                  No jobs on your clients are over budget.
+                  {firm ? "No jobs are over budget." : "No jobs on your clients are over budget."}
                 </td>
               </tr>
             )}
@@ -147,7 +148,7 @@ async function Dashboard() {
 
 export default function DashboardPage() {
   return (
-    <PageShell title="Manager Dashboard">
+    <PageShell title="Dashboard">
       <Suspense fallback={null}>
         <Dashboard />
       </Suspense>

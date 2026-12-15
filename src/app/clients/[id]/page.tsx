@@ -18,7 +18,6 @@ import {
   canChangeOwner,
   canChangePaymentStatus,
   canEditClient,
-  canSeeClientPrivate,
   canViewClient,
 } from "@/lib/clients/permissions";
 import { auditFirmOptions } from "@/lib/audit-firms/service";
@@ -83,10 +82,9 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   });
   if (!client) notFound();
   const assignedStaffIds = client.assignedStaff.map((row) => row.staffId);
-  // Everyone sees the client; the work and private details need more (see permissions).
+  // Everyone sees every client in full, read-only. Only the client's team works on its jobs and notes.
   const team = { ...client, assignedStaffIds };
   const canWork = canViewClient(viewer, team);
-  const showPrivate = canSeeClientPrivate(viewer, team);
 
   const lastChange = await db.auditLog.findFirst({
     where: { entityType: "Client", entityId: client.id },
@@ -125,7 +123,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <Detail label="Entity type" value={ENTITY_TYPE_LABELS[client.entityType]} />
           <Detail label="Registration no." value={client.regNo} />
-          {showPrivate && <Detail label="TIN" value={client.tin} />}
+          <Detail label="TIN" value={client.tin} />
           <Detail label="FYE" value={formatFye(client.fyeDay, client.fyeMonth)} />
           <Detail label="Incorporation date" value={dateOnly(client.incorporationDate)} />
           <Detail label="Sourced by" value={client.owner.name} />
@@ -135,7 +133,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <Detail label="Assigned staff" value={client.assignedStaff.map((row) => row.staff.name).join(", ")} />
           <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
           <Detail label="Status" value={CLIENT_STATUS_LABELS[client.status]} />
-          {showPrivate && <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />}
+          <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
           <Detail label="Dormant" value={client.dormant ? "Yes" : "No"} />
           <Detail label="Prepare Form EA" value={client.prepareFormEA ? "Yes" : "No"} />
           <Detail label="Audit by" value={client.auditFirm?.name} />
@@ -143,20 +141,16 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
             label="Signing partners"
             value={client.signingPartners.map((row) => row.partner.name).join(", ")}
           />
-          {showPrivate && (
-            <>
-              <Detail label="Contact name" value={client.contactName} />
-              <Detail label="Contact phone" value={client.contactPhone} />
-              <Detail label="Contact email" value={client.contactEmail} />
-              <Detail label="Address" value={client.address} />
-            </>
-          )}
+          <Detail label="Contact name" value={client.contactName} />
+          <Detail label="Contact phone" value={client.contactPhone} />
+          <Detail label="Contact email" value={client.contactEmail} />
+          <Detail label="Address" value={client.address} />
           </dl>
         </Card>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      {canWork && isAuditable(client) && (
+      {isAuditable(client) && (
         <Card title="Audit jobs">
           {client.auditJobs.length === 0 && <p className="text-sm text-navy/70">No audit jobs yet.</p>}
           <ul className="flex flex-col divide-y divide-line text-sm">
@@ -206,14 +200,14 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       </Card>
       </div>
 
-      {canWork && <NotesSection clientId={client.id} />}
+      <NotesSection clientId={client.id} canAdd={canWork} />
     </div>
   );
 }
 
 export default function ClientPage({ params }: PageProps<"/clients/[id]">) {
   return (
-    <PageShell title="Client" parent={{ label: "Clients", href: "/clients" }}>
+    <PageShell title="Client" parent={{ label: "Master Listing", href: "/clients" }}>
       <Suspense fallback={null}>
         <ClientDetails params={params} />
       </Suspense>

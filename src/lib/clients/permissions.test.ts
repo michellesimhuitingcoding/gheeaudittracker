@@ -6,7 +6,6 @@ import {
   canChangePaymentStatus,
   canCreateClient,
   canEditClient,
-  canSeeClientPrivate,
   canViewClient,
   clientListFilter,
 } from "@/lib/clients/permissions";
@@ -47,13 +46,10 @@ describe("client permissions", () => {
     }
   });
 
-  it("hides private details from Juniors, Seniors and Audit Administrative staff outside the client's team", () => {
+  it("lets Juniors, Seniors and Audit Administrative staff work only on their own clients", () => {
     for (const role of ["JUNIOR_2", "SENIOR_1", "AUDIT_ADMINISTRATIVE"] as Role[]) {
-      expect(canSeeClientPrivate(as(role, "other"), client)).toBe(false);
-      expect(canSeeClientPrivate(as(role, "jnr"), client)).toBe(true);
-    }
-    for (const role of ["MANAGER", "PARTNER", "ADMIN", "SECRETARIAL"] as Role[]) {
-      expect(canSeeClientPrivate(as(role, "other"), client)).toBe(true);
+      expect(canViewClient(as(role, "other"), client)).toBe(false);
+      expect(canViewClient(as(role, "jnr"), client)).toBe(true);
     }
   });
 

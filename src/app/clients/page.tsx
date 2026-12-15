@@ -24,14 +24,14 @@ import {
   SERVICE_LABELS,
   formatFye,
 } from "@/lib/clients/options";
-import { canChangeClientLeads, canCreateClient, canEditClient, canSeeClientPrivate, clientListFilter } from "@/lib/clients/permissions";
+import { canChangeClientLeads, canCreateClient, canEditClient, clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { stageLabel } from "@/lib/jobs/stages";
 import { MANAGER_ROLES, SENIOR_ROLES, isManagerRole, isOperationalRole } from "@/lib/roles";
 import { clientStatusTone, paymentTone, stageTone } from "@/lib/status-tones";
 
-export const metadata: Metadata = { title: "Clients" };
+export const metadata: Metadata = { title: "Master Listing" };
 
 type RawSearch = Record<string, string | string[] | undefined>;
 
@@ -105,11 +105,10 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   const requested = search.show ?? (isManagerRole(viewer.role) || isOperationalRole(viewer.role) ? "mine" : "all");
   const show: Show = requested === "mine" && !hasOwnList ? "all" : requested;
   const visible = (show === "mine" && clientListFilter(viewer, { mine: true })) || {};
-  const seesPrivate = !isOperationalRole(viewer.role);
 
   const [clients, unassignedCount, managers, partners, seniors] = await Promise.all([
     db.client.findMany({
-      where: clientListWhere(visible, { ...search, show }, { includeTin: seesPrivate }),
+      where: clientListWhere(visible, { ...search, show }, { includeTin: true }),
       select: {
         id: true,
         name: true,
@@ -156,7 +155,6 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
 
   const now = new Date();
   const rows: ClientRow[] = withLetterStarts(clients).map((client) => {
-    const team = { ...client, assignedStaffIds: client.assignedStaff.map((row) => row.staffId) };
     const job = client.auditJobs[0];
     const change = job?.stageChanges[0];
     const dormant = client.dormant;
@@ -168,7 +166,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       regNo: client.regNo,
       fye: formatFye(client.fyeDay, client.fyeMonth),
       audit:
-        job && canSeeClientPrivate(viewer, team)
+        job
           ? {
               label: stageLabel(job.stage),
               tone: stageTone(job.stage),
@@ -179,9 +177,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       partner: client.partner?.name ?? null,
       senior: client.senior?.name ?? null,
       services: client.services.map((service) => SERVICE_LABELS[service]).join(", "),
-      payment: seesPrivate
-        ? { label: PAYMENT_STATUS_LABELS[client.paymentStatus], tone: paymentTone(client.paymentStatus) }
-        : null,
+      payment: { label: PAYMENT_STATUS_LABELS[client.paymentStatus], tone: paymentTone(client.paymentStatus) },
       status: {
         label: dormant ? "Dormant" : CLIENT_STATUS_LABELS[client.status],
         tone: dormant ? "muted" : clientStatusTone(client.status),
@@ -249,7 +245,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
           <input
             name="q"
             defaultValue={search.q ?? ""}
-            placeholder={seesPrivate ? "Name, reg. no. or TIN" : "Name or reg. no."}
+            placeholder="Name, reg. no. or TIN"
             className={selectClass}
           />
         </label>
@@ -261,14 +257,12 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         />
         <Select name="managerId" label="Manager" value={search.managerId} options={personOptions(managers)} />
         <Select name="partnerId" label="Partner" value={search.partnerId} options={personOptions(partners)} />
-        {seesPrivate && (
-          <Select
-            name="payment"
-            label="Payment"
-            value={search.payment}
-            options={PAYMENT_STATUSES.map((status) => ({ value: status, label: PAYMENT_STATUS_LABELS[status] }))}
-          />
-        )}
+        <Select
+          name="payment"
+          label="Payment"
+          value={search.payment}
+          options={PAYMENT_STATUSES.map((status) => ({ value: status, label: PAYMENT_STATUS_LABELS[status] }))}
+        />
         <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           Apply
         </button>
@@ -308,7 +302,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       ) : (
         <ClientTable
           rows={rows}
-          showPayment={seesPrivate}
+          showPayment
           managers={managers}
           seniors={seniors}
           canChangeManager={canChangeClientLeads(viewer)}
@@ -320,7 +314,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
 
 export default function ClientsPage({ searchParams }: PageProps<"/clients">) {
   return (
-    <PageShell title="Clients">
+    <PageShell title="Master Listing">
       <Suspense fallback={null}>
         <ClientList searchParams={searchParams} />
       </Suspense>

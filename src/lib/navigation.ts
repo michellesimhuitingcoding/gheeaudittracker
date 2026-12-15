@@ -2,14 +2,16 @@ import type { Role } from "@/generated/prisma/enums";
 import { MANAGE_AUDIT_FIRMS } from "@/lib/audit-firms/schema";
 import { VIEW_STAFF_DIRECTORY } from "@/lib/away/schema";
 import { clientListFilter } from "@/lib/clients/permissions";
+import { canViewWorkload } from "@/lib/workload/workload";
 import { hasRole } from "@/lib/permissions";
-import { VIEW_AUDIT_LOG, isManagerRole } from "@/lib/roles";
+import { VIEW_AUDIT_LOG, isLeadershipRole } from "@/lib/roles";
 import { VIEW_HOURLY_RATES } from "@/lib/timecost/permissions";
 
 export type NavKey =
   | "home"
   | "clients"
   | "jobs"
+  | "workload"
   | "calendar"
   | "dashboard"
   | "progress"
@@ -30,12 +32,13 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   const items: NavItem[] = [{ key: "home", label: "Home", href: "/" }];
   if (clientListFilter(staff)) {
     items.push(
-      { key: "clients", label: "Clients", href: "/clients" },
+      { key: "clients", label: "Master Listing", href: "/clients" },
       { key: "jobs", label: "Jobs board", href: "/jobs" },
       { key: "calendar", label: "Calendar", href: "/calendar" },
     );
   }
-  if (isManagerRole(staff.role)) {
+  if (canViewWorkload(staff.role)) items.push({ key: "workload", label: "Active Portfolio", href: "/workload" });
+  if (isLeadershipRole(staff.role)) {
     items.push(
       { key: "dashboard", label: "Dashboard", href: "/dashboard" },
       { key: "progress", label: "My Progress", href: "/progress" },

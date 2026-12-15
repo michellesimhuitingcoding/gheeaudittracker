@@ -51,17 +51,32 @@ Grades share permissions. Below, **Junior** means Junior 1 and 2, **Senior** mea
 **Manager** means Assistant Manager, Manager and Senior Manager. **Audit Administrative** is operational
 staff with the same permissions as Junior and Senior.
 
-**Master listing:** everyone sees every client, read-only. Juniors, Seniors and Audit Administrative staff do not
-see TIN, payment status or contact details, or the jobs and notes, of a client they are not assigned to.
-Staff start on their own clients and Managers on theirs; Partners, Admin and Secretarial start on all.
+**Master Listing** is the firm’s full list of accounts (the Clients page). Everyone sees every client in full,
+read-only: TIN, payment status, contact details, the audit jobs and job pages, work progress (audit stage and days) and
+internal notes, so staff can help with collection. Only a client’s own team (and the roles that edit it) can add notes,
+check in or move a job’s stage. Hourly rates and costs stay private. Staff start on their own clients and Managers on
+theirs; Partners, Admin and Secretarial start on all.
 
 **The clients list** is one table, A to Z by name, with an A to Z jump bar. Service tabs (All, Audit, Tax, Bookkeeping,
 Secretarial) filter by service, so a client with two services shows under both. A second row sets the status: Active (the
 default), Dormant, Inactive or All statuses. Strike Off / Winding Up joins that row once closures exist. Other filters are
-Entity, Manager, Partner and Payment (hidden from staff who may not see payment), plus search. Each row shows the audit
-stage with "Updated Xd ago by Name" (hidden on clients outside a Junior or Senior's team). People who may edit a client can tick
+Entity, Manager, Partner and Payment, plus search by name, reg. no. or TIN. Each row shows the audit
+stage with "Updated Xd ago by Name". People who may edit a client can tick
 rows and set the PIC (Senior) in bulk; only Admin, Master Admin, Audit Admin Manager and Partners can also set the Manager.
 Nothing changes unless every ticked client passes the edit rules.
+**The jobs board** has one scrollable column per audit stage (plus Not started) with a navy header that stays in view.
+Each card shows the client and FY, the PIC / Manager, a days-in-stage badge and "Updated Xd ago by Name". Days in stage
+count from the last stage move: up to 7 days is calm, 8 to 14 gold, over 14 alert. Each role starts on its own queue:
+Juniors, Seniors and Audit Administrative staff on My Assigned Jobs; Managers on My Portfolio, with Needs My Review
+(stage 5), Docs Received (Unassigned) (stage 1, no PIC or staff) and Stuck > 14d; Partners on Awaiting Partner Sign-Off
+(stages 6 to 8); everyone else on the full firm. Everyone can switch to All Firm Jobs (Partners call it Full Firm
+Portfolio), read-only on clients that are not theirs. Everyone can also filter by Manager and FY year. "Select" lets people who may edit a client tick cards and
+set the PIC (and, for Admin and Partners, the Manager) in bulk. People are assigned to a client, so ticking two jobs of
+one client assigns that client once.
+**The Active Portfolio page** (by staff) lists every Partner, Manager and Junior/Senior grade with the open jobs they handle, each as a chip with
+the client, FY, stage and days in stage, on one page with no sideways scrolling. Jobs with nobody assigned are listed first so
+they are not missed. Everyone who handles jobs (not Secretarial) can open it; it shows progress only. A chip opens the
+job only for people on that client.
 
 **Editing a client:** Admin, Master Admin, Audit Admin Manager and Audit Admin Assistant (intake) and Partners can edit
 any client. A Manager can edit and assign staff only on clients they manage or sourced. Only Admin, Master Admin, Audit
@@ -201,6 +216,7 @@ Retention: 7 years (MIA minimum is 6)
 - Chase log (date, method, notes)
 - 365+ rule: monthly alert + Partner explanation
 - Manager My Progress + Partner Firm Overview sections
+- Partners open the same Dashboard, My Progress and Team Overview pages across the whole firm, including other Partners’ and Managers’ clients (Waiting on you is stage 6). Juniors, Seniors and Audit Administrative staff do not see them.
 
 ## 16. Commission Model (Phase 2)
 - Audit 16%, Tax 20%, Secretarial 3%, Bookkeeping 10/20%
@@ -244,7 +260,7 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
 - Team Overview
 - Manager Dashboard
 - Notification bell
-- Jobs Board (Board/Calendar/Client List)
+- Jobs Board (Board/Calendar/Master Listing)
 - Daily timesheet
 - Check-in button
 - Timesheet lock

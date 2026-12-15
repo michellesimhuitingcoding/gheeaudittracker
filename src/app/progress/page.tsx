@@ -9,14 +9,15 @@ import { requireStaff } from "@/lib/current-staff";
 import { formatDateTime } from "@/lib/format";
 import { STAGES, stageLabel } from "@/lib/jobs/stages";
 import { myProgress } from "@/lib/progress/service";
-import { isManagerRole } from "@/lib/roles";
+import { isLeadershipRole } from "@/lib/roles";
 import { stageTone } from "@/lib/status-tones";
 
 export const metadata: Metadata = { title: "My Progress" };
 
 async function Progress() {
   const viewer = await requireStaff();
-  if (!isManagerRole(viewer.role)) return <NoPermission />;
+  if (!isLeadershipRole(viewer.role)) return <NoPermission />;
+  const firm = viewer.role === "PARTNER";
 
   const now = new Date();
   const { jobs, summary } = await myProgress(viewer, now);
@@ -24,8 +25,8 @@ async function Progress() {
   return (
     <div className="flex flex-col gap-6">
       <StatGrid>
-        <StatCard label="Audit jobs" value={summary.total} context="On the clients you manage" />
-        <StatCard label="Waiting on you" value={summary.waitingOnManager} context="At stages 5, 8 or 9" accent="gold" />
+        <StatCard label="Audit jobs" value={summary.total} context={firm ? "Across the whole firm" : "On the clients you manage"} />
+        <StatCard label="Waiting on you" value={summary.waitingOnYou} context={firm ? "At stage 6" : "At stages 5, 8 or 9"} accent="gold" />
         <StatCard label="No update for 7+ days" value={summary.stale} context="No check-in or stage move" accent="gold" />
       </StatGrid>
 
@@ -82,7 +83,7 @@ async function Progress() {
           {jobs.length === 0 && (
             <tr>
               <td colSpan={6} className="text-navy/70">
-                No audit jobs on your clients.
+                {firm ? "No audit jobs yet." : "No audit jobs on your clients."}
               </td>
             </tr>
           )}

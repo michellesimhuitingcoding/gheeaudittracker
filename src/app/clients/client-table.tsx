@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { StatusPill, primaryButtonClass, secondaryButtonClass, type Tone } from "@/components/ui";
-import { useFormAction } from "@/components/use-form-action";
-import { bulkAssignAction } from "@/app/clients/actions";
+import { BulkAssignBar, type PersonChoice } from "@/app/clients/bulk-assign-bar";
+import { StatusPill, type Tone } from "@/components/ui";
 
 export type ClientRow = {
   id: string;
@@ -25,10 +24,6 @@ export type ClientRow = {
   editable: boolean;
 };
 
-export type PersonChoice = { id: string; name: string };
-
-const selectClass = "rounded-md border border-line bg-white px-3 py-2 text-sm text-navy";
-
 export function ClientTable({
   rows,
   showPayment,
@@ -43,7 +38,6 @@ export function ClientTable({
   canChangeManager: boolean;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [state, onSubmit, pending] = useFormAction(bulkAssignAction);
   const editableIds = useMemo(() => rows.filter((row) => row.editable).map((row) => row.id), [rows]);
   const canSelect = editableIds.length > 0;
   const allSelected = canSelect && editableIds.every((id) => selected.has(id));
@@ -136,53 +130,13 @@ export function ClientTable({
       </div>
 
       {selected.size > 0 && (
-        <form
-          onSubmit={onSubmit}
-          className="fixed bottom-4 left-1/2 z-20 flex w-[min(60rem,calc(100vw-2rem))] -translate-x-1/2 flex-wrap items-end gap-3 rounded-lg border border-navy bg-white p-4 shadow-lg"
-        >
-          {[...selected].map((id) => (
-            <input key={id} type="hidden" name="clientIds" value={id} />
-          ))}
-          <p className="py-2 text-sm font-semibold text-navy">
-            {selected.size} selected
-          </p>
-          <label className="flex flex-col gap-1 text-sm text-navy">
-            PIC (Senior)
-            <select name="seniorId" defaultValue="" className={selectClass}>
-              <option value="">Leave as it is</option>
-              <option value="none">No PIC</option>
-              {seniors.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {canChangeManager && (
-            <label className="flex flex-col gap-1 text-sm text-navy">
-              Manager
-              <select name="managerId" defaultValue="" className={selectClass}>
-                <option value="">Leave as it is</option>
-                {managers.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <button type="submit" disabled={pending} className={primaryButtonClass}>
-            {pending ? "Saving…" : "Assign"}
-          </button>
-          <button type="button" onClick={() => setSelected(new Set())} className={secondaryButtonClass}>
-            Clear selection
-          </button>
-          {state && (
-            <p role="status" className={`basis-full text-sm ${state.ok ? "text-cobalt" : "text-navy"}`}>
-              {state.ok ? state.message : (state.error ?? "Could not assign.")}
-            </p>
-          )}
-        </form>
+        <BulkAssignBar
+          clientIds={[...selected]}
+          managers={managers}
+          seniors={seniors}
+          canChangeManager={canChangeManager}
+          onClear={() => setSelected(new Set())}
+        />
       )}
     </>
   );

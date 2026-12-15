@@ -17,9 +17,13 @@ describe("navItemsFor", () => {
     }
   });
 
-  it("shows the manager pages only to Managers", () => {
-    expect(keys("MANAGER")).toEqual(expect.arrayContaining(["dashboard", "progress", "team"]));
-    expect(keys("PARTNER")).not.toContain("dashboard");
+  it("shows the dashboards to Managers and Partners only", () => {
+    for (const role of ["MANAGER", "SENIOR_MANAGER", "PARTNER"] as Role[]) {
+      expect(keys(role)).toEqual(expect.arrayContaining(["dashboard", "progress", "team"]));
+    }
+    for (const role of ["JUNIOR_1", "SENIOR_2", "AUDIT_ADMINISTRATIVE", "ADMIN"] as Role[]) {
+      expect(keys(role)).not.toContain("dashboard");
+    }
   });
 
   it("shows the Timesheet to everyone, including the Master Admin", () => {
@@ -37,5 +41,14 @@ describe("navItemsFor", () => {
     for (const item of navItemsFor({ id: "s1", role: "MASTER_ADMIN" })) {
       expect(item.label).not.toMatch(/\//);
     }
+  });
+});
+
+describe("Workload link", () => {
+  it("shows to everyone who handles jobs, and not to Secretarial", () => {
+    for (const role of ["JUNIOR_1", "SENIOR_2", "AUDIT_ADMINISTRATIVE", "MANAGER", "PARTNER", "ADMIN", "MASTER_ADMIN"] as Role[]) {
+      expect(keys(role)).toContain("workload");
+    }
+    expect(keys("SECRETARIAL")).not.toContain("workload");
   });
 });

@@ -2,9 +2,9 @@ import type { AuditStage, Role } from "@/generated/prisma/enums";
 import { daysSince, lastActivity } from "@/lib/checkin/activity";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
-import { isManagerRole } from "@/lib/roles";
+import { isLeadershipRole } from "@/lib/roles";
 import { ForbiddenError } from "@/lib/permissions";
-import { type ProgressSummary, summarise } from "@/lib/progress/summary";
+import { type ProgressSummary, summarise, waitingStagesFor } from "@/lib/progress/summary";
 
 export type ProgressJob = {
   id: string;
@@ -19,12 +19,12 @@ export type ProgressJob = {
 };
 
 // WORKFLOW.md §20 My Progress: audit jobs on the Manager's own clients
-// (the clients they manage or sourced), stalest first.
+// (the clients they manage or sourced), or on every client for a Partner. Stalest first.
 export async function myProgress(
   viewer: { id: string; role: Role },
   now = new Date(),
 ): Promise<{ jobs: ProgressJob[]; summary: ProgressSummary }> {
-  if (!isManagerRole(viewer.role)) throw new ForbiddenError();
+  if (!isLeadershipRole(viewer.role)) throw new ForbiddenError();
   const clientFilter = clientListFilter(viewer);
   if (!clientFilter) throw new ForbiddenError();
 
@@ -63,5 +63,5 @@ export async function myProgress(
     };
   });
   jobs.sort((a, b) => b.days - a.days || a.clientName.localeCompare(b.clientName) || b.year - a.year);
-  return { jobs, summary: summarise(jobs) };
+  return { jobs, summary: summarise(jobs, waitingStagesFor(viewer.role)) };
 }

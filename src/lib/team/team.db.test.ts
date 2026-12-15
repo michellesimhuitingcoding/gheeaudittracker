@@ -96,8 +96,13 @@ describe("team overview (database)", () => {
     expect(team.some((member) => member.id === otherSenior.id)).toBe(false);
   });
 
-  it("is for Managers only", async () => {
-    await expect(teamOverview(partner)).rejects.toBeInstanceOf(ForbiddenError);
+  it("shows a Partner the whole firm, including other Managers' staff", async () => {
+    const team = await teamOverview(partner, NOW);
+    const ids = team.map((member) => member.id);
+    expect(ids).toEqual(expect.arrayContaining([senior.id, otherSenior.id]));
+  });
+
+  it("is for Managers and Partners only", async () => {
     await expect(teamOverview(senior)).rejects.toBeInstanceOf(ForbiddenError);
   });
 });

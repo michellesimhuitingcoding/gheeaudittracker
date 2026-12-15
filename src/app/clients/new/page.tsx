@@ -29,7 +29,7 @@ async function NewClient() {
 
 export default function NewClientPage() {
   return (
-    <PageShell title="Add client" parent={{ label: "Clients", href: "/clients" }}>
+    <PageShell title="Add client" parent={{ label: "Master Listing", href: "/clients" }}>
       <Suspense fallback={null}>
         <NewClient />
       </Suspense>
