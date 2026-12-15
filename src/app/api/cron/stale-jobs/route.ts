@@ -1,5 +1,4 @@
-import { raiseNoUpdateAlerts } from "@/lib/notifications/service";
-import { deactivateLeavers } from "@/lib/resignation/service";
+import { runDailyTasks } from "@/lib/daily/tasks";
 
 // Daily (vercel.json). Vercel sends CRON_SECRET as a bearer token.
 export async function GET(request: Request) {
@@ -7,7 +6,5 @@ export async function GET(request: Request) {
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new Response("Unauthorized", { status: 401 });
   }
-  const raised = await raiseNoUpdateAlerts();
-  const deactivated = await deactivateLeavers();
-  return Response.json({ raised, deactivated });
+  return Response.json(await runDailyTasks());
 }

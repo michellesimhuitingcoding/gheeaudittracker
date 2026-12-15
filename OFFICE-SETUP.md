@@ -25,6 +25,15 @@ npm start
 recommendation, choose **Skip** and run `npm run build` again. If any other step shows an
 error, stop there and ask for help.
 
+## Daily checks
+
+While the app is running it does these by itself, when it starts and once each day:
+
+- deactivates staff whose last day has passed, so they can no longer log in
+- raises an alert for a job with no update for 7 days (Manager) or 21 days (Partner)
+
+There is nothing to set up in Windows.
+
 ## Logging in
 
 - **On the office computer:** http://localhost:3000/login
