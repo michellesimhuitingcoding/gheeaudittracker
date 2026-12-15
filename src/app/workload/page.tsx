@@ -16,7 +16,7 @@ import { stageTone } from "@/lib/status-tones";
 import { ROLE_LABELS } from "@/lib/roles";
 import { buildWorkload, canViewWorkload, type WorkloadJob } from "@/lib/workload/workload";
 
-export const metadata: Metadata = { title: "Client List" };
+export const metadata: Metadata = { title: "Active Portfolio" };
 
 type Job = WorkloadJob & { openable: boolean };
 
@@ -162,7 +162,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
 
 export default function WorkloadPage({ searchParams }: PageProps<"/workload">) {
   return (
-    <PageShell title="Client List">
+    <PageShell title="Active Portfolio">
       <Suspense fallback={null}>
         <Workload searchParams={searchParams} />
       </Suspense>

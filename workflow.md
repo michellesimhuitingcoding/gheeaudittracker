@@ -73,7 +73,7 @@ Stuck > 14d; Partners on Awaiting Partner Sign-Off (stages 6 to 8), with Full Fi
 firm. Managers and above can also filter by Manager and FY year. "Select" lets people who may edit a client tick cards and
 set the PIC (and, for Admin and Partners, the Manager) in bulk. People are assigned to a client, so ticking two jobs of
 one client assigns that client once.
-**The Client List page** (by staff) lists every Partner, Manager and Junior/Senior grade with the open jobs they handle, each as a chip with
+**The Active Portfolio page** (by staff) lists every Partner, Manager and Junior/Senior grade with the open jobs they handle, each as a chip with
 the client, FY, stage and days in stage, on one page with no sideways scrolling. Jobs with nobody assigned are listed first so
 they are not missed. Everyone who handles jobs (not Secretarial) can open it; it shows progress only. A chip opens the
 job only for people on that client.
@@ -259,7 +259,7 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
 - Team Overview
 - Manager Dashboard
 - Notification bell
-- Jobs Board (Board/Calendar/Client List)
+- Jobs Board (Board/Calendar/Master Listing)
 - Daily timesheet
 - Check-in button
 - Timesheet lock

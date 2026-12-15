@@ -37,7 +37,7 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
       { key: "calendar", label: "Calendar", href: "/calendar" },
     );
   }
-  if (canViewWorkload(staff.role)) items.push({ key: "workload", label: "Client List", href: "/workload" });
+  if (canViewWorkload(staff.role)) items.push({ key: "workload", label: "Active Portfolio", href: "/workload" });
   if (isManagerRole(staff.role)) {
     items.push(
       { key: "dashboard", label: "Dashboard", href: "/dashboard" },
