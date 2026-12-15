@@ -1,26 +1,35 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ClientTable, type ClientRow } from "@/app/clients/client-table";
 import { PageShell } from "@/components/page-shell";
-import { DataTable, StatusPill } from "@/components/ui";
-import { clientListWhere, groupByManager, parseClientListSearch, type ClientListSearch, type Show } from "@/lib/clients/list";
 import {
-  CLIENT_STATUSES,
-  CLIENT_STATUS_LABELS,
+  CLIENT_STATES,
+  CLIENT_STATE_LABELS,
+  JUMP_LETTERS,
+  clientListWhere,
+  parseClientListSearch,
+  updatedLabel,
+  withLetterStarts,
+  type ClientListSearch,
+  type Show,
+} from "@/lib/clients/list";
+import {
   ENTITY_TYPES,
   ENTITY_TYPE_LABELS,
   PAYMENT_STATUSES,
   PAYMENT_STATUS_LABELS,
+  CLIENT_STATUS_LABELS,
   SERVICES,
   SERVICE_LABELS,
   formatFye,
 } from "@/lib/clients/options";
-import { canCreateClient, clientListFilter } from "@/lib/clients/permissions";
+import { canChangeClientLeads, canCreateClient, canEditClient, canSeeClientPrivate, clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
-import { isManagerRole, isOperationalRole } from "@/lib/roles";
-import { clientStatusTone, paymentTone } from "@/lib/status-tones";
-import { formCApplies, formatDate, nextFormCDue, todayDate } from "@/lib/deadlines";
+import { stageLabel } from "@/lib/jobs/stages";
+import { MANAGER_ROLES, SENIOR_ROLES, isManagerRole, isOperationalRole } from "@/lib/roles";
+import { clientStatusTone, paymentTone, stageTone } from "@/lib/status-tones";
 
 export const metadata: Metadata = { title: "Clients" };
 
@@ -28,30 +37,50 @@ type RawSearch = Record<string, string | string[] | undefined>;
 
 const selectClass = "rounded-md border border-line bg-white px-3 py-2 text-sm text-navy";
 
-function showHref(search: ClientListSearch, show: Show) {
+// A link to this page with some parameters changed (undefined removes one).
+function pageHref(search: ClientListSearch, show: Show, changes: Partial<Record<string, string | undefined>> = {}) {
+  const values: Record<string, string | undefined> = {
+    q: search.q,
+    entityType: search.entityType,
+    service: search.service,
+    state: search.state === "active" ? undefined : search.state,
+    payment: search.payment,
+    managerId: search.managerId,
+    partnerId: search.partnerId,
+    show,
+    ...changes,
+  };
   const params = new URLSearchParams();
-  if (search.q) params.set("q", search.q);
-  if (search.entityType) params.set("entityType", search.entityType);
-  if (search.service) params.set("service", search.service);
-  if (search.status) params.set("status", search.status);
-  if (search.payment) params.set("payment", search.payment);
-  params.set("show", show);
-  const query = params.toString();
-  return query ? `/clients?${query}` : "/clients";
+  for (const [key, value] of Object.entries(values)) if (value) params.set(key, value);
+  return `/clients?${params.toString()}`;
 }
 
-function Filter<T extends string>({
+function Choice({ href, current, children }: { href: string; current: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-current={current ? "page" : undefined}
+      className={
+        current
+          ? "rounded-md bg-cobalt px-3 py-1.5 text-white"
+          : "rounded-md border border-line bg-white px-3 py-1.5 text-navy hover:border-cobalt"
+      }
+    >
+      {children}
+    </Link>
+  );
+}
+
+function Select({
   name,
   label,
   value,
   options,
-  labels,
 }: {
   name: string;
   label: string;
-  value: T | undefined;
-  options: T[];
-  labels: Record<T, string>;
+  value: string | undefined;
+  options: { value: string; label: string }[];
 }) {
   return (
     <label className="flex flex-col gap-1 text-navy">
@@ -59,8 +88,8 @@ function Filter<T extends string>({
       <select name={name} defaultValue={value ?? ""} className={selectClass}>
         <option value="">All</option>
         {options.map((option) => (
-          <option key={option} value={option}>
-            {labels[option]}
+          <option key={option.value} value={option.value}>
+            {option.label}
           </option>
         ))}
       </select>
@@ -78,31 +107,96 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   const visible = (show === "mine" && clientListFilter(viewer, { mine: true })) || {};
   const seesPrivate = !isOperationalRole(viewer.role);
 
-  const clients = await db.client.findMany({
-    where: clientListWhere(visible, { ...search, show }, { includeTin: seesPrivate }),
-    orderBy: { name: "asc" },
-    select: {
-      id: true,
-      name: true,
-      entityType: true,
-      regNo: true,
-      fyeDay: true,
-      fyeMonth: true,
-      services: true,
-      paymentStatus: true,
-      status: true,
-      manager: { select: { name: true } },
-      partner: { select: { name: true } },
-    },
+  const [clients, unassignedCount, managers, partners, seniors] = await Promise.all([
+    db.client.findMany({
+      where: clientListWhere(visible, { ...search, show }, { includeTin: seesPrivate }),
+      select: {
+        id: true,
+        name: true,
+        entityType: true,
+        regNo: true,
+        fyeDay: true,
+        fyeMonth: true,
+        services: true,
+        paymentStatus: true,
+        status: true,
+        dormant: true,
+        ownerId: true,
+        managerId: true,
+        partnerId: true,
+        seniorId: true,
+        assignedStaff: { select: { staffId: true } },
+        manager: { select: { name: true } },
+        partner: { select: { name: true } },
+        senior: { select: { name: true } },
+        auditJobs: {
+          orderBy: { year: "desc" },
+          take: 1,
+          select: {
+            stage: true,
+            createdAt: true,
+            stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true, by: { select: { name: true } } } },
+          },
+        },
+      },
+    }),
+    db.client.count({ where: { managerId: null } }),
+    db.staff.findMany({
+      where: { role: { in: [...MANAGER_ROLES] }, active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+    db.staff.findMany({ where: { role: "PARTNER", active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.staff.findMany({
+      where: { role: { in: [...SENIOR_ROLES] }, active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+  ]);
+
+  const now = new Date();
+  const rows: ClientRow[] = withLetterStarts(clients).map((client) => {
+    const team = { ...client, assignedStaffIds: client.assignedStaff.map((row) => row.staffId) };
+    const job = client.auditJobs[0];
+    const change = job?.stageChanges[0];
+    const dormant = client.dormant;
+    return {
+      id: client.id,
+      name: client.name,
+      startsLetter: client.startsLetter,
+      entity: ENTITY_TYPE_LABELS[client.entityType],
+      regNo: client.regNo,
+      fye: formatFye(client.fyeDay, client.fyeMonth),
+      audit:
+        job && canSeeClientPrivate(viewer, team)
+          ? {
+              label: stageLabel(job.stage),
+              tone: stageTone(job.stage),
+              updated: updatedLabel(change?.at ?? job.createdAt, change?.by.name ?? null, now),
+            }
+          : null,
+      manager: client.manager?.name ?? null,
+      partner: client.partner?.name ?? null,
+      senior: client.senior?.name ?? null,
+      services: client.services.map((service) => SERVICE_LABELS[service]).join(", "),
+      payment: seesPrivate
+        ? { label: PAYMENT_STATUS_LABELS[client.paymentStatus], tone: paymentTone(client.paymentStatus) }
+        : null,
+      status: {
+        label: dormant ? "Dormant" : CLIENT_STATUS_LABELS[client.status],
+        tone: dormant ? "muted" : clientStatusTone(client.status),
+      },
+      editable: canEditClient(viewer, client),
+    };
   });
-  const unassignedCount = await db.client.count({ where: { managerId: null } });
-  const groups = groupByManager(clients);
-  const today = todayDate();
+
+  const letters = new Set(rows.map((row) => row.startsLetter).filter(Boolean));
   const shows: { show: Show; label: string }[] = [
     { show: "all", label: "All Clients" },
     ...(hasOwnList ? [{ show: "mine" as const, label: "My Clients" }] : []),
     { show: "unassigned", label: `No Manager yet (${unassignedCount})` },
   ];
+  const personOptions = (people: { id: string; name: string }[]) => people.map((p) => ({ value: p.id, label: p.name }));
 
   return (
     <div className="flex flex-col gap-4">
@@ -115,24 +209,41 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         <nav aria-label="Show" className="flex items-center gap-1 text-sm">
           <span className="mr-1 text-navy/70">Show:</span>
           {shows.map((option) => (
-            <Link
-              key={option.show}
-              href={showHref(search, option.show)}
-              aria-current={show === option.show ? "page" : undefined}
-              className={
-                show === option.show
-                  ? "rounded-md bg-cobalt px-3 py-1.5 text-white"
-                  : "rounded-md border border-line bg-white px-3 py-1.5 text-navy"
-              }
-            >
+            <Choice key={option.show} href={pageHref(search, option.show)} current={show === option.show}>
               {option.label}
-            </Link>
+            </Choice>
           ))}
         </nav>
       </div>
 
+      <nav aria-label="Service" className="flex flex-wrap items-center gap-1 text-sm">
+        <span className="mr-1 text-navy/70">Service:</span>
+        <Choice href={pageHref(search, show, { service: undefined })} current={!search.service}>
+          All
+        </Choice>
+        {SERVICES.map((service) => (
+          <Choice key={service} href={pageHref(search, show, { service })} current={search.service === service}>
+            {SERVICE_LABELS[service]}
+          </Choice>
+        ))}
+      </nav>
+      <nav aria-label="Status" className="flex flex-wrap items-center gap-1 text-sm">
+        <span className="mr-1 text-navy/70">Status:</span>
+        {CLIENT_STATES.map((state) => (
+          <Choice
+            key={state}
+            href={pageHref(search, show, { state: state === "active" ? undefined : state })}
+            current={search.state === state}
+          >
+            {CLIENT_STATE_LABELS[state]}
+          </Choice>
+        ))}
+      </nav>
+
       <form className="flex flex-wrap items-end gap-3 text-sm">
         <input type="hidden" name="show" value={show} />
+        {search.service && <input type="hidden" name="service" value={search.service} />}
+        {search.state !== "active" && <input type="hidden" name="state" value={search.state} />}
         <label className="flex flex-col gap-1 text-navy">
           Search
           <input
@@ -142,78 +253,67 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
             className={selectClass}
           />
         </label>
-        <Filter name="entityType" label="Entity" value={search.entityType} options={ENTITY_TYPES} labels={ENTITY_TYPE_LABELS} />
-        <Filter name="service" label="Service" value={search.service} options={SERVICES} labels={SERVICE_LABELS} />
-        <Filter name="status" label="Status" value={search.status} options={CLIENT_STATUSES} labels={CLIENT_STATUS_LABELS} />
+        <Select
+          name="entityType"
+          label="Entity"
+          value={search.entityType}
+          options={ENTITY_TYPES.map((type) => ({ value: type, label: ENTITY_TYPE_LABELS[type] }))}
+        />
+        <Select name="managerId" label="Manager" value={search.managerId} options={personOptions(managers)} />
+        <Select name="partnerId" label="Partner" value={search.partnerId} options={personOptions(partners)} />
         {seesPrivate && (
-          <Filter name="payment" label="Payment" value={search.payment} options={PAYMENT_STATUSES} labels={PAYMENT_STATUS_LABELS} />
+          <Select
+            name="payment"
+            label="Payment"
+            value={search.payment}
+            options={PAYMENT_STATUSES.map((status) => ({ value: status, label: PAYMENT_STATUS_LABELS[status] }))}
+          />
         )}
         <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           Apply
         </button>
-        <Link href={showHref({}, show)} className="py-2 text-navy/70 underline">
+        <Link
+          href={pageHref({ state: search.state, service: search.service }, show)}
+          className="py-2 text-navy/70 underline"
+        >
           Clear
         </Link>
       </form>
 
-      <p className="text-sm text-navy/70">
-        {clients.length} {clients.length === 1 ? "client" : "clients"}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-navy/70">
+          {rows.length} {rows.length === 1 ? "client" : "clients"}
+        </p>
+        <nav aria-label="Jump to letter" className="flex flex-wrap gap-0.5 text-xs font-semibold">
+          {JUMP_LETTERS.map((letter) =>
+            letters.has(letter) ? (
+              <a
+                key={letter}
+                href={`#letter-${letter === "#" ? "other" : letter}`}
+                className="rounded px-1.5 py-1 text-cobalt hover:bg-cobalt hover:text-white"
+              >
+                {letter}
+              </a>
+            ) : (
+              <span key={letter} className="px-1.5 py-1 text-navy/30">
+                {letter}
+              </span>
+            ),
+          )}
+        </nav>
+      </div>
 
-      {groups.length === 0 && <p className="text-sm text-navy/70">No clients match.</p>}
-      {groups.map((group) => (
-        <section key={group.manager} className="flex flex-col gap-2">
-          <h2 className="font-medium text-navy">
-            {group.manager} <span className="font-normal text-navy/60">({group.clients.length})</span>
-          </h2>
-          <DataTable>
-            <thead>
-              <tr>
-                <th>Client</th>
-                <th>Entity</th>
-                <th>Reg. no.</th>
-                <th>FYE</th>
-                <th>Form C due</th>
-                <th>Partner</th>
-                <th>Services</th>
-                {seesPrivate && <th>Payment</th>}
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {group.clients.map((client) => (
-                <tr key={client.id}>
-                  <td>
-                    <Link href={`/clients/${client.id}`} className="underline">
-                      {client.name}
-                    </Link>
-                  </td>
-                  <td>{ENTITY_TYPE_LABELS[client.entityType]}</td>
-                  <td>{client.regNo ?? "—"}</td>
-                  <td>{formatFye(client.fyeDay, client.fyeMonth)}</td>
-                  <td>
-                    {formCApplies(client.entityType)
-                      ? formatDate(nextFormCDue(client.fyeDay, client.fyeMonth, today))
-                      : "—"}
-                  </td>
-                  <td>{client.partner?.name ?? "—"}</td>
-                  <td>{client.services.map((service) => SERVICE_LABELS[service]).join(", ")}</td>
-                  {seesPrivate && (
-                    <td>
-                      <StatusPill tone={paymentTone(client.paymentStatus)}>
-                        {PAYMENT_STATUS_LABELS[client.paymentStatus]}
-                      </StatusPill>
-                    </td>
-                  )}
-                  <td>
-                    <StatusPill tone={clientStatusTone(client.status)}>{CLIENT_STATUS_LABELS[client.status]}</StatusPill>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </DataTable>
-        </section>
-      ))}
+      {rows.length === 0 ? (
+        <p className="text-sm text-navy/70">No clients match.</p>
+      ) : (
+        <ClientTable
+          rows={rows}
+          showPayment={seesPrivate}
+          managers={managers}
+          seniors={seniors}
+          canChangeManager={canChangeClientLeads(viewer)}
+        />
+      )}
     </div>
   );
 }

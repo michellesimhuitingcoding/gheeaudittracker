@@ -1,29 +1,65 @@
 import { describe, expect, it } from "vitest";
-import { clientListWhere, groupByManager, parseClientListSearch } from "@/lib/clients/list";
+import {
+  clientListWhere,
+  JUMP_LETTERS,
+  letterOf,
+  parseClientListSearch,
+  updatedLabel,
+  withLetterStarts,
+} from "@/lib/clients/list";
+
+const active = { state: "active" } as const;
 
 describe("parseClientListSearch", () => {
   it("keeps known values and drops unknown ones", () => {
     expect(
-      parseClientListSearch({ q: "  kenyalang ", entityType: "PLT", service: "HACK", status: "ACTIVE", show: "mine" }),
-    ).toEqual({ q: "kenyalang", entityType: "PLT", service: undefined, status: "ACTIVE", payment: undefined, show: "mine" });
+      parseClientListSearch({ q: "  kenyalang ", entityType: "PLT", service: "HACK", state: "dormant", show: "mine" }),
+    ).toEqual({
+      q: "kenyalang",
+      entityType: "PLT",
+      service: undefined,
+      state: "dormant",
+      payment: undefined,
+      managerId: undefined,
+      partnerId: undefined,
+      show: "mine",
+    });
     expect(parseClientListSearch({ show: ["all", "mine"] }).show).toBe("all");
     expect(parseClientListSearch({ show: "unassigned" }).show).toBe("unassigned");
     expect(parseClientListSearch({ show: "everything" }).show).toBeUndefined();
+  });
+
+  it("starts on active clients", () => {
+    expect(parseClientListSearch({}).state).toBe("active");
+    expect(parseClientListSearch({ state: "strike-off" }).state).toBe("active");
+    expect(parseClientListSearch({ state: "all" }).state).toBe("all");
+  });
+
+  it("reads the Manager and Partner filters", () => {
+    const search = parseClientListSearch({ managerId: " m1 ", partnerId: "p1" });
+    expect(search.managerId).toBe("m1");
+    expect(search.partnerId).toBe("p1");
   });
 });
 
 describe("clientListWhere", () => {
   it("always includes the visibility filter", () => {
     const visible = { managerId: "m1" };
-    expect(clientListWhere(visible, {})).toEqual({ AND: [visible] });
+    expect(clientListWhere(visible, { state: "all" })).toEqual({ AND: [visible] });
+  });
+
+  it("hides dormant and inactive clients by default", () => {
+    expect(clientListWhere({}, active).AND).toContainEqual({ status: "ACTIVE", dormant: false });
+    expect(clientListWhere({}, { state: "dormant" }).AND).toContainEqual({ dormant: true });
+    expect(clientListWhere({}, { state: "inactive" }).AND).toContainEqual({ status: "INACTIVE", dormant: false });
   });
 
   it("can narrow to clients with no Manager", () => {
-    expect(clientListWhere({}, { show: "unassigned" }).AND).toContainEqual({ managerId: null });
+    expect(clientListWhere({}, { ...active, show: "unassigned" }).AND).toContainEqual({ managerId: null });
   });
 
   it("searches name, reg. no. and TIN", () => {
-    const where = clientListWhere({}, { q: "2020 0101" });
+    const where = clientListWhere({}, { ...active, q: "2020 0101" });
     expect(where.AND).toContainEqual({
       OR: [
         { name: { contains: "2020 0101", mode: "insensitive" } },
@@ -34,29 +70,41 @@ describe("clientListWhere", () => {
   });
 
   it("leaves TINs out of the search when asked", () => {
-    const where = clientListWhere({}, { q: "2020 0101" }, { includeTin: false });
+    const where = clientListWhere({}, { ...active, q: "2020 0101" }, { includeTin: false });
     expect(JSON.stringify(where)).not.toContain("tin");
   });
 
   it("adds each chosen filter", () => {
-    const where = clientListWhere({}, { service: "AUDIT", payment: "UNPAID" });
+    const where = clientListWhere({}, { ...active, service: "AUDIT", payment: "UNPAID", managerId: "m1", partnerId: "p1" });
     expect(where.AND).toContainEqual({ services: { has: "AUDIT" } });
     expect(where.AND).toContainEqual({ paymentStatus: "UNPAID" });
+    expect(where.AND).toContainEqual({ managerId: "m1" });
+    expect(where.AND).toContainEqual({ partnerId: "p1" });
   });
 });
 
-describe("groupByManager", () => {
-  it("groups by Manager A–Z with Unassigned last", () => {
-    const groups = groupByManager([
-      { id: 1, manager: { name: "Zara" } },
-      { id: 2, manager: null },
-      { id: 3, manager: { name: "Ali" } },
-      { id: 4, manager: { name: "Zara" } },
+describe("A–Z listing", () => {
+  it("files names under their first letter, others under #", () => {
+    expect(letterOf("  kenyalang Sdn Bhd")).toBe("K");
+    expect(letterOf("8 Star Trading")).toBe("#");
+    expect(JUMP_LETTERS).toHaveLength(27);
+  });
+
+  it("sorts A–Z ignoring case and marks the first client of each letter", () => {
+    const list = withLetterStarts([{ name: "borneo" }, { name: "Ali" }, { name: "Alpha" }, { name: "8 Star" }]);
+    expect(list.map((client) => [client.name, client.startsLetter])).toEqual([
+      ["8 Star", "#"],
+      ["Ali", "A"],
+      ["Alpha", null],
+      ["borneo", "B"],
     ]);
-    expect(groups.map((group) => [group.manager, group.clients.map((client) => client.id)])).toEqual([
-      ["Ali", [3]],
-      ["Zara", [1, 4]],
-      ["Unassigned", [2]],
-    ]);
+  });
+});
+
+describe("updatedLabel", () => {
+  const now = new Date("2026-12-15T10:00:00Z");
+  it("says how long ago and by whom", () => {
+    expect(updatedLabel(new Date("2026-12-12T09:00:00Z"), "Aisha", now)).toBe("Updated 3d ago by Aisha");
+    expect(updatedLabel(new Date("2026-12-15T01:00:00Z"), null, now)).toBe("Updated today");
   });
 });
