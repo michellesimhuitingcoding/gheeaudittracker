@@ -9,12 +9,14 @@ import { requireStaff } from "@/lib/current-staff";
 import { formatDateTime } from "@/lib/format";
 import { STAGES, stageLabel } from "@/lib/jobs/stages";
 import { myProgress } from "@/lib/progress/service";
+import { ClientDrawer } from "@/app/drawer/client-drawer";
+import { drawerHref } from "@/lib/jobs/drawer";
 import { isLeadershipRole } from "@/lib/roles";
 import { stageTone } from "@/lib/status-tones";
 
 export const metadata: Metadata = { title: "My Progress" };
 
-async function Progress() {
+async function Progress({ raw }: { raw: Record<string, string | string[] | undefined> }) {
   const viewer = await requireStaff();
   if (!isLeadershipRole(viewer.role)) return <NoPermission />;
   const firm = viewer.role === "PARTNER";
@@ -58,12 +60,12 @@ async function Progress() {
           {jobs.map((job) => (
             <tr key={job.id}>
               <td>
-                <Link href={`/clients/${job.clientId}`} className="underline">
+                <Link href={drawerHref("/progress", raw, { clientId: job.clientId, year: job.year })} className="underline">
                   {job.clientName}
                 </Link>
               </td>
               <td>
-                <Link href={`/jobs/${job.id}`} className="underline">
+                <Link href={drawerHref("/progress", raw, { clientId: job.clientId, year: job.year })} className="underline">
                   FY {job.year}
                 </Link>
               </td>
@@ -93,11 +95,18 @@ async function Progress() {
   );
 }
 
-export default function ProgressPage() {
+async function ProgressWithParams({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  return <Progress raw={await searchParams} />;
+}
+
+export default function ProgressPage({ searchParams }: PageProps<"/progress">) {
   return (
     <PageShell title="My Progress">
       <Suspense fallback={null}>
-        <Progress />
+        <ProgressWithParams searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ClientDrawer basePath="/progress" searchParams={searchParams} />
       </Suspense>
     </PageShell>
   );

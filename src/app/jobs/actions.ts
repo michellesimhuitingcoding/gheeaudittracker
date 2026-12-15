@@ -22,8 +22,8 @@ export async function moveAuditStageAction(jobId: string, _prev: FormState, form
   const actor = await requireStaff();
   const result = await moveAuditStage(actor, jobId, stageChangeFormValues(formData));
   if (result.ok) {
-    revalidatePath(`/jobs/${jobId}`);
-    revalidatePath("/clients", "layout");
+    // The drawer opens over several pages, so refresh them all.
+    revalidatePath("/", "layout");
   }
   return result;
 }

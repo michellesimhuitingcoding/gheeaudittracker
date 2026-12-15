@@ -73,6 +73,25 @@ Juniors, Seniors and Audit Administrative staff on My Assigned Jobs; Managers on
 Portfolio), read-only on clients that are not theirs. Everyone can also filter by Manager and FY year. "Select" lets people who may edit a client tick cards and
 set the PIC (and, for Admin and Partners, the Manager) in bulk. People are assigned to a client, so ticking two jobs of
 one client assigns that client once.
+**The progress drawer** ("Client Progress & Details") is a 560px panel that slides in from the right, without animation, when
+a client is clicked on the Master Listing, the Jobs board, Active Portfolio, My Progress or the Dashboard. The page stays
+behind it, and closing it returns to the same list and filters. It has three tabs. Progress & Updates shows the nine audit
+stages, the days in stage and who updated last, and an "Advance to [next stage]" form: the progress note can be filled
+with one click from handover phrases (Working papers complete, Queries cleared, Ready for sign-off, Docs verified), the next
+action is pre-filled, and hours are still required, as the stage gate (section 7) says. Client Details & Team shows the
+client, its team and contact details. Hours & Handover Log shows the job's hours (per person only for people whose
+timesheet the viewer may read) and every stage change with its notes. Everyone can open the drawer and read it;
+only the people who do the job can advance it.
+
+**Who moves a stage.** Only the people who do the job: the client’s own Juniors and Seniors at stages 1 to 4 and 7, the
+client’s own Manager at stages 5 and 8, the client’s Partner or a signing partner at stage 6, and Audit Admin or a Junior
+or Senior to start a job (Documents received). There is no Admin or Master Admin override, and no other Manager or Partner
+can move another team’s job. This replaces the Admin and Master Admin locks in the original Phase 2 spec (section 6).
+
+**Who reads whose timesheet** (hours and what they did, never rates or costs; entries are editable only by their owner):
+Juniors, Admin and Audit Admin Assistant see their own only. Seniors see Juniors and Seniors. Assistant Managers, Managers
+and Senior Managers see Juniors, Seniors and Audit Administrative staff. Partners, Audit Administrative staff and the
+Master Admin see everyone.
 **The Active Portfolio page** (by staff) lists every Partner, Manager and Junior/Senior grade with the open jobs they handle, each as a chip with
 the client, FY, stage and days in stage, on one page with no sideways scrolling. Jobs with nobody assigned are listed first so
 they are not missed. Everyone who handles jobs (not Secretarial) can open it; it shows progress only. A chip opens the

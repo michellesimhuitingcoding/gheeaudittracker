@@ -5,6 +5,7 @@ import { FieldError, FormMessage } from "@/components/form-message";
 import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
 import type { FormState } from "@/lib/form-state";
+import { addHandoverPhrase } from "@/lib/jobs/drawer";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
@@ -17,28 +18,66 @@ function useResetOnSuccess(state: FormState) {
   return ref;
 }
 
+// `chips` adds one-click handover phrases; `compact` is for the narrow drawer.
 export function StageMoveForm({
   action,
   fromStage,
   toLabel,
   needsReviewNote,
+  chips,
+  defaultNextAction,
+  compact,
 }: {
   action: Action;
   fromStage: string;
   toLabel: string;
   needsReviewNote: boolean;
+  chips?: readonly string[];
+  defaultNextAction?: string;
+  compact?: boolean;
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
   const ref = useResetOnSuccess(state);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
+  const span = compact ? "" : "md:col-span-2";
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-2">
+    <form
+      ref={ref}
+      onSubmit={onSubmit}
+      className={`grid grid-cols-1 gap-4 ${compact ? "" : "max-w-4xl md:grid-cols-2"}`}
+    >
       <input type="hidden" name="fromStage" value={fromStage} />
-      <label className={`${labelClass} md:col-span-2`}>
-        Progress note
-        <textarea name="progressNote" rows={3} required className={inputClass} />
-        <FieldError state={state} name="progressNote" />
-      </label>
+      <div className={`flex flex-col gap-2 ${span}`}>
+        <label className={labelClass}>
+          Progress note
+          <textarea
+            name="progressNote"
+            rows={3}
+            required
+            ref={noteRef}
+            className={inputClass}
+          />
+          <FieldError state={state} name="progressNote" />
+        </label>
+        {chips && (
+          <div className="flex flex-wrap gap-1.5" aria-label="Handover notes">
+            {chips.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => {
+                  const field = noteRef.current;
+                  if (field) field.value = addHandoverPhrase(field.value, chip);
+                }}
+                className="rounded-full border border-line bg-white px-2.5 py-1 text-xs font-medium text-navy hover:border-cobalt"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <label className={labelClass}>
         Hours
         <input name="hours" type="number" step="0.25" min="0.25" required className={inputClass} />
@@ -46,22 +85,22 @@ export function StageMoveForm({
       </label>
       <label className={labelClass}>
         Next action
-        <input name="nextAction" required className={inputClass} />
+        <input name="nextAction" required defaultValue={defaultNextAction} key={defaultNextAction} className={inputClass} />
         <FieldError state={state} name="nextAction" />
       </label>
       {needsReviewNote && (
-        <label className={`${labelClass} md:col-span-2`}>
+        <label className={`${labelClass} ${span}`}>
           Review note (required)
           <textarea name="reviewNote" rows={3} required className={inputClass} />
           <FieldError state={state} name="reviewNote" />
         </label>
       )}
-      <div className="md:col-span-2">
+      <div className={span}>
         <FormMessage state={state} />
       </div>
-      <div className="flex justify-end md:col-span-2">
+      <div className={`flex justify-end ${span}`}>
         <button type="submit" disabled={pending} className={primaryButtonClass}>
-          {pending ? "Saving…" : `Move to ${toLabel}`}
+          {pending ? "Saving…" : compact ? `Advance to ${toLabel} →` : `Move to ${toLabel}`}
         </button>
       </div>
     </form>

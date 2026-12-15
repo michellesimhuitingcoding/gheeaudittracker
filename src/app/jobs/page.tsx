@@ -23,6 +23,8 @@ import {
 } from "@/lib/jobs/board";
 import { STAGE_LABELS } from "@/lib/jobs/stages";
 import { updatedLabel } from "@/lib/clients/list";
+import { drawerHref } from "@/lib/jobs/drawer";
+import { ClientDrawer } from "@/app/drawer/client-drawer";
 import { MANAGER_ROLES, SENIOR_ROLES } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Jobs board" };
@@ -113,6 +115,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
     cards: columns.get(key)!.map((job) => ({
       id: job.id,
       clientId: job.client.id,
+      href: drawerHref("/jobs", { ...raw, view }, { clientId: job.client.id, year: job.year }),
       name: job.client.name,
       year: job.year,
       people: `${job.client.senior?.name ?? "No PIC"} / ${job.client.manager?.name ?? "No Manager"}`,
@@ -212,6 +215,9 @@ export default function JobsBoardPage({ searchParams }: PageProps<"/jobs">) {
     <PageShell title="Jobs board">
       <Suspense fallback={null}>
         <JobsBoard searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ClientDrawer basePath="/jobs" searchParams={searchParams} />
       </Suspense>
     </PageShell>
   );

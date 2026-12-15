@@ -12,12 +12,14 @@ import { db } from "@/lib/db";
 import { daysInStageTone } from "@/lib/jobs/board";
 import { stageLabel } from "@/lib/jobs/stages";
 import { stageTone } from "@/lib/status-tones";
+import { ClientDrawer } from "@/app/drawer/client-drawer";
+import { drawerHref } from "@/lib/jobs/drawer";
 import { ROLE_LABELS } from "@/lib/roles";
 import { buildWorkload, canViewWorkload, type WorkloadJob } from "@/lib/workload/workload";
 
 export const metadata: Metadata = { title: "Active Portfolio" };
 
-function JobChip({ job }: { job: WorkloadJob }) {
+function JobChip({ job, href }: { job: WorkloadJob; href: string }) {
   const body = (
     <>
       <span className="font-medium text-navy">{job.clientName}</span>
@@ -28,16 +30,18 @@ function JobChip({ job }: { job: WorkloadJob }) {
   );
   const className = "inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-alabaster px-2.5 py-1.5 text-sm";
   return (
-    <Link href={`/jobs/${job.id}`} className={`${className} hover:border-cobalt`}>
+    <Link href={href} className={`${className} hover:border-cobalt`}>
       {body}
     </Link>
   );
 }
 
 async function Workload({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const rawParams = await searchParams;
+  const chipHref = (job: WorkloadJob) => drawerHref("/workload", rawParams, { clientId: job.clientId, year: job.year });
   const viewer = await requireStaff();
   if (!canViewWorkload(viewer.role)) return <NoPermission />;
-  const raw = (await searchParams).finished;
+  const raw = rawParams.finished;
   const showFinalised = (Array.isArray(raw) ? raw[0] : raw) === "1";
 
   const now = new Date();
@@ -112,7 +116,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
           <h2 className="text-sm font-bold uppercase tracking-wider text-navy">Nobody assigned yet ({unassigned.length})</h2>
           <div className="flex flex-wrap gap-2">
             {unassigned.map((job) => (
-              <JobChip key={job.id} job={job} />
+              <JobChip key={job.id} job={job} href={chipHref(job)} />
             ))}
           </div>
         </section>
@@ -139,7 +143,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
                     {handled.length === 0 ? (
                       <span className="text-sm text-navy/60">No open jobs</span>
                     ) : (
-                      handled.map((job) => <JobChip key={job.id} job={job} />)
+                      handled.map((job) => <JobChip key={job.id} job={job} href={chipHref(job)} />)
                     )}
                   </div>
                 </li>
@@ -157,6 +161,9 @@ export default function WorkloadPage({ searchParams }: PageProps<"/workload">) {
     <PageShell title="Active Portfolio">
       <Suspense fallback={null}>
         <Workload searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ClientDrawer basePath="/workload" searchParams={searchParams} />
       </Suspense>
     </PageShell>
   );
