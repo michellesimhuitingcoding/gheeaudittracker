@@ -13,7 +13,7 @@ async function entriesFor(entityId: string) {
   return db.auditLog.findMany({ where: { entityId }, orderBy: { at: "asc" } });
 }
 
-async function newStaff(role = "JUNIOR") {
+async function newStaff(role = "JUNIOR_1") {
   const staffId = unique("T");
   const result = await createStaff(adminId, {
     staffId,
@@ -46,7 +46,7 @@ describe("audit trail (database)", () => {
     const [entry, ...rest] = await entriesFor(staff.id);
     expect(rest).toHaveLength(0);
     expect(entry).toMatchObject({ action: "STAFF_CREATED", actorId: adminId, entityType: "Staff" });
-    expect(entry.changes).toMatchObject({ staffId: staff.staffId, role: "JUNIOR" });
+    expect(entry.changes).toMatchObject({ staffId: staff.staffId, role: "JUNIOR_1" });
     expect(JSON.stringify(entry)).not.toMatch(/password/i);
   });
 
@@ -56,13 +56,13 @@ describe("audit trail (database)", () => {
       staffId: staff.staffId,
       name: staff.name,
       email: staff.email,
-      role: "SENIOR",
+      role: "SENIOR_1",
     });
     const entries = await entriesFor(staff.id);
     expect(entries.at(-1)).toMatchObject({
       action: "STAFF_UPDATED",
       actorId: adminId,
-      changes: { role: { from: "JUNIOR", to: "SENIOR" } },
+      changes: { role: { from: "JUNIOR_1", to: "SENIOR_1" } },
     });
   });
 
@@ -107,7 +107,7 @@ describe("audit trail (database)", () => {
       staffId: unique("T"),
       name: "Duplicate",
       email: existing.email,
-      role: "JUNIOR",
+      role: "JUNIOR_1",
       password: "a-long-password",
     });
     expect(result).toMatchObject({ ok: false, fieldErrors: { email: ["This email is already used."] } });

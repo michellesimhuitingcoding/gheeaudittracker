@@ -17,7 +17,7 @@ describe("canAdvanceLock", () => {
     expect(canAdvanceLock({ id: "p1", role: "PARTNER" }, client, "REVIEWED")).toBe(true);
     expect(canAdvanceLock({ id: "m2", role: "MANAGER" }, client, "REVIEWED")).toBe(false);
     expect(canAdvanceLock({ id: "a1", role: "ADMIN" }, client, "REVIEWED")).toBe(false);
-    expect(canAdvanceLock({ id: "s1", role: "SENIOR" }, client, "REVIEWED")).toBe(false);
+    expect(canAdvanceLock({ id: "s1", role: "SENIOR_1" }, client, "REVIEWED")).toBe(false);
   });
 
   it("lets the client's Manager or Partner, or any Admin, mark Billed", () => {

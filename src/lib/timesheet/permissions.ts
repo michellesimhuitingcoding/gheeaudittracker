@@ -1,4 +1,5 @@
 import type { Role, TimesheetCategory } from "@/generated/prisma/enums";
+import { isManagerRole, isOperationalRole, MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
 
 export const CATEGORY_LABELS: Record<TimesheetCategory, string> = {
   WORK: "Work",
@@ -11,7 +12,7 @@ const ALL_CATEGORIES: readonly TimesheetCategory[] = ["WORK", "OT", "TRAINING_CP
 // WORKFLOW.md §10: Junior, Senior and Manager log daily; Partner logs only OT;
 // Admin, Audit Admin and Secretarial roles have no timesheet.
 export function timesheetCategories(role: Role): readonly TimesheetCategory[] {
-  if (role === "JUNIOR" || role === "SENIOR" || role === "MANAGER") return ALL_CATEGORIES;
+  if (isOperationalRole(role) || isManagerRole(role)) return ALL_CATEGORIES;
   if (role === "PARTNER") return ["OT"];
   return [];
 }
@@ -22,4 +23,4 @@ export function canUseTimesheet(role: Role): boolean {
 
 // Roles that keep a timesheet. Everyone can view these timesheets on the
 // Timesheet page; only the owner can add, edit or remove their own entries.
-export const TIMESHEET_ROLES: readonly Role[] = ["JUNIOR", "SENIOR", "MANAGER", "PARTNER"];
+export const TIMESHEET_ROLES: readonly Role[] = [...OPERATIONAL_ROLES, ...MANAGER_ROLES, "PARTNER"];

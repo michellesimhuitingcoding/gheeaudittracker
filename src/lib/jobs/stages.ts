@@ -1,4 +1,5 @@
 import { AuditStage, type Role } from "@/generated/prisma/enums";
+import { MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
 
 export const STAGES = Object.values(AuditStage);
 
@@ -23,21 +24,21 @@ export function nextStage(current: AuditStage | null): AuditStage | null {
   return STAGES[STAGES.indexOf(current) + 1] ?? null;
 }
 
-const STAFF: readonly Role[] = ["JUNIOR", "SENIOR"];
+const STAFF_LABEL = "Junior, Senior or Audit Administrative";
 const AUDIT_ADMIN: readonly Role[] = ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"];
 
 // WORKFLOW.md §4: who works each stage, and so may move a job on from it.
 // Starting a job (documents received) is Audit Admin or Junior/Senior.
 const MOVES_FROM: Record<AuditStage | "START", { roles: readonly Role[]; label: string }> = {
-  START: { roles: [...AUDIT_ADMIN, ...STAFF], label: "Audit Admin, Junior or Senior" },
-  DOCUMENTS_RECEIVED: { roles: STAFF, label: "Junior or Senior" },
-  PRE_AUDIT: { roles: STAFF, label: "Junior or Senior" },
-  READY: { roles: STAFF, label: "Junior or Senior" },
-  IN_PROGRESS: { roles: STAFF, label: "Junior or Senior" },
-  MANAGER_REVIEW: { roles: ["MANAGER"], label: "the client's Manager" },
+  START: { roles: [...AUDIT_ADMIN, ...OPERATIONAL_ROLES], label: "Audit Admin, Junior or Senior" },
+  DOCUMENTS_RECEIVED: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
+  PRE_AUDIT: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
+  READY: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
+  IN_PROGRESS: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
+  MANAGER_REVIEW: { roles: MANAGER_ROLES, label: "the client's Manager" },
   PARTNER_REVIEW: { roles: ["PARTNER"], label: "the client's Partner or a signing partner" },
-  CLEAR_REVIEW: { roles: STAFF, label: "Junior or Senior" },
-  FINAL_REVIEW: { roles: ["MANAGER"], label: "the client's Manager" },
+  CLEAR_REVIEW: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
+  FINAL_REVIEW: { roles: MANAGER_ROLES, label: "the client's Manager" },
   FINALISATION: { roles: [], label: "nobody (last stage)" },
 };
 
@@ -75,5 +76,5 @@ export type StageWorker = "STAFF" | "MANAGER" | "PARTNER";
 export function stageWorker(current: AuditStage | null): StageWorker | null {
   if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW") return "MANAGER";
   if (current === "PARTNER_REVIEW") return "PARTNER";
-  return MOVES_FROM[current ?? "START"].roles.includes("SENIOR") ? "STAFF" : null;
+  return MOVES_FROM[current ?? "START"].roles.includes("SENIOR_1") ? "STAFF" : null;
 }

@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 import { checkStaffChange } from "@/lib/staff-rules";
 
 const admin = { id: "a1", role: "MASTER_ADMIN" as const, active: true };
-const junior = { id: "j1", role: "JUNIOR" as const, active: true };
+const junior = { id: "j1", role: "JUNIOR_1" as const, active: true };
 
 describe("checkStaffChange", () => {
   it("allows normal changes to other staff", () => {
     expect(
-      checkStaffChange({ actorId: "a1", before: junior, after: { role: "SENIOR", active: true }, activeMasterAdminCount: 1 }),
+      checkStaffChange({ actorId: "a1", before: junior, after: { role: "SENIOR_1", active: true }, activeMasterAdminCount: 1 }),
     ).toBeNull();
     expect(
-      checkStaffChange({ actorId: "a1", before: junior, after: { role: "JUNIOR", active: false }, activeMasterAdminCount: 1 }),
+      checkStaffChange({ actorId: "a1", before: junior, after: { role: "JUNIOR_1", active: false }, activeMasterAdminCount: 1 }),
     ).toBeNull();
   });
 

@@ -8,6 +8,7 @@ import { requireStaff } from "@/lib/current-staff";
 import { type Deadline, DUE_SOON_DAYS } from "@/lib/dashboard/summary";
 import { managerDashboard } from "@/lib/dashboard/service";
 import { formatDate } from "@/lib/deadlines";
+import { isManagerRole } from "@/lib/roles";
 import { formatRinggit } from "@/lib/timecost/timecost";
 
 export const metadata: Metadata = { title: "Manager Dashboard" };
@@ -38,7 +39,7 @@ const variance = (value: number | null, format: (value: number) => string) =>
 
 async function Dashboard() {
   const viewer = await requireStaff();
-  if (viewer.role !== "MANAGER") return <NoPermission />;
+  if (!isManagerRole(viewer.role)) return <NoPermission />;
 
   const { progress, team, overBudget, overdue, dueSoon } = await managerDashboard(viewer);
 
@@ -75,7 +76,7 @@ async function Dashboard() {
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Team capacity</h2>
         <StatGrid>
-          <StatCard label="Team members" value={team.people} context="Seniors and Juniors on your clients" href="/team" />
+          <StatCard label="Team members" value={team.people} context="Operational staff on your clients" href="/team" />
           <StatCard label="Team hours this week" value={team.hoursThisWeek} context="Logged on your clients' jobs" href="/team" />
           <StatCard
             label="Team utilisation"

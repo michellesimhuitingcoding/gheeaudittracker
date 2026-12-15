@@ -41,10 +41,10 @@ beforeAll(async () => {
   manager = await staff("MANAGER", "Team Manager");
   otherManager = await staff("MANAGER", "Other Team Manager");
   partner = await staff("PARTNER", "Team Partner");
-  senior = await staff("SENIOR", "Team Senior");
-  junior = await staff("JUNIOR", "Team Junior");
-  otherSenior = await staff("SENIOR", "Other Senior");
-  leaver = await staff("JUNIOR", "Leaver", false);
+  senior = await staff("SENIOR_1", "Team Senior");
+  junior = await staff("JUNIOR_1", "Team Junior");
+  otherSenior = await staff("SENIOR_1", "Other Senior");
+  leaver = await staff("JUNIOR_1", "Leaver", false);
 
   // Managed by the Manager; the senior is also on assigned staff.
   const managed = await client("Managed Co", partner.id, manager.id, senior.id, [senior.id, junior.id, leaver.id, partner.id]);

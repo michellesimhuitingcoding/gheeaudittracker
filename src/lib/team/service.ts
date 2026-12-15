@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { ForbiddenError } from "@/lib/permissions";
 import { weekInMyt } from "@/lib/team/week";
 import { type Utilisation, monthToDateUtilisation } from "@/lib/timecost/service";
+import { isManagerRole, OPERATIONAL_ROLES } from "@/lib/roles";
 
 export type TeamMember = {
   id: string;
@@ -16,13 +17,11 @@ export type TeamMember = {
   utilisation: Utilisation;
 };
 
-const TEAM_ROLES: readonly Role[] = ["SENIOR", "JUNIOR"];
-
 // WORKFLOW.md §4/§20 Team Overview: a Manager's team is the active Seniors and
 // Juniors currently assigned to the Manager's own clients (managed or sourced).
 // There is no reporting line — membership follows client assignments.
 export async function teamOverview(viewer: { id: string; role: Role }, now = new Date()): Promise<TeamMember[]> {
-  if (viewer.role !== "MANAGER") throw new ForbiddenError();
+  if (!isManagerRole(viewer.role)) throw new ForbiddenError();
   const clientFilter = clientListFilter(viewer);
   if (!clientFilter) throw new ForbiddenError();
 
@@ -49,7 +48,7 @@ export async function teamOverview(viewer: { id: string; role: Role }, now = new
   }
 
   const people = await db.staff.findMany({
-    where: { id: { in: [...clientsByStaff.keys()] }, active: true, role: { in: [...TEAM_ROLES] } },
+    where: { id: { in: [...clientsByStaff.keys()] }, active: true, role: { in: [...OPERATIONAL_ROLES] } },
     select: { id: true, name: true, role: true },
     orderBy: { name: "asc" },
   });

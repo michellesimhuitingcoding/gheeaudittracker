@@ -2,6 +2,7 @@ import type { AuditStage, Role } from "@/generated/prisma/enums";
 import { daysSince, lastActivity } from "@/lib/checkin/activity";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
+import { isManagerRole } from "@/lib/roles";
 import { ForbiddenError } from "@/lib/permissions";
 import { type ProgressSummary, summarise } from "@/lib/progress/summary";
 
@@ -23,7 +24,7 @@ export async function myProgress(
   viewer: { id: string; role: Role },
   now = new Date(),
 ): Promise<{ jobs: ProgressJob[]; summary: ProgressSummary }> {
-  if (viewer.role !== "MANAGER") throw new ForbiddenError();
+  if (!isManagerRole(viewer.role)) throw new ForbiddenError();
   const clientFilter = clientListFilter(viewer);
   if (!clientFilter) throw new ForbiddenError();
 

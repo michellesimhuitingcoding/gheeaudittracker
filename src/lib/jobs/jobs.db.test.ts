@@ -31,8 +31,8 @@ beforeAll(async () => {
   manager = await staff("MANAGER", "Job Manager");
   otherManager = await staff("MANAGER", "Other Job Manager");
   partner = await staff("PARTNER", "Job Partner");
-  senior = await staff("SENIOR", "Job Senior");
-  outsider = await staff("SENIOR", "Unassigned Senior");
+  senior = await staff("SENIOR_1", "Job Senior");
+  outsider = await staff("SENIOR_1", "Unassigned Senior");
   const client = await db.client.create({
     data: {
       name: `Audit Co ${tag()}`,

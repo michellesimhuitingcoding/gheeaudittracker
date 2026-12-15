@@ -207,7 +207,7 @@ export function ClientForm({
           <FieldError state={state} name="seniorId" />
         </label>
         <div className={groupClass}>
-          Assigned staff (Juniors and Seniors on the job or assisting)
+          Assigned staff (on the job or assisting)
           <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-md border border-line px-3 py-2.5 font-normal">
             {people.assignable.map((person) => (
               <label key={person.id} className="flex items-center gap-2">
@@ -220,7 +220,7 @@ export function ClientForm({
                 {person.name}
               </label>
             ))}
-            {people.assignable.length === 0 && <span className="text-navy/60">No Juniors or Seniors yet.</span>}
+            {people.assignable.length === 0 && <span className="text-navy/60">No Juniors, Seniors or Audit Administrative staff yet.</span>}
           </div>
           <FieldError state={state} name="assignedStaffIds" />
         </div>

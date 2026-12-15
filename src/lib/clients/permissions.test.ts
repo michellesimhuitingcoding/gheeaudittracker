@@ -17,7 +17,7 @@ describe("client permissions", () => {
     for (const role of ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER", "ADMIN", "MASTER_ADMIN"] as Role[]) {
       expect(canCreateClient(as(role))).toBe(true);
     }
-    for (const role of ["JUNIOR", "SENIOR", "MANAGER", "PARTNER", "SECRETARIAL"] as Role[]) {
+    for (const role of ["JUNIOR_1", "SENIOR_1", "MANAGER", "PARTNER", "SECRETARIAL"] as Role[]) {
       expect(canCreateClient(as(role))).toBe(false);
     }
   });
@@ -28,7 +28,7 @@ describe("client permissions", () => {
     expect(canEditClient(as("PARTNER", "ptr"), client)).toBe(true);
     expect(canEditClient(as("MANAGER", "other"), client)).toBe(false);
     expect(canEditClient(as("PARTNER", "other"), client)).toBe(false);
-    expect(canEditClient(as("JUNIOR", "mgr"), { ...client, managerId: "x" })).toBe(false);
+    expect(canEditClient(as("JUNIOR_1", "mgr"), { ...client, managerId: "x" })).toBe(false);
   });
 
   it("limits Managers to their own clients", () => {
@@ -46,14 +46,14 @@ describe("client permissions", () => {
   });
 
   it("shows Juniors and Seniors only clients they are assigned to", () => {
-    expect(canViewClient(as("SENIOR", "snr"), client)).toBe(true);
-    expect(canViewClient(as("JUNIOR", "jnr"), client)).toBe(true);
-    expect(canViewClient(as("JUNIOR", "other"), client)).toBe(false);
-    expect(canViewClient(as("SENIOR", "other"), client)).toBe(false);
-    expect(clientListFilter(as("JUNIOR", "jnr"))).toEqual({
+    expect(canViewClient(as("SENIOR_1", "snr"), client)).toBe(true);
+    expect(canViewClient(as("JUNIOR_1", "jnr"), client)).toBe(true);
+    expect(canViewClient(as("JUNIOR_1", "other"), client)).toBe(false);
+    expect(canViewClient(as("SENIOR_1", "other"), client)).toBe(false);
+    expect(clientListFilter(as("JUNIOR_1", "jnr"))).toEqual({
       OR: [{ seniorId: "jnr" }, { assignedStaff: { some: { staffId: "jnr" } } }],
     });
-    expect(clientListFilter(as("SENIOR", "snr"), { mine: false })).toEqual(clientListFilter(as("SENIOR", "snr")));
+    expect(clientListFilter(as("SENIOR_1", "snr"), { mine: false })).toEqual(clientListFilter(as("SENIOR_1", "snr")));
   });
 
   it("narrows Partners to their own clients only when asked", () => {

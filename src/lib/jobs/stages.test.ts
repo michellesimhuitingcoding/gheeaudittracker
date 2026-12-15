@@ -16,7 +16,7 @@ describe("nextStage", () => {
 
 describe("checkStageMove", () => {
   it("lets Audit Admin and Junior/Senior start a job, but not others", () => {
-    for (const role of ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER", "JUNIOR", "SENIOR"] as Role[]) {
+    for (const role of ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER", "JUNIOR_1", "SENIOR_1"] as Role[]) {
       expect(canMove(role, null)).toBe(true);
     }
     for (const role of ["MANAGER", "PARTNER", "ADMIN", "SECRETARIAL"] as Role[]) {
@@ -26,8 +26,8 @@ describe("checkStageMove", () => {
 
   it("gives stages 1–4 and 7 to Junior/Senior only", () => {
     for (const stage of ["DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY", "IN_PROGRESS", "CLEAR_REVIEW"] as AuditStage[]) {
-      expect(canMove("JUNIOR", stage)).toBe(true);
-      expect(canMove("SENIOR", stage)).toBe(true);
+      expect(canMove("JUNIOR_1", stage)).toBe(true);
+      expect(canMove("SENIOR_1", stage)).toBe(true);
       expect(canMove("AUDIT_ADMIN_ASSISTANT", stage)).toBe(false);
       expect(canMove("MANAGER", stage, "mgr")).toBe(false);
     }
@@ -37,7 +37,7 @@ describe("checkStageMove", () => {
     for (const stage of ["MANAGER_REVIEW", "FINAL_REVIEW"] as AuditStage[]) {
       expect(canMove("MANAGER", stage, "mgr")).toBe(true);
       expect(canMove("MANAGER", stage, "other")).toBe(false);
-      expect(canMove("SENIOR", stage)).toBe(false);
+      expect(canMove("SENIOR_1", stage)).toBe(false);
     }
   });
 
@@ -49,7 +49,7 @@ describe("checkStageMove", () => {
   });
 
   it("explains why a move is blocked", () => {
-    expect(checkStageMove(as("JUNIOR"), "MANAGER_REVIEW", people)).toEqual({
+    expect(checkStageMove(as("JUNIOR_1"), "MANAGER_REVIEW", people)).toEqual({
       ok: false,
       reason: "Only the client's Manager can move this job on from 5. Manager review.",
     });
@@ -60,7 +60,7 @@ describe("checkStageMove", () => {
   });
 
   it("returns the stage the job moves to", () => {
-    expect(checkStageMove(as("SENIOR"), "IN_PROGRESS", people)).toEqual({ ok: true, to: "MANAGER_REVIEW" });
+    expect(checkStageMove(as("SENIOR_1"), "IN_PROGRESS", people)).toEqual({ ok: true, to: "MANAGER_REVIEW" });
   });
 });
 

@@ -1,5 +1,6 @@
 import type { AuditStage, NotificationKind, Role } from "@/generated/prisma/enums";
 import { stageWorker } from "@/lib/jobs/stages";
+import { isOperationalRole } from "@/lib/roles";
 
 export type NotificationTab = "ACTION_REQUIRED" | "FYI";
 
@@ -31,7 +32,7 @@ export function turnRecipients(stage: AuditStage | null, people: JobPeople): str
   if (worker === "STAFF") {
     ids = people.seniorId
       ? [people.seniorId]
-      : people.assignedStaff.filter((row) => row.role === "JUNIOR" || row.role === "SENIOR").map((row) => row.staffId);
+      : people.assignedStaff.filter((row) => isOperationalRole(row.role)).map((row) => row.staffId);
   }
   return [...new Set(ids.filter((id): id is string => Boolean(id)))];
 }

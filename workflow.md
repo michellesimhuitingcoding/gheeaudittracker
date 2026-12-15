@@ -3,12 +3,12 @@
 ## 1. Firm Structure
 - Malaysian accounting firm, Kuching, Sarawak
 - Services: Audit, Tax, Bookkeeping, Secretarial tracking
-- 10 login roles + 2 external (no login)
+- 15 login roles + 2 external (no login)
 - No limit on clients or staff (must stay fast as the firm grows)
 - SME clients only (no listed companies)
 
 **Login roles:**
-Junior, Senior, Manager, Partner, Admin, Audit Admin Assistant, Audit Admin Manager, Secretarial, Secretarial Assistant, Master Admin
+Junior 1, Junior 2, Senior 1, Senior 2, Assistant Manager, Manager, Senior Manager, Partner, Admin, Audit Administrative, Audit Admin Assistant, Audit Admin Manager, Secretarial, Secretarial Assistant, Master Admin
 
 **External (no login):**
 Bookkeeper (homestaff/outsourced), Outsider referrer
@@ -46,6 +46,12 @@ Form E job (employer return): Receive payroll → Prepare Form E → Manager rev
 → XBRL generated (flag) → passed to secretarial
 
 ## 4. Roles & Permissions
+
+Grades share permissions. Below, **Junior** means Junior 1 and 2, **Senior** means Senior 1 and 2, and
+**Manager** means Assistant Manager, Manager and Senior Manager. **Audit Administrative** is operational
+staff with the same permissions as Junior and Senior.
+
+Staff can be marked away with a from date, a to date and a reason.
 
 | Role | Sees | Can Do | Cannot Do |
 |------|------|--------|-----------|

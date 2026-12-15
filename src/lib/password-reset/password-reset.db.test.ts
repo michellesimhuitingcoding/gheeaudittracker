@@ -13,7 +13,7 @@ const NEW_PASSWORD = "new password 456";
 const generic = { ok: true, message: RESET_REQUESTED_MESSAGE };
 let masterAdminId: string;
 
-async function staff(role: Role = "JUNIOR", active = true) {
+async function staff(role: Role = "JUNIOR_1", active = true) {
   const id = randomUUID().slice(0, 8);
   return db.staff.create({
     data: {
@@ -43,7 +43,7 @@ describe("password reset requests (database)", () => {
   });
 
   it("gives the same message and records nothing for unknown or inactive accounts", async () => {
-    const inactive = await staff("JUNIOR", false);
+    const inactive = await staff("JUNIOR_1", false);
     expect(await requestPasswordReset("nobody-here@example.com")).toEqual(generic);
     expect(await requestPasswordReset(inactive.email)).toEqual(generic);
     expect(await openFor(inactive.id)).toBe(0);

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { assertRole, ForbiddenError } from "@/lib/permissions";
 
-let currentRole = "JUNIOR";
+let currentRole = "JUNIOR_1";
 const createClient = vi.fn();
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -17,7 +17,7 @@ vi.mock("@/lib/current-staff", () => ({
 const { createClientAction } = await import("@/app/clients/actions");
 
 describe("createClientAction", () => {
-  it.each(["JUNIOR", "SENIOR", "MANAGER", "PARTNER", "SECRETARIAL"])("blocks %s on the server", async (role) => {
+  it.each(["JUNIOR_1", "SENIOR_1", "MANAGER", "PARTNER", "SECRETARIAL"])("blocks %s on the server", async (role) => {
     currentRole = role;
     await expect(createClientAction(null, new FormData())).rejects.toThrow(ForbiddenError);
     expect(createClient).not.toHaveBeenCalled();

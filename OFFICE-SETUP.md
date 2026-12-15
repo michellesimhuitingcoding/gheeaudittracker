@@ -7,6 +7,24 @@
 3. Run `npm start`
 4. Wait for `✓ Ready`, then leave the window open. Closing it stops the app.
 
+## Updating the app
+
+1. In the window running the app, press `Ctrl+C` to stop it.
+2. Open PowerShell and run these one at a time:
+
+```
+cd $HOME\gheeaudittracker
+git pull
+npm ci
+npx prisma migrate deploy
+npm run build
+npm start
+```
+
+`npm ci` also regenerates the database client. If the build stops with an upgrade
+recommendation, choose **Skip** and run `npm run build` again. If any other step shows an
+error, stop there and ask for help.
+
 ## Logging in
 
 - **On the office computer:** http://localhost:3000/login

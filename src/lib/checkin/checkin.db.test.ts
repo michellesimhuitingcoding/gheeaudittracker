@@ -20,8 +20,8 @@ async function staff(role: Role, name: string): Promise<Person> {
 beforeAll(async () => {
   manager = await staff("MANAGER", "Check Manager");
   partner = await staff("PARTNER", "Check Partner");
-  senior = await staff("SENIOR", "Check Senior");
-  outsider = await staff("SENIOR", "Unassigned Check Senior");
+  senior = await staff("SENIOR_1", "Check Senior");
+  outsider = await staff("SENIOR_1", "Unassigned Check Senior");
   admin = await staff("ADMIN", "Check Admin");
   const client = await db.client.create({
     data: {

@@ -28,8 +28,8 @@ const open = (person: Person, kind: string) =>
 beforeAll(async () => {
   manager = await staff("MANAGER", "Bell Manager");
   partner = await staff("PARTNER", "Bell Partner");
-  senior = await staff("SENIOR", "Bell Senior");
-  junior = await staff("JUNIOR", "Bell Junior");
+  senior = await staff("SENIOR_1", "Bell Senior");
+  junior = await staff("JUNIOR_1", "Bell Junior");
   const client = await db.client.create({
     data: {
       name: `Miri ${tag()}`,

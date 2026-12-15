@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { diffFields, isAuditAction } from "@/lib/audit";
 
 describe("diffFields", () => {
-  const before = { name: "Aisyah", role: "JUNIOR", email: "a@example.com", passwordHash: "x" };
+  const before = { name: "Aisyah", role: "JUNIOR_1", email: "a@example.com", passwordHash: "x" };
 
   it("returns only fields that changed", () => {
-    expect(diffFields(before, { name: "Aisyah", role: "SENIOR" }, ["name", "role"])).toEqual({
-      role: { from: "JUNIOR", to: "SENIOR" },
+    expect(diffFields(before, { name: "Aisyah", role: "SENIOR_1" }, ["name", "role"])).toEqual({
+      role: { from: "JUNIOR_1", to: "SENIOR_1" },
     });
   });
 

@@ -1,5 +1,6 @@
 import type { Role } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
+import { isManagerRole, isOperationalRole } from "@/lib/roles";
 
 // WORKFLOW.md §4: intake is done by Audit Admin and Admin.
 export const CLIENT_INTAKE_ROLES: readonly Role[] = [
@@ -42,8 +43,8 @@ export function canEditClient(viewer: Viewer, client: ClientPeople): boolean {
 
 export function canViewClient(viewer: Viewer, client: ClientTeam): boolean {
   if (SEE_ALL_CLIENTS.includes(viewer.role)) return true;
-  if (viewer.role === "MANAGER") return client.managerId === viewer.id || client.ownerId === viewer.id;
-  if (viewer.role === "JUNIOR" || viewer.role === "SENIOR") return isOnTeam(viewer, client);
+  if (isManagerRole(viewer.role)) return client.managerId === viewer.id || client.ownerId === viewer.id;
+  if (isOperationalRole(viewer.role)) return isOnTeam(viewer, client);
   return false;
 }
 
@@ -62,8 +63,8 @@ export function clientListFilter(viewer: Viewer, options: { mine?: boolean } = {
     return { OR: [{ partnerId: viewer.id }, { ownerId: viewer.id }] };
   }
   if (SEE_ALL_CLIENTS.includes(viewer.role)) return {};
-  if (viewer.role === "MANAGER") return { OR: [{ managerId: viewer.id }, { ownerId: viewer.id }] };
-  if (viewer.role === "JUNIOR" || viewer.role === "SENIOR") {
+  if (isManagerRole(viewer.role)) return { OR: [{ managerId: viewer.id }, { ownerId: viewer.id }] };
+  if (isOperationalRole(viewer.role)) {
     return { OR: [{ seniorId: viewer.id }, { assignedStaff: { some: { staffId: viewer.id } } }] };
   }
   return null;
