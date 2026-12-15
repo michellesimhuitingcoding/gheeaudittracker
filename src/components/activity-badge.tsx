@@ -1,10 +1,6 @@
+import { StatusPill } from "@/components/ui";
 import { type ActivityAlert, activityAlert, activityBadge, daysSince } from "@/lib/checkin/activity";
-
-const BADGE_CLASSES = {
-  green: "bg-green-100 text-green-800",
-  yellow: "bg-yellow-100 text-yellow-800",
-  red: "bg-red-100 text-red-800",
-} as const;
+import { activityTone } from "@/lib/status-tones";
 
 const ALERT_LABELS: Record<ActivityAlert, string> = {
   MANAGER: "Manager alert",
@@ -20,9 +16,9 @@ export function ActivityBadge({ lastActivity, now = new Date() }: { lastActivity
 
   if (!badge) return <span className="text-xs text-navy/70">{text}</span>;
   return (
-    <span className={`rounded px-2 py-0.5 text-xs font-medium ${BADGE_CLASSES[badge]}`}>
+    <StatusPill tone={activityTone(badge)}>
       {text}
       {alert && ` · ${ALERT_LABELS[alert]}`}
-    </span>
+    </StatusPill>
   );
 }

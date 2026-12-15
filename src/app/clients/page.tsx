@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
+import { DataTable, StatusPill } from "@/components/ui";
 import { clientListWhere, groupByManager, parseClientListSearch, type ClientListSearch } from "@/lib/clients/list";
 import {
   CLIENT_STATUSES,
@@ -18,13 +19,14 @@ import {
 import { canCreateClient, clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
+import { clientStatusTone, paymentTone } from "@/lib/status-tones";
 import { formCApplies, formatDate, nextFormCDue, todayDate } from "@/lib/deadlines";
 
 export const metadata: Metadata = { title: "Clients" };
 
 type RawSearch = Record<string, string | string[] | undefined>;
 
-const selectClass = "rounded border border-line px-3 py-2 text-navy";
+const selectClass = "rounded-md border border-line bg-white px-3 py-2 text-sm text-navy";
 
 function showHref(search: ClientListSearch, mine: boolean) {
   const params = new URLSearchParams();
@@ -97,7 +99,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-4">
         {canCreateClient(viewer) && (
-          <Link href="/clients/new" className="rounded bg-cobalt px-4 py-2 text-sm font-medium text-white">
+          <Link href="/clients/new" className="rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy">
             Add client
           </Link>
         )}
@@ -114,8 +116,8 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
                 aria-current={search.mine === option.mine ? "page" : undefined}
                 className={
                   search.mine === option.mine
-                    ? "rounded bg-cobalt px-3 py-1.5 text-white"
-                    : "rounded border border-line px-3 py-1.5 text-navy"
+                    ? "rounded-md bg-cobalt px-3 py-1.5 text-white"
+                    : "rounded-md border border-line bg-white px-3 py-1.5 text-navy"
                 }
               >
                 {option.label}
@@ -140,7 +142,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         <Filter name="service" label="Service" value={search.service} options={SERVICES} labels={SERVICE_LABELS} />
         <Filter name="status" label="Status" value={search.status} options={CLIENT_STATUSES} labels={CLIENT_STATUS_LABELS} />
         <Filter name="payment" label="Payment" value={search.payment} options={PAYMENT_STATUSES} labels={PAYMENT_STATUS_LABELS} />
-        <button type="submit" className="rounded bg-cobalt px-4 py-2 font-medium text-white">
+        <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           Apply
         </button>
         <Link href={showHref({ mine: search.mine }, search.mine)} className="py-2 text-navy/70 underline">
@@ -158,44 +160,50 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
           <h2 className="font-medium text-navy">
             {group.manager} <span className="font-normal text-navy/60">({group.clients.length})</span>
           </h2>
-          <table className="w-full max-w-6xl border-collapse bg-white text-left text-sm">
+          <DataTable>
             <thead>
-              <tr className="border-b border-line text-navy/70">
-                <th className="p-3 font-medium">Client</th>
-                <th className="p-3 font-medium">Entity</th>
-                <th className="p-3 font-medium">Reg. no.</th>
-                <th className="p-3 font-medium">FYE</th>
-                <th className="p-3 font-medium">Form C due</th>
-                <th className="p-3 font-medium">Partner</th>
-                <th className="p-3 font-medium">Services</th>
-                <th className="p-3 font-medium">Payment</th>
-                <th className="p-3 font-medium">Status</th>
+              <tr>
+                <th>Client</th>
+                <th>Entity</th>
+                <th>Reg. no.</th>
+                <th>FYE</th>
+                <th>Form C due</th>
+                <th>Partner</th>
+                <th>Services</th>
+                <th>Payment</th>
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>
               {group.clients.map((client) => (
-                <tr key={client.id} className="border-b border-line text-navy">
-                  <td className="p-3">
+                <tr key={client.id}>
+                  <td>
                     <Link href={`/clients/${client.id}`} className="underline">
                       {client.name}
                     </Link>
                   </td>
-                  <td className="p-3">{ENTITY_TYPE_LABELS[client.entityType]}</td>
-                  <td className="p-3">{client.regNo ?? "—"}</td>
-                  <td className="p-3">{formatFye(client.fyeDay, client.fyeMonth)}</td>
-                  <td className="p-3">
+                  <td>{ENTITY_TYPE_LABELS[client.entityType]}</td>
+                  <td>{client.regNo ?? "—"}</td>
+                  <td>{formatFye(client.fyeDay, client.fyeMonth)}</td>
+                  <td>
                     {formCApplies(client.entityType)
                       ? formatDate(nextFormCDue(client.fyeDay, client.fyeMonth, today))
                       : "—"}
                   </td>
-                  <td className="p-3">{client.partner?.name ?? "—"}</td>
-                  <td className="p-3">{client.services.map((service) => SERVICE_LABELS[service]).join(", ")}</td>
-                  <td className="p-3">{PAYMENT_STATUS_LABELS[client.paymentStatus]}</td>
-                  <td className="p-3">{CLIENT_STATUS_LABELS[client.status]}</td>
+                  <td>{client.partner?.name ?? "—"}</td>
+                  <td>{client.services.map((service) => SERVICE_LABELS[service]).join(", ")}</td>
+                  <td>
+                    <StatusPill tone={paymentTone(client.paymentStatus)}>
+                      {PAYMENT_STATUS_LABELS[client.paymentStatus]}
+                    </StatusPill>
+                  </td>
+                  <td>
+                    <StatusPill tone={clientStatusTone(client.status)}>{CLIENT_STATUS_LABELS[client.status]}</StatusPill>
+                  </td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         </section>
       ))}
     </div>
@@ -204,7 +212,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
 
 export default function ClientsPage({ searchParams }: PageProps<"/clients">) {
   return (
-    <PageShell title="Clients" back="/">
+    <PageShell title="Clients">
       <Suspense fallback={null}>
         <ClientList searchParams={searchParams} />
       </Suspense>

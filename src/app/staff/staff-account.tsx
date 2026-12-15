@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { FieldError, FormMessage } from "@/components/form-message";
+import { StatusPill } from "@/components/ui";
 import type { FormState } from "@/lib/form-state";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
@@ -11,14 +12,14 @@ export function ActiveToggle({ action, active }: { action: Action; active: boole
 
   return (
     <form action={formAction} className="flex flex-col gap-2">
-      <p className="text-sm text-navy">
-        Status: <strong>{active ? "Active" : "Inactive"}</strong>
+      <p className="flex items-center gap-2 text-sm text-navy">
+        Status: <StatusPill tone={active ? "cobalt" : "muted"}>{active ? "Active" : "Inactive"}</StatusPill>
       </p>
       <input type="hidden" name="active" value={String(!active)} />
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded border border-line px-4 py-2 text-sm text-navy hover:bg-alabaster disabled:opacity-50"
+        className="self-start rounded-md border border-line bg-white px-4 py-2 text-sm text-navy hover:bg-alabaster disabled:opacity-50"
       >
         {active ? "Deactivate" : "Reactivate"}
       </button>
@@ -32,21 +33,21 @@ export function ResetPasswordForm({ action }: { action: Action }) {
 
   return (
     <form action={formAction} className="flex max-w-md flex-col gap-2">
-      <label className="flex flex-col gap-1 text-sm text-navy">
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-navy">
         Temporary password
         <input
           name="password"
           type="password"
           autoComplete="new-password"
           required
-          className="rounded border border-line px-3 py-2 text-navy"
+          className="rounded-md border border-line bg-white px-3 py-2 text-sm text-navy"
         />
         <FieldError state={state} name="password" />
       </label>
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded border border-line px-4 py-2 text-sm text-navy hover:bg-alabaster disabled:opacity-50"
+        className="self-start rounded-md border border-line bg-white px-4 py-2 text-sm text-navy hover:bg-alabaster disabled:opacity-50"
       >
         Reset password
       </button>
@@ -60,13 +61,13 @@ export function LastDayForm({ action, lastDay }: { action: Action; lastDay: stri
 
   return (
     <form action={formAction} className="flex max-w-md flex-col gap-2">
-      <label className="flex flex-col gap-1 text-sm text-navy">
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-navy">
         Last working day (leave blank to clear)
         <input
           name="lastDay"
           type="date"
           defaultValue={lastDay}
-          className="rounded border border-line px-3 py-2 text-navy"
+          className="rounded-md border border-line bg-white px-3 py-2 text-sm text-navy"
         />
         <FieldError state={state} name="lastDay" />
       </label>
@@ -74,7 +75,7 @@ export function LastDayForm({ action, lastDay }: { action: Action; lastDay: stri
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded border border-line px-4 py-2 text-sm text-navy hover:bg-alabaster disabled:opacity-50"
+        className="self-start rounded-md border border-line bg-white px-4 py-2 text-sm text-navy hover:bg-alabaster disabled:opacity-50"
       >
         Save last day
       </button>

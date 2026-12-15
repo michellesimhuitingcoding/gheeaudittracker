@@ -23,8 +23,8 @@ export async function NotificationBell() {
       </svg>
       {total > 0 && (
         <span
-          className={`absolute -right-2 -top-1 rounded-full px-1.5 text-xs font-medium text-white ${
-            actionRequired > 0 ? "bg-red-600" : "bg-navy/60"
+          className={`absolute -right-2 -top-1 rounded-full px-1.5 text-xs font-semibold ${
+            actionRequired > 0 ? "bg-gold text-navy" : "bg-navy/60 text-white"
           }`}
         >
           {total}

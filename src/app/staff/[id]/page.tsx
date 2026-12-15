@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
+import { Card } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { isoDate } from "@/lib/deadlines";
@@ -44,41 +45,36 @@ async function EditStaff({ params }: { params: Promise<{ id: string }> }) {
   });
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex max-w-5xl flex-col gap-6">
       {lastChange && (
         <p className="text-sm text-navy/70">
           Last updated by {lastChange.actor?.name ?? "—"} at {formatDateTime(lastChange.at)}
         </p>
       )}
       {isMasterAdmin ? (
-        <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-navy">Details</h2>
-          <StaffForm action={updateStaffAction.bind(null, staff.id)} values={staff} submitLabel="Save changes" />
-        </section>
+        <StaffForm action={updateStaffAction.bind(null, staff.id)} values={staff} submitLabel="Save changes" />
       ) : (
-        <p className="text-sm text-navy">
+        <p className="rounded-lg border border-line bg-white p-5 text-sm font-medium text-navy">
           {staff.name} ({staff.staffId})
         </p>
       )}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       {staff.active && (
-        <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-navy">Last day</h2>
+        <Card title="Last day">
           <LastDayForm
             action={setLastDayAction.bind(null, staff.id)}
             lastDay={staff.lastDay ? isoDate(staff.lastDay) : ""}
           />
-        </section>
+        </Card>
       )}
       {isMasterAdmin && (
         <>
-          <section className="flex flex-col gap-3">
-            <h2 className="font-medium text-navy">Access</h2>
+          <Card title="Access">
             <ActiveToggle action={setStaffActiveAction.bind(null, staff.id)} active={staff.active} />
-          </section>
-          <section className="flex flex-col gap-3">
-            <h2 className="font-medium text-navy">Password</h2>
+          </Card>
+          <Card title="Password">
             {staff.passwordResetRequests[0] && (
-              <p role="status" className="text-sm text-red-700">
+              <p role="status" className="self-start rounded-md border border-gold/40 bg-gold/15 px-3 py-2 text-sm font-medium text-gold-ink">
                 Asked for a password reset at {formatDateTime(staff.passwordResetRequests[0].createdAt)}.
               </p>
             )}
@@ -87,16 +83,17 @@ async function EditStaff({ params }: { params: Promise<{ id: string }> }) {
               {staff.mustChangePassword && " They have not chosen their own password yet."}
             </p>
             <ResetPasswordForm action={resetPasswordAction.bind(null, staff.id)} />
-          </section>
+          </Card>
         </>
       )}
+      </div>
     </div>
   );
 }
 
 export default function EditStaffPage({ params }: PageProps<"/staff/[id]">) {
   return (
-    <PageShell title="Edit staff" back="/staff">
+    <PageShell title="Edit staff" parent={{ label: "Staff", href: "/staff" }}>
       <Suspense fallback={null}>
         <EditStaff params={params} />
       </Suspense>

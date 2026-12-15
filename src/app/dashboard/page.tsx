@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
-import { UtilisationCell } from "@/components/utilisation";
+import { Card, DataTable, StatCard, StatGrid } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
 import { type Deadline, DUE_SOON_DAYS } from "@/lib/dashboard/summary";
 import { managerDashboard } from "@/lib/dashboard/service";
@@ -12,23 +12,13 @@ import { formatRinggit } from "@/lib/timecost/timecost";
 
 export const metadata: Metadata = { title: "Manager Dashboard" };
 
-function Tile({ label, value, href }: { label: string; value: string | number; href: string }) {
-  return (
-    <Link href={href} className="flex flex-col gap-1 rounded border border-line bg-white px-4 py-3 hover:border-cobalt">
-      <span className="text-xs text-navy/70">{label}</span>
-      <span className="text-xl font-semibold text-navy">{value}</span>
-    </Link>
-  );
-}
-
 function DeadlineList({ title, deadlines, empty }: { title: string; deadlines: Deadline[]; empty: string }) {
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="font-medium text-navy">{title}</h2>
+    <Card title={title}>
       {deadlines.length === 0 ? (
         <p className="text-sm text-navy/70">{empty}</p>
       ) : (
-        <ul className="flex flex-col gap-1 text-sm text-navy">
+        <ul className="flex flex-col gap-1.5 text-sm font-medium text-navy">
           {deadlines.map((deadline) => (
             <li key={`${deadline.href}-${deadline.kind}-${deadline.date.toISOString()}`}>
               <span className="text-navy/70">{formatDate(deadline.date)}</span> ·{" "}
@@ -39,7 +29,7 @@ function DeadlineList({ title, deadlines, empty }: { title: string; deadlines: D
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -55,78 +45,100 @@ async function Dashboard() {
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-navy">Workflow</h2>
-        <div className="flex flex-wrap gap-3">
-          <Tile label="Audit jobs" value={progress.total} href="/progress" />
-          <Tile label="Waiting on you (stages 5, 8, 9)" value={progress.waitingOnManager} href="/progress" />
-          <Tile label="No update for 7+ days" value={progress.stale} href="/progress" />
-          <Tile label="Over budget" value={overBudget.length} href="#over-budget" />
-        </div>
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Workflow</h2>
+        <StatGrid>
+          <StatCard label="Audit jobs" value={progress.total} context="On the clients you manage" href="/progress" />
+          <StatCard
+            label="Waiting on you"
+            value={progress.waitingOnManager}
+            context="At stages 5, 8 or 9"
+            href="/progress"
+            accent="gold"
+          />
+          <StatCard
+            label="No update for 7+ days"
+            value={progress.stale}
+            context="No check-in or stage move"
+            href="/progress"
+            accent="gold"
+          />
+          <StatCard
+            label="Over budget"
+            value={overBudget.length}
+            context="Hours or cost above budget"
+            href="#over-budget"
+            accent="gold"
+          />
+        </StatGrid>
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-navy">Team capacity</h2>
-        <div className="flex flex-wrap gap-3">
-          <Tile label="Seniors and Juniors on your clients" value={team.people} href="/team" />
-          <Tile label="Team hours this week" value={team.hoursThisWeek} href="/team" />
-          <Link href="/team" className="flex flex-col gap-1 rounded border border-line bg-white px-4 py-3 text-sm hover:border-cobalt">
-            <span className="text-xs text-navy/70">Team utilisation (month to date)</span>
-            <UtilisationCell utilisation={team.utilisation} />
-          </Link>
-        </div>
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Team capacity</h2>
+        <StatGrid>
+          <StatCard label="Team members" value={team.people} context="Seniors and Juniors on your clients" href="/team" />
+          <StatCard label="Team hours this week" value={team.hoursThisWeek} context="Logged on your clients' jobs" href="/team" />
+          <StatCard
+            label="Team utilisation"
+            value={team.utilisation.percent === null ? "—" : `${team.utilisation.percent}%`}
+            context={`Month to date · ${team.utilisation.billableHours} of ${team.utilisation.availableHours} h billable`}
+            href="/team"
+          />
+        </StatGrid>
       </section>
 
-      <DeadlineList
-        title="Overdue pre-audit deadlines"
-        deadlines={overdue}
-        empty="No pre-audit deadlines have passed on jobs still at or before Pre-audit."
-      />
-      <DeadlineList
-        title={`Due in the next ${DUE_SOON_DAYS} days`}
-        deadlines={dueSoon}
-        empty={`No Form C or pre-audit deadlines in the next ${DUE_SOON_DAYS} days.`}
-      />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <DeadlineList
+          title="Overdue pre-audit deadlines"
+          deadlines={overdue}
+          empty="No pre-audit deadlines have passed on jobs still at or before Pre-audit."
+        />
+        <DeadlineList
+          title={`Due in the next ${DUE_SOON_DAYS} days`}
+          deadlines={dueSoon}
+          empty={`No Form C or pre-audit deadlines in the next ${DUE_SOON_DAYS} days.`}
+        />
+      </div>
 
       <section id="over-budget" className="flex flex-col gap-3">
-        <h2 className="font-medium text-navy">Jobs over budget</h2>
-        <table className="w-full max-w-6xl border-collapse bg-white text-left text-sm">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Jobs over budget</h2>
+        <DataTable>
           <thead>
-            <tr className="border-b border-line text-navy/70">
-              <th className="p-3 font-medium">Job</th>
-              <th className="p-3 font-medium">Hours (budget)</th>
-              <th className="p-3 font-medium">Hours variance</th>
-              <th className="p-3 font-medium">Cost (budget)</th>
-              <th className="p-3 font-medium">Cost variance</th>
+            <tr>
+              <th>Job</th>
+              <th>Hours (budget)</th>
+              <th>Hours variance</th>
+              <th>Cost (budget)</th>
+              <th>Cost variance</th>
             </tr>
           </thead>
           <tbody>
             {overBudget.map((job) => (
-              <tr key={job.id} className="border-b border-line align-top text-navy">
-                <td className="p-3">
+              <tr key={job.id}>
+                <td>
                   <Link href={`/jobs/${job.id}`} className="underline">
                     {job.clientName} FY {job.year}
                   </Link>
                 </td>
-                <td className="p-3">
+                <td>
                   {job.timecost.hours} ({job.timecost.budgetHours ?? "—"})
                 </td>
-                <td className="p-3">{variance(job.timecost.hoursVariance, String)}</td>
-                <td className="p-3">
+                <td>{variance(job.timecost.hoursVariance, String)}</td>
+                <td>
                   {formatRinggit(job.timecost.cost)} (
                   {job.timecost.budgetCost === null ? "—" : formatRinggit(job.timecost.budgetCost)})
                 </td>
-                <td className="p-3">{variance(job.timecost.costVariance, formatRinggit)}</td>
+                <td>{variance(job.timecost.costVariance, formatRinggit)}</td>
               </tr>
             ))}
             {overBudget.length === 0 && (
               <tr>
-                <td colSpan={5} className="p-3 text-navy/70">
+                <td colSpan={5} className="text-navy/70">
                   No jobs on your clients are over budget.
                 </td>
               </tr>
             )}
           </tbody>
-        </table>
+        </DataTable>
       </section>
     </div>
   );
@@ -134,7 +146,7 @@ async function Dashboard() {
 
 export default function DashboardPage() {
   return (
-    <PageShell title="Manager Dashboard" back="/">
+    <PageShell title="Manager Dashboard">
       <Suspense fallback={null}>
         <Dashboard />
       </Suspense>

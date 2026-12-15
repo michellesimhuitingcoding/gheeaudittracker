@@ -47,13 +47,13 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<Record<string
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <nav aria-label="View" className="flex items-center gap-1">
-          <span className="rounded bg-cobalt px-3 py-1.5 text-white" aria-current="page">
+          <span className="rounded-md bg-cobalt px-3 py-1.5 text-white" aria-current="page">
             Board
           </span>
-          <Link href="/calendar" className="rounded border border-line px-3 py-1.5 text-navy">
+          <Link href="/calendar" className="rounded-md border border-line bg-white px-3 py-1.5 text-navy">
             Calendar
           </Link>
-          <Link href="/clients" className="rounded border border-line px-3 py-1.5 text-navy">
+          <Link href="/clients" className="rounded-md border border-line bg-white px-3 py-1.5 text-navy">
             Client list
           </Link>
         </nav>
@@ -70,8 +70,8 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<Record<string
                 aria-current={mine === option.value ? "page" : undefined}
                 className={
                   mine === option.value
-                    ? "rounded bg-cobalt px-3 py-1.5 text-white"
-                    : "rounded border border-line px-3 py-1.5 text-navy"
+                    ? "rounded-md bg-cobalt px-3 py-1.5 text-white"
+                    : "rounded-md border border-line bg-white px-3 py-1.5 text-navy"
                 }
               >
                 {option.label}
@@ -86,16 +86,17 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<Record<string
         {BOARD_COLUMNS.map((key) => {
           const cards = columns.get(key)!;
           return (
-            <section key={key} className="flex w-60 shrink-0 flex-col gap-2 rounded bg-line/60 p-2">
-              <h2 className="flex justify-between px-1 text-sm font-medium text-navy">
-                <span>{COLUMN_LABELS[key]}</span>
-                <span className="text-navy/60">{cards.length}</span>
+            <section key={key} className="flex w-64 shrink-0 flex-col overflow-hidden rounded-lg border border-line bg-white">
+              <h2 className="flex items-center justify-between gap-2 bg-navy px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-white">
+                <span className="truncate">{COLUMN_LABELS[key]}</span>
+                <span className="rounded-full bg-gold px-2 text-navy">{cards.length}</span>
               </h2>
+              <div className="flex flex-col gap-2 p-2">
               {cards.map((job) => (
                 <Link
                   key={job.id}
                   href={`/jobs/${job.id}`}
-                  className="flex flex-col gap-1 rounded border border-line bg-white p-2 text-sm hover:border-cobalt"
+                  className="flex flex-col gap-1 rounded-md border border-line bg-alabaster p-2.5 text-sm hover:border-cobalt"
                 >
                   <span className="font-medium text-navy">{job.client.name}</span>
                   <span className="text-xs text-navy/70">
@@ -110,6 +111,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<Record<string
                   </span>
                 </Link>
               ))}
+              </div>
             </section>
           );
         })}
@@ -120,7 +122,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<Record<string
 
 export default function JobsBoardPage({ searchParams }: PageProps<"/jobs">) {
   return (
-    <PageShell title="Jobs board" back="/">
+    <PageShell title="Jobs board">
       <Suspense fallback={null}>
         <JobsBoard searchParams={searchParams} />
       </Suspense>

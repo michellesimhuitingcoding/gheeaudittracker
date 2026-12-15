@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
+import { Card, DataTable } from "@/components/ui";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -86,7 +87,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
           <select
             name="staff"
             defaultValue={subject.id}
-            className="min-w-64 rounded border border-line bg-white px-3 py-2 text-navy"
+            className="min-w-64 rounded-md border border-line bg-white px-3 py-2 text-sm text-navy"
           >
             {people.map((person) => (
               <option key={person.id} value={person.id}>
@@ -96,7 +97,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             ))}
           </select>
         </label>
-        <button type="submit" className="rounded bg-cobalt px-4 py-2 font-medium text-white">
+        <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           View
         </button>
         {!isOwn && <span className="pb-2 text-navy/70">View only. Only {subject.name} can change these entries.</span>}
@@ -115,10 +116,10 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
               type="date"
               defaultValue={date}
               max={today}
-              className="rounded border border-line px-3 py-2 text-navy"
+              className="rounded-md border border-line bg-white px-3 py-2 text-sm text-navy"
             />
           </label>
-          <button type="submit" className="rounded bg-cobalt px-4 py-2 font-medium text-white">
+          <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
             Go
           </button>
         </form>
@@ -137,8 +138,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
       </div>
 
       {isOwn && (
-        <section className="flex flex-col gap-3">
-          <h2 className="font-medium text-navy">Log time</h2>
+        <Card title="Log time">
           <EntryForm
             key={date}
             action={addTimesheetEntryAction}
@@ -147,32 +147,32 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             categories={categoryOptions}
             submitLabel="Add entry"
           />
-        </section>
+        </Card>
       )}
 
       <section className="flex flex-col gap-3">
         <h2 className="font-medium text-navy">
           {isOwn ? "Entries" : `${subject.name}\u2019s entries`} · {total} hours
         </h2>
-        <table className="w-full max-w-6xl border-collapse bg-white text-left text-sm">
+        <DataTable>
           <thead>
-            <tr className="border-b border-line text-navy/70">
-              <th className="p-3 font-medium">Job</th>
-              <th className="p-3 font-medium">Category</th>
-              <th className="p-3 font-medium">Hours</th>
-              <th className="p-3 font-medium">Note</th>
-              {isOwn && <th className="p-3 font-medium" />}
+            <tr>
+              <th>Job</th>
+              <th>Category</th>
+              <th>Hours</th>
+              <th>Note</th>
+              {isOwn && <th />}
             </tr>
           </thead>
           <tbody>
             {entries.map((entry) => (
-              <tr key={entry.id} className="border-b border-line align-top text-navy">
-                <td className="p-3">{entry.job ? `${entry.job.client.name} · FY ${entry.job.year}` : "—"}</td>
-                <td className="p-3">{CATEGORY_LABELS[entry.category]}</td>
-                <td className="p-3">{entry.hours.toString()}</td>
-                <td className="whitespace-pre-wrap p-3">{entry.note ?? "—"}</td>
+              <tr key={entry.id}>
+                <td>{entry.job ? `${entry.job.client.name} · FY ${entry.job.year}` : "—"}</td>
+                <td>{CATEGORY_LABELS[entry.category]}</td>
+                <td>{entry.hours.toString()}</td>
+                <td className="whitespace-pre-wrap">{entry.note ?? "—"}</td>
                 {isOwn && (
-                  <td className="p-3">
+                  <td>
                     {entry.job && entry.job.timesheetLock !== "OPEN" ? (
                       <span className="text-sm text-navy/60">Locked ({LOCK_LABELS[entry.job.timesheetLock]})</span>
                     ) : (
@@ -204,13 +204,13 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             ))}
             {entries.length === 0 && (
               <tr>
-                <td colSpan={isOwn ? 5 : 4} className="p-3 text-navy/70">
+                <td colSpan={isOwn ? 5 : 4} className="text-navy/70">
                   No time logged on this day.
                 </td>
               </tr>
             )}
           </tbody>
-        </table>
+        </DataTable>
       </section>
     </div>
   );
@@ -218,7 +218,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
 
 export default function TimesheetPage({ searchParams }: PageProps<"/timesheet">) {
   return (
-    <PageShell title="Timesheet" back="/">
+    <PageShell title="Timesheet">
       <Suspense fallback={null}>
         <Timesheet searchParams={searchParams} />
       </Suspense>

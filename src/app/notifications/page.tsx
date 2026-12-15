@@ -50,7 +50,7 @@ async function Notifications({ searchParams }: { searchParams: Promise<{ tab?: s
       {showResetRequests && (
         <section className="flex flex-col gap-2">
           <h2 className="font-medium text-navy">Password reset requests · {resetRequests.length}</h2>
-          <ul className="flex flex-col divide-y divide-line rounded border border-line bg-white text-sm">
+          <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-white text-sm">
             {resetRequests.map((request) => (
               <li key={request.id} className="flex items-baseline justify-between gap-4 p-3">
                 <span className="text-navy">
@@ -96,7 +96,7 @@ async function Notifications({ searchParams }: { searchParams: Promise<{ tab?: s
               </form>
             )}
           </div>
-          <ul className="flex flex-col divide-y divide-line rounded border border-line bg-white text-sm">
+          <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-white text-sm">
             {group.items.map((item) => (
               <li key={item.id} className="flex items-baseline justify-between gap-4 p-3">
                 <span className="text-navy">
@@ -120,7 +120,7 @@ async function Notifications({ searchParams }: { searchParams: Promise<{ tab?: s
 
 export default function NotificationsPage({ searchParams }: PageProps<"/notifications">) {
   return (
-    <PageShell title="Notifications" back="/">
+    <PageShell title="Notifications">
       <Suspense fallback={null}>
         <Notifications searchParams={searchParams} />
       </Suspense>

@@ -16,7 +16,7 @@ async function NewStaff() {
 
 export default function NewStaffPage() {
   return (
-    <PageShell title="Add staff" back="/staff">
+    <PageShell title="Add staff" parent={{ label: "Staff", href: "/staff" }}>
       <Suspense fallback={null}>
         <NewStaff />
       </Suspense>
