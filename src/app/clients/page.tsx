@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ClientTable, type ClientRow } from "@/app/clients/client-table";
+import { ClientDrawer } from "@/app/drawer/client-drawer";
 import { PageShell } from "@/components/page-shell";
+import { drawerHref } from "@/lib/jobs/drawer";
 import {
   CLIENT_STATES,
   CLIENT_STATE_LABELS,
@@ -99,7 +101,8 @@ function Select({
 
 async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }) {
   const viewer = await requireStaff();
-  const search = parseClientListSearch(await searchParams);
+  const rawParams = await searchParams;
+  const search = parseClientListSearch(rawParams);
   // Everyone sees every client. Staff and Managers start on their own.
   const hasOwnList = viewer.role === "PARTNER" || isManagerRole(viewer.role) || isOperationalRole(viewer.role);
   const requested = search.show ?? (isManagerRole(viewer.role) || isOperationalRole(viewer.role) ? "mine" : "all");
@@ -162,6 +165,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       id: client.id,
       name: client.name,
       startsLetter: client.startsLetter,
+      drawerHref: drawerHref("/clients", rawParams, { clientId: client.id }),
       entity: ENTITY_TYPE_LABELS[client.entityType],
       regNo: client.regNo,
       fye: formatFye(client.fyeDay, client.fyeMonth),
@@ -317,6 +321,9 @@ export default function ClientsPage({ searchParams }: PageProps<"/clients">) {
     <PageShell title="Master Listing">
       <Suspense fallback={null}>
         <ClientList searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ClientDrawer basePath="/clients" searchParams={searchParams} />
       </Suspense>
     </PageShell>
   );

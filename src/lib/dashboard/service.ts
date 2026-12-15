@@ -15,7 +15,7 @@ import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 // A pre-audit deadline stops mattering once the job has moved past Pre-audit.
 const BEFORE_READY: readonly AuditStage[] = ["DOCUMENTS_RECEIVED", "PRE_AUDIT"];
 
-export type OverBudgetJob = { id: string; year: number; clientName: string; timecost: JobTimecost };
+export type OverBudgetJob = { id: string; year: number; clientId: string; clientName: string; timecost: JobTimecost };
 
 export type ManagerDashboard = {
   progress: ProgressSummary;
@@ -49,7 +49,7 @@ export async function managerDashboard(viewer: { id: string; role: Role }, now =
         frozenHours: true,
         frozenCost: true,
         frozenUnratedHours: true,
-        client: { select: { name: true } },
+        client: { select: { id: true, name: true } },
       },
     }),
     db.client.findMany({
@@ -98,7 +98,7 @@ export async function managerDashboard(viewer: { id: string; role: Role }, now =
               })),
             budget,
           );
-      return { id: job.id, year: job.year, clientName: job.client.name, timecost };
+      return { id: job.id, year: job.year, clientId: job.client.id, clientName: job.client.name, timecost };
     })
     .filter((job) => isOverBudget(job.timecost))
     .sort((a, b) => a.clientName.localeCompare(b.clientName) || b.year - a.year);

@@ -8,6 +8,8 @@ import { requireStaff } from "@/lib/current-staff";
 import { type Deadline, DUE_SOON_DAYS } from "@/lib/dashboard/summary";
 import { managerDashboard } from "@/lib/dashboard/service";
 import { formatDate } from "@/lib/deadlines";
+import { ClientDrawer } from "@/app/drawer/client-drawer";
+import { drawerHref } from "@/lib/jobs/drawer";
 import { isLeadershipRole } from "@/lib/roles";
 import { formatRinggit } from "@/lib/timecost/timecost";
 
@@ -37,7 +39,7 @@ function DeadlineList({ title, deadlines, empty }: { title: string; deadlines: D
 const variance = (value: number | null, format: (value: number) => string) =>
   value === null ? "—" : value > 0 ? `+${format(value)}` : format(value);
 
-async function Dashboard() {
+async function Dashboard({ raw }: { raw: Record<string, string | string[] | undefined> }) {
   const viewer = await requireStaff();
   if (!isLeadershipRole(viewer.role)) return <NoPermission />;
   const firm = viewer.role === "PARTNER";
@@ -117,7 +119,7 @@ async function Dashboard() {
             {overBudget.map((job) => (
               <tr key={job.id}>
                 <td>
-                  <Link href={`/jobs/${job.id}`} className="underline">
+                  <Link href={drawerHref("/dashboard", raw, { clientId: job.clientId, year: job.year })} className="underline">
                     {job.clientName} FY {job.year}
                   </Link>
                 </td>
@@ -146,11 +148,18 @@ async function Dashboard() {
   );
 }
 
-export default function DashboardPage() {
+async function DashboardWithParams({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  return <Dashboard raw={await searchParams} />;
+}
+
+export default function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   return (
     <PageShell title="Dashboard">
       <Suspense fallback={null}>
-        <Dashboard />
+        <DashboardWithParams searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ClientDrawer basePath="/dashboard" searchParams={searchParams} />
       </Suspense>
     </PageShell>
   );

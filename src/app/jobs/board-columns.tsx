@@ -8,6 +8,8 @@ import { StatusPill, secondaryButtonClass, type Tone } from "@/components/ui";
 export type BoardCard = {
   id: string;
   clientId: string;
+  // Opens the progress drawer on this page.
+  href: string;
   name: string;
   year: number;
   people: string;
@@ -114,7 +116,7 @@ export function BoardColumns({
                   );
                 }
                 return (
-                  <Link key={card.id} href={`/jobs/${card.id}`} className={`${cardClass} border-line hover:border-cobalt`}>
+                  <Link key={card.id} href={card.href} className={`${cardClass} border-line hover:border-cobalt`}>
                     {body}
                   </Link>
                 );

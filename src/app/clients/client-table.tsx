@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { BulkAssignBar, type PersonChoice } from "@/app/clients/bulk-assign-bar";
 import { StatusPill, type Tone } from "@/components/ui";
@@ -9,6 +10,8 @@ export type ClientRow = {
   id: string;
   name: string;
   startsLetter: string | null;
+  // Opens the progress drawer over the list.
+  drawerHref: string;
   entity: string;
   regNo: string | null;
   fye: string;
@@ -37,6 +40,7 @@ export function ClientTable({
   seniors: PersonChoice[];
   canChangeManager: boolean;
 }) {
+  const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const editableIds = useMemo(() => rows.filter((row) => row.editable).map((row) => row.id), [rows]);
   const canSelect = editableIds.length > 0;
@@ -80,7 +84,13 @@ export function ClientTable({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} id={row.startsLetter ? `letter-${row.startsLetter === "#" ? "other" : row.startsLetter}` : undefined}>
+              <tr
+                key={row.id}
+                onClick={(event) => {
+                  if (!(event.target as HTMLElement).closest("a, input, button")) router.push(row.drawerHref);
+                }}
+                className="cursor-pointer"
+                id={row.startsLetter ? `letter-${row.startsLetter === "#" ? "other" : row.startsLetter}` : undefined}>
                 {canSelect && (
                   <td>
                     {row.editable && (
@@ -94,7 +104,7 @@ export function ClientTable({
                   </td>
                 )}
                 <td>
-                  <Link href={`/clients/${row.id}`} className="font-medium underline">
+                  <Link href={row.drawerHref} className="font-medium underline">
                     {row.name}
                   </Link>
                 </td>
