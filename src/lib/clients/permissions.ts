@@ -10,6 +10,9 @@ export const CLIENT_INTAKE_ROLES: readonly Role[] = [
   "MASTER_ADMIN",
 ];
 
+// WORKFLOW.md §4: only these roles move a client to another Manager or Partner.
+export const CHANGE_CLIENT_LEADS_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN", "PARTNER", "AUDIT_ADMIN_MANAGER"];
+
 // WORKFLOW.md §4: Admin sets the owner and handles payments.
 export const CLIENT_OWNER_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN"];
 export const PAYMENT_STATUS_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN"];
@@ -33,12 +36,22 @@ export function canCreateClient(viewer: Viewer): boolean {
   return CLIENT_INTAKE_ROLES.includes(viewer.role);
 }
 
+// Everyone sees every client in the master listing. Editing is for intake roles,
+// Partners (any client) and Managers (clients they manage or sourced).
 export function canEditClient(viewer: Viewer, client: ClientPeople): boolean {
-  return (
-    CLIENT_INTAKE_ROLES.includes(viewer.role) ||
-    client.managerId === viewer.id ||
-    client.partnerId === viewer.id
-  );
+  if (CLIENT_INTAKE_ROLES.includes(viewer.role) || viewer.role === "PARTNER") return true;
+  return isManagerRole(viewer.role) && (client.managerId === viewer.id || client.ownerId === viewer.id);
+}
+
+export function canChangeClientLeads(viewer: Viewer): boolean {
+  return CHANGE_CLIENT_LEADS_ROLES.includes(viewer.role);
+}
+
+// TIN, payment status and contact details are hidden from Juniors, Seniors and
+// Audit Administrative staff unless the client is theirs. canViewClient is
+// the same test for working on a client's jobs, notes and time.
+export function canSeeClientPrivate(viewer: Viewer, client: ClientTeam): boolean {
+  return !isOperationalRole(viewer.role) || canViewClient(viewer, client);
 }
 
 export function canViewClient(viewer: Viewer, client: ClientTeam): boolean {

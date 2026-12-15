@@ -135,6 +135,35 @@ describe("clients (database)", () => {
     expect(await updateClient(manager, id, { ...input, contactPhone: "082-111222" })).toMatchObject({ ok: true });
   });
 
+  it("lets a Manager assign staff on clients they sourced, and any Partner on any client", async () => {
+    const { id, input } = await newClient({ ownerId: otherManager.id, managerId: manager.id });
+    const assign = { ...input, assignedStaffIds: [junior.id] };
+    expect(await updateClient(otherManager, id, assign)).toMatchObject({ ok: true });
+    expect(await updateClient(partner2, id, { ...assign, assignedStaffIds: [] })).toMatchObject({ ok: true });
+    const { id: other, input: otherInput } = await newClient();
+    expect(await updateClient(otherManager, other, { ...otherInput, assignedStaffIds: [junior.id] })).toEqual({
+      ok: false,
+      error: "You do not have permission to edit this client.",
+    });
+  });
+
+  it("lets only Admin or a Partner move a client to another Manager", async () => {
+    const { id, input } = await newClient();
+    const toOther = { ...input, managerId: otherManager.id };
+    expect(await updateClient(manager, id, toOther)).toEqual({
+      ok: false,
+      fieldErrors: { managerId: ["Only Admin or a Partner can change the Manager or Partner."] },
+    });
+    expect(await updateClient(manager, id, { ...input, partnerId: partner2.id })).toMatchObject({
+      ok: false,
+      fieldErrors: { partnerId: [expect.any(String)] },
+    });
+    expect(await updateClient(partner2, id, toOther)).toMatchObject({ ok: true });
+    expect(await updateClient(admin, id, { ...input, managerId: manager.id })).toMatchObject({ ok: true });
+    // Saving with the Manager unchanged is still fine.
+    expect(await updateClient(manager, id, { ...input, contactPhone: "082-333444" })).toMatchObject({ ok: true });
+  });
+
   it("logs signing partner changes", async () => {
     const { id, input } = await newClient();
     await updateClient(intake, id, { ...input, signingPartnerIds: [partner.id, partner2.id] });

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import {
+  canChangeClientLeads,
   canChangeOwner,
   canChangePaymentStatus,
   canCreateClient,
   canEditClient,
+  canSeeClientPrivate,
   canViewClient,
   clientListFilter,
 } from "@/lib/clients/permissions";
@@ -22,13 +24,37 @@ describe("client permissions", () => {
     }
   });
 
-  it("lets intake roles and the client's own Manager and Partner edit", () => {
+  it("lets intake roles and any Partner edit, and Managers only clients they manage or sourced", () => {
     expect(canEditClient(as("AUDIT_ADMIN_ASSISTANT"), client)).toBe(true);
-    expect(canEditClient(as("MANAGER", "mgr"), client)).toBe(true);
-    expect(canEditClient(as("PARTNER", "ptr"), client)).toBe(true);
-    expect(canEditClient(as("MANAGER", "other"), client)).toBe(false);
-    expect(canEditClient(as("PARTNER", "other"), client)).toBe(false);
-    expect(canEditClient(as("JUNIOR_1", "mgr"), { ...client, managerId: "x" })).toBe(false);
+    expect(canEditClient(as("PARTNER", "other"), client)).toBe(true);
+    for (const role of ["ASSISTANT_MANAGER", "MANAGER", "SENIOR_MANAGER"] as Role[]) {
+      expect(canEditClient(as(role, "mgr"), client)).toBe(true);
+      expect(canEditClient(as(role, "owner"), client)).toBe(true);
+      expect(canEditClient(as(role, "other"), client)).toBe(false);
+      expect(canEditClient(as(role, "other"), { ...client, managerId: null })).toBe(false);
+    }
+    for (const role of ["JUNIOR_1", "SENIOR_2", "AUDIT_ADMINISTRATIVE", "SECRETARIAL"] as Role[]) {
+      expect(canEditClient(as(role, "mgr"), client)).toBe(false);
+    }
+  });
+
+  it("lets only Admin, Master Admin, Audit Admin Manager and Partners change a client's Manager or Partner", () => {
+    for (const role of ["ADMIN", "MASTER_ADMIN", "AUDIT_ADMIN_MANAGER", "PARTNER"] as Role[]) {
+      expect(canChangeClientLeads(as(role))).toBe(true);
+    }
+    for (const role of ["MANAGER", "SENIOR_MANAGER", "AUDIT_ADMIN_ASSISTANT", "SENIOR_1"] as Role[]) {
+      expect(canChangeClientLeads(as(role))).toBe(false);
+    }
+  });
+
+  it("hides private details from Juniors, Seniors and Audit Administrative staff outside the client's team", () => {
+    for (const role of ["JUNIOR_2", "SENIOR_1", "AUDIT_ADMINISTRATIVE"] as Role[]) {
+      expect(canSeeClientPrivate(as(role, "other"), client)).toBe(false);
+      expect(canSeeClientPrivate(as(role, "jnr"), client)).toBe(true);
+    }
+    for (const role of ["MANAGER", "PARTNER", "ADMIN", "SECRETARIAL"] as Role[]) {
+      expect(canSeeClientPrivate(as(role, "other"), client)).toBe(true);
+    }
   });
 
   it("limits Managers to their own clients", () => {

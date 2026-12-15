@@ -1,15 +1,20 @@
 import type { Role } from "@/generated/prisma/enums";
+import { availability } from "@/lib/away/status";
 import { db } from "@/lib/db";
 import { MANAGER_ROLES, OPERATIONAL_ROLES, SENIOR_ROLES } from "@/lib/roles";
 
-export type PersonOption = { id: string; name: string };
+export type PersonOption = { id: string; name: string; role: Role; away: boolean; awayPeriod: string | null };
 
-async function peopleWithRoles(roles: readonly Role[], include: (string | null | undefined)[]) {
+async function peopleWithRoles(roles: readonly Role[], include: (string | null | undefined)[]): Promise<PersonOption[]> {
   const keep = include.filter((id): id is string => Boolean(id));
-  return db.staff.findMany({
+  const staff = await db.staff.findMany({
     where: { OR: [{ role: { in: [...roles] }, active: true }, { id: { in: keep } }] },
     orderBy: { name: "asc" },
-    select: { id: true, name: true },
+    select: { id: true, name: true, role: true, unavailableFrom: true, unavailableTo: true, unavailableReason: true },
+  });
+  return staff.map((person) => {
+    const { away, period } = availability(person);
+    return { id: person.id, name: person.name, role: person.role, away, awayPeriod: period };
   });
 }
 

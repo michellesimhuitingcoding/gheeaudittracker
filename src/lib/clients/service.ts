@@ -9,7 +9,7 @@ import {
   SERVICE_LABELS,
   formatFye,
 } from "@/lib/clients/options";
-import { canChangeOwner, canChangePaymentStatus, canEditClient } from "@/lib/clients/permissions";
+import { canChangeClientLeads, canChangeOwner, canChangePaymentStatus, canEditClient } from "@/lib/clients/permissions";
 import {
   clientSchema,
   externalAuditorSchema,
@@ -239,6 +239,16 @@ export async function updateClient(actor: Actor, id: string, input: unknown): Pr
 
       if (data.ownerId !== current.ownerId && !canChangeOwner(actor)) {
         return { ok: false, fieldErrors: { ownerId: ["Sourced by is locked after intake. Ask Admin to change it."] } };
+      }
+      if ((data.managerId !== current.managerId || data.partnerId !== current.partnerId) && !canChangeClientLeads(actor)) {
+        const message = ["Only Admin or a Partner can change the Manager or Partner."];
+        return {
+          ok: false,
+          fieldErrors: {
+            ...(data.managerId !== current.managerId ? { managerId: message } : {}),
+            ...(data.partnerId !== current.partnerId ? { partnerId: message } : {}),
+          },
+        };
       }
       const paymentStatus = data.paymentStatus ?? current.paymentStatus;
       if (paymentStatus !== current.paymentStatus && !canChangePaymentStatus(actor)) {
