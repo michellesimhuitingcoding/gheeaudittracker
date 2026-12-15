@@ -214,6 +214,18 @@ Retention: 7 years (MIA minimum is 6)
 - 7 days no update → Manager
 - 21 days no update → Partner
 - Weekly Monday report → Partner (configurable)
+**Popups, bell and morning briefing (built).** The bell badge and the popups follow the server live: the browser asks every
+8 seconds. A new notification shows once as a popup at the bottom right (white card, gold bar, navy heading, cobalt Open
+button, close ×), with a two-tone chime, and the tab title flashes while it waits. The chime plays only after the page has
+been clicked or typed in, because browsers block sound before that. The bell count and the Notifications page keep the
+item until it is read (FYI) or the work is done (Action Required). These are the kinds:
+- Documents received: tells the client's Manager that documents are in and nobody is assigned yet. It closes when staff are assigned or the job moves on.
+- New assignment (FYI): tells staff they were assigned to a client.
+- Manager review and Partner review (Action Required): the client's Manager at stage 5, and the Partner or a signing partner at stage 6. They close when the job moves on.
+- Away conflict (FYI): tells the client's Manager that someone away (now or soon) is assigned to their client, either when assigning them or when they are marked away.
+- Your turn, stage changes and the 7 and 21 day no-update alerts work as before.
+The popup's Open button opens the client in the progress drawer. A Morning Briefing banner on Home, shown once a day until
+dismissed, gives the counts of items needing action, updates to read, and open and stuck jobs on the person's own clients.
 
 ## 13. MIA Compliance
 - ISA 230: track who did what, when

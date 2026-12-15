@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { notifyAwayStarted } from "@/lib/notifications/service";
 import { isoDate, todayDate } from "@/lib/deadlines";
 import type { FormState } from "@/lib/form-state";
 import { awaySchema } from "./schema";
-import type { AwayDates } from "./status";
+import { type AwayDates, availability } from "./status";
 
 const CLEARED: AwayDates = { unavailableFrom: null, unavailableTo: null, unavailableReason: null };
 
@@ -18,7 +19,7 @@ async function save(actorId: string, id: string, next: AwayDates): Promise<FormS
   return db.$transaction(async (tx) => {
     const before = await tx.staff.findUnique({
       where: { id },
-      select: { active: true, unavailableFrom: true, unavailableTo: true, unavailableReason: true },
+      select: { active: true, name: true, unavailableFrom: true, unavailableTo: true, unavailableReason: true },
     });
     if (!before) return { ok: false, error: "Staff member not found." };
     if (!before.active) return { ok: false, error: "This staff member is inactive." };
@@ -36,6 +37,10 @@ async function save(actorId: string, id: string, next: AwayDates): Promise<FormS
       entityId: id,
       changes: Object.fromEntries(changed.map((field) => [field, { from: from[field], to: to[field] }])),
     });
+    if (next.unavailableFrom) {
+      const { period } = availability(next);
+      if (period) await notifyAwayStarted(tx, actorId, { id, name: before.name }, period);
+    }
     return { ok: true, message: next.unavailableFrom ? "Away dates saved." : "Away dates cleared." };
   });
 }
