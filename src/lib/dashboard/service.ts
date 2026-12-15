@@ -2,7 +2,7 @@ import type { AuditStage, Role } from "@/generated/prisma/enums";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { type Deadline, DUE_SOON_DAYS, isOverBudget, splitDeadlines, teamTotals } from "@/lib/dashboard/summary";
 import { db } from "@/lib/db";
-import { isManagerRole } from "@/lib/roles";
+import { isLeadershipRole } from "@/lib/roles";
 import { formCApplies, formCDuesBetween, todayDate } from "@/lib/deadlines";
 import { ForbiddenError } from "@/lib/permissions";
 import { myProgress } from "@/lib/progress/service";
@@ -28,7 +28,7 @@ export type ManagerDashboard = {
 // WORKFLOW.md §20 Manager Dashboard: a roll-up of My Progress, Team Overview,
 // budget vs actual and deadlines on the Manager's own clients.
 export async function managerDashboard(viewer: { id: string; role: Role }, now = new Date()): Promise<ManagerDashboard> {
-  if (!isManagerRole(viewer.role)) throw new ForbiddenError();
+  if (!isLeadershipRole(viewer.role)) throw new ForbiddenError();
   const clientFilter = clientListFilter(viewer);
   if (!clientFilter) throw new ForbiddenError();
 

@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { ForbiddenError } from "@/lib/permissions";
 import { weekInMyt } from "@/lib/team/week";
 import { type Utilisation, monthToDateUtilisation } from "@/lib/timecost/service";
-import { isManagerRole, OPERATIONAL_ROLES } from "@/lib/roles";
+import { isLeadershipRole, OPERATIONAL_ROLES } from "@/lib/roles";
 
 export type TeamMember = {
   id: string;
@@ -24,7 +24,7 @@ export type TeamMember = {
 // Juniors currently assigned to the Manager's own clients (managed or sourced).
 // There is no reporting line — membership follows client assignments.
 export async function teamOverview(viewer: { id: string; role: Role }, now = new Date()): Promise<TeamMember[]> {
-  if (!isManagerRole(viewer.role)) throw new ForbiddenError();
+  if (!isLeadershipRole(viewer.role)) throw new ForbiddenError();
   const clientFilter = clientListFilter(viewer);
   if (!clientFilter) throw new ForbiddenError();
 

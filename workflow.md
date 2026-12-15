@@ -216,6 +216,7 @@ Retention: 7 years (MIA minimum is 6)
 - Chase log (date, method, notes)
 - 365+ rule: monthly alert + Partner explanation
 - Manager My Progress + Partner Firm Overview sections
+- Partners open the same Dashboard, My Progress and Team Overview pages across the whole firm, including other Partners’ and Managers’ clients (Waiting on you is stage 6). Juniors, Seniors and Audit Administrative staff do not see them.
 
 ## 16. Commission Model (Phase 2)
 - Audit 16%, Tax 20%, Secretarial 3%, Bookkeeping 10/20%

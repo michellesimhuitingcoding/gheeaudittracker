@@ -4,7 +4,7 @@ import { VIEW_STAFF_DIRECTORY } from "@/lib/away/schema";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { canViewWorkload } from "@/lib/workload/workload";
 import { hasRole } from "@/lib/permissions";
-import { VIEW_AUDIT_LOG, isManagerRole } from "@/lib/roles";
+import { VIEW_AUDIT_LOG, isLeadershipRole } from "@/lib/roles";
 import { VIEW_HOURLY_RATES } from "@/lib/timecost/permissions";
 
 export type NavKey =
@@ -38,7 +38,7 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
     );
   }
   if (canViewWorkload(staff.role)) items.push({ key: "workload", label: "Active Portfolio", href: "/workload" });
-  if (isManagerRole(staff.role)) {
+  if (isLeadershipRole(staff.role)) {
     items.push(
       { key: "dashboard", label: "Dashboard", href: "/dashboard" },
       { key: "progress", label: "My Progress", href: "/progress" },

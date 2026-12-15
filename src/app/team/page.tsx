@@ -9,7 +9,7 @@ import { DataTable } from "@/components/ui";
 import { UtilisationCell } from "@/components/utilisation";
 import { availability } from "@/lib/away/status";
 import { requireStaff } from "@/lib/current-staff";
-import { isManagerRole } from "@/lib/roles";
+import { isLeadershipRole } from "@/lib/roles";
 import { formatDateTime } from "@/lib/format";
 import { ROLE_LABELS } from "@/lib/roles";
 import { teamOverview } from "@/lib/team/service";
@@ -18,7 +18,8 @@ export const metadata: Metadata = { title: "Team Overview" };
 
 async function Team() {
   const viewer = await requireStaff();
-  if (!isManagerRole(viewer.role)) return <NoPermission />;
+  if (!isLeadershipRole(viewer.role)) return <NoPermission />;
+  const firm = viewer.role === "PARTNER";
 
   const now = new Date();
   const team = await teamOverview(viewer, now);
@@ -26,7 +27,7 @@ async function Team() {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-navy/70">
-        Juniors, Seniors and Audit Administrative staff currently assigned to your clients. Utilisation is billable hours (Work and Overtime on
+        Juniors, Seniors and Audit Administrative staff currently assigned to {firm ? "any of the firm’s clients" : "your clients"}. Utilisation is billable hours (Work and Overtime on
         any job) ÷ available hours (8 per weekday, less public holidays).
       </p>
       <DataTable>
@@ -34,7 +35,7 @@ async function Team() {
           <tr>
             <th>Name</th>
             <th>Role</th>
-            <th>Your clients</th>
+            <th>{firm ? "Clients" : "Your clients"}</th>
             <th>Audit jobs</th>
             <th>Hours this week</th>
             <th>Utilisation (month to date)</th>
@@ -82,7 +83,7 @@ async function Team() {
           {team.length === 0 && (
             <tr>
               <td colSpan={7} className="text-navy/70">
-                No Juniors, Seniors or Audit Administrative staff are assigned to your clients.
+                {firm ? "No Juniors, Seniors or Audit Administrative staff are assigned to any client." : "No Juniors, Seniors or Audit Administrative staff are assigned to your clients."}
               </td>
             </tr>
           )}

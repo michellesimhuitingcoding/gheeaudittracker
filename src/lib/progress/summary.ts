@@ -4,23 +4,33 @@ import { MANAGER_ALERT_DAYS } from "@/lib/checkin/activity";
 // WORKFLOW.md §4: the Manager works stages 5, 8 and 9.
 export const MANAGER_STAGES: readonly AuditStage[] = ["MANAGER_REVIEW", "FINAL_REVIEW", "FINALISATION"];
 
+// WORKFLOW.md §4: the Partner works stage 6.
+export const PARTNER_STAGES: readonly AuditStage[] = ["PARTNER_REVIEW"];
+
+// The stages a leader acts on: a Manager's 5, 8 and 9, or a Partner's 6.
+export const waitingStagesFor = (role: string): readonly AuditStage[] =>
+  role === "PARTNER" ? PARTNER_STAGES : MANAGER_STAGES;
+
 export type ProgressRow = { stage: AuditStage | null; days: number };
 
 export type ProgressSummary = {
   total: number;
   byStage: Map<AuditStage | null, number>;
-  waitingOnManager: number;
+  waitingOnYou: number;
   stale: number;
 };
 
-export function summarise(rows: readonly ProgressRow[]): ProgressSummary {
+export function summarise(
+  rows: readonly ProgressRow[],
+  waitingStages: readonly AuditStage[] = MANAGER_STAGES,
+): ProgressSummary {
   const byStage = new Map<AuditStage | null, number>();
-  let waitingOnManager = 0;
+  let waitingOnYou = 0;
   let stale = 0;
   for (const row of rows) {
     byStage.set(row.stage, (byStage.get(row.stage) ?? 0) + 1);
-    if (row.stage && MANAGER_STAGES.includes(row.stage)) waitingOnManager++;
+    if (row.stage && waitingStages.includes(row.stage)) waitingOnYou++;
     if (row.days >= MANAGER_ALERT_DAYS) stale++;
   }
-  return { total: rows.length, byStage, waitingOnManager, stale };
+  return { total: rows.length, byStage, waitingOnYou, stale };
 }

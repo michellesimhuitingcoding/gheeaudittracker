@@ -81,11 +81,15 @@ describe("my progress (database)", () => {
     expect(jobs.map((job) => job.id)).toEqual([staleJobId, freshJobId]);
     expect(jobs[0]).toMatchObject({ days: 16, hours: 4.75, lastUpdatedBy: null });
     expect(jobs[1]).toMatchObject({ days: 0, hours: 0, lastUpdatedBy: "Progress Senior" });
-    expect(summary).toMatchObject({ total: 2, waitingOnManager: 1, stale: 1 });
+    expect(summary).toMatchObject({ total: 2, waitingOnYou: 1, stale: 1 });
   });
 
-  it("is for Managers only", async () => {
-    await expect(myProgress(partner)).rejects.toBeInstanceOf(ForbiddenError);
+  it("shows a Partner every client's jobs", async () => {
+    const { jobs } = await myProgress(partner, new Date("2026-10-17T03:00:00Z"));
+    expect(jobs.map((job) => job.id)).toEqual(expect.arrayContaining([staleJobId, freshJobId]));
+  });
+
+  it("is for Managers and Partners only", async () => {
     await expect(myProgress(senior)).rejects.toBeInstanceOf(ForbiddenError);
   });
 });
