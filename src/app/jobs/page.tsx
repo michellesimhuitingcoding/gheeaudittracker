@@ -5,12 +5,12 @@ import { BoardColumns, type BoardColumnData } from "@/app/jobs/board-columns";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { daysSince, lastActivity } from "@/lib/checkin/activity";
-import { canChangeClientLeads, canEditClient, clientListFilter } from "@/lib/clients/permissions";
+import { canChangeClientLeads, canEditClient, canViewClient, clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import {
   BOARD_COLUMNS,
-  BOARD_VIEW_LABELS,
+  boardViewLabel,
   type BoardColumnKey,
   type BoardView,
   boardColumns,
@@ -23,7 +23,7 @@ import {
 } from "@/lib/jobs/board";
 import { STAGE_LABELS } from "@/lib/jobs/stages";
 import { updatedLabel } from "@/lib/clients/list";
-import { MANAGER_ROLES, SENIOR_ROLES, isOperationalRole } from "@/lib/roles";
+import { MANAGER_ROLES, SENIOR_ROLES } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Jobs board" };
 
@@ -45,14 +45,10 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
   const views = boardViewsFor(viewer.role);
   const view = parseBoardView(viewer.role, Array.isArray(raw.view) ? raw.view[0] : raw.view);
   const filters = parseBoardFilters(raw);
-  // Managers start on their portfolio and Partners on their own list of sign-offs,
-  // but a Partner's "Full Firm Portfolio" and everyone else's list is every client.
-  const visible = clientListFilter(viewer, {});
-  if (!visible) return <NoPermission />;
+  if (!clientListFilter(viewer, {})) return <NoPermission />;
 
   const [rows, managers, seniors] = await Promise.all([
     db.auditJob.findMany({
-      where: { client: visible },
       select: {
         id: true,
         year: true,
@@ -68,7 +64,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
             seniorId: true,
             manager: { select: { name: true } },
             senior: { select: { name: true } },
-            _count: { select: { assignedStaff: true } },
+            assignedStaff: { select: { staffId: true } },
           },
         },
         checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true, staff: { select: { name: true } } } },
@@ -90,8 +86,11 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
       ...(change ? [{ at: change.at, by: change.by.name }] : []),
       ...(checkIn ? [{ at: checkIn.createdAt, by: checkIn.staff.name }] : []),
     ].sort((a, b) => b.at.getTime() - a.at.getTime())[0];
+    const assignedStaffIds = row.client.assignedStaff.map((entry) => entry.staffId);
     return {
       ...row,
+      // The jobs on the viewer's own clients; "All Firm Jobs" is every job.
+      mine: canViewClient(viewer, { ...row.client, assignedStaffIds }),
       lastActivity: lastActivity([row.createdAt, checkIn?.createdAt, change?.at]) ?? row.createdAt,
       daysInStage: daysSince(stageSince, now),
       updated: updatedLabel(touched.at, touched.by, now),
@@ -99,14 +98,14 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
         stage: row.stage,
         year: row.year,
         daysInStage: daysSince(stageSince, now),
-        client: { managerId: row.client.managerId, seniorId: row.client.seniorId, assignedCount: row.client._count.assignedStaff },
+        client: { managerId: row.client.managerId, seniorId: row.client.seniorId, assignedCount: assignedStaffIds.length },
       },
     };
   });
 
-  const years = [...new Set(jobs.map((job) => job.year))].sort((a, b) => b - a);
-  const inFilters = jobs.filter((job) => matchesBoardFilters(job.view, filters));
-  const shown = inFilters.filter((job) => inBoardView(view, job.view));
+  const scopeOf = (option: BoardView) => (option === "firm" ? jobs : jobs.filter((job) => job.mine));
+  const years = [...new Set(scopeOf(view).map((job) => job.year))].sort((a, b) => b - a);
+  const shown = scopeOf(view).filter((job) => matchesBoardFilters(job.view, filters) && inBoardView(view, job.view));
   const columns = boardColumns(shown);
   const data: BoardColumnData[] = BOARD_COLUMNS.map((key) => ({
     key,
@@ -145,7 +144,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
       {views.length > 1 && (
         <nav aria-label="Queue" className="flex flex-wrap items-center gap-1 text-sm">
           {views.map((option) => {
-            const count = jobs.filter((job) => matchesBoardFilters(job.view, filters) && inBoardView(option, job.view)).length;
+            const count = scopeOf(option).filter((job) => matchesBoardFilters(job.view, filters) && inBoardView(option, job.view)).length;
             return (
               <Link
                 key={option}
@@ -157,29 +156,27 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
                     : "rounded-md border border-line bg-white px-3 py-1.5 text-navy hover:border-cobalt"
                 }
               >
-                {BOARD_VIEW_LABELS[option]} ({count})
+                {boardViewLabel(option, viewer.role)} ({count})
               </Link>
             );
           })}
         </nav>
       )}
-      {views.length === 1 && <p className="text-sm font-medium text-navy">{BOARD_VIEW_LABELS[view]}</p>}
+      {views.length === 1 && <p className="text-sm font-medium text-navy">{boardViewLabel(view, viewer.role)}</p>}
 
       <form className="flex flex-wrap items-end gap-3 text-sm">
         <input type="hidden" name="view" value={view} />
-        {!isOperationalRole(viewer.role) && (
-          <label className="flex flex-col gap-1 text-navy">
-            Manager
-            <select name="managerId" defaultValue={filters.managerId ?? ""} className={selectClass}>
-              <option value="">All</option>
-              {managers.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        <label className="flex flex-col gap-1 text-navy">
+          Manager
+          <select name="managerId" defaultValue={filters.managerId ?? ""} className={selectClass}>
+            <option value="">All</option>
+            {managers.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="flex flex-col gap-1 text-navy">
           FY Year
           <select name="year" defaultValue={filters.year ?? ""} className={selectClass}>

@@ -7,7 +7,6 @@ import { PageShell } from "@/components/page-shell";
 import { StatusPill } from "@/components/ui";
 import { availability } from "@/lib/away/status";
 import { daysSince } from "@/lib/checkin/activity";
-import { canViewClient } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { daysInStageTone } from "@/lib/jobs/board";
@@ -18,9 +17,7 @@ import { buildWorkload, canViewWorkload, type WorkloadJob } from "@/lib/workload
 
 export const metadata: Metadata = { title: "Active Portfolio" };
 
-type Job = WorkloadJob & { openable: boolean };
-
-function JobChip({ job }: { job: Job }) {
+function JobChip({ job }: { job: WorkloadJob }) {
   const body = (
     <>
       <span className="font-medium text-navy">{job.clientName}</span>
@@ -30,12 +27,10 @@ function JobChip({ job }: { job: Job }) {
     </>
   );
   const className = "inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-alabaster px-2.5 py-1.5 text-sm";
-  return job.openable ? (
+  return (
     <Link href={`/jobs/${job.id}`} className={`${className} hover:border-cobalt`}>
       {body}
     </Link>
-  ) : (
-    <span className={className}>{body}</span>
   );
 }
 
@@ -74,8 +69,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
     }),
   ]);
 
-  const jobs: Job[] = rows.map((row) => {
-    const team = { ...row.client, assignedStaffIds: row.client.assignedStaff.map((entry) => entry.staffId) };
+  const jobs: WorkloadJob[] = rows.map((row) => {
     return {
       id: row.id,
       clientId: row.client.id,
@@ -87,9 +81,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
       managerId: row.client.managerId,
       partnerId: row.client.partnerId,
       seniorId: row.client.seniorId,
-      assignedStaffIds: team.assignedStaffIds,
-      // Anyone may see a job here, but only people on the client open its page.
-      openable: canViewClient(viewer, team),
+      assignedStaffIds: row.client.assignedStaff.map((entry) => entry.staffId),
     };
   });
   const { groups, unassigned, totals } = buildWorkload(staff, jobs);

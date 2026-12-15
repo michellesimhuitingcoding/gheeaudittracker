@@ -51,11 +51,11 @@ Grades share permissions. Below, **Junior** means Junior 1 and 2, **Senior** mea
 **Manager** means Assistant Manager, Manager and Senior Manager. **Audit Administrative** is operational
 staff with the same permissions as Junior and Senior.
 
-**Master Listing** is the firm’s full list of accounts (the Clients page). Everyone sees every client, read-only, with its
-TIN, payment status, work progress (audit stage and days) and internal notes, so staff can help with collection. Only
-the client’s own team can add notes. Juniors, Seniors and Audit Administrative staff do not see contact details, or open
-the audit jobs card and job pages, of a client they are not assigned to; Admin, Managers and Partners see them all. Staff
-start on their own clients and Managers on theirs; Partners, Admin and Secretarial start on all.
+**Master Listing** is the firm’s full list of accounts (the Clients page). Everyone sees every client in full,
+read-only: TIN, payment status, contact details, the audit jobs and job pages, work progress (audit stage and days) and
+internal notes, so staff can help with collection. Only a client’s own team (and the roles that edit it) can add notes,
+check in or move a job’s stage. Hourly rates and costs stay private. Staff start on their own clients and Managers on
+theirs; Partners, Admin and Secretarial start on all.
 
 **The clients list** is one table, A to Z by name, with an A to Z jump bar. Service tabs (All, Audit, Tax, Bookkeeping,
 Secretarial) filter by service, so a client with two services shows under both. A second row sets the status: Active (the
@@ -67,10 +67,10 @@ Nothing changes unless every ticked client passes the edit rules.
 **The jobs board** has one scrollable column per audit stage (plus Not started) with a navy header that stays in view.
 Each card shows the client and FY, the PIC / Manager, a days-in-stage badge and "Updated Xd ago by Name". Days in stage
 count from the last stage move: up to 7 days is calm, 8 to 14 gold, over 14 alert. Each role starts on its own queue:
-Juniors, Seniors and Audit Administrative staff on My Assigned Jobs only (jobs on other clients stay hidden from them);
-Managers on My Portfolio, with Needs My Review (stage 5), Docs Received (Unassigned) (stage 1, no PIC or staff) and
-Stuck > 14d; Partners on Awaiting Partner Sign-Off (stages 6 to 8), with Full Firm Portfolio; everyone else on the full
-firm. Managers and above can also filter by Manager and FY year. "Select" lets people who may edit a client tick cards and
+Juniors, Seniors and Audit Administrative staff on My Assigned Jobs; Managers on My Portfolio, with Needs My Review
+(stage 5), Docs Received (Unassigned) (stage 1, no PIC or staff) and Stuck > 14d; Partners on Awaiting Partner Sign-Off
+(stages 6 to 8); everyone else on the full firm. Everyone can switch to All Firm Jobs (Partners call it Full Firm
+Portfolio), read-only on clients that are not theirs. Everyone can also filter by Manager and FY year. "Select" lets people who may edit a client tick cards and
 set the PIC (and, for Admin and Partners, the Manager) in bulk. People are assigned to a client, so ticking two jobs of
 one client assigns that client once.
 **The Active Portfolio page** (by staff) lists every Partner, Manager and Junior/Senior grade with the open jobs they handle, each as a chip with

@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
-import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { Card, DataTable, StatusPill } from "@/components/ui";
 import { canCheckIn, lastActivity } from "@/lib/checkin/activity";
@@ -49,7 +48,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   if (!job) notFound();
   const signingPartnerIds = job.client.signingPartners.map((row) => row.partnerId);
   const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
-  if (!canViewClient(viewer, { ...job.client, assignedStaffIds })) return <NoPermission />;
+  // Everyone can read a job. Only the client's team can check in, move the stage or add notes.
+  const canWork = canViewClient(viewer, { ...job.client, assignedStaffIds });
 
   const move = checkStageMove(viewer, job.stage, { ...job.client, signingPartnerIds });
   const currentIndex = job.stage ? STAGES.indexOf(job.stage) : -1;
@@ -134,7 +134,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           </span>
         }
       >
-        {canCheckIn(viewer.role) && (
+        {canWork && canCheckIn(viewer.role) && (
           <CheckInButton
             action={checkInAction.bind(null, job.id)}
             checkedIn={todaysCheckIns.some((row) => row.staffId === viewer.id)}
@@ -240,7 +240,11 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       <Card title="Move stage">
-        {move.ok ? (
+        {!canWork ? (
+          <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
+            Only the client’s team can move this job’s stage.
+          </p>
+        ) : move.ok ? (
           <StageMoveForm
             action={moveAuditStageAction.bind(null, job.id)}
             fromStage={job.stage ?? ""}
@@ -252,7 +256,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         )}
       </Card>
 
-      <NotesSection clientId={job.client.id} jobId={job.id} />
+      <NotesSection clientId={job.client.id} jobId={job.id} canAdd={canWork} />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">History</h2>

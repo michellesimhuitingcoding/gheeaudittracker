@@ -30,15 +30,19 @@ export const BOARD_VIEW_LABELS: Record<BoardView, string> = {
   docs: "Docs Received (Unassigned)",
   stuck: "Stuck > 14d",
   signoff: "Awaiting Partner Sign-Off",
-  firm: "Full Firm Portfolio",
+  firm: "All Firm Jobs",
 };
 
-// Which views a role may pick between, the first being its default.
-// Juniors and Seniors see only their own jobs: jobs on other clients stay hidden
-// from them (workflow.md, master listing).
+// Partners call the firm-wide view their Full Firm Portfolio.
+export function boardViewLabel(view: BoardView, role: Role): string {
+  return view === "firm" && role === "PARTNER" ? "Full Firm Portfolio" : BOARD_VIEW_LABELS[view];
+}
+
+// Which views a role may pick between, the first being its default. Everyone can
+// switch to the whole firm's jobs, read-only unless they are on the client.
 export function boardViewsFor(role: Role): BoardView[] {
-  if (isOperationalRole(role)) return ["mine"];
-  if (isManagerRole(role)) return ["portfolio", "review", "docs", "stuck"];
+  if (isOperationalRole(role)) return ["mine", "firm"];
+  if (isManagerRole(role)) return ["portfolio", "review", "docs", "stuck", "firm"];
   if (role === "PARTNER") return ["signoff", "firm"];
   return ["firm"];
 }
