@@ -7,6 +7,7 @@ import { PageShell } from "@/components/page-shell";
 import { DataTable } from "@/components/ui";
 import { UtilisationCell } from "@/components/utilisation";
 import { requireStaff } from "@/lib/current-staff";
+import { isManagerRole } from "@/lib/roles";
 import { formatDateTime } from "@/lib/format";
 import { ROLE_LABELS } from "@/lib/roles";
 import { teamOverview } from "@/lib/team/service";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Team Overview" };
 
 async function Team() {
   const viewer = await requireStaff();
-  if (viewer.role !== "MANAGER") return <NoPermission />;
+  if (!isManagerRole(viewer.role)) return <NoPermission />;
 
   const now = new Date();
   const team = await teamOverview(viewer, now);
@@ -23,7 +24,7 @@ async function Team() {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-navy/70">
-        Seniors and Juniors currently assigned to your clients. Utilisation is billable hours (Work and Overtime on
+        Juniors, Seniors and Audit Administrative staff currently assigned to your clients. Utilisation is billable hours (Work and Overtime on
         any job) ÷ available hours (8 per weekday, less public holidays).
       </p>
       <DataTable>
@@ -74,7 +75,7 @@ async function Team() {
           {team.length === 0 && (
             <tr>
               <td colSpan={7} className="text-navy/70">
-                No Seniors or Juniors are assigned to your clients.
+                No Juniors, Seniors or Audit Administrative staff are assigned to your clients.
               </td>
             </tr>
           )}

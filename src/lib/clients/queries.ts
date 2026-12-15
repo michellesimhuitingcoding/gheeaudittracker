@@ -1,12 +1,13 @@
 import type { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { MANAGER_ROLES, OPERATIONAL_ROLES, SENIOR_ROLES } from "@/lib/roles";
 
 export type PersonOption = { id: string; name: string };
 
-async function peopleWithRoles(roles: Role[], include: (string | null | undefined)[]) {
+async function peopleWithRoles(roles: readonly Role[], include: (string | null | undefined)[]) {
   const keep = include.filter((id): id is string => Boolean(id));
   return db.staff.findMany({
-    where: { OR: [{ role: { in: roles }, active: true }, { id: { in: keep } }] },
+    where: { OR: [{ role: { in: [...roles] }, active: true }, { id: { in: keep } }] },
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });
@@ -23,12 +24,12 @@ export async function clientPeopleOptions(current?: {
   assignedStaffIds: string[];
 }) {
   const [owners, managers, partners, signingPartners, seniors, assignable] = await Promise.all([
-    peopleWithRoles(["MANAGER", "PARTNER"], [current?.ownerId]),
-    peopleWithRoles(["MANAGER"], [current?.managerId]),
+    peopleWithRoles([...MANAGER_ROLES, "PARTNER"], [current?.ownerId]),
+    peopleWithRoles(MANAGER_ROLES, [current?.managerId]),
     peopleWithRoles(["PARTNER"], [current?.partnerId]),
     peopleWithRoles(["PARTNER"], current?.signingPartnerIds ?? []),
-    peopleWithRoles(["SENIOR"], [current?.seniorId]),
-    peopleWithRoles(["JUNIOR", "SENIOR"], current?.assignedStaffIds ?? []),
+    peopleWithRoles(SENIOR_ROLES, [current?.seniorId]),
+    peopleWithRoles(OPERATIONAL_ROLES, current?.assignedStaffIds ?? []),
   ]);
   return { owners, managers, partners, signingPartners, seniors, assignable };
 }

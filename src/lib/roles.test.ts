@@ -4,7 +4,7 @@ import { Role } from "@/generated/prisma/enums";
 
 function workflowLoginRoles(): string[] {
   const workflow = readFileSync("workflow.md", "utf8");
-  const match = workflow.match(/\*\*Login roles:\*\*\s*\n(.+)\n/);
+  const match = workflow.match(/\*\*Login roles:\*\*\s*\n(.+?)\r?\n/);
   if (!match) {
     throw new Error("Login roles not found in workflow.md");
   }

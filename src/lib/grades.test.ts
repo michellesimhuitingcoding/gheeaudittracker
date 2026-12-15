@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest";
+import { canViewClient } from "@/lib/clients/permissions";
+import { describeChanges } from "@/lib/format";
+import { isManagerRole, isOperationalRole, ROLES } from "@/lib/roles";
+import { timesheetCategories } from "@/lib/timesheet/permissions";
+
+const client = { ownerId: "o", managerId: "me", partnerId: null, seniorId: null, assignedStaffIds: ["me"] };
+
+describe("staff grades", () => {
+  it("groups every operational and manager grade", () => {
+    expect(ROLES.filter(isOperationalRole)).toEqual(["JUNIOR_1", "JUNIOR_2", "SENIOR_1", "SENIOR_2", "AUDIT_ADMINISTRATIVE"]);
+    expect(ROLES.filter(isManagerRole)).toEqual(["ASSISTANT_MANAGER", "MANAGER", "SENIOR_MANAGER"]);
+  });
+
+  it("gives each grade its group's access", () => {
+    for (const role of ROLES.filter((role) => isOperationalRole(role) || isManagerRole(role))) {
+      expect(canViewClient({ id: "me", role }, client)).toBe(true);
+      expect(timesheetCategories(role)).toContain("WORK");
+    }
+  });
+
+  it("labels roles in audit entries written before the grades", () => {
+    expect(describeChanges({ role: { from: "JUNIOR", to: "SENIOR_2" } })).toEqual(["Role: Junior → Senior 2"]);
+  });
+});

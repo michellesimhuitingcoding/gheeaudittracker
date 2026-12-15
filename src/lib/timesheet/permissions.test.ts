@@ -4,7 +4,7 @@ import { canUseTimesheet, TIMESHEET_ROLES, timesheetCategories } from "@/lib/tim
 
 describe("timesheet permissions", () => {
   it("lets Junior, Senior and Manager log every category", () => {
-    for (const role of ["JUNIOR", "SENIOR", "MANAGER"] as Role[]) {
+    for (const role of ["JUNIOR_1", "SENIOR_1", "MANAGER"] as Role[]) {
       expect(timesheetCategories(role)).toEqual(["WORK", "OT", "TRAINING_CPD"]);
     }
   });
@@ -27,7 +27,9 @@ describe("timesheet permissions", () => {
   });
 
   it("lists exactly the roles that keep a timesheet", () => {
-    expect([...TIMESHEET_ROLES].sort()).toEqual(["JUNIOR", "MANAGER", "PARTNER", "SENIOR"]);
+    expect([...TIMESHEET_ROLES].sort()).toEqual(
+      ["ASSISTANT_MANAGER", "AUDIT_ADMINISTRATIVE", "JUNIOR_1", "JUNIOR_2", "MANAGER", "PARTNER", "SENIOR_1", "SENIOR_2", "SENIOR_MANAGER"],
+    );
     for (const role of TIMESHEET_ROLES) expect(canUseTimesheet(role)).toBe(true);
   });
 });

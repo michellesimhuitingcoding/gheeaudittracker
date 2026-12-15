@@ -9,11 +9,16 @@ datasource db {
 
 // WORKFLOW.md §1 / §4 login roles.
 enum Role {
-  JUNIOR
-  SENIOR
+  JUNIOR_1
+  JUNIOR_2
+  SENIOR_1
+  SENIOR_2
+  ASSISTANT_MANAGER
   MANAGER
+  SENIOR_MANAGER
   PARTNER
   ADMIN
+  AUDIT_ADMINISTRATIVE
   AUDIT_ADMIN_ASSISTANT
   AUDIT_ADMIN_MANAGER
   SECRETARIAL
@@ -34,6 +39,10 @@ model Staff {
   active       Boolean   @default(true)
   // Resignation: deactivated by the daily cron once this date has passed.
   lastDay      DateTime? @db.Date
+  // Away from the office, both dates inclusive. Drives the Available / Away status.
+  unavailableFrom   DateTime? @db.Date
+  unavailableTo     DateTime? @db.Date
+  unavailableReason String?
   // Set when the Master Admin gives a temporary password; the staff member
   // must choose their own before using the app.
   mustChangePassword Boolean @default(false)

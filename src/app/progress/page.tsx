@@ -9,13 +9,14 @@ import { requireStaff } from "@/lib/current-staff";
 import { formatDateTime } from "@/lib/format";
 import { STAGES, stageLabel } from "@/lib/jobs/stages";
 import { myProgress } from "@/lib/progress/service";
+import { isManagerRole } from "@/lib/roles";
 import { stageTone } from "@/lib/status-tones";
 
 export const metadata: Metadata = { title: "My Progress" };
 
 async function Progress() {
   const viewer = await requireStaff();
-  if (viewer.role !== "MANAGER") return <NoPermission />;
+  if (!isManagerRole(viewer.role)) return <NoPermission />;
 
   const now = new Date();
   const { jobs, summary } = await myProgress(viewer, now);

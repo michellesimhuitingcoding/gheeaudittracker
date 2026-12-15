@@ -34,8 +34,8 @@ async function client(managerId: string, seniorId: string | null) {
 
 beforeAll(async () => {
   manager = await staff("MANAGER", "Note Manager");
-  senior = await staff("SENIOR", "Note Senior");
-  outsider = await staff("SENIOR", "Unassigned Note Senior");
+  senior = await staff("SENIOR_1", "Note Senior");
+  outsider = await staff("SENIOR_1", "Unassigned Note Senior");
   clientId = (await client(manager.id, senior.id)).id;
   jobId = (await db.auditJob.create({ data: { clientId, year: 2025, createdById: manager.id } })).id;
   const other = await client(manager.id, null);

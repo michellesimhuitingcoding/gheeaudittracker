@@ -38,7 +38,7 @@ beforeAll(async () => {
   manager = await staff("MANAGER", "Progress Manager");
   otherManager = await staff("MANAGER", "Other Progress Manager");
   partner = await staff("PARTNER", "Progress Partner");
-  senior = await staff("SENIOR", "Progress Senior");
+  senior = await staff("SENIOR_1", "Progress Senior");
 
   const managed = await client("Managed Co", partner.id, manager.id);
   const sourced = await client("Sourced Co", manager.id, otherManager.id);

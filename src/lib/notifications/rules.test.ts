@@ -7,7 +7,7 @@ const people = {
   seniorId: "snr",
   signingPartnerIds: ["sp", "ptr"],
   assignedStaff: [
-    { staffId: "jr", role: "JUNIOR" as const },
+    { staffId: "jr", role: "JUNIOR_1" as const },
     { staffId: "adm", role: "ADMIN" as const },
   ],
 };

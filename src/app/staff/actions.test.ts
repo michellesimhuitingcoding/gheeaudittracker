@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { assertRole, ForbiddenError } from "@/lib/permissions";
 
-let currentRole = "JUNIOR";
+let currentRole = "JUNIOR_1";
 const service = {
   createStaff: vi.fn(async () => ({ ok: true, message: "added" })),
   updateStaff: vi.fn(async () => ({ ok: true, message: "saved" })),
@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 describe("staff actions", () => {
-  it.each(["JUNIOR", "PARTNER", "ADMIN", "SECRETARIAL"])("block %s on the server", async (role) => {
+  it.each(["JUNIOR_1", "PARTNER", "ADMIN", "SECRETARIAL"])("block %s on the server", async (role) => {
     currentRole = role;
     await expect(actions.createStaffAction(null, form)).rejects.toThrow(ForbiddenError);
     await expect(actions.updateStaffAction("s1", null, form)).rejects.toThrow(ForbiddenError);
@@ -53,7 +53,7 @@ describe("staff actions", () => {
     expect(service.setStaffActive).toHaveBeenCalledWith("actor", "s1", false);
   });
 
-  it.each(["JUNIOR", "MANAGER", "PARTNER", "AUDIT_ADMIN_MANAGER"])("block %s from recording a last day", async (role) => {
+  it.each(["JUNIOR_1", "MANAGER", "PARTNER", "AUDIT_ADMIN_MANAGER"])("block %s from recording a last day", async (role) => {
     currentRole = role;
     await expect(actions.setLastDayAction("s1", null, form)).rejects.toThrow(ForbiddenError);
     expect(resignation.setStaffLastDay).not.toHaveBeenCalled();

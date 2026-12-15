@@ -8,8 +8,8 @@ describe("permissions", () => {
   });
 
   it("denies a role that is not listed", () => {
-    expect(hasRole("JUNIOR", ["PARTNER", "MANAGER"])).toBe(false);
-    expect(() => assertRole("JUNIOR", ["PARTNER", "MANAGER"])).toThrow(ForbiddenError);
+    expect(hasRole("JUNIOR_1", ["PARTNER", "MANAGER"])).toBe(false);
+    expect(() => assertRole("JUNIOR_1", ["PARTNER", "MANAGER"])).toThrow(ForbiddenError);
   });
 
   it("denies everyone when no roles are allowed", () => {

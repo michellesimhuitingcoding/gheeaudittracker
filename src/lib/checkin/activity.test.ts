@@ -42,7 +42,7 @@ describe("lastActivity", () => {
 
 describe("canCheckIn", () => {
   it("allows audit staff only", () => {
-    expect(canCheckIn("JUNIOR")).toBe(true);
+    expect(canCheckIn("JUNIOR_1")).toBe(true);
     expect(canCheckIn("PARTNER")).toBe(true);
     expect(canCheckIn("ADMIN")).toBe(false);
     expect(canCheckIn("SECRETARIAL")).toBe(false);

@@ -6,7 +6,7 @@ const valid = {
   staffId: " G002 ",
   name: " Wong Mei Ling ",
   email: " Mei.Ling@Example.COM ",
-  role: "SENIOR",
+  role: "SENIOR_1",
 };
 
 function fieldErrors(input: unknown) {
@@ -20,7 +20,7 @@ describe("staff input validation", () => {
       staffId: "G002",
       name: "Wong Mei Ling",
       email: "mei.ling@example.com",
-      role: "SENIOR",
+      role: "SENIOR_1",
     });
   });
 

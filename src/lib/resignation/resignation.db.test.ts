@@ -24,7 +24,7 @@ beforeAll(async () => {
 
 describe("resignation (database)", () => {
   it("records and clears a last day with an audit entry", async () => {
-    const id = await staff("JUNIOR");
+    const id = await staff("JUNIOR_1");
     expect(await setStaffLastDay(adminId, id, "2032-03-31", morning)).toEqual({ ok: true, message: "Last day recorded." });
     expect(await setStaffLastDay(adminId, id, "", morning)).toEqual({ ok: true, message: "Last day cleared." });
     const actions = await db.auditLog.findMany({ where: { entityId: id }, orderBy: { at: "asc" }, select: { action: true, changes: true } });
@@ -35,7 +35,7 @@ describe("resignation (database)", () => {
   });
 
   it("refuses a past last day", async () => {
-    const id = await staff("JUNIOR");
+    const id = await staff("JUNIOR_1");
     expect(await setStaffLastDay(adminId, id, "2032-03-09", morning)).toEqual({
       ok: false,
       fieldErrors: { lastDay: ["Last day cannot be in the past."] },
@@ -43,8 +43,8 @@ describe("resignation (database)", () => {
   });
 
   it("deactivates staff the day after their last day and keeps their record", async () => {
-    const leaving = await staff("SENIOR");
-    const staying = await staff("SENIOR");
+    const leaving = await staff("SENIOR_1");
+    const staying = await staff("SENIOR_1");
     await setStaffLastDay(adminId, leaving, "2032-03-10", morning);
     await setStaffLastDay(adminId, staying, "2032-03-11", morning);
 

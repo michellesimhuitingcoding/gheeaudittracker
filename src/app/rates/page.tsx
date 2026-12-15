@@ -8,7 +8,7 @@ import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
 import { hasRole } from "@/lib/permissions";
-import { ROLE_LABELS } from "@/lib/roles";
+import { ROLE_LABELS, MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
 import { EDIT_HOURLY_RATES, MANAGE_PUBLIC_HOLIDAYS, VIEW_HOURLY_RATES } from "@/lib/timecost/permissions";
 import { formatRinggit } from "@/lib/timecost/timecost";
 import { STANDARD_HOURS_PER_DAY } from "@/lib/timecost/utilisation";
@@ -18,7 +18,7 @@ import { HourlyRateForm, PublicHolidayForm, RemoveHolidayButton } from "./rate-f
 export const metadata: Metadata = { title: "Rates & holidays" };
 
 // Roles that log time, so their hours carry a timecost.
-const RATED_ROLES: readonly Role[] = ["JUNIOR", "SENIOR", "MANAGER", "PARTNER"];
+const RATED_ROLES: readonly Role[] = [...OPERATIONAL_ROLES, ...MANAGER_ROLES, "PARTNER"];
 
 async function Rates() {
   const viewer = await requireStaff();

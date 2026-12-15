@@ -1,8 +1,9 @@
 import type { Role } from "@/generated/prisma/enums";
+import { isManagerRole, MANAGER_ROLES } from "@/lib/roles";
 
 // WORKFLOW.md §4 hourly rate visibility.
 export const EDIT_HOURLY_RATES: readonly Role[] = ["ADMIN", "MASTER_ADMIN", "AUDIT_ADMIN_MANAGER"];
-export const VIEW_HOURLY_RATES: readonly Role[] = [...EDIT_HOURLY_RATES, "MANAGER", "PARTNER"];
+export const VIEW_HOURLY_RATES: readonly Role[] = [...EDIT_HOURLY_RATES, ...MANAGER_ROLES, "PARTNER"];
 
 // WORKFLOW.md §4 settings edit: only the Master Admin changes firm settings.
 export const MANAGE_PUBLIC_HOLIDAYS: readonly Role[] = ["MASTER_ADMIN"];
@@ -13,7 +14,7 @@ export function canSetJobBudget(
   client: { managerId: string | null; partnerId: string | null },
 ): boolean {
   return (
-    (viewer.role === "MANAGER" || viewer.role === "PARTNER") &&
+    (isManagerRole(viewer.role) || viewer.role === "PARTNER") &&
     (client.managerId === viewer.id || client.partnerId === viewer.id)
   );
 }

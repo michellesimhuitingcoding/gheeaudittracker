@@ -18,6 +18,7 @@ import {
 } from "@/lib/clients/schema";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
+import { MANAGER_ROLES, OPERATIONAL_ROLES, SENIOR_ROLES } from "@/lib/roles";
 
 type Actor = { id: string; role: Role };
 type Tx = Prisma.TransactionClient;
@@ -147,15 +148,15 @@ async function checkPeople(
   const byId = new Map(staff.map((member) => [member.id, member]));
   const names = new Map(staff.map((member) => [member.id, member.name]));
   const errors: FieldErrors = {};
-  const isActive = (id: string, roles: Role[]) => {
+  const isActive = (id: string, roles: readonly Role[]) => {
     const member = byId.get(id);
     return Boolean(member && member.active && roles.includes(member.role));
   };
 
-  if (input.ownerId !== before?.ownerId && !isActive(input.ownerId, ["MANAGER", "PARTNER"])) {
+  if (input.ownerId !== before?.ownerId && !isActive(input.ownerId, [...MANAGER_ROLES, "PARTNER"])) {
     errors.ownerId = ["Sourced by must be an active Manager or Partner."];
   }
-  if (input.managerId && input.managerId !== before?.managerId && !isActive(input.managerId, ["MANAGER"])) {
+  if (input.managerId && input.managerId !== before?.managerId && !isActive(input.managerId, MANAGER_ROLES)) {
     errors.managerId = ["Manager must be an active Manager."];
   }
   if (input.partnerId && input.partnerId !== before?.partnerId && !isActive(input.partnerId, ["PARTNER"])) {
@@ -165,12 +166,12 @@ async function checkPeople(
   if (added.some((id) => !isActive(id, ["PARTNER"]))) {
     errors.signingPartnerIds = ["Signing partners must be active Partners."];
   }
-  if (input.seniorId && input.seniorId !== before?.seniorId && !isActive(input.seniorId, ["SENIOR"])) {
+  if (input.seniorId && input.seniorId !== before?.seniorId && !isActive(input.seniorId, SENIOR_ROLES)) {
     errors.seniorId = ["Senior must be an active Senior."];
   }
   const addedStaff = input.assignedStaffIds.filter((id) => !before?.assignedStaffIds.includes(id));
-  if (addedStaff.some((id) => !isActive(id, ["JUNIOR", "SENIOR"]))) {
-    errors.assignedStaffIds = ["Assigned staff must be active Juniors or Seniors."];
+  if (addedStaff.some((id) => !isActive(id, OPERATIONAL_ROLES))) {
+    errors.assignedStaffIds = ["Assigned staff must be active Juniors, Seniors or Audit Administrative staff."];
   }
 
   // Audit firms share the names map so the audit trail shows firm names.

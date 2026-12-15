@@ -4,8 +4,8 @@ import { describeChanges, formatDateTime } from "@/lib/format";
 describe("describeChanges", () => {
   it("describes from → to changes with readable labels", () => {
     expect(
-      describeChanges({ role: { from: "JUNIOR", to: "SENIOR" }, active: { from: true, to: false } }),
-    ).toEqual(["Role: Junior → Senior", "Status: Active → Inactive"]);
+      describeChanges({ role: { from: "JUNIOR_1", to: "SENIOR_1" }, active: { from: true, to: false } }),
+    ).toEqual(["Role: Junior 1 → Senior 1", "Status: Active → Inactive"]);
   });
 
   it("describes a created record snapshot", () => {

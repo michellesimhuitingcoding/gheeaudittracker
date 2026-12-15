@@ -6,13 +6,13 @@ const keys = (role: Role) => navItemsFor({ id: "s1", role }).map((item) => item.
 
 describe("navItemsFor", () => {
   it("gives everyone home, notifications and change password", () => {
-    for (const role of ["JUNIOR", "MANAGER", "SECRETARIAL", "MASTER_ADMIN"] as Role[]) {
+    for (const role of ["JUNIOR_1", "MANAGER", "SECRETARIAL", "MASTER_ADMIN"] as Role[]) {
       expect(keys(role)).toEqual(expect.arrayContaining(["home", "notifications", "password"]));
     }
   });
 
   it("has no Leave page (leave is tracked outside GHEE SPACE)", () => {
-    for (const role of ["JUNIOR", "MANAGER", "ADMIN", "MASTER_ADMIN"] as Role[]) {
+    for (const role of ["JUNIOR_1", "MANAGER", "ADMIN", "MASTER_ADMIN"] as Role[]) {
       expect(navItemsFor({ id: "s1", role }).map((item) => item.href)).not.toContain("/leave");
     }
   });
@@ -23,7 +23,7 @@ describe("navItemsFor", () => {
   });
 
   it("shows the Timesheet to everyone, including the Master Admin", () => {
-    for (const role of ["JUNIOR", "PARTNER", "ADMIN", "SECRETARIAL", "MASTER_ADMIN"] as Role[]) {
+    for (const role of ["JUNIOR_1", "PARTNER", "ADMIN", "SECRETARIAL", "MASTER_ADMIN"] as Role[]) {
       expect(keys(role)).toContain("timesheet");
     }
   });

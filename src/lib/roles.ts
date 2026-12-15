@@ -1,11 +1,16 @@
 import { Role } from "@/generated/prisma/enums";
 
 export const ROLE_LABELS: Record<Role, string> = {
-  JUNIOR: "Junior",
-  SENIOR: "Senior",
+  JUNIOR_1: "Junior 1",
+  JUNIOR_2: "Junior 2",
+  SENIOR_1: "Senior 1",
+  SENIOR_2: "Senior 2",
+  ASSISTANT_MANAGER: "Assistant Manager",
   MANAGER: "Manager",
+  SENIOR_MANAGER: "Senior Manager",
   PARTNER: "Partner",
   ADMIN: "Admin",
+  AUDIT_ADMINISTRATIVE: "Audit Administrative",
   AUDIT_ADMIN_ASSISTANT: "Audit Admin Assistant",
   AUDIT_ADMIN_MANAGER: "Audit Admin Manager",
   SECRETARIAL: "Secretarial",
@@ -15,5 +20,14 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 export const ROLES = Object.values(Role);
 
+// WORKFLOW.md §4: grades that share one set of permissions.
+export const JUNIOR_ROLES: readonly Role[] = ["JUNIOR_1", "JUNIOR_2"];
+export const SENIOR_ROLES: readonly Role[] = ["SENIOR_1", "SENIOR_2"];
+export const OPERATIONAL_ROLES: readonly Role[] = [...JUNIOR_ROLES, ...SENIOR_ROLES, "AUDIT_ADMINISTRATIVE"];
+export const MANAGER_ROLES: readonly Role[] = ["ASSISTANT_MANAGER", "MANAGER", "SENIOR_MANAGER"];
+
+export const isOperationalRole = (role: Role) => OPERATIONAL_ROLES.includes(role);
+export const isManagerRole = (role: Role) => MANAGER_ROLES.includes(role);
+
 // WORKFLOW.md §9: who can open the full audit log.
-export const VIEW_AUDIT_LOG: readonly Role[] = ["MASTER_ADMIN", "PARTNER", "MANAGER"];
+export const VIEW_AUDIT_LOG: readonly Role[] = ["MASTER_ADMIN", "PARTNER", ...MANAGER_ROLES];

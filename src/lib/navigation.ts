@@ -3,7 +3,7 @@ import { MANAGE_AUDIT_FIRMS } from "@/lib/audit-firms/schema";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { hasRole } from "@/lib/permissions";
 import { RECORD_LAST_DAY } from "@/lib/resignation/schema";
-import { VIEW_AUDIT_LOG } from "@/lib/roles";
+import { VIEW_AUDIT_LOG, isManagerRole } from "@/lib/roles";
 import { VIEW_HOURLY_RATES } from "@/lib/timecost/permissions";
 
 export type NavKey =
@@ -35,7 +35,7 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
       { key: "calendar", label: "Calendar", href: "/calendar" },
     );
   }
-  if (staff.role === "MANAGER") {
+  if (isManagerRole(staff.role)) {
     items.push(
       { key: "dashboard", label: "Dashboard", href: "/dashboard" },
       { key: "progress", label: "My Progress", href: "/progress" },

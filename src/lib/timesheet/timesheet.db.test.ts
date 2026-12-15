@@ -34,8 +34,8 @@ const entry = (extra: Record<string, unknown> = {}) => ({
 beforeAll(async () => {
   manager = await staff("MANAGER", "Time Manager");
   partner = await staff("PARTNER", "Time Partner");
-  senior = await staff("SENIOR", "Time Senior");
-  outsider = await staff("SENIOR", "Unassigned Time Senior");
+  senior = await staff("SENIOR_1", "Time Senior");
+  outsider = await staff("SENIOR_1", "Unassigned Time Senior");
   admin = await staff("ADMIN", "Time Admin");
   const client = await db.client.create({
     data: {

@@ -66,11 +66,15 @@ const FIELD_LABELS: Record<string, string> = {
   days: "Working days",
 };
 
+// Roles that no longer exist but still appear in older audit entries.
+const OLD_ROLE_LABELS: Record<string, string> = { JUNIOR: "Junior", SENIOR: "Senior" };
+
 function formatValue(field: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (field === "role" && typeof value === "string" && value in ROLE_LABELS) {
     return ROLE_LABELS[value as keyof typeof ROLE_LABELS];
   }
+  if (field === "role" && typeof value === "string" && value in OLD_ROLE_LABELS) return OLD_ROLE_LABELS[value];
   if (field === "active") return value ? "Active" : "Inactive";
   return String(value);
 }

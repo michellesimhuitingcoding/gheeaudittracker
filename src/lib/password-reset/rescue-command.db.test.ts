@@ -57,7 +57,7 @@ describe("reset-master-admin-password command (database)", () => {
   });
 
   it("refuses other staff, inactive Master Admins and unknown emails", async () => {
-    const junior = await staff("JUNIOR");
+    const junior = await staff("JUNIOR_1");
     const inactive = await staff("MASTER_ADMIN", false);
     for (const email of [junior.email, inactive.email, "nobody@example.com"]) {
       expect(await rescueFails(email)).toContain("No active Master Admin has that email.");

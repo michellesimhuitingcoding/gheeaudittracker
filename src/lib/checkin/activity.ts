@@ -1,5 +1,6 @@
 import type { Role } from "@/generated/prisma/enums";
 import { todayInMyt } from "@/lib/format";
+import { MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
 
 // WORKFLOW.md §8 alert thresholds. Fixed until the Settings page exists.
 export const MANAGER_ALERT_DAYS = 7;
@@ -7,7 +8,7 @@ export const PARTNER_ALERT_DAYS = 21;
 const YELLOW_FROM_DAYS = 3;
 
 // WORKFLOW.md §4: the people who work on audit jobs check in.
-export const CHECK_IN_ROLES: readonly Role[] = ["JUNIOR", "SENIOR", "MANAGER", "PARTNER"];
+export const CHECK_IN_ROLES: readonly Role[] = [...OPERATIONAL_ROLES, ...MANAGER_ROLES, "PARTNER"];
 
 export function canCheckIn(role: Role): boolean {
   return CHECK_IN_ROLES.includes(role);

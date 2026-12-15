@@ -65,7 +65,7 @@ beforeAll(async () => {
   otherManager = await staff("MANAGER", "Olive Manager");
   partner = await staff("PARTNER", "Peter Partner");
   partner2 = await staff("PARTNER", "Paula Partner");
-  junior = await staff("JUNIOR", "Jim Junior");
+  junior = await staff("JUNIOR_1", "Jim Junior");
 });
 
 describe("clients (database)", () => {
@@ -185,8 +185,8 @@ describe("clients (database)", () => {
 describe("client visibility (database)", () => {
   it("lists only assigned clients for Juniors and Seniors, and own clients for Partners when asked", async () => {
     const { clientListFilter } = await import("@/lib/clients/permissions");
-    const senior = await staff("SENIOR", "Sam Senior");
-    const jr = await staff("JUNIOR", "Jo Junior");
+    const senior = await staff("SENIOR_1", "Sam Senior");
+    const jr = await staff("JUNIOR_1", "Jo Junior");
     const assigned = await newClient({ seniorId: senior.id, assignedStaffIds: [jr.id], partnerId: partner2.id });
     const notAssigned = await newClient();
 
@@ -211,7 +211,7 @@ describe("client visibility (database)", () => {
       ok: false,
       fieldErrors: {
         seniorId: ["Senior must be an active Senior."],
-        assignedStaffIds: ["Assigned staff must be active Juniors or Seniors."],
+        assignedStaffIds: ["Assigned staff must be active Juniors, Seniors or Audit Administrative staff."],
       },
     });
   });
