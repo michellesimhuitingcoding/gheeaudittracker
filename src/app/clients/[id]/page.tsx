@@ -83,7 +83,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   });
   if (!client) notFound();
   const assignedStaffIds = client.assignedStaff.map((row) => row.staffId);
-  // Everyone sees the client; the work and private details need more (see permissions).
+  // Everyone sees the client, its TIN, payment status and notes. Contact details and jobs need more (see permissions).
   const team = { ...client, assignedStaffIds };
   const canWork = canViewClient(viewer, team);
   const showPrivate = canSeeClientPrivate(viewer, team);
@@ -125,7 +125,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <Detail label="Entity type" value={ENTITY_TYPE_LABELS[client.entityType]} />
           <Detail label="Registration no." value={client.regNo} />
-          {showPrivate && <Detail label="TIN" value={client.tin} />}
+          <Detail label="TIN" value={client.tin} />
           <Detail label="FYE" value={formatFye(client.fyeDay, client.fyeMonth)} />
           <Detail label="Incorporation date" value={dateOnly(client.incorporationDate)} />
           <Detail label="Sourced by" value={client.owner.name} />
@@ -135,7 +135,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <Detail label="Assigned staff" value={client.assignedStaff.map((row) => row.staff.name).join(", ")} />
           <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
           <Detail label="Status" value={CLIENT_STATUS_LABELS[client.status]} />
-          {showPrivate && <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />}
+          <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
           <Detail label="Dormant" value={client.dormant ? "Yes" : "No"} />
           <Detail label="Prepare Form EA" value={client.prepareFormEA ? "Yes" : "No"} />
           <Detail label="Audit by" value={client.auditFirm?.name} />
@@ -206,14 +206,14 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       </Card>
       </div>
 
-      {canWork && <NotesSection clientId={client.id} />}
+      <NotesSection clientId={client.id} canAdd={canWork} />
     </div>
   );
 }
 
 export default function ClientPage({ params }: PageProps<"/clients/[id]">) {
   return (
-    <PageShell title="Client" parent={{ label: "Clients", href: "/clients" }}>
+    <PageShell title="Client" parent={{ label: "Master Listing", href: "/clients" }}>
       <Suspense fallback={null}>
         <ClientDetails params={params} />
       </Suspense>

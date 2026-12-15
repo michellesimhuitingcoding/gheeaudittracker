@@ -32,12 +32,12 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   const items: NavItem[] = [{ key: "home", label: "Home", href: "/" }];
   if (clientListFilter(staff)) {
     items.push(
-      { key: "clients", label: "Clients", href: "/clients" },
+      { key: "clients", label: "Master Listing", href: "/clients" },
       { key: "jobs", label: "Jobs board", href: "/jobs" },
       { key: "calendar", label: "Calendar", href: "/calendar" },
     );
   }
-  if (canViewWorkload(staff.role)) items.push({ key: "workload", label: "Workload", href: "/workload" });
+  if (canViewWorkload(staff.role)) items.push({ key: "workload", label: "Client List", href: "/workload" });
   if (isManagerRole(staff.role)) {
     items.push(
       { key: "dashboard", label: "Dashboard", href: "/dashboard" },

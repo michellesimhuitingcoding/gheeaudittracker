@@ -51,15 +51,17 @@ Grades share permissions. Below, **Junior** means Junior 1 and 2, **Senior** mea
 **Manager** means Assistant Manager, Manager and Senior Manager. **Audit Administrative** is operational
 staff with the same permissions as Junior and Senior.
 
-**Master listing:** everyone sees every client, read-only. Juniors, Seniors and Audit Administrative staff do not
-see TIN, payment status or contact details, or the jobs and notes, of a client they are not assigned to.
-Staff start on their own clients and Managers on theirs; Partners, Admin and Secretarial start on all.
+**Master Listing** is the firm’s full list of accounts (the Clients page). Everyone sees every client, read-only, with its
+TIN, payment status, work progress (audit stage and days) and internal notes, so staff can help with collection. Only
+the client’s own team can add notes. Juniors, Seniors and Audit Administrative staff do not see contact details, or open
+the audit jobs card and job pages, of a client they are not assigned to; Admin, Managers and Partners see them all. Staff
+start on their own clients and Managers on theirs; Partners, Admin and Secretarial start on all.
 
 **The clients list** is one table, A to Z by name, with an A to Z jump bar. Service tabs (All, Audit, Tax, Bookkeeping,
 Secretarial) filter by service, so a client with two services shows under both. A second row sets the status: Active (the
 default), Dormant, Inactive or All statuses. Strike Off / Winding Up joins that row once closures exist. Other filters are
-Entity, Manager, Partner and Payment (hidden from staff who may not see payment), plus search. Each row shows the audit
-stage with "Updated Xd ago by Name" (hidden on clients outside a Junior or Senior's team). People who may edit a client can tick
+Entity, Manager, Partner and Payment, plus search by name, reg. no. or TIN. Each row shows the audit
+stage with "Updated Xd ago by Name". People who may edit a client can tick
 rows and set the PIC (Senior) in bulk; only Admin, Master Admin, Audit Admin Manager and Partners can also set the Manager.
 Nothing changes unless every ticked client passes the edit rules.
 **The jobs board** has one scrollable column per audit stage (plus Not started) with a navy header that stays in view.
@@ -71,10 +73,10 @@ Stuck > 14d; Partners on Awaiting Partner Sign-Off (stages 6 to 8), with Full Fi
 firm. Managers and above can also filter by Manager and FY year. "Select" lets people who may edit a client tick cards and
 set the PIC (and, for Admin and Partners, the Manager) in bulk. People are assigned to a client, so ticking two jobs of
 one client assigns that client once.
-**The workload page** lists every Partner, Manager and Junior/Senior grade with the open jobs they handle, each as a chip with
+**The Client List page** (by staff) lists every Partner, Manager and Junior/Senior grade with the open jobs they handle, each as a chip with
 the client, FY, stage and days in stage, on one page with no sideways scrolling. Jobs with nobody assigned are listed first so
-they are not missed. Everyone who handles jobs (not Secretarial) can open it; it shows progress only, not notes, hours, TINs or
-payment. A chip opens the job only for people on that client.
+they are not missed. Everyone who handles jobs (not Secretarial) can open it; it shows progress only. A chip opens the
+job only for people on that client.
 
 **Editing a client:** Admin, Master Admin, Audit Admin Manager and Audit Admin Assistant (intake) and Partners can edit
 any client. A Manager can edit and assign staff only on clients they manage or sourced. Only Admin, Master Admin, Audit

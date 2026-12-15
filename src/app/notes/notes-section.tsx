@@ -4,9 +4,18 @@ import { formatDateTime } from "@/lib/format";
 import { addInternalNoteAction } from "./actions";
 import { NoteForm } from "./note-form";
 
-// Internal notes for a client, or for one of its jobs. Callers check that the
-// viewer can see the client first.
-export async function NotesSection({ clientId, jobId }: { clientId: string; jobId?: string }) {
+// Internal notes for a client, or for one of its jobs. Every member of staff can
+// read them; only people who can work on the client add notes (`canAdd`), and the
+// service checks that again.
+export async function NotesSection({
+  clientId,
+  jobId,
+  canAdd = true,
+}: {
+  clientId: string;
+  jobId?: string;
+  canAdd?: boolean;
+}) {
   const notes = await db.internalNote.findMany({
     where: jobId ? { jobId } : { clientId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -15,8 +24,10 @@ export async function NotesSection({ clientId, jobId }: { clientId: string; jobI
 
   return (
     <Card title="Internal notes" className="max-w-5xl">
-      <p className="text-sm text-navy/70">For staff only. Notes cannot be edited or deleted.</p>
-      <NoteForm action={addInternalNoteAction.bind(null, clientId, jobId ?? null)} />
+      <p className="text-sm text-navy/70">
+        For staff only. Notes cannot be edited or deleted.{!canAdd && " Only the client’s team can add notes."}
+      </p>
+      {canAdd && <NoteForm action={addInternalNoteAction.bind(null, clientId, jobId ?? null)} />}
       {notes.length === 0 && <p className="text-sm text-navy/70">No notes yet.</p>}
       <ul className="flex flex-col gap-3">
         {notes.map((note) => (

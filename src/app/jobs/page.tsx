@@ -136,7 +136,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
             Calendar
           </Link>
           <Link href="/clients" className="rounded-md border border-line bg-white px-3 py-1.5 text-navy">
-            Client list
+            Master Listing
           </Link>
         </nav>
         <span className="text-navy/70">Open a job to move its stage.</span>
