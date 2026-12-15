@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { CLIENT_INTAKE_ROLES } from "@/lib/clients/permissions";
+import { bulkAssignClients } from "@/lib/clients/bulk";
 import { clientFormValues, externalAuditorFormValues } from "@/lib/clients/schema";
 import {
   addExternalAuditor,
@@ -53,4 +54,21 @@ export async function updateExternalAuditorAction(
 export async function removeExternalAuditorAction(auditorId: string): Promise<FormState> {
   const actor = await requireStaff();
   return refresh(await removeExternalAuditor(actor, auditorId));
+}
+
+// "" leaves a field alone; "none" clears it.
+function bulkValue(value: FormDataEntryValue | null): string | null | undefined {
+  if (typeof value !== "string" || value === "") return undefined;
+  return value === "none" ? null : value;
+}
+
+export async function bulkAssignAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  return refresh(
+    await bulkAssignClients(actor, {
+      clientIds: formData.getAll("clientIds").map(String),
+      seniorId: bulkValue(formData.get("seniorId")),
+      managerId: bulkValue(formData.get("managerId")),
+    }),
+  );
 }

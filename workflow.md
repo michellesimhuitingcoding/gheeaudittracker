@@ -55,6 +55,14 @@ staff with the same permissions as Junior and Senior.
 see TIN, payment status or contact details, or the jobs and notes, of a client they are not assigned to.
 Staff start on their own clients and Managers on theirs; Partners, Admin and Secretarial start on all.
 
+**The clients list** is one table, A to Z by name, with an A to Z jump bar. Service tabs (All, Audit, Tax, Bookkeeping,
+Secretarial) filter by service, so a client with two services shows under both. A second row sets the status: Active (the
+default), Dormant, Inactive or All statuses. Strike Off / Winding Up joins that row once closures exist. Other filters are
+Entity, Manager, Partner and Payment (hidden from staff who may not see payment), plus search. Each row shows the audit
+stage with "Updated Xd ago by Name" (hidden on clients outside a Junior or Senior's team). People who may edit a client can tick
+rows and set the PIC (Senior) in bulk; only Admin, Master Admin, Audit Admin Manager and Partners can also set the Manager.
+Nothing changes unless every ticked client passes the edit rules.
+
 **Editing a client:** Admin, Master Admin, Audit Admin Manager and Audit Admin Assistant (intake) and Partners can edit
 any client. A Manager can edit and assign staff only on clients they manage or sourced. Only Admin, Master Admin, Audit
 Admin Manager and Partners can move a client to another Manager or Partner. A client can be added with no Manager.

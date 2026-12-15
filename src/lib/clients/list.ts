@@ -1,14 +1,29 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { ClientStatus, EntityType, PaymentStatus, Service } from "@/generated/prisma/enums";
+import { EntityType, PaymentStatus, Service } from "@/generated/prisma/enums";
 
 export type Show = "all" | "mine" | "unassigned";
+
+// Which clients by life-cycle: Active is the default so dormant and inactive
+// clients stay out of the daily list. Strike Off / Winding Up joins later.
+export const CLIENT_STATES = ["active", "dormant", "inactive", "all"] as const;
+export type ClientState = (typeof CLIENT_STATES)[number];
+
+export const CLIENT_STATE_LABELS: Record<ClientState, string> = {
+  active: "Active",
+  dormant: "Dormant",
+  inactive: "Inactive",
+  all: "All statuses",
+};
 
 export type ClientListSearch = {
   q?: string;
   entityType?: EntityType;
+  // The service tab: only clients who have this service.
   service?: Service;
-  status?: ClientStatus;
+  state: ClientState;
   payment?: PaymentStatus;
+  managerId?: string;
+  partnerId?: string;
   // Which clients to list. Left out, the page picks a default for the viewer's role.
   show?: Show;
 };
@@ -19,8 +34,14 @@ function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-function oneOf<T extends string>(options: Record<string, T>, value: string | undefined): T | undefined {
-  return value && Object.values(options).includes(value as T) ? (value as T) : undefined;
+function oneOf<T extends string>(options: Record<string, T> | readonly T[], value: string | undefined): T | undefined {
+  const allowed: readonly string[] = Array.isArray(options) ? options : Object.values(options);
+  return value && allowed.includes(value) ? (value as T) : undefined;
+}
+
+function id(value: string | string[] | undefined): string | undefined {
+  const text = first(value)?.trim().slice(0, 40);
+  return text || undefined;
 }
 
 // Reads the list's URL parameters, ignoring anything unexpected.
@@ -30,11 +51,20 @@ export function parseClientListSearch(raw: RawSearch): ClientListSearch {
     q: q || undefined,
     entityType: oneOf(EntityType, first(raw.entityType)),
     service: oneOf(Service, first(raw.service)),
-    status: oneOf(ClientStatus, first(raw.status)),
+    state: oneOf(CLIENT_STATES, first(raw.state)) ?? "active",
     payment: oneOf(PaymentStatus, first(raw.payment)),
+    managerId: id(raw.managerId),
+    partnerId: id(raw.partnerId),
     show: oneOf({ all: "all", mine: "mine", unassigned: "unassigned" } as const, first(raw.show)),
   };
 }
+
+const STATE_WHERE: Record<ClientState, Prisma.ClientWhereInput | null> = {
+  active: { status: "ACTIVE", dormant: false },
+  dormant: { dormant: true },
+  inactive: { status: "INACTIVE", dormant: false },
+  all: null,
+};
 
 // Search and filter conditions, combined with the viewer's visibility filter.
 // `includeTin` is false for viewers who may not see TINs, so a search cannot find one.
@@ -57,21 +87,39 @@ export function clientListWhere(
   if (search.show === "unassigned") and.push({ managerId: null });
   if (search.entityType) and.push({ entityType: search.entityType });
   if (search.service) and.push({ services: { has: search.service } });
-  if (search.status) and.push({ status: search.status });
+  const state = STATE_WHERE[search.state];
+  if (state) and.push(state);
   if (search.payment) and.push({ paymentStatus: search.payment });
+  if (search.managerId) and.push({ managerId: search.managerId });
+  if (search.partnerId) and.push({ partnerId: search.partnerId });
   return { AND: and };
 }
 
-export const UNASSIGNED = "Unassigned";
+// The jump-bar letter for a client name; names not starting with A–Z go under "#".
+export function letterOf(name: string): string {
+  const letter = name.trim().charAt(0).toUpperCase();
+  return letter >= "A" && letter <= "Z" ? letter : "#";
+}
 
-// Groups clients under their Manager's name, A–Z, with "Unassigned" last.
-export function groupByManager<T extends { manager: { name: string } | null }>(clients: T[]) {
-  const groups = new Map<string, T[]>();
-  for (const client of clients) {
-    const key = client.manager?.name ?? UNASSIGNED;
-    groups.set(key, [...(groups.get(key) ?? []), client]);
-  }
-  return [...groups.entries()]
-    .sort(([a], [b]) => (a === UNASSIGNED ? 1 : b === UNASSIGNED ? -1 : a.localeCompare(b)))
-    .map(([manager, items]) => ({ manager, clients: items }));
+export const JUMP_LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "#"];
+
+// Sorts clients A–Z by name, ignoring case, and marks the first of each letter.
+export function withLetterStarts<T extends { name: string }>(clients: T[]): (T & { startsLetter: string | null })[] {
+  const sorted = [...clients].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+  let previous = "";
+  return sorted.map((client) => {
+    const letter = letterOf(client.name);
+    const startsLetter = letter === previous ? null : letter;
+    previous = letter;
+    return { ...client, startsLetter };
+  });
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// "Updated today", "Updated 3d ago by Aisha".
+export function updatedLabel(at: Date, by: string | null, now: Date): string {
+  const days = Math.max(0, Math.floor((now.getTime() - at.getTime()) / DAY_MS));
+  const when = days === 0 ? "today" : `${days}d ago`;
+  return by ? `Updated ${when} by ${by}` : `Updated ${when}`;
 }

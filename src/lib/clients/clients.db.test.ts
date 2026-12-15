@@ -8,6 +8,7 @@ import {
   updateClient,
   updateExternalAuditor,
 } from "@/lib/clients/service";
+import { bulkAssignClients } from "@/lib/clients/bulk";
 import { db } from "@/lib/db";
 
 const tag = () => randomUUID().slice(0, 8);
@@ -243,5 +244,46 @@ describe("client visibility (database)", () => {
         assignedStaffIds: ["Assigned staff must be active Juniors, Seniors or Audit Administrative staff."],
       },
     });
+  });
+});
+
+describe("bulk assign (database)", () => {
+  it("sets the PIC on several clients and records each change", async () => {
+    const senior = await staff("SENIOR_1", "Sue Senior");
+    const a = await newClient();
+    const b = await newClient();
+    const result = await bulkAssignClients(manager, { clientIds: [a.id, b.id], seniorId: senior.id });
+    expect(result).toEqual({ ok: true, message: "Updated 2 clients." });
+    const rows = await db.client.findMany({ where: { id: { in: [a.id, b.id] } }, select: { seniorId: true } });
+    expect(rows.map((row) => row.seniorId)).toEqual([senior.id, senior.id]);
+    expect((await lastEntry(a.id)).changes).toMatchObject({ senior: { from: null, to: "Sue Senior" } });
+  });
+
+  it("changes nothing when one client is not the Manager's", async () => {
+    const senior = await staff("SENIOR_1", "Stan Senior");
+    const mine = await newClient();
+    const notMine = await newClient({ ownerId: otherManager.id, managerId: otherManager.id });
+    const result = await bulkAssignClients(manager, { clientIds: [mine.id, notMine.id], seniorId: senior.id });
+    expect(result).toMatchObject({ ok: false });
+    expect((await db.client.findUniqueOrThrow({ where: { id: mine.id } })).seniorId).toBeNull();
+  });
+
+  it("lets only Admin or a Partner move clients to another Manager", async () => {
+    const a = await newClient();
+    expect(await bulkAssignClients(manager, { clientIds: [a.id], managerId: otherManager.id })).toMatchObject({ ok: false });
+    expect(await bulkAssignClients(partner, { clientIds: [a.id], managerId: otherManager.id })).toMatchObject({ ok: true });
+    expect((await db.client.findUniqueOrThrow({ where: { id: a.id } })).managerId).toBe(otherManager.id);
+    expect(await bulkAssignClients(admin, { clientIds: [a.id], managerId: manager.id })).toMatchObject({ ok: true });
+  });
+
+  it("refuses Juniors and people with the wrong role", async () => {
+    const a = await newClient();
+    expect(await bulkAssignClients(junior, { clientIds: [a.id], seniorId: null })).toMatchObject({ ok: false });
+    expect(await bulkAssignClients(admin, { clientIds: [a.id], seniorId: junior.id })).toMatchObject({
+      ok: false,
+      error: "The PIC must be an active Senior.",
+    });
+    expect(await bulkAssignClients(admin, { clientIds: [a.id] })).toMatchObject({ ok: false });
+    expect(await bulkAssignClients(admin, { clientIds: [], seniorId: null })).toMatchObject({ ok: false });
   });
 });
