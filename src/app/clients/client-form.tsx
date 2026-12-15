@@ -21,9 +21,9 @@ import {
   SERVICE_LABELS,
 } from "@/lib/clients/options";
 import type { AuditFirmOption } from "@/lib/audit-firms/service";
-import type { ClientPeopleOptions, PersonOption } from "@/lib/clients/queries";
+import type { ClientPeopleOptions } from "@/lib/clients/queries";
 import type { FormState } from "@/lib/form-state";
-import { StaffPicker } from "./staff-picker";
+import { optionLabel, StaffPicker } from "./staff-picker";
 
 export type ClientFormValues = {
   name: string;
@@ -54,9 +54,6 @@ export type ClientFormValues = {
 const wideLabelClass = `${labelClass} md:col-span-2`;
 const groupClass = "flex min-w-0 flex-col gap-1.5 text-sm font-medium text-navy md:col-span-2";
 const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
-
-// Dropdown options flag people who are away today.
-const optionLabel = (person: PersonOption) => (person.away ? `${person.name} — AWAY (${person.awayPeriod})` : person.name);
 
 export function ClientForm({
   action,

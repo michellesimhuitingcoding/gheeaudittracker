@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { CLIENT_INTAKE_ROLES } from "@/lib/clients/permissions";
-import { clientFormValues, externalAuditorFormValues } from "@/lib/clients/schema";
+import { clientFormValues, externalAuditorFormValues, teamFormValues } from "@/lib/clients/schema";
 import {
   addExternalAuditor,
+  assignClientTeam,
   createClient,
   removeExternalAuditor,
   updateClient,
@@ -30,6 +31,16 @@ export async function createClientAction(_prev: FormState, formData: FormData): 
 export async function updateClientAction(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   return refresh(await updateClient(actor, id, clientFormValues(formData)));
+}
+
+export async function assignTeamAction(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await assignClientTeam(actor, id, teamFormValues(formData));
+  if (!result?.ok) return result;
+  revalidatePath("/clients", "layout");
+  // Saving can make the person the client's Manager, which swaps this form for
+  // the full one, so the confirmation is shown after the reload.
+  redirect(`/clients/${id}?team=saved`);
 }
 
 export async function addExternalAuditorAction(

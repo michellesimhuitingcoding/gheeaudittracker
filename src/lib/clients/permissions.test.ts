@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import {
+  canAssignTeam,
   canChangeOwner,
   canChangePaymentStatus,
   canCreateClient,
   canEditClient,
   canViewClient,
   clientListFilter,
+  ownClientsFilter,
 } from "@/lib/clients/permissions";
 
 const as = (role: Role, id = "me") => ({ id, role });
@@ -31,11 +33,29 @@ describe("client permissions", () => {
     expect(canEditClient(as("JUNIOR_1", "mgr"), { ...client, managerId: "x" })).toBe(false);
   });
 
-  it("limits Managers to their own clients", () => {
+  it("limits Managers to their own clients and those with no Manager yet", () => {
     expect(canViewClient(as("MANAGER", "mgr"), client)).toBe(true);
     expect(canViewClient(as("MANAGER", "owner"), client)).toBe(true);
     expect(canViewClient(as("MANAGER", "other"), client)).toBe(false);
-    expect(clientListFilter(as("MANAGER", "mgr"))).toEqual({ OR: [{ managerId: "mgr" }, { ownerId: "mgr" }] });
+    expect(canViewClient(as("MANAGER", "other"), { ...client, managerId: null })).toBe(true);
+    expect(clientListFilter(as("MANAGER", "mgr"))).toEqual({
+      OR: [{ managerId: "mgr" }, { ownerId: "mgr" }, { managerId: null }],
+    });
+    expect(ownClientsFilter(as("MANAGER", "mgr"))).toEqual({ OR: [{ managerId: "mgr" }, { ownerId: "mgr" }] });
+  });
+
+  it("lets Managers, Partners and Admin assign a team, but only on clients they can see", () => {
+    const open = { ...client, managerId: null };
+    for (const role of ["ASSISTANT_MANAGER", "MANAGER", "SENIOR_MANAGER"] as Role[]) {
+      expect(canAssignTeam(as(role, "other"), open)).toBe(true);
+      expect(canAssignTeam(as(role, "other"), client)).toBe(false);
+    }
+    for (const role of ["PARTNER", "ADMIN", "AUDIT_ADMIN_MANAGER", "MASTER_ADMIN"] as Role[]) {
+      expect(canAssignTeam(as(role, "other"), client)).toBe(true);
+    }
+    for (const role of ["JUNIOR_1", "SENIOR_1", "SECRETARIAL", "AUDIT_ADMIN_ASSISTANT"] as Role[]) {
+      expect(canAssignTeam(as(role, "other"), open)).toBe(role === "AUDIT_ADMIN_ASSISTANT");
+    }
   });
 
   it("lets Partners, Secretarial and intake roles see all clients", () => {

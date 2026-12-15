@@ -6,6 +6,10 @@ import type { PersonOption } from "@/lib/clients/queries";
 import { PICKER_GROUPS, pickerGroups } from "@/lib/clients/staff-picker";
 import { ROLE_LABELS } from "@/lib/roles";
 
+// Dropdown options flag people who are away today.
+export const optionLabel = (person: PersonOption) =>
+  person.away ? `${person.name} — AWAY (${person.awayPeriod})` : person.name;
+
 const TABS = [{ key: "all", label: "All" }, ...PICKER_GROUPS];
 
 // A searchable, grouped multi-select. The chosen ids are submitted with the

@@ -51,6 +51,11 @@ Grades share permissions. Below, **Junior** means Junior 1 and 2, **Senior** mea
 **Manager** means Assistant Manager, Manager and Senior Manager. **Audit Administrative** is operational
 staff with the same permissions as Junior and Senior.
 
+A client can be added with no Manager or Partner. Until it has a Manager, every Manager grade can see it.
+Any Manager grade, Partner, Admin, Audit Admin Manager or Master Admin can set a client's Manager,
+Partner, Senior and assigned staff (a Manager only on clients they can see). Only admin roles and the
+client's own Manager or Partner can edit the other client details.
+
 Staff can be marked away with a from date, a to date and a reason. Admin, Master Admin, Partners and
 Managers see the staff directory and can set or clear away dates; only Admin and Master Admin open a
 staff record.

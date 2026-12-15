@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
+import { FormMessage } from "@/components/form-message";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { Card, StatusPill } from "@/components/ui";
@@ -14,7 +15,7 @@ import {
   SERVICE_LABELS,
   formatFye,
 } from "@/lib/clients/options";
-import { canChangeOwner, canChangePaymentStatus, canEditClient, canViewClient } from "@/lib/clients/permissions";
+import { canAssignTeam, canChangeOwner, canChangePaymentStatus, canEditClient, canViewClient } from "@/lib/clients/permissions";
 import { auditFirmOptions } from "@/lib/audit-firms/service";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { requireStaff } from "@/lib/current-staff";
@@ -28,11 +29,13 @@ import { NotesSection } from "../../notes/notes-section";
 import { CreateJobForm } from "../../jobs/job-forms";
 import {
   addExternalAuditorAction,
+  assignTeamAction,
   removeExternalAuditorAction,
   updateClientAction,
   updateExternalAuditorAction,
 } from "../actions";
 import { ClientForm } from "../client-form";
+import { TeamForm } from "../team-form";
 import { AddExternalAuditor, ExternalAuditorRow } from "../external-auditors";
 
 export const metadata: Metadata = { title: "Client" };
@@ -48,9 +51,16 @@ function Detail({ label, value }: { label: string; value: string | null | undefi
   );
 }
 
-async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
+async function ClientDetails({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ team?: string | string[] }>;
+}) {
   const viewer = await requireStaff();
   const { id } = await params;
+  const teamSaved = (await searchParams).team === "saved";
   const client = await db.client.findUnique({
     where: { id },
     include: {
@@ -86,9 +96,11 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   });
   const signingPartnerIds = client.signingPartners.map((row) => row.partnerId);
   const editable = canEditClient(viewer, client);
+  const canAssign = !editable && canAssignTeam(viewer, { ...client, assignedStaffIds });
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
+      {teamSaved && <FormMessage state={{ ok: true, message: "Team saved." }} />}
       {lastChange && (
         <p className="text-sm text-navy/70">
           Last updated by {lastChange.actor?.name ?? "—"} at {formatDateTime(lastChange.at)}
@@ -111,6 +123,14 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           submitLabel="Save changes"
         />
       ) : (
+        <>
+        {canAssign && (
+          <TeamForm
+            action={assignTeamAction.bind(null, client.id)}
+            values={{ ...client, assignedStaffIds }}
+            people={await clientPeopleOptions({ ...client, signingPartnerIds, assignedStaffIds })}
+          />
+        )}
         <Card title="Client details">
           <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <Detail label="Entity type" value={ENTITY_TYPE_LABELS[client.entityType]} />
@@ -139,6 +159,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <Detail label="Address" value={client.address} />
           </dl>
         </Card>
+        </>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -197,11 +218,11 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-export default function ClientPage({ params }: PageProps<"/clients/[id]">) {
+export default function ClientPage({ params, searchParams }: PageProps<"/clients/[id]">) {
   return (
     <PageShell title="Client" parent={{ label: "Clients", href: "/clients" }}>
       <Suspense fallback={null}>
-        <ClientDetails params={params} />
+        <ClientDetails params={params} searchParams={searchParams} />
       </Suspense>
     </PageShell>
   );

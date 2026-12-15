@@ -12,7 +12,7 @@ import {
   shiftMonth,
   type CalendarEvent,
 } from "@/lib/calendar";
-import { clientListFilter } from "@/lib/clients/permissions";
+import { ownClientsFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { formCApplies, formCDuesBetween, isoDate, todayDate } from "@/lib/deadlines";
@@ -29,7 +29,7 @@ const EVENT_STYLES: Record<CalendarEvent["kind"], string> = {
 
 async function Calendar({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await requireStaff();
-  const visible = clientListFilter(viewer);
+  const visible = ownClientsFilter(viewer);
   if (!visible) return <NoPermission />;
 
   const raw = (await searchParams).month;

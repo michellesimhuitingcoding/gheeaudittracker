@@ -1,5 +1,5 @@
 import type { Role } from "@/generated/prisma/enums";
-import { clientListFilter } from "@/lib/clients/permissions";
+import { ownClientsFilter } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
 import { ForbiddenError } from "@/lib/permissions";
 import { weekInMyt } from "@/lib/team/week";
@@ -25,7 +25,7 @@ export type TeamMember = {
 // There is no reporting line — membership follows client assignments.
 export async function teamOverview(viewer: { id: string; role: Role }, now = new Date()): Promise<TeamMember[]> {
   if (!isManagerRole(viewer.role)) throw new ForbiddenError();
-  const clientFilter = clientListFilter(viewer);
+  const clientFilter = ownClientsFilter(viewer);
   if (!clientFilter) throw new ForbiddenError();
 
   const clients = await db.client.findMany({

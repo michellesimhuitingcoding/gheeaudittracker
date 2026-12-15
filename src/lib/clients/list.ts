@@ -8,6 +8,8 @@ export type ClientListSearch = {
   status?: ClientStatus;
   payment?: PaymentStatus;
   mine: boolean;
+  // Only clients with no Manager yet.
+  unassigned: boolean;
 };
 
 type RawSearch = Record<string, string | string[] | undefined>;
@@ -30,6 +32,7 @@ export function parseClientListSearch(raw: RawSearch): ClientListSearch {
     status: oneOf(ClientStatus, first(raw.status)),
     payment: oneOf(PaymentStatus, first(raw.payment)),
     mine: first(raw.show) === "mine",
+    unassigned: first(raw.show) === "unassigned",
   };
 }
 
@@ -46,6 +49,7 @@ export function clientListWhere(visible: Prisma.ClientWhereInput, search: Client
       ],
     });
   }
+  if (search.unassigned) and.push({ managerId: null });
   if (search.entityType) and.push({ entityType: search.entityType });
   if (search.service) and.push({ services: { has: search.service } });
   if (search.status) and.push({ status: search.status });

@@ -28,14 +28,18 @@ type RawSearch = Record<string, string | string[] | undefined>;
 
 const selectClass = "rounded-md border border-line bg-white px-3 py-2 text-sm text-navy";
 
-function showHref(search: ClientListSearch, mine: boolean) {
+type Show = "all" | "mine" | "unassigned";
+
+const showOf = (search: ClientListSearch): Show => (search.mine ? "mine" : search.unassigned ? "unassigned" : "all");
+
+function showHref(search: ClientListSearch, show: Show) {
   const params = new URLSearchParams();
   if (search.q) params.set("q", search.q);
   if (search.entityType) params.set("entityType", search.entityType);
   if (search.service) params.set("service", search.service);
   if (search.status) params.set("status", search.status);
   if (search.payment) params.set("payment", search.payment);
-  if (mine) params.set("show", "mine");
+  if (show !== "all") params.set("show", show);
   const query = params.toString();
   return query ? `/clients?${query}` : "/clients";
 }
@@ -91,9 +95,15 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       partner: { select: { name: true } },
     },
   });
+  const unassignedCount = await db.client.count({ where: { AND: [visible, { managerId: null }] } });
   const groups = groupByManager(clients);
   const today = todayDate();
   const isPartner = viewer.role === "PARTNER";
+  const shows: { show: Show; label: string }[] = [
+    { show: "all", label: "All Clients" },
+    ...(isPartner ? [{ show: "mine" as const, label: "My Clients only" }] : []),
+    { show: "unassigned", label: `No Manager yet (${unassignedCount})` },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
@@ -103,32 +113,27 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
             Add client
           </Link>
         )}
-        {isPartner && (
-          <nav aria-label="Show" className="flex items-center gap-1 text-sm">
-            <span className="mr-1 text-navy/70">Show:</span>
-            {[
-              { mine: false, label: "All Clients" },
-              { mine: true, label: "My Clients only" },
-            ].map((option) => (
-              <Link
-                key={option.label}
-                href={showHref(search, option.mine)}
-                aria-current={search.mine === option.mine ? "page" : undefined}
-                className={
-                  search.mine === option.mine
-                    ? "rounded-md bg-cobalt px-3 py-1.5 text-white"
-                    : "rounded-md border border-line bg-white px-3 py-1.5 text-navy"
-                }
-              >
-                {option.label}
-              </Link>
-            ))}
-          </nav>
-        )}
+        <nav aria-label="Show" className="flex items-center gap-1 text-sm">
+          <span className="mr-1 text-navy/70">Show:</span>
+          {shows.map((option) => (
+            <Link
+              key={option.show}
+              href={showHref(search, option.show)}
+              aria-current={showOf(search) === option.show ? "page" : undefined}
+              className={
+                showOf(search) === option.show
+                  ? "rounded-md bg-cobalt px-3 py-1.5 text-white"
+                  : "rounded-md border border-line bg-white px-3 py-1.5 text-navy"
+              }
+            >
+              {option.label}
+            </Link>
+          ))}
+        </nav>
       </div>
 
       <form className="flex flex-wrap items-end gap-3 text-sm">
-        {search.mine && <input type="hidden" name="show" value="mine" />}
+        {showOf(search) !== "all" && <input type="hidden" name="show" value={showOf(search)} />}
         <label className="flex flex-col gap-1 text-navy">
           Search
           <input
@@ -145,7 +150,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           Apply
         </button>
-        <Link href={showHref({ mine: search.mine }, search.mine)} className="py-2 text-navy/70 underline">
+        <Link href={showHref({ mine: search.mine, unassigned: search.unassigned }, showOf(search))} className="py-2 text-navy/70 underline">
           Clear
         </Link>
       </form>

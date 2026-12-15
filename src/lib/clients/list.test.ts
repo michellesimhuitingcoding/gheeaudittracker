@@ -5,19 +5,24 @@ describe("parseClientListSearch", () => {
   it("keeps known values and drops unknown ones", () => {
     expect(
       parseClientListSearch({ q: "  kenyalang ", entityType: "PLT", service: "HACK", status: "ACTIVE", show: "mine" }),
-    ).toEqual({ q: "kenyalang", entityType: "PLT", service: undefined, status: "ACTIVE", payment: undefined, mine: true });
+    ).toEqual({ q: "kenyalang", entityType: "PLT", service: undefined, status: "ACTIVE", payment: undefined, mine: true, unassigned: false });
     expect(parseClientListSearch({ show: ["all", "mine"] }).mine).toBe(false);
+    expect(parseClientListSearch({ show: "unassigned" })).toMatchObject({ mine: false, unassigned: true });
   });
 });
 
 describe("clientListWhere", () => {
   it("always includes the visibility filter", () => {
     const visible = { managerId: "m1" };
-    expect(clientListWhere(visible, { mine: false })).toEqual({ AND: [visible] });
+    expect(clientListWhere(visible, { mine: false, unassigned: false })).toEqual({ AND: [visible] });
+  });
+
+  it("can narrow to clients with no Manager", () => {
+    expect(clientListWhere({}, { mine: false, unassigned: true }).AND).toContainEqual({ managerId: null });
   });
 
   it("searches name, reg. no. and TIN", () => {
-    const where = clientListWhere({}, { q: "2020 0101", mine: false });
+    const where = clientListWhere({}, { q: "2020 0101", mine: false, unassigned: false });
     expect(where.AND).toContainEqual({
       OR: [
         { name: { contains: "2020 0101", mode: "insensitive" } },
@@ -28,7 +33,7 @@ describe("clientListWhere", () => {
   });
 
   it("adds each chosen filter", () => {
-    const where = clientListWhere({}, { service: "AUDIT", payment: "UNPAID", mine: false });
+    const where = clientListWhere({}, { service: "AUDIT", payment: "UNPAID", mine: false, unassigned: false });
     expect(where.AND).toContainEqual({ services: { has: "AUDIT" } });
     expect(where.AND).toContainEqual({ paymentStatus: "UNPAID" });
   });
