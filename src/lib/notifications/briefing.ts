@@ -1,0 +1,58 @@
+import type { Role } from "@/generated/prisma/enums";
+import { STUCK_AFTER_DAYS } from "@/lib/jobs/board";
+import { daysSince } from "@/lib/checkin/activity";
+import { clientListFilter } from "@/lib/clients/permissions";
+import { db } from "@/lib/db";
+import { todayDate } from "@/lib/deadlines";
+import { openCounts } from "@/lib/notifications/service";
+
+export type Briefing = {
+  action: number;
+  fyi: number;
+  // On the viewer's own clients; null for roles with no own list.
+  jobs: { open: number; stuck: number } | null;
+};
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// The sentences of the Morning Briefing.
+export function briefingLines(briefing: Briefing): string[] {
+  const lines = [
+    briefing.action === 0
+      ? "Nothing needs your action."
+      : `${plural(briefing.action, "item")} ${briefing.action === 1 ? "needs" : "need"} your action.`,
+  ];
+  if (briefing.fyi > 0) lines.push(`${plural(briefing.fyi, "update")} to read.`);
+  if (briefing.jobs) {
+    lines.push(
+      briefing.jobs.stuck > 0
+        ? `${plural(briefing.jobs.open, "open job")} on your clients, ${briefing.jobs.stuck} stuck over ${STUCK_AFTER_DAYS} days.`
+        : `${plural(briefing.jobs.open, "open job")} on your clients, none stuck.`,
+    );
+  }
+  return lines;
+}
+
+// The briefing for today, or null if the viewer has already dismissed it.
+export async function briefingFor(viewer: { id: string; role: Role }, now = new Date()): Promise<Briefing | null> {
+  const today = todayDate(now);
+  const staff = await db.staff.findUnique({ where: { id: viewer.id }, select: { briefingSeenOn: true } });
+  if (staff?.briefingSeenOn && staff.briefingSeenOn.getTime() >= today.getTime()) return null;
+
+  const counts = await openCounts(viewer.id);
+  const filter = clientListFilter(viewer, {});
+  let jobs: Briefing["jobs"] = null;
+  if (filter && Object.keys(filter).length > 0) {
+    const rows = await db.auditJob.findMany({
+      where: { client: filter, OR: [{ stage: null }, { stage: { not: "FINALISATION" } }] },
+      select: { createdAt: true, stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } } },
+    });
+    const days = rows.map((row) => daysSince(row.stageChanges[0]?.at ?? row.createdAt, now));
+    jobs = { open: rows.length, stuck: days.filter((value) => value > STUCK_AFTER_DAYS).length };
+  }
+  return { action: counts.ACTION_REQUIRED, fyi: counts.FYI, jobs };
+}
+
+export async function dismissBriefing(viewerId: string, now = new Date()) {
+  await db.staff.update({ where: { id: viewerId }, data: { briefingSeenOn: todayDate(now) } });
+}

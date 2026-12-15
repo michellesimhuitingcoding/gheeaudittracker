@@ -17,6 +17,7 @@ import {
   type ExternalAuditorInput,
 } from "@/lib/clients/schema";
 import { db } from "@/lib/db";
+import { notifyAssignedTeam } from "@/lib/notifications/service";
 import type { FormState } from "@/lib/form-state";
 import { MANAGER_ROLES, OPERATIONAL_ROLES, SENIOR_ROLES } from "@/lib/roles";
 
@@ -214,6 +215,12 @@ export async function createClient(actor: Actor, input: unknown): Promise<Result
         entityId: client.id,
         changes: clientAuditView({ ...data, paymentStatus: client.paymentStatus }, names),
       });
+      await notifyAssignedTeam(
+        tx,
+        actor.id,
+        client,
+        [data.seniorId, ...assignedStaffIds].filter((id): id is string => Boolean(id)),
+      );
       return { ok: true, message: `${client.name} has been added.`, clientId: client.id };
     });
   } catch (error) {
@@ -287,6 +294,11 @@ export async function updateClient(actor: Actor, id: string, input: unknown): Pr
         },
       });
       await recordAudit(tx, { action: "CLIENT_UPDATED", actorId: actor.id, entityType: "Client", entityId: id, changes });
+      const added = [
+        ...(data.seniorId && data.seniorId !== current.seniorId ? [data.seniorId] : []),
+        ...assignedStaffIds.filter((staffId) => !before.assignedStaffIds.includes(staffId)),
+      ];
+      await notifyAssignedTeam(tx, actor.id, { id, name: data.name, managerId: data.managerId ?? null }, added);
       return { ok: true, message: "Changes saved." };
     });
   } catch (error) {

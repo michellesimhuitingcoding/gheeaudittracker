@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupByClient, turnRecipients } from "@/lib/notifications/rules";
+import { KINDS_BY_TAB, KIND_TITLES, TURN_KINDS, groupByClient, popupFor, turnKind, turnRecipients } from "@/lib/notifications/rules";
 
 const people = {
   managerId: "mgr",
@@ -40,5 +40,50 @@ describe("groupByClient", () => {
       ["Miri", [1, 3]],
       ["Sibu", [2]],
     ]);
+  });
+});
+
+describe("notification kinds", () => {
+  it("gives Manager and Partner review their own kinds and every other turn YOUR_TURN", () => {
+    expect(turnKind("MANAGER_REVIEW")).toBe("MANAGER_REVIEW");
+    expect(turnKind("PARTNER_REVIEW")).toBe("PARTNER_REVIEW");
+    expect(turnKind("IN_PROGRESS")).toBe("YOUR_TURN");
+    expect(turnKind(null)).toBe("YOUR_TURN");
+  });
+
+  it("files every kind under exactly one tab and gives it a heading", () => {
+    const all = [...KINDS_BY_TAB.ACTION_REQUIRED, ...KINDS_BY_TAB.FYI];
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.sort()).toEqual(Object.keys(KIND_TITLES).sort());
+  });
+
+  it("closes the kinds that wait for work when a job moves on", () => {
+    expect(TURN_KINDS).toEqual(expect.arrayContaining(["YOUR_TURN", "MANAGER_REVIEW", "PARTNER_REVIEW", "DOCS_RECEIVED"]));
+    expect(TURN_KINDS).not.toContain("JOB_ASSIGNED");
+  });
+});
+
+describe("popupFor", () => {
+  it("names the client and links to the drawer on that year", () => {
+    const popup = popupFor({
+      id: "n1",
+      kind: "MANAGER_REVIEW",
+      message: "FY 2026 is at 5. Manager review — your turn.",
+      clientId: "c1",
+      createdAt: new Date("2026-12-15T01:00:00Z"),
+      client: { name: "Borneo Foods" },
+      job: { year: 2026 },
+    });
+    expect(popup).toMatchObject({
+      title: "Manager review",
+      message: "Borneo Foods: FY 2026 is at 5. Manager review — your turn.",
+      href: "/clients?drawer=c1&fy=2026",
+      createdAt: "2026-12-15T01:00:00.000Z",
+    });
+  });
+
+  it("links to the client alone when there is no job", () => {
+    const popup = popupFor({ id: "n2", kind: "JOB_ASSIGNED", message: "m", clientId: "c2", createdAt: new Date(), client: { name: "X" }, job: null });
+    expect(popup.href).toBe("/clients?drawer=c2");
   });
 });

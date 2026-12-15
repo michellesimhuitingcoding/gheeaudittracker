@@ -1,4 +1,5 @@
 import type { AuditStage, NotificationKind, Role } from "@/generated/prisma/enums";
+import { drawerHref } from "@/lib/jobs/drawer";
 import { stageWorker } from "@/lib/jobs/stages";
 import { isOperationalRole } from "@/lib/roles";
 
@@ -10,9 +11,55 @@ export const TAB_LABELS: Record<NotificationTab, string> = {
 };
 
 export const KINDS_BY_TAB: Record<NotificationTab, NotificationKind[]> = {
-  ACTION_REQUIRED: ["YOUR_TURN", "NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER"],
-  FYI: ["STAGE_CHANGED"],
+  ACTION_REQUIRED: ["YOUR_TURN", "NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER", "DOCS_RECEIVED", "MANAGER_REVIEW", "PARTNER_REVIEW"],
+  FYI: ["STAGE_CHANGED", "JOB_ASSIGNED", "AWAY_CONFLICT"],
 };
+
+// The heading of a popup.
+export const KIND_TITLES: Record<NotificationKind, string> = {
+  YOUR_TURN: "Your turn",
+  NO_UPDATE_MANAGER: "No update",
+  NO_UPDATE_PARTNER: "No update",
+  STAGE_CHANGED: "Stage changed",
+  DOCS_RECEIVED: "Documents received",
+  JOB_ASSIGNED: "New assignment",
+  MANAGER_REVIEW: "Manager review",
+  PARTNER_REVIEW: "Partner review",
+  AWAY_CONFLICT: "Away conflict",
+};
+
+// Manager and Partner review have their own kinds; every other turn is "your turn".
+export function turnKind(stage: AuditStage | null): NotificationKind {
+  if (stage === "MANAGER_REVIEW") return "MANAGER_REVIEW";
+  if (stage === "PARTNER_REVIEW") return "PARTNER_REVIEW";
+  return "YOUR_TURN";
+}
+
+// Kinds that wait for work to be done: they close when the job moves on.
+export const TURN_KINDS: NotificationKind[] = ["YOUR_TURN", "MANAGER_REVIEW", "PARTNER_REVIEW", "DOCS_RECEIVED"];
+
+export type PopupRow = {
+  id: string;
+  kind: NotificationKind;
+  message: string;
+  clientId: string;
+  createdAt: Date;
+  client: { name: string };
+  job: { year: number } | null;
+};
+
+// What the browser shows for a notification: a heading, the client and message, and a link
+// that opens the client in the progress drawer.
+export function popupFor(row: PopupRow) {
+  return {
+    id: row.id,
+    kind: row.kind,
+    title: KIND_TITLES[row.kind],
+    message: row.message.includes(row.client.name) ? row.message : `${row.client.name}: ${row.message}`,
+    href: drawerHref("/clients", {}, { clientId: row.clientId, year: row.job?.year }),
+    createdAt: row.createdAt.toISOString(),
+  };
+}
 
 export type JobPeople = {
   managerId: string | null;

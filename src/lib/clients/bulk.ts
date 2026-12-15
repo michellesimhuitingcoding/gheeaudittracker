@@ -3,6 +3,7 @@ import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { canChangeClientLeads, canEditClient } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
+import { notifyAssignedTeam } from "@/lib/notifications/service";
 import type { FormState } from "@/lib/form-state";
 import { MANAGER_ROLES, SENIOR_ROLES } from "@/lib/roles";
 
@@ -88,6 +89,9 @@ export async function bulkAssignClients(actor: Actor, input: unknown): Promise<R
           ]),
         ),
       });
+      if (data.seniorId) {
+        await notifyAssignedTeam(tx, actor.id, { id: client.id, name: client.name, managerId: data.managerId ?? client.managerId }, [data.seniorId]);
+      }
       changed += 1;
     }
     if (changed === 0) return { ok: true, message: "Nothing to change." };

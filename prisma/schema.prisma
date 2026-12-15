@@ -43,6 +43,8 @@ model Staff {
   unavailableFrom   DateTime? @db.Date
   unavailableTo     DateTime? @db.Date
   unavailableReason String?
+  // The day the Morning Briefing was last dismissed, so it shows once a day.
+  briefingSeenOn    DateTime? @db.Date
   // Set when the Master Admin gives a temporary password; the staff member
   // must choose their own before using the app.
   mustChangePassword Boolean @default(false)
@@ -380,6 +382,11 @@ enum NotificationKind {
   NO_UPDATE_MANAGER
   NO_UPDATE_PARTNER
   STAGE_CHANGED
+  DOCS_RECEIVED
+  JOB_ASSIGNED
+  MANAGER_REVIEW
+  PARTNER_REVIEW
+  AWAY_CONFLICT
 }
 
 model Notification {
@@ -395,8 +402,11 @@ model Notification {
   createdAt   DateTime         @default(now())
   // Action Required: set when the work is done. FYI: set when read.
   closedAt    DateTime?
+  // When the popup was first shown to the recipient, so it appears only once.
+  shownAt     DateTime?
 
   @@index([recipientId, closedAt])
+  @@index([recipientId, shownAt])
   @@index([jobId, kind, closedAt])
 }
 

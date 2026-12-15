@@ -3,7 +3,18 @@ import type { AuditStage, NotificationKind } from "@/generated/prisma/enums";
 import { MANAGER_ALERT_DAYS, PARTNER_ALERT_DAYS, daysSince, lastActivity } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
 import { stageLabel } from "@/lib/jobs/stages";
-import { type JobPeople, KINDS_BY_TAB, type NotificationTab, groupByClient, turnRecipients } from "@/lib/notifications/rules";
+import { availability } from "@/lib/away/status";
+import { ROLE_LABELS } from "@/lib/roles";
+import {
+  type JobPeople,
+  KINDS_BY_TAB,
+  type NotificationTab,
+  TURN_KINDS,
+  groupByClient,
+  popupFor,
+  turnKind,
+  turnRecipients,
+} from "@/lib/notifications/rules";
 
 type Tx = Prisma.TransactionClient;
 type Job = { id: string; year: number; clientId: string; clientName: string };
@@ -44,14 +55,20 @@ export async function notifyStageChange(
   from: AuditStage | null,
   to: AuditStage,
 ) {
-  await close(tx, job.id, ["YOUR_TURN"]);
+  await close(tx, job.id, TURN_KINDS);
   await closeNoUpdateAlerts(tx, job.id);
 
   const turn = turnRecipients(to, people).filter((id) => id !== actorId);
-  await notify(tx, job, "YOUR_TURN", turn, `${jobName(job)} is at ${stageLabel(to)} — your turn.`);
+  await notify(tx, job, turnKind(to), turn, `${jobName(job)} is at ${stageLabel(to)} — your turn.`);
 
-  const fyi = [people.managerId].filter((id): id is string => Boolean(id) && id !== actorId && !turn.includes(id!));
-  await notify(tx, job, "STAGE_CHANGED", fyi, `${jobName(job)} moved from ${stageLabel(from)} to ${stageLabel(to)}.`);
+  const manager = people.managerId && people.managerId !== actorId && !turn.includes(people.managerId) ? [people.managerId] : [];
+  // Documents in with nobody assigned yet is the Manager's cue to assign staff.
+  const unassigned = !people.seniorId && people.assignedStaff.length === 0;
+  if (to === "DOCUMENTS_RECEIVED" && unassigned) {
+    await notify(tx, job, "DOCS_RECEIVED", manager, `Documents received for ${jobName(job)} — no staff assigned yet. Please assign.`);
+  } else {
+    await notify(tx, job, "STAGE_CHANGED", manager, `${jobName(job)} moved from ${stageLabel(from)} to ${stageLabel(to)}.`);
+  }
 }
 
 // WORKFLOW.md §8/§12: no update for 7 days → Manager, 21 days → Partner.
@@ -122,4 +139,103 @@ export async function markFyiRead(viewerId: string, clientId?: string) {
     where: { ...openFor(viewerId, "FYI"), ...(clientId ? { clientId } : {}) },
     data: { closedAt: new Date() },
   });
+}
+
+// ---- Assignments and away conflicts ----
+
+type ClientRef = { id: string; name: string; managerId: string | null };
+
+// People newly assigned to a client hear about it; if any of them is away (now or soon),
+// the client's Manager hears about that. Assigning staff answers a "Documents received" prompt.
+export async function notifyAssignedTeam(tx: Tx, actorId: string, client: ClientRef, addedIds: string[], now = new Date()) {
+  const ids = [...new Set(addedIds)];
+  if (ids.length === 0) return;
+  const people = await tx.staff.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, name: true, unavailableFrom: true, unavailableTo: true, unavailableReason: true },
+  });
+
+  const actor = await tx.staff.findUnique({ where: { id: actorId }, select: { name: true, role: true } });
+  const assignedBy = actor ? `${actor.name} (${ROLE_LABELS[actor.role]}) - ` : "";
+  await tx.notification.createMany({
+    data: people
+      .filter((person) => person.id !== actorId)
+      .map((person) => ({
+        recipientId: person.id,
+        clientId: client.id,
+        kind: "JOB_ASSIGNED" as const,
+        message: `${assignedBy}you have been assigned to ${client.name}`,
+      })),
+  });
+
+  if (client.managerId && client.managerId !== actorId) {
+    const conflicts = people.flatMap((person) => {
+      const { period } = availability(person, now);
+      return period ? [`${person.name} is away (${period}) but is assigned to this client.`] : [];
+    });
+    if (conflicts.length > 0) {
+      await tx.notification.createMany({
+        data: conflicts.map((message) => ({ recipientId: client.managerId!, clientId: client.id, kind: "AWAY_CONFLICT" as const, message })),
+      });
+    }
+  }
+
+  await tx.notification.updateMany({
+    where: { clientId: client.id, kind: "DOCS_RECEIVED", closedAt: null },
+    data: { closedAt: now },
+  });
+}
+
+// Someone is marked away: each Manager whose client they work on hears about it.
+export async function notifyAwayStarted(
+  tx: Tx,
+  actorId: string,
+  person: { id: string; name: string },
+  period: string,
+) {
+  const clients = await tx.client.findMany({
+    where: { managerId: { not: null }, OR: [{ seniorId: person.id }, { assignedStaff: { some: { staffId: person.id } } }] },
+    select: { id: true, name: true, managerId: true },
+  });
+  await tx.notification.createMany({
+    data: clients
+      .filter((client) => client.managerId && client.managerId !== actorId)
+      .map((client) => ({
+        recipientId: client.managerId!,
+        clientId: client.id,
+        kind: "AWAY_CONFLICT" as const,
+        message: `${person.name} is away (${period}) but is assigned to this client.`,
+      })),
+  });
+}
+
+// ---- Popups ----
+
+// Open notifications not yet shown as a popup, newest first.
+export async function unreadPopups(viewerId: string) {
+  const rows = await db.notification.findMany({
+    where: { recipientId: viewerId, closedAt: null, shownAt: null },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: 10,
+    select: {
+      id: true,
+      kind: true,
+      message: true,
+      clientId: true,
+      createdAt: true,
+      client: { select: { name: true } },
+      job: { select: { year: true } },
+    },
+  });
+  return rows.map(popupFor);
+}
+
+// A popup is shown once: only the viewer's own notifications can be marked.
+export async function markShown(viewerId: string, ids: string[]) {
+  if (ids.length === 0) return 0;
+  const result = await db.notification.updateMany({
+    where: { id: { in: ids.slice(0, 50) }, recipientId: viewerId, shownAt: null },
+    data: { shownAt: new Date() },
+  });
+  return result.count;
 }
