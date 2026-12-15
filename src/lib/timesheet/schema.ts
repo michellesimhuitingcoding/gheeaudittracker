@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { TimesheetCategory } from "@/generated/prisma/enums";
 import { todayInMyt } from "@/lib/format";
+import { NO_JOB_CATEGORIES } from "@/lib/timesheet/permissions";
 
 // Most hours a person can log across one day.
 export const MAX_HOURS_PER_DAY = 24;
@@ -33,6 +34,10 @@ export const timesheetEntrySchema = z
       .refine((hours) => Math.abs(hours * 100 - Math.round(hours * 100)) < 1e-6, {
         error: "Use at most 2 decimal places.",
       }),
+    aiAssisted: z
+      .union([z.boolean(), z.string()])
+      .optional()
+      .transform((value) => value === true || value === "on" || value === "true"),
     note: z
       .string()
       .trim()
@@ -41,12 +46,12 @@ export const timesheetEntrySchema = z
       .transform((value) => (value ? value : null)),
   })
   .superRefine((entry, ctx) => {
-    if (entry.category !== "TRAINING_CPD" && !entry.jobId) {
+    if (!NO_JOB_CATEGORIES.includes(entry.category) && !entry.jobId) {
       ctx.addIssue({ code: "custom", path: ["jobId"], message: "Choose a job." });
     }
   })
-  // Training/CPD is information only and is never charged to a job.
-  .transform((entry) => (entry.category === "TRAINING_CPD" ? { ...entry, jobId: null } : entry));
+  // Training/CPD and AI & Internal Ops are never charged to a job.
+  .transform((entry) => (NO_JOB_CATEGORIES.includes(entry.category) ? { ...entry, jobId: null } : entry));
 
 export type TimesheetEntryInput = z.infer<typeof timesheetEntrySchema>;
 
@@ -61,5 +66,6 @@ export function timesheetFormValues(formData: FormData) {
     jobId: text("jobId"),
     hours: text("hours"),
     note: text("note"),
+    aiAssisted: text("aiAssisted"),
   };
 }

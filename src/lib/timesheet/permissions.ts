@@ -5,9 +5,13 @@ export const CATEGORY_LABELS: Record<TimesheetCategory, string> = {
   WORK: "Work",
   OT: "Overtime",
   TRAINING_CPD: "Training/CPD",
+  AI_INTERNAL: "AI & Internal Ops",
 };
 
-const ALL_CATEGORIES: readonly TimesheetCategory[] = ["WORK", "OT", "TRAINING_CPD"];
+// Categories that are not charged to a job.
+export const NO_JOB_CATEGORIES: readonly TimesheetCategory[] = ["TRAINING_CPD", "AI_INTERNAL"];
+
+const ALL_CATEGORIES: readonly TimesheetCategory[] = ["WORK", "OT", "AI_INTERNAL", "TRAINING_CPD"];
 
 // WORKFLOW.md §10: Junior, Senior and Manager log daily; Partner logs only OT;
 // Admin, Audit Admin and Secretarial roles have no timesheet.

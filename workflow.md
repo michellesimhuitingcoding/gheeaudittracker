@@ -180,9 +180,13 @@ Retention: 7 years (MIA minimum is 6)
 ## 10. Timesheet & Timecost
 
 **Timesheet:**
-- Staff log daily (Junior, Senior, Manager)
+- Staff log daily (Junior, Senior, Audit Administrative, Manager); entries are typed in by hand, there is no stopwatch or timer
 - Partner logs only OT
-- Admin/Audit Admin/Secretarial: no timesheet
+- Admin/Audit Admin Assistant/Secretarial: no timesheet, and no Timesheet link in the menu
+- Categories: Work, Overtime, AI & Internal Ops (no job), Training/CPD (no job, information only); an "AI-assisted" tick can be set on any entry
+- The Timesheet page has a List view (one day, with Previous/Next day) and a Weekly Grid (Monday to Saturday, Sunday only if something was logged, one row per job or category, with totals); a day heading opens that day in the List
+- Logging: the person's last four different jobs sit under the job box as one-click buttons, hours can be picked from quick buttons 0.5h to 7.5h (any value in quarter hours can still be typed), and note presets add a phrase to the note
+- The "Viewing" box lists only the people the viewer may read (see "Who reads whose timesheet", section 6); the Master Admin and others who only read see no log form
 - Check-in button separate
 - Entries editable until timesheet locked
 - Lock status: Open → Reviewed → Billed (billing lock)

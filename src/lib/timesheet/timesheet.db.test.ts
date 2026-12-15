@@ -74,6 +74,22 @@ describe("timesheet (database)", () => {
     expect(logged.changes).toMatchObject({ date: "2026-01-05", category: "Work", hours: 8 });
   });
 
+  it("logs AI & Internal Ops time without a job, with the AI-assisted flag", async () => {
+    const result = await addTimesheetEntry(
+      senior,
+      entry({ date: "2026-01-09", category: "AI_INTERNAL", jobId: "", hours: "1.5", aiAssisted: "on" }),
+    );
+    expect(result).toMatchObject({ ok: true });
+    const saved = await db.timesheetEntry.findFirstOrThrow({
+      where: { staffId: senior.id, category: "AI_INTERNAL" },
+    });
+    expect(saved).toMatchObject({ jobId: null, aiAssisted: true });
+    expect(await addTimesheetEntry(partner, entry({ category: "AI_INTERNAL", jobId: "" }))).toMatchObject({
+      ok: false,
+      fieldErrors: { category: ["You cannot log AI & Internal Ops time."] },
+    });
+  });
+
   it("caps a day at 24 hours", async () => {
     const date = "2026-01-06";
     expect(await addTimesheetEntry(manager, entry({ date, hours: "20" }))).toMatchObject({ ok: true });

@@ -93,6 +93,7 @@ export async function addTimesheetEntry(actor: Actor, input: unknown): Promise<R
         job: check.jobName,
         category: CATEGORY_LABELS[entry.category],
         hours: entry.hours,
+        aiAssisted: entry.aiAssisted,
         note: entry.note,
       },
     });
@@ -123,6 +124,7 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
       job: existing.job ? `${existing.job.client.name} · FY ${existing.job.year}` : null,
       category: CATEGORY_LABELS[existing.category],
       hours: Number(existing.hours),
+      aiAssisted: existing.aiAssisted,
       note: existing.note,
     };
     const after = {
@@ -130,9 +132,10 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
       job: check.jobName,
       category: CATEGORY_LABELS[entry.category],
       hours: entry.hours,
+      aiAssisted: entry.aiAssisted,
       note: entry.note,
     };
-    const changes = diffFields(before, after, ["date", "job", "category", "hours", "note"]);
+    const changes = diffFields(before, after, ["date", "job", "category", "hours", "aiAssisted", "note"]);
     if (Object.keys(changes).length > 0) {
       await recordAudit(tx, {
         action: "TIMESHEET_ENTRY_UPDATED",

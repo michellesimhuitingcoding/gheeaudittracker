@@ -17,6 +17,7 @@ describe("timesheet entry", () => {
       category: "WORK",
       jobId: "job1",
       hours: 7.5,
+      aiAssisted: false,
       note: "Fieldwork",
     });
   });
@@ -52,5 +53,20 @@ describe("todayInMyt", () => {
   it("uses Malaysia time", () => {
     expect(todayInMyt(new Date("2026-03-01T16:30:00Z"))).toBe("2026-03-02");
     expect(todayInMyt(new Date("2026-03-01T15:30:00Z"))).toBe("2026-03-01");
+  });
+});
+
+describe("AI & Internal Ops and the AI-assisted flag", () => {
+  const base = { date: "2026-12-01", hours: "1.5", category: "AI_INTERNAL" };
+
+  it("needs no job and never keeps one", () => {
+    const parsed = timesheetEntrySchema.parse({ ...base, jobId: "job1" });
+    expect(parsed.jobId).toBeNull();
+    expect(timesheetEntrySchema.safeParse(base).success).toBe(true);
+  });
+
+  it("reads the AI-assisted tick box", () => {
+    expect(timesheetEntrySchema.parse({ ...base, aiAssisted: "on" }).aiAssisted).toBe(true);
+    expect(timesheetEntrySchema.parse(base).aiAssisted).toBe(false);
   });
 });

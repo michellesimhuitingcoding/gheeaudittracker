@@ -5,7 +5,7 @@ import { canUseTimesheet, TIMESHEET_ROLES, timesheetCategories } from "@/lib/tim
 describe("timesheet permissions", () => {
   it("lets Junior, Senior and Manager log every category", () => {
     for (const role of ["JUNIOR_1", "SENIOR_1", "MANAGER"] as Role[]) {
-      expect(timesheetCategories(role)).toEqual(["WORK", "OT", "TRAINING_CPD"]);
+      expect(timesheetCategories(role)).toEqual(["WORK", "OT", "AI_INTERNAL", "TRAINING_CPD"]);
     }
   });
 
