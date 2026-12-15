@@ -1,47 +1,129 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ActivityBadge } from "@/components/activity-badge";
+import { BoardColumns, type BoardColumnData } from "@/app/jobs/board-columns";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
-import { lastActivity } from "@/lib/checkin/activity";
-import { clientListFilter } from "@/lib/clients/permissions";
+import { daysSince, lastActivity } from "@/lib/checkin/activity";
+import { canChangeClientLeads, canEditClient, clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
-import { formatDate } from "@/lib/deadlines";
-import { BOARD_COLUMNS, type BoardColumnKey, boardColumns } from "@/lib/jobs/board";
+import {
+  BOARD_COLUMNS,
+  BOARD_VIEW_LABELS,
+  type BoardColumnKey,
+  type BoardView,
+  boardColumns,
+  boardViewsFor,
+  daysInStageTone,
+  inBoardView,
+  matchesBoardFilters,
+  parseBoardFilters,
+  parseBoardView,
+} from "@/lib/jobs/board";
 import { STAGE_LABELS } from "@/lib/jobs/stages";
+import { updatedLabel } from "@/lib/clients/list";
+import { MANAGER_ROLES, SENIOR_ROLES, isOperationalRole } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Jobs board" };
 
-const COLUMN_LABELS: Record<BoardColumnKey, string> = { NOT_STARTED: "Not started", ...STAGE_LABELS };
+type RawSearch = Record<string, string | string[] | undefined>;
 
-async function JobsBoard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+const COLUMN_LABELS: Record<BoardColumnKey, string> = { NOT_STARTED: "Not started", ...STAGE_LABELS };
+const selectClass = "rounded-md border border-line bg-white px-3 py-2 text-sm text-navy";
+
+function boardHref(view: BoardView, managerId?: string, year?: number) {
+  const params = new URLSearchParams({ view });
+  if (managerId) params.set("managerId", managerId);
+  if (year) params.set("year", String(year));
+  return `/jobs?${params.toString()}`;
+}
+
+async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> }) {
   const viewer = await requireStaff();
-  const raw = (await searchParams).show;
-  const mine = viewer.role === "PARTNER" && (Array.isArray(raw) ? raw[0] : raw) === "mine";
-  const visible = clientListFilter(viewer, { mine });
+  const raw = await searchParams;
+  const views = boardViewsFor(viewer.role);
+  const view = parseBoardView(viewer.role, Array.isArray(raw.view) ? raw.view[0] : raw.view);
+  const filters = parseBoardFilters(raw);
+  // Managers start on their portfolio and Partners on their own list of sign-offs,
+  // but a Partner's "Full Firm Portfolio" and everyone else's list is every client.
+  const visible = clientListFilter(viewer, {});
   if (!visible) return <NoPermission />;
 
-  const rows = await db.auditJob.findMany({
-    where: { client: visible },
-    select: {
-      id: true,
-      year: true,
-      stage: true,
-      createdAt: true,
-      preAuditDeadline: true,
-      client: { select: { name: true, manager: { select: { name: true } } } },
-      checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
-      stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
-    },
-  });
-  const columns = boardColumns(
-    rows.map((row) => ({
+  const [rows, managers, seniors] = await Promise.all([
+    db.auditJob.findMany({
+      where: { client: visible },
+      select: {
+        id: true,
+        year: true,
+        stage: true,
+        createdAt: true,
+        client: {
+          select: {
+            id: true,
+            name: true,
+            ownerId: true,
+            managerId: true,
+            partnerId: true,
+            seniorId: true,
+            manager: { select: { name: true } },
+            senior: { select: { name: true } },
+            _count: { select: { assignedStaff: true } },
+          },
+        },
+        checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true, staff: { select: { name: true } } } },
+        stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true, by: { select: { name: true } } } },
+      },
+    }),
+    db.staff.findMany({ where: { role: { in: [...MANAGER_ROLES] }, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.staff.findMany({ where: { role: { in: [...SENIOR_ROLES] }, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+  ]);
+
+  const now = new Date();
+  const jobs = rows.map((row) => {
+    const change = row.stageChanges[0];
+    const checkIn = row.checkIns[0];
+    // Days in stage count from the last move; the "updated" line also counts check-ins.
+    const stageSince = change?.at ?? row.createdAt;
+    const touched = [
+      { at: row.createdAt, by: null as string | null },
+      ...(change ? [{ at: change.at, by: change.by.name }] : []),
+      ...(checkIn ? [{ at: checkIn.createdAt, by: checkIn.staff.name }] : []),
+    ].sort((a, b) => b.at.getTime() - a.at.getTime())[0];
+    return {
       ...row,
-      lastActivity: lastActivity([row.createdAt, row.checkIns[0]?.createdAt, row.stageChanges[0]?.at]) ?? row.createdAt,
+      lastActivity: lastActivity([row.createdAt, checkIn?.createdAt, change?.at]) ?? row.createdAt,
+      daysInStage: daysSince(stageSince, now),
+      updated: updatedLabel(touched.at, touched.by, now),
+      view: {
+        stage: row.stage,
+        year: row.year,
+        daysInStage: daysSince(stageSince, now),
+        client: { managerId: row.client.managerId, seniorId: row.client.seniorId, assignedCount: row.client._count.assignedStaff },
+      },
+    };
+  });
+
+  const years = [...new Set(jobs.map((job) => job.year))].sort((a, b) => b - a);
+  const inFilters = jobs.filter((job) => matchesBoardFilters(job.view, filters));
+  const shown = inFilters.filter((job) => inBoardView(view, job.view));
+  const columns = boardColumns(shown);
+  const data: BoardColumnData[] = BOARD_COLUMNS.map((key) => ({
+    key,
+    label: COLUMN_LABELS[key],
+    cards: columns.get(key)!.map((job) => ({
+      id: job.id,
+      clientId: job.client.id,
+      name: job.client.name,
+      year: job.year,
+      people: `${job.client.senior?.name ?? "No PIC"} / ${job.client.manager?.name ?? "No Manager"}`,
+      days: job.daysInStage,
+      tone: daysInStageTone(job.daysInStage),
+      updated: job.updated,
+      editable: canEditClient(viewer, job.client),
     })),
-  );
+  }));
+  const anyEditable = data.some((column) => column.cards.some((card) => card.editable));
 
   return (
     <div className="flex flex-col gap-4">
@@ -57,65 +139,73 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<Record<string
             Client list
           </Link>
         </nav>
-        {viewer.role === "PARTNER" && (
-          <nav aria-label="Show" className="flex items-center gap-1">
-            <span className="mr-1 text-navy/70">Show:</span>
-            {[
-              { value: false, label: "All Clients", href: "/jobs" },
-              { value: true, label: "My Clients only", href: "/jobs?show=mine" },
-            ].map((option) => (
-              <Link
-                key={option.label}
-                href={option.href}
-                aria-current={mine === option.value ? "page" : undefined}
-                className={
-                  mine === option.value
-                    ? "rounded-md bg-cobalt px-3 py-1.5 text-white"
-                    : "rounded-md border border-line bg-white px-3 py-1.5 text-navy"
-                }
-              >
-                {option.label}
-              </Link>
-            ))}
-          </nav>
-        )}
         <span className="text-navy/70">Open a job to move its stage.</span>
       </div>
 
-      <div className="flex gap-3 overflow-x-auto pb-2">
-        {BOARD_COLUMNS.map((key) => {
-          const cards = columns.get(key)!;
-          return (
-            <section key={key} className="flex w-64 shrink-0 flex-col overflow-hidden rounded-lg border border-line bg-white">
-              <h2 className="flex items-center justify-between gap-2 bg-navy px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-white">
-                <span className="truncate">{COLUMN_LABELS[key]}</span>
-                <span className="rounded-full bg-gold px-2 text-navy">{cards.length}</span>
-              </h2>
-              <div className="flex flex-col gap-2 p-2">
-              {cards.map((job) => (
-                <Link
-                  key={job.id}
-                  href={`/jobs/${job.id}`}
-                  className="flex flex-col gap-1 rounded-md border border-line bg-alabaster p-2.5 text-sm hover:border-cobalt"
-                >
-                  <span className="font-medium text-navy">{job.client.name}</span>
-                  <span className="text-xs text-navy/70">
-                    FY {job.year}
-                    {job.client.manager && ` · ${job.client.manager.name}`}
-                  </span>
-                  {job.preAuditDeadline && (
-                    <span className="text-xs text-navy/70">Pre-audit {formatDate(job.preAuditDeadline)}</span>
-                  )}
-                  <span>
-                    <ActivityBadge lastActivity={job.lastActivity} />
-                  </span>
-                </Link>
+      {views.length > 1 && (
+        <nav aria-label="Queue" className="flex flex-wrap items-center gap-1 text-sm">
+          {views.map((option) => {
+            const count = jobs.filter((job) => matchesBoardFilters(job.view, filters) && inBoardView(option, job.view)).length;
+            return (
+              <Link
+                key={option}
+                href={boardHref(option, filters.managerId, filters.year)}
+                aria-current={view === option ? "page" : undefined}
+                className={
+                  view === option
+                    ? "rounded-md bg-cobalt px-3 py-1.5 text-white"
+                    : "rounded-md border border-line bg-white px-3 py-1.5 text-navy hover:border-cobalt"
+                }
+              >
+                {BOARD_VIEW_LABELS[option]} ({count})
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+      {views.length === 1 && <p className="text-sm font-medium text-navy">{BOARD_VIEW_LABELS[view]}</p>}
+
+      <form className="flex flex-wrap items-end gap-3 text-sm">
+        <input type="hidden" name="view" value={view} />
+        {!isOperationalRole(viewer.role) && (
+          <label className="flex flex-col gap-1 text-navy">
+            Manager
+            <select name="managerId" defaultValue={filters.managerId ?? ""} className={selectClass}>
+              <option value="">All</option>
+              {managers.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name}
+                </option>
               ))}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+            </select>
+          </label>
+        )}
+        <label className="flex flex-col gap-1 text-navy">
+          FY Year
+          <select name="year" defaultValue={filters.year ?? ""} className={selectClass}>
+            <option value="">All</option>
+            {years.map((year) => (
+              <option key={year} value={year}>
+                {year}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
+          Apply
+        </button>
+        <Link href={boardHref(view)} className="py-2 text-navy/70 underline">
+          Clear
+        </Link>
+      </form>
+
+      <BoardColumns
+        columns={data}
+        canSelect={anyEditable}
+        managers={managers}
+        seniors={seniors}
+        canChangeManager={canChangeClientLeads(viewer)}
+      />
     </div>
   );
 }
