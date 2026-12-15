@@ -2,13 +2,18 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
 import { diffFields, recordAudit } from "@/lib/audit";
-import { canViewClient } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { jobTimecost } from "@/lib/timecost/timecost";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
-import { CATEGORY_LABELS, timesheetCategories } from "@/lib/timesheet/permissions";
+import {
+  CATEGORY_LABELS,
+  JOB_CATEGORIES,
+  canCoverFirmJobs,
+  isAssignedToClient,
+  timesheetCategories,
+} from "@/lib/timesheet/permissions";
 import { MAX_HOURS_PER_DAY, type TimesheetEntryInput, timesheetEntrySchema } from "@/lib/timesheet/schema";
 
 type Actor = { id: string; role: Role };
@@ -24,15 +29,26 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 const LOCKED = "This job's timesheet is locked.";
 
 // The job's display name, or an error if the actor may not log time to it.
-async function loggableJob(tx: Tx, actor: Actor, jobId: string): Promise<{ name: string } | { error: string }> {
+// Work and Overtime go only to jobs the person is assigned to. Managers, Partners and
+// Admin may cover another file when they say so ("Include all firm jobs").
+async function loggableJob(
+  tx: Tx,
+  actor: Actor,
+  jobId: string,
+  includeAllFirm: boolean,
+): Promise<{ name: string } | { error: string }> {
   const job = await tx.auditJob.findUnique({
     where: { id: jobId },
-    include: { client: { include: { assignedStaff: true } } },
+    include: { client: { include: { assignedStaff: true, signingPartners: true } } },
   });
   if (!job) return { error: "Job not found." };
-  const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
-  if (!canViewClient(actor, { ...job.client, assignedStaffIds })) {
-    return { error: "You cannot log time to this job." };
+  const assigned = isAssignedToClient(actor.id, {
+    ...job.client,
+    assignedStaffIds: job.client.assignedStaff.map((row) => row.staffId),
+    signingPartnerIds: job.client.signingPartners.map((row) => row.partnerId),
+  });
+  if (!assigned && !(includeAllFirm && canCoverFirmJobs(actor.role))) {
+    return { error: "You can only log Work or Overtime to jobs you are assigned to." };
   }
   if (job.timesheetLock !== "OPEN") return { error: LOCKED };
   return { name: `${job.client.name} · FY ${job.year}` };
@@ -50,8 +66,8 @@ async function checkEntry(
   }
 
   let jobName: string | null = null;
-  if (entry.jobId) {
-    const job = await loggableJob(tx, actor, entry.jobId);
+  if (entry.jobId && JOB_CATEGORIES.includes(entry.category)) {
+    const job = await loggableJob(tx, actor, entry.jobId, entry.includeAllFirm);
     if ("error" in job) return { ok: false, fieldErrors: { jobId: [job.error] } };
     jobName = job.name;
   }
@@ -68,6 +84,12 @@ async function checkEntry(
   return { jobName };
 }
 
+// The fields stored on the entry (includeAllFirm only widens the job check).
+function columns(entry: TimesheetEntryInput) {
+  const { date, category, jobId, hours, note, aiAssisted } = entry;
+  return { date, category, jobId, hours, note, aiAssisted };
+}
+
 const serializable = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
 
 export async function addTimesheetEntry(actor: Actor, input: unknown): Promise<Result> {
@@ -82,7 +104,7 @@ export async function addTimesheetEntry(actor: Actor, input: unknown): Promise<R
     const check = await checkEntry(tx, actor, entry);
     if ("ok" in check) return check;
 
-    const created = await tx.timesheetEntry.create({ data: { ...entry, staffId: actor.id } });
+    const created = await tx.timesheetEntry.create({ data: { ...columns(entry), staffId: actor.id } });
     await recordAudit(tx, {
       action: "TIMESHEET_ENTRY_ADDED",
       actorId: actor.id,
@@ -93,6 +115,7 @@ export async function addTimesheetEntry(actor: Actor, input: unknown): Promise<R
         job: check.jobName,
         category: CATEGORY_LABELS[entry.category],
         hours: entry.hours,
+        aiAssisted: entry.aiAssisted,
         note: entry.note,
       },
     });
@@ -117,12 +140,13 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
     const check = await checkEntry(tx, actor, entry, entryId);
     if ("ok" in check) return check;
 
-    await tx.timesheetEntry.update({ where: { id: entryId }, data: entry });
+    await tx.timesheetEntry.update({ where: { id: entryId }, data: columns(entry) });
     const before = {
       date: isoDate(existing.date),
       job: existing.job ? `${existing.job.client.name} · FY ${existing.job.year}` : null,
       category: CATEGORY_LABELS[existing.category],
       hours: Number(existing.hours),
+      aiAssisted: existing.aiAssisted,
       note: existing.note,
     };
     const after = {
@@ -130,9 +154,10 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
       job: check.jobName,
       category: CATEGORY_LABELS[entry.category],
       hours: entry.hours,
+      aiAssisted: entry.aiAssisted,
       note: entry.note,
     };
-    const changes = diffFields(before, after, ["date", "job", "category", "hours", "note"]);
+    const changes = diffFields(before, after, ["date", "job", "category", "hours", "aiAssisted", "note"]);
     if (Object.keys(changes).length > 0) {
       await recordAudit(tx, {
         action: "TIMESHEET_ENTRY_UPDATED",

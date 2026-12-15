@@ -3,20 +3,28 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
 import { Card, DataTable } from "@/components/ui";
-import { clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { todayInMyt } from "@/lib/format";
 import { monthToDateUtilisation } from "@/lib/timecost/service";
 import { ROLE_LABELS } from "@/lib/roles";
-import { CATEGORY_LABELS, TIMESHEET_ROLES, timesheetCategories } from "@/lib/timesheet/permissions";
+import { frequentNotes } from "@/lib/timesheet/frequent";
+import {
+  CATEGORY_LABELS,
+  TIMESHEET_ROLES,
+  assignedClientWhere,
+  canCoverFirmJobs,
+  timesheetCategories,
+} from "@/lib/timesheet/permissions";
+import { canViewTimesheetOf } from "@/lib/timesheet/visibility";
+import { addHours, shiftDate, weekDays, weekStart } from "@/lib/timesheet/week";
 import { LOCK_LABELS } from "@/lib/timesheet/lock";
 import { addTimesheetEntryAction, removeTimesheetEntryAction, updateTimesheetEntryAction } from "./actions";
 import { EntryForm, RemoveEntryButton } from "./timesheet-forms";
 
 export const metadata: Metadata = { title: "Timesheet" };
 
-type Search = { date?: string | string[]; staff?: string | string[] };
+type Search = { date?: string | string[]; staff?: string | string[]; view?: string | string[] };
 
 function parseDate(value: string | string[] | undefined, today: string): string {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -24,12 +32,6 @@ function parseDate(value: string | string[] | undefined, today: string): string 
   const date = new Date(`${raw}T00:00:00Z`);
   if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw) return today;
   return raw > today ? today : raw;
-}
-
-function shiftDate(date: string, days: number): string {
-  const shifted = new Date(`${date}T00:00:00Z`);
-  shifted.setUTCDate(shifted.getUTCDate() + days);
-  return shifted.toISOString().slice(0, 10);
 }
 
 function first(value: string | string[] | undefined): string | undefined {
@@ -41,29 +43,49 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
   const search = await searchParams;
   const canLog = timesheetCategories(viewer.role).length > 0;
 
-  // Everyone can view anyone's timesheet; only your own can be changed.
-  const people = await db.staff.findMany({
+  // You can read the timesheets the visibility table allows; only your own can be changed.
+  const everyone = await db.staff.findMany({
     where: { active: true, role: { in: [...TIMESHEET_ROLES] } },
     orderBy: { name: "asc" },
     select: { id: true, name: true, role: true },
   });
+  const people = everyone.filter((person) => canViewTimesheetOf(viewer, person));
   const requested = first(search.staff);
   const subject = people.find((person) => person.id === requested) ?? (canLog ? viewer : people[0]);
-  if (!subject) return <p className="text-navy/70">No staff keep a timesheet yet.</p>;
+  if (!subject) return <p className="text-navy/70">There are no timesheets for you to view.</p>;
   const isOwn = subject.id === viewer.id;
   const allowed = isOwn ? timesheetCategories(viewer.role) : [];
 
   const today = todayInMyt();
   const date = parseDate(search.date, today);
-  const clientFilter = isOwn ? clientListFilter(viewer) : null;
+  const jobSelect = { id: true, year: true, client: { select: { name: true } } } as const;
+  const jobOrder = [{ client: { name: "asc" } }, { year: "desc" }] as const;
+  const canCover = isOwn && canCoverFirmJobs(viewer.role);
   const staffQuery = isOwn ? "" : `&staff=${subject.id}`;
+  const view = first(search.view) === "week" ? "week" : "list";
+  const start = weekStart(date);
+  const href = (params: { date?: string; view?: string }) =>
+    `/timesheet?date=${params.date ?? date}&view=${params.view ?? view}${staffQuery}`;
 
-  const [jobs, entries, utilisation] = await Promise.all([
-    clientFilter
+  const [jobs, firmJobs, history, entries, utilisation, weekEntries, recent] = await Promise.all([
+    // Work and Overtime are limited to the jobs you are assigned to.
+    isOwn
       ? db.auditJob.findMany({
-          where: { client: clientFilter, timesheetLock: "OPEN" },
-          orderBy: [{ client: { name: "asc" } }, { year: "desc" }],
-          select: { id: true, year: true, client: { select: { name: true } } },
+          where: { client: assignedClientWhere(viewer.id), timesheetLock: "OPEN" },
+          orderBy: [...jobOrder],
+          select: jobSelect,
+        })
+      : [],
+    canCover
+      ? db.auditJob.findMany({ where: { timesheetLock: "OPEN" }, orderBy: [...jobOrder], select: jobSelect })
+      : [],
+    // Your own past notes, to learn the phrases you use most.
+    isOwn
+      ? db.timesheetEntry.findMany({
+          where: { staffId: subject.id, note: { not: null } },
+          orderBy: { createdAt: "desc" },
+          take: 2000,
+          select: { category: true, note: true, createdAt: true },
         })
       : [],
     db.timesheetEntry.findMany({
@@ -73,8 +95,37 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
     }),
     // Partners log overtime only, so utilisation does not apply to them.
     subject.role === "PARTNER" ? null : monthToDateUtilisation([subject.id]).then((rows) => rows.get(subject.id)!),
+    view === "week"
+      ? db.timesheetEntry.findMany({
+          where: { staffId: subject.id, date: { gte: new Date(`${start}T00:00:00Z`), lte: new Date(`${shiftDate(start, 6)}T00:00:00Z`) } },
+          select: {
+            date: true,
+            hours: true,
+            category: true,
+            aiAssisted: true,
+            jobId: true,
+            job: { select: { year: true, client: { select: { name: true } } } },
+          },
+        })
+      : [],
+    // The last four different jobs this person logged time to, for one-click picking.
+    isOwn
+      ? db.timesheetEntry.findMany({
+          where: { staffId: subject.id, jobId: { not: null } },
+          orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+          distinct: ["jobId"],
+          take: 12,
+          select: { jobId: true },
+        })
+      : [],
   ]);
+  const openJobIds = new Set(jobs.map((job) => job.id));
+  const pinnedIds = recent.map((row) => row.jobId).filter((id): id is string => Boolean(id) && openJobIds.has(id as string)).slice(0, 4);
   const jobOptions = jobs.map((job) => ({ value: job.id, label: `${job.client.name} · FY ${job.year}` }));
+  const firmOptions = canCover
+    ? firmJobs.map((job) => ({ value: job.id, label: `${job.client.name} · FY ${job.year}` }))
+    : null;
+  const frequent = frequentNotes(history) as Record<string, string[]>;
   const categoryOptions = allowed.map((category) => ({ value: category, label: CATEGORY_LABELS[category] }));
   const total = entries.reduce((sum, entry) => sum + Math.round(Number(entry.hours) * 100), 0) / 100;
 
@@ -82,6 +133,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
     <div className="flex flex-col gap-8">
       <form className="flex flex-wrap items-end gap-2 text-sm">
         <input type="hidden" name="date" value={date} />
+        <input type="hidden" name="view" value={view} />
         <label className="flex flex-col gap-1 text-navy">
           Viewing
           <select
@@ -103,11 +155,31 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
         {!isOwn && <span className="pb-2 text-navy/70">View only. Only {subject.name} can change these entries.</span>}
       </form>
 
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <nav className="flex overflow-hidden rounded-md border border-line" aria-label="Timesheet view">
+          {(["list", "week"] as const).map((key) => (
+            <Link
+              key={key}
+              href={href({ view: key })}
+              className={`px-4 py-2 font-medium ${view === key ? "bg-navy text-white" : "bg-white text-navy hover:bg-alabaster"}`}
+            >
+              {key === "list" ? "List" : "Weekly Grid"}
+            </Link>
+          ))}
+        </nav>
+        {isOwn && canLog && (
+          <a href="#log-entry" className="rounded-md bg-cobalt px-4 py-2 font-semibold text-white hover:bg-navy">
+            + Log Entry
+          </a>
+        )}
+      </div>
+
       <div className="flex flex-wrap items-end gap-4 text-sm">
-        <Link href={`/timesheet?date=${shiftDate(date, -1)}${staffQuery}`} className="underline">
-          Previous day
+        <Link href={view === "week" ? href({ date: shiftDate(start, -7) }) : href({ date: shiftDate(date, -1) })} className="underline">
+          {view === "week" ? "Previous week" : "Previous day"}
         </Link>
         <form className="flex items-end gap-2">
+          <input type="hidden" name="view" value={view} />
           {!isOwn && <input type="hidden" name="staff" value={subject.id} />}
           <label className="flex flex-col gap-1 text-navy">
             Date
@@ -123,12 +195,16 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             Go
           </button>
         </form>
-        {date < today && (
-          <Link href={`/timesheet?date=${shiftDate(date, 1)}${staffQuery}`} className="underline">
+        {view === "week" && shiftDate(start, 7) <= today && (
+          <Link href={href({ date: shiftDate(start, 7) })} className="underline">
+            Next week
+          </Link>
+        )}
+        {view === "list" && date < today && (
+          <Link href={href({ date: shiftDate(date, 1) })} className="underline">
             Next day
           </Link>
         )}
-        {subject.role === "PARTNER" && <span className="text-navy/70">Partners log overtime only.</span>}
         {utilisation && (
           <span className="text-navy/70">
             Utilisation this month: {utilisation.percent === null ? "—" : `${utilisation.percent}%`} (
@@ -138,18 +214,26 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
       </div>
 
       {isOwn && (
+        <div id="log-entry" className="scroll-mt-4">
         <Card title="Log time">
           <EntryForm
             key={date}
             action={addTimesheetEntryAction}
             date={date}
-            jobs={jobOptions}
+            ownJobs={jobOptions}
+            firmJobs={firmOptions}
+            pinnedIds={pinnedIds}
+            frequent={frequent}
             categories={categoryOptions}
             submitLabel="Add entry"
           />
         </Card>
+        </div>
       )}
 
+      {view === "week" && <WeekGrid start={start} entries={weekEntries} name={isOwn ? "Your" : `${subject.name}\u2019s`} href={href} />}
+
+      {view === "list" && (
       <section className="flex flex-col gap-3">
         <h2 className="font-medium text-navy">
           {isOwn ? "Entries" : `${subject.name}\u2019s entries`} · {total} hours
@@ -170,7 +254,10 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
                 <td>{entry.job ? `${entry.job.client.name} · FY ${entry.job.year}` : "—"}</td>
                 <td>{CATEGORY_LABELS[entry.category]}</td>
                 <td>{entry.hours.toString()}</td>
-                <td className="whitespace-pre-wrap">{entry.note ?? "—"}</td>
+                <td className="whitespace-pre-wrap">
+                  {entry.note ?? "—"}
+                  {entry.aiAssisted && <span className="ml-2 text-xs font-medium text-gold-ink">AI-assisted</span>}
+                </td>
                 {isOwn && (
                   <td>
                     {entry.job && entry.job.timesheetLock !== "OPEN" ? (
@@ -183,13 +270,17 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
                             <EntryForm
                               action={updateTimesheetEntryAction.bind(null, entry.id)}
                               date={date}
-                              jobs={jobOptions}
+                              ownJobs={jobOptions}
+                              firmJobs={firmOptions}
+                              frequent={frequent}
                               categories={categoryOptions}
                               defaults={{
                                 category: entry.category,
                                 jobId: entry.jobId ?? "",
                                 hours: entry.hours.toString(),
                                 note: entry.note ?? "",
+                                aiAssisted: entry.aiAssisted,
+                                includeAllFirm: Boolean(entry.jobId && !openJobIds.has(entry.jobId) && firmOptions),
                               }}
                               submitLabel="Save"
                             />
@@ -212,7 +303,97 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
           </tbody>
         </DataTable>
       </section>
+      )}
     </div>
+  );
+}
+
+type WeekEntry = {
+  date: Date;
+  hours: { toString(): string };
+  category: keyof typeof CATEGORY_LABELS;
+  aiAssisted: boolean;
+  jobId: string | null;
+  job: { year: number; client: { name: string } } | null;
+};
+
+// Monday to Saturday (Sunday only if something was logged), one row per job or category.
+function WeekGrid({
+  start,
+  entries,
+  name,
+  href,
+}: {
+  start: string;
+  entries: WeekEntry[];
+  name: string;
+  href: (params: { date?: string; view?: string }) => string;
+}) {
+  const hasSunday = entries.some((entry) => entry.date.toISOString().slice(0, 10) === shiftDate(start, 6));
+  const days = weekDays(start, hasSunday);
+  const rows = new Map<string, { label: string; byDay: Map<string, number> }>();
+  for (const entry of entries) {
+    const key = entry.jobId ? `${entry.jobId}:${entry.category}` : entry.category;
+    const label = entry.job ? `${entry.job.client.name} · FY ${entry.job.year}` : CATEGORY_LABELS[entry.category];
+    const row = rows.get(key) ?? { label: `${label}${entry.jobId ? ` (${CATEGORY_LABELS[entry.category]})` : ""}`, byDay: new Map() };
+    const day = entry.date.toISOString().slice(0, 10);
+    row.byDay.set(day, addHours(row.byDay.get(day) ?? 0, Number(entry.hours)));
+    rows.set(key, row);
+  }
+  const ordered = [...rows.values()].sort((a, b) => a.label.localeCompare(b.label));
+  const dayTotal = (date: string) => ordered.reduce((sum, row) => addHours(sum, row.byDay.get(date) ?? 0), 0);
+  const weekTotal = days.reduce((sum, day) => addHours(sum, dayTotal(day.date)), 0);
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="font-medium text-navy">
+        {name} week of {start} · {weekTotal} hours
+      </h2>
+      <DataTable>
+        <thead>
+          <tr>
+            <th>Job or category</th>
+            {days.map((day) => (
+              <th key={day.date} className="text-right">
+                <Link href={href({ date: day.date, view: "list" })} className="underline">
+                  {day.name} {day.date.slice(8)}
+                </Link>
+              </th>
+            ))}
+            <th className="text-right">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ordered.map((row) => (
+            <tr key={row.label}>
+              <td>{row.label}</td>
+              {days.map((day) => (
+                <td key={day.date} className="text-right">
+                  {row.byDay.get(day.date) ?? ""}
+                </td>
+              ))}
+              <td className="text-right font-medium">{days.reduce((sum, day) => addHours(sum, row.byDay.get(day.date) ?? 0), 0)}</td>
+            </tr>
+          ))}
+          {ordered.length === 0 && (
+            <tr>
+              <td colSpan={days.length + 2} className="text-navy/70">
+                No time logged this week.
+              </td>
+            </tr>
+          )}
+          <tr className="font-medium">
+            <td>Total</td>
+            {days.map((day) => (
+              <td key={day.date} className="text-right">
+                {dayTotal(day.date) || ""}
+              </td>
+            ))}
+            <td className="text-right">{weekTotal}</td>
+          </tr>
+        </tbody>
+      </DataTable>
+    </section>
   );
 }
 

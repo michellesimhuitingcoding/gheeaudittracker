@@ -6,6 +6,8 @@ import { canViewWorkload } from "@/lib/workload/workload";
 import { hasRole } from "@/lib/permissions";
 import { VIEW_AUDIT_LOG, isLeadershipRole } from "@/lib/roles";
 import { VIEW_HOURLY_RATES } from "@/lib/timecost/permissions";
+import { canUseTimesheet } from "@/lib/timesheet/permissions";
+import { canViewOthersTimesheets } from "@/lib/timesheet/visibility";
 
 export type NavKey =
   | "home"
@@ -45,10 +47,11 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
       { key: "team", label: "Team Overview", href: "/team" },
     );
   }
-  items.push(
-    { key: "timesheet", label: "Timesheet", href: "/timesheet" },
-    { key: "notifications", label: "Notifications", href: "/notifications" },
-  );
+  // Only people who keep a timesheet, or may read others', see the link.
+  if (canUseTimesheet(staff.role) || canViewOthersTimesheets(staff.role)) {
+    items.push({ key: "timesheet", label: "Timesheet", href: "/timesheet" });
+  }
+  items.push({ key: "notifications", label: "Notifications", href: "/notifications" });
   if (hasRole(staff.role, VIEW_STAFF_DIRECTORY)) items.push({ key: "staff", label: "Staff", href: "/staff" });
   if (hasRole(staff.role, VIEW_HOURLY_RATES)) items.push({ key: "rates", label: "Rates & holidays", href: "/rates" });
   if (hasRole(staff.role, MANAGE_AUDIT_FIRMS)) items.push({ key: "auditors", label: "Auditors", href: "/auditors" });

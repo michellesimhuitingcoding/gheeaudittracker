@@ -11,7 +11,7 @@ import {
 
 type Person = { id: string; role: Role };
 const tag = () => randomUUID().slice(0, 8);
-let manager: Person, partner: Person, senior: Person, outsider: Person, admin: Person;
+let manager: Person, partner: Person, senior: Person, outsider: Person, admin: Person, otherManager: Person, secretarial: Person;
 let jobId: string;
 
 async function staff(role: Role, name: string): Promise<Person> {
@@ -37,6 +37,8 @@ beforeAll(async () => {
   senior = await staff("SENIOR_1", "Time Senior");
   outsider = await staff("SENIOR_1", "Unassigned Time Senior");
   admin = await staff("ADMIN", "Time Admin");
+  otherManager = await staff("MANAGER", "Other Time Manager");
+  secretarial = await staff("SECRETARIAL", "Time Secretary");
   const client = await db.client.create({
     data: {
       name: `Time Co ${tag()}`,
@@ -55,23 +57,52 @@ beforeAll(async () => {
 });
 
 describe("timesheet (database)", () => {
-  it("logs time for the right people on jobs they can see", async () => {
+  it("logs Work and Overtime only to jobs the person is assigned to", async () => {
     expect(await addTimesheetEntry(senior, entry())).toMatchObject({ ok: true });
-    expect(await addTimesheetEntry(outsider, entry())).toMatchObject({
-      ok: false,
-      fieldErrors: { jobId: ["You cannot log time to this job."] },
-    });
-    expect(await addTimesheetEntry(admin, entry())).toEqual({ ok: false, error: "Your role does not keep a timesheet." });
-    expect(await addTimesheetEntry(partner, entry())).toMatchObject({
-      ok: false,
-      fieldErrors: { category: ["You cannot log Work time."] },
-    });
+    expect(await addTimesheetEntry(partner, entry())).toMatchObject({ ok: true });
     expect(await addTimesheetEntry(partner, entry({ category: "OT" }))).toMatchObject({ ok: true });
+    expect(await addTimesheetEntry(senior, entry({ category: "OT", date: "2026-01-08", hours: "2" }))).toMatchObject({ ok: true });
+
+    const notAssigned = { ok: false, fieldErrors: { jobId: ["You can only log Work or Overtime to jobs you are assigned to."] } };
+    expect(await addTimesheetEntry(outsider, entry())).toMatchObject(notAssigned);
+    expect(await addTimesheetEntry(outsider, entry({ category: "OT" }))).toMatchObject(notAssigned);
+    // Operational staff cannot widen it, even by sending the flag.
+    expect(await addTimesheetEntry(outsider, entry({ includeAllFirm: "on" }))).toMatchObject(notAssigned);
+    expect(await addTimesheetEntry(admin, entry())).toMatchObject(notAssigned);
+    // Admin, a Manager or a Partner covering another file say so with "Include all firm jobs".
+    expect(await addTimesheetEntry(admin, entry({ includeAllFirm: "on" }))).toMatchObject({ ok: true });
+    expect(await addTimesheetEntry(otherManager, entry())).toMatchObject(notAssigned);
+    expect(await addTimesheetEntry(otherManager, entry({ category: "OT", includeAllFirm: "on" }))).toMatchObject({ ok: true });
+    expect(await addTimesheetEntry(secretarial, entry())).toEqual({ ok: false, error: "Your role does not keep a timesheet." });
 
     const logged = await db.auditLog.findFirstOrThrow({
       where: { action: "TIMESHEET_ENTRY_ADDED", actorId: senior.id },
     });
     expect(logged.changes).toMatchObject({ date: "2026-01-05", category: "Work", hours: 8 });
+  });
+
+  it("logs Admin & Internal Ops time without a job, with the AI-assisted flag", async () => {
+    expect(
+      await addTimesheetEntry(senior, entry({ date: "2026-01-09", category: "INTERNAL_AI_OPS", jobId: "", note: "" })),
+    ).toMatchObject({ ok: false, fieldErrors: { note: ["Describe what you did."] } });
+    const result = await addTimesheetEntry(
+      senior,
+      entry({
+        date: "2026-01-09",
+        category: "INTERNAL_AI_OPS",
+        jobId: "",
+        hours: "1.5",
+        aiAssisted: "on",
+        note: "Calling / Follow-up — Called client for bank statements",
+      }),
+    );
+    expect(result).toMatchObject({ ok: true });
+    const saved = await db.timesheetEntry.findFirstOrThrow({
+      where: { staffId: senior.id, category: "INTERNAL_AI_OPS" },
+    });
+    expect(saved).toMatchObject({ jobId: null, aiAssisted: true });
+    // Needs no assignment at all.
+    expect(await addTimesheetEntry(outsider, entry({ category: "INTERNAL_AI_OPS", jobId: "" }))).toMatchObject({ ok: true });
   });
 
   it("caps a day at 24 hours", async () => {

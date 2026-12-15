@@ -26,9 +26,12 @@ describe("navItemsFor", () => {
     }
   });
 
-  it("shows the Timesheet to everyone, including the Master Admin", () => {
-    for (const role of ["JUNIOR_1", "PARTNER", "ADMIN", "SECRETARIAL", "MASTER_ADMIN"] as Role[]) {
+  it("shows the Timesheet to people who keep one or may read others', not to Secretarial", () => {
+    for (const role of ["JUNIOR_1", "SENIOR_1", "MANAGER", "PARTNER", "AUDIT_ADMINISTRATIVE", "ADMIN", "AUDIT_ADMIN_ASSISTANT", "MASTER_ADMIN"] as Role[]) {
       expect(keys(role)).toContain("timesheet");
+    }
+    for (const role of ["SECRETARIAL"] as Role[]) {
+      expect(keys(role)).not.toContain("timesheet");
     }
   });
 

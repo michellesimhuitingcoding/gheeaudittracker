@@ -1,60 +1,151 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
 import { FieldError, FormMessage } from "@/components/form-message";
 import { useFormAction } from "@/components/use-form-action";
 import type { FormState } from "@/lib/form-state";
+import { HOUR_PILLS, NOTE_PRESETS } from "@/lib/timesheet/week";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 type Option = { value: string; label: string };
-type Defaults = { category: string; jobId: string; hours: string; note: string };
+type Defaults = {
+  category: string;
+  jobId: string;
+  hours: string;
+  note: string;
+  aiAssisted: boolean;
+  includeAllFirm?: boolean;
+};
 
 const inputClass = "rounded-md border border-line bg-white px-3 py-2 text-sm text-navy";
 const labelClass = "flex flex-col gap-1.5 text-sm font-medium text-navy";
+const chipClass =
+  "rounded-full border border-line bg-white px-3 py-1 text-xs font-medium text-navy hover:border-cobalt hover:text-cobalt";
+const frequentClass =
+  "rounded-full border border-line bg-white px-2.5 py-1 text-xs text-navy hover:border-cobalt";
+
+// Starter Admin pills: each one starts the work description with its own name.
+const ADMIN_STARTERS = [
+  "Calling / Follow-up",
+  "Typing Letter / Correspondence",
+  "Scanning & Binding",
+  "Filing & Dispatch",
+  "AI & Internal Ops",
+  "Other Admin",
+] as const;
+
+// Work and Overtime are charged to a job; these two never are.
+const NO_JOB = ["INTERNAL_AI_OPS", "TRAINING_CPD"];
 
 export function EntryForm({
   action,
   date,
-  jobs,
+  ownJobs,
+  firmJobs,
+  pinnedIds = [],
   categories,
+  frequent = {},
   defaults,
   submitLabel,
 }: {
   action: Action;
   date: string;
-  jobs: Option[];
+  // Jobs the person is assigned to.
+  ownJobs: Option[];
+  // Every open job, for people who may cover another file; null for everyone else.
+  firmJobs: Option[] | null;
+  pinnedIds?: string[];
   categories: Option[];
+  // The person's most repeated notes per category.
+  frequent?: Record<string, string[]>;
   defaults?: Defaults;
   submitLabel: string;
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
   const ref = useRef<HTMLFormElement>(null);
+  const jobFieldId = useId();
+  const [category, setCategory] = useState(defaults?.category ?? categories[0]?.value ?? "WORK");
+  const [includeAll, setIncludeAll] = useState(Boolean(defaults?.includeAllFirm));
   useEffect(() => {
     if (state?.ok && !defaults) ref.current?.reset();
   }, [state, defaults]);
+
+  const noJob = NO_JOB.includes(category);
+  const jobs = includeAll && firmJobs ? firmJobs : ownJobs;
+  const pinned = pinnedIds.flatMap((id) => jobs.filter((job) => job.value === id));
+  const isAdmin = category === "INTERNAL_AI_OPS";
+  const mine = frequent[category] ?? [];
+
+  // The quick buttons fill the fields directly; there is no timer anywhere.
+  const setField = (name: string, value: string) => {
+    const field = ref.current?.elements.namedItem(name);
+    if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) field.value = value;
+  };
+  const writeNote = (text: string, replace: boolean) => {
+    const field = ref.current?.elements.namedItem("note");
+    if (!(field instanceof HTMLInputElement)) return;
+    field.value = replace || !field.value.trim() ? text : `${field.value.trim()}; ${text}`;
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  };
 
   return (
     <form ref={ref} onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-4">
       <input type="hidden" name="date" value={date} />
       <div className="grid grid-cols-[2fr_1fr_1fr] gap-4">
-        <label className={labelClass}>
-          Job
-          <select name="jobId" defaultValue={defaults?.jobId ?? ""} className={inputClass}>
-            <option value="">— None (Training/CPD) —</option>
-            {jobs.map((job) => (
-              <option key={job.value} value={job.value}>
-                {job.label}
-              </option>
-            ))}
+        <div className={labelClass}>
+          <label htmlFor={jobFieldId}>Job</label>
+          <select
+            id={jobFieldId}
+            key={includeAll ? "firm" : "own"}
+            name="jobId"
+            defaultValue={defaults?.jobId ?? ""}
+            disabled={noJob}
+            className={`${inputClass} disabled:bg-alabaster disabled:text-navy/50`}
+          >
+            <option value="">{noJob ? "— No job for this category —" : "— Choose a job —"}</option>
+            <optgroup label="Audit Jobs">
+              {jobs.map((job) => (
+                <option key={job.value} value={job.value}>
+                  {job.label}
+                </option>
+              ))}
+            </optgroup>
           </select>
           <FieldError state={state} name="jobId" />
-        </label>
+          {!noJob && pinned.length > 0 && (
+            <span className="flex flex-wrap gap-1.5" aria-label="Recent jobs">
+              {pinned.map((job) => (
+                <button key={job.value} type="button" onClick={() => setField("jobId", job.value)} className={chipClass}>
+                  {job.label}
+                </button>
+              ))}
+            </span>
+          )}
+          {!noJob && firmJobs && (
+            <label className="flex items-center gap-2 font-normal">
+              <input
+                type="checkbox"
+                name="includeAllFirm"
+                checked={includeAll}
+                onChange={(event) => setIncludeAll(event.target.checked)}
+                className="h-4 w-4 accent-cobalt"
+              />
+              Include all firm jobs
+            </label>
+          )}
+        </div>
         <label className={labelClass}>
           Category
-          <select name="category" defaultValue={defaults?.category ?? categories[0]?.value} className={inputClass}>
-            {categories.map((category) => (
-              <option key={category.value} value={category.value}>
-                {category.label}
+          <select
+            name="category"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+            className={inputClass}
+          >
+            {categories.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
               </option>
             ))}
           </select>
@@ -75,10 +166,49 @@ export function EntryForm({
           <FieldError state={state} name="hours" />
         </label>
       </div>
+      <div className="flex flex-wrap gap-1.5" aria-label="Quick hours">
+        {HOUR_PILLS.map((hours) => (
+          <button key={hours} type="button" onClick={() => setField("hours", String(hours))} className={chipClass}>
+            {hours}h
+          </button>
+        ))}
+      </div>
       <label className={labelClass}>
-        Note
-        <input name="note" defaultValue={defaults?.note} className={inputClass} />
+        {isAdmin ? "Work Description" : "Note"}
+        <input name="note" defaultValue={defaults?.note} required={isAdmin} className={inputClass} />
         <FieldError state={state} name="note" />
+        {isAdmin && (
+          <span className="flex flex-wrap gap-1.5 font-normal" aria-label="Admin categories">
+            {ADMIN_STARTERS.map((starter) => (
+              <button key={starter} type="button" onClick={() => writeNote(`${starter} — `, true)} className={chipClass}>
+                {starter}
+              </button>
+            ))}
+          </span>
+        )}
+        {!isAdmin && !NO_JOB.includes(category) && (
+          <span className="flex flex-wrap gap-1.5 font-normal">
+            {NOTE_PRESETS.map((phrase) => (
+              <button key={phrase} type="button" onClick={() => writeNote(phrase, false)} className={chipClass}>
+                {phrase}
+              </button>
+            ))}
+          </span>
+        )}
+        {mine.length > 0 && (
+          <span className="flex flex-wrap items-center gap-1.5 font-normal" aria-label="Frequent notes">
+            <span className="text-xs text-navy/70">Frequent:</span>
+            {mine.map((phrase) => (
+              <button key={phrase} type="button" onClick={() => writeNote(phrase, true)} className={frequentClass}>
+                {phrase}
+              </button>
+            ))}
+          </span>
+        )}
+      </label>
+      <label className="flex items-center gap-2 text-sm font-medium text-navy">
+        <input type="checkbox" name="aiAssisted" defaultChecked={defaults?.aiAssisted} className="h-4 w-4 accent-cobalt" />
+        AI-assisted
       </label>
       <FieldError state={state} name="date" />
       <FormMessage state={state} />
