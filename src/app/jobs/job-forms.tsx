@@ -2,13 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import { FieldError, FormMessage } from "@/components/form-message";
+import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
 import type { FormState } from "@/lib/form-state";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
-const inputClass = "rounded border border-line px-3 py-2 text-navy";
-const labelClass = "flex flex-col gap-1 text-sm text-navy";
 
 function useResetOnSuccess(state: FormState) {
   const ref = useRef<HTMLFormElement>(null);
@@ -33,40 +32,38 @@ export function StageMoveForm({
   const ref = useResetOnSuccess(state);
 
   return (
-    <form ref={ref} onSubmit={onSubmit} className="flex max-w-xl flex-col gap-4">
+    <form ref={ref} onSubmit={onSubmit} className="grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-2">
       <input type="hidden" name="fromStage" value={fromStage} />
-      <label className={labelClass}>
+      <label className={`${labelClass} md:col-span-2`}>
         Progress note
         <textarea name="progressNote" rows={3} required className={inputClass} />
         <FieldError state={state} name="progressNote" />
       </label>
-      <div className="grid grid-cols-2 gap-4">
-        <label className={labelClass}>
-          Hours
-          <input name="hours" type="number" step="0.25" min="0.25" required className={inputClass} />
-          <FieldError state={state} name="hours" />
-        </label>
-        <label className={labelClass}>
-          Next action
-          <input name="nextAction" required className={inputClass} />
-          <FieldError state={state} name="nextAction" />
-        </label>
-      </div>
+      <label className={labelClass}>
+        Hours
+        <input name="hours" type="number" step="0.25" min="0.25" required className={inputClass} />
+        <FieldError state={state} name="hours" />
+      </label>
+      <label className={labelClass}>
+        Next action
+        <input name="nextAction" required className={inputClass} />
+        <FieldError state={state} name="nextAction" />
+      </label>
       {needsReviewNote && (
-        <label className={labelClass}>
+        <label className={`${labelClass} md:col-span-2`}>
           Review note (required)
           <textarea name="reviewNote" rows={3} required className={inputClass} />
           <FieldError state={state} name="reviewNote" />
         </label>
       )}
-      <FormMessage state={state} />
-      <button
-        type="submit"
-        disabled={pending}
-        className="self-start rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-      >
-        {pending ? "Saving…" : `Move to ${toLabel}`}
-      </button>
+      <div className="md:col-span-2">
+        <FormMessage state={state} />
+      </div>
+      <div className="flex justify-end md:col-span-2">
+        <button type="submit" disabled={pending} className={primaryButtonClass}>
+          {pending ? "Saving…" : `Move to ${toLabel}`}
+        </button>
+      </div>
     </form>
   );
 }
@@ -78,12 +75,12 @@ export function CreateJobForm({ action, defaultYear }: { action: Action; default
     <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
       <label className={labelClass}>
         Financial year
-        <input name="year" type="number" defaultValue={defaultYear} required className={`${inputClass} w-32`} />
+        <input name="year" type="number" defaultValue={defaultYear} required className={`${inputClass} !w-32`} />
       </label>
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-50"
       >
         Create audit job
       </button>
@@ -103,7 +100,7 @@ export function CheckInButton({ action, checkedIn }: { action: Action; checkedIn
       <button
         type="submit"
         disabled={pending || checkedIn}
-        className="self-start rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="self-start rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-50"
       >
         {checkedIn ? "Checked in today" : pending ? "Saving…" : "I'm working on this today"}
       </button>
@@ -120,7 +117,7 @@ export function TimesheetLockButton({ action, label }: { action: Action; label: 
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="self-start rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-50"
       >
         {pending ? "Saving…" : label}
       </button>
@@ -136,12 +133,12 @@ export function PreAuditDeadlineForm({ action, current }: { action: Action; curr
     <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
       <label className={labelClass}>
         Pre-audit deadline
-        <input name="preAuditDeadline" type="date" defaultValue={current ?? ""} required className={inputClass} />
+        <input name="preAuditDeadline" type="date" defaultValue={current ?? ""} required className={`${inputClass} !w-44`} />
       </label>
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-50"
       >
         {current ? "Update deadline" : "Confirm deadline"}
       </button>
@@ -174,7 +171,7 @@ export function JobBudgetForm({
           step="0.25"
           min="0"
           defaultValue={budgetHours}
-          className={`${inputClass} w-32`}
+          className={`${inputClass} !w-32`}
         />
       </label>
       <label className={labelClass}>
@@ -185,10 +182,10 @@ export function JobBudgetForm({
           step="0.01"
           min="0"
           defaultValue={budgetCost}
-          className={`${inputClass} w-40`}
+          className={`${inputClass} !w-40`}
         />
       </label>
-      <button type="submit" disabled={pending} className="rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+      <button type="submit" disabled={pending} className="rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-50">
         Save budget
       </button>
       <div className="w-full">

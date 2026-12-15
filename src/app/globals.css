@@ -7,6 +7,8 @@
   --color-gold: #b59428;
   --color-alabaster: #f4f6fa;
   --color-line: #dce2f0;
+  /* Darker gold for text on a gold tint (readable contrast). */
+  --color-gold-ink: #8a6d14;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-brand: var(--font-playfair), Georgia, serif;
@@ -21,4 +23,59 @@ body {
 
 body {
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Every input gets the same crisp border and cobalt focus ring. */
+@layer base {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  select,
+  textarea {
+    border-color: var(--color-line);
+  }
+  input:not([type="checkbox"]):not([type="radio"]):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--color-cobalt);
+    box-shadow: 0 0 0 2px rgb(35 59 150 / 0.2);
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-cobalt);
+  }
+}
+
+/* Data tables (see DataTable in components/ui.tsx). */
+@layer components {
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.875rem;
+    color: var(--color-navy);
+  }
+  .data-table thead th {
+    background-color: var(--color-navy);
+    color: #fff;
+    padding: 0.75rem 1rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .data-table tbody tr {
+    border-bottom: 1px solid var(--color-line);
+    background-color: #fff;
+    vertical-align: top;
+  }
+  .data-table tbody tr:nth-child(even) {
+    background-color: var(--color-alabaster);
+  }
+  .data-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .data-table td {
+    padding: 0.75rem 1rem;
+  }
 }

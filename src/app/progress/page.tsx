@@ -4,21 +4,14 @@ import { Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
+import { DataTable, StatCard, StatGrid, StatusPill } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
 import { formatDateTime } from "@/lib/format";
 import { STAGES, stageLabel } from "@/lib/jobs/stages";
 import { myProgress } from "@/lib/progress/service";
+import { stageTone } from "@/lib/status-tones";
 
 export const metadata: Metadata = { title: "My Progress" };
-
-function Tile({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="flex flex-col gap-1 rounded border border-line bg-white px-4 py-3">
-      <span className="text-xs text-navy/70">{label}</span>
-      <span className="text-xl font-semibold text-navy">{value}</span>
-    </div>
-  );
-}
 
 async function Progress() {
   const viewer = await requireStaff();
@@ -29,74 +22,78 @@ async function Progress() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap gap-3">
-        <Tile label="Audit jobs" value={summary.total} />
-        <Tile label="Waiting on you (stages 5, 8, 9)" value={summary.waitingOnManager} />
-        <Tile label="No update for 7+ days" value={summary.stale} />
-      </div>
+      <StatGrid>
+        <StatCard label="Audit jobs" value={summary.total} context="On the clients you manage" />
+        <StatCard label="Waiting on you" value={summary.waitingOnManager} context="At stages 5, 8 or 9" accent="gold" />
+        <StatCard label="No update for 7+ days" value={summary.stale} context="No check-in or stage move" accent="gold" />
+      </StatGrid>
 
       <section className="flex flex-col gap-3">
         <h2 className="font-medium text-navy">Jobs by stage</h2>
         <ul className="flex flex-wrap gap-2 text-xs">
           {[null, ...STAGES].map((stage) => (
-            <li key={stage ?? "none"} className="rounded border border-line bg-white px-2 py-1 text-navy">
-              {stageLabel(stage)}: <strong>{summary.byStage.get(stage) ?? 0}</strong>
+            <li key={stage ?? "none"}>
+              <StatusPill tone={stageTone(stage)}>
+                {stageLabel(stage)}: {summary.byStage.get(stage) ?? 0}
+              </StatusPill>
             </li>
           ))}
         </ul>
       </section>
 
-      <table className="w-full max-w-6xl border-collapse bg-white text-left text-sm">
+      <DataTable>
         <thead>
-          <tr className="border-b border-line text-navy/70">
-            <th className="p-3 font-medium">Client</th>
-            <th className="p-3 font-medium">Year</th>
-            <th className="p-3 font-medium">Stage</th>
-            <th className="p-3 font-medium">Activity</th>
-            <th className="p-3 font-medium">Last update (MYT)</th>
-            <th className="p-3 font-medium">Hours logged</th>
+          <tr>
+            <th>Client</th>
+            <th>Year</th>
+            <th>Stage</th>
+            <th>Activity</th>
+            <th>Last update (MYT)</th>
+            <th>Hours logged</th>
           </tr>
         </thead>
         <tbody>
           {jobs.map((job) => (
-            <tr key={job.id} className="border-b border-line align-top text-navy">
-              <td className="p-3">
+            <tr key={job.id}>
+              <td>
                 <Link href={`/clients/${job.clientId}`} className="underline">
                   {job.clientName}
                 </Link>
               </td>
-              <td className="p-3">
+              <td>
                 <Link href={`/jobs/${job.id}`} className="underline">
                   FY {job.year}
                 </Link>
               </td>
-              <td className="p-3">{stageLabel(job.stage)}</td>
-              <td className="p-3">
+              <td>
+                <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
+              </td>
+              <td>
                 <ActivityBadge lastActivity={job.lastActivity} now={now} />
               </td>
-              <td className="p-3">
+              <td>
                 {formatDateTime(job.lastActivity)}
                 {job.lastUpdatedBy && <div className="text-navy/70">Stage moved by {job.lastUpdatedBy}</div>}
               </td>
-              <td className="p-3">{job.hours}</td>
+              <td>{job.hours}</td>
             </tr>
           ))}
           {jobs.length === 0 && (
             <tr>
-              <td colSpan={6} className="p-3 text-navy/70">
+              <td colSpan={6} className="text-navy/70">
                 No audit jobs on your clients.
               </td>
             </tr>
           )}
         </tbody>
-      </table>
+      </DataTable>
     </div>
   );
 }
 
 export default function ProgressPage() {
   return (
-    <PageShell title="My Progress" back="/">
+    <PageShell title="My Progress">
       <Suspense fallback={null}>
         <Progress />
       </Suspense>

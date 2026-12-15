@@ -15,7 +15,6 @@ export type NavKey =
   | "progress"
   | "team"
   | "timesheet"
-  | "leave"
   | "notifications"
   | "staff"
   | "rates"
@@ -45,7 +44,6 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   }
   items.push(
     { key: "timesheet", label: "Timesheet", href: "/timesheet" },
-    { key: "leave", label: "Leave", href: "/leave" },
     { key: "notifications", label: "Notifications", href: "/notifications" },
   );
   if (hasRole(staff.role, RECORD_LAST_DAY)) items.push({ key: "staff", label: "Staff", href: "/staff" });

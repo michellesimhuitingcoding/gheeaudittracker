@@ -4,11 +4,10 @@ import { Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
+import { DataTable } from "@/components/ui";
 import { UtilisationCell } from "@/components/utilisation";
 import { requireStaff } from "@/lib/current-staff";
-import { formatDate } from "@/lib/deadlines";
 import { formatDateTime } from "@/lib/format";
-import { leaveLabel } from "@/lib/leave/leave";
 import { ROLE_LABELS } from "@/lib/roles";
 import { teamOverview } from "@/lib/team/service";
 
@@ -25,27 +24,26 @@ async function Team() {
     <div className="flex flex-col gap-3">
       <p className="text-sm text-navy/70">
         Seniors and Juniors currently assigned to your clients. Utilisation is billable hours (Work and Overtime on
-        any job) ÷ available hours (8 per weekday, less public holidays and leave).
+        any job) ÷ available hours (8 per weekday, less public holidays).
       </p>
-      <table className="w-full max-w-6xl border-collapse bg-white text-left text-sm">
+      <DataTable>
         <thead>
-          <tr className="border-b border-line text-navy/70">
-            <th className="p-3 font-medium">Name</th>
-            <th className="p-3 font-medium">Role</th>
-            <th className="p-3 font-medium">Your clients</th>
-            <th className="p-3 font-medium">Audit jobs</th>
-            <th className="p-3 font-medium">Hours this week</th>
-            <th className="p-3 font-medium">Utilisation (month to date)</th>
-            <th className="p-3 font-medium">Last check-in (MYT)</th>
-            <th className="p-3 font-medium">Leave this week</th>
+          <tr>
+            <th>Name</th>
+            <th>Role</th>
+            <th>Your clients</th>
+            <th>Audit jobs</th>
+            <th>Hours this week</th>
+            <th>Utilisation (month to date)</th>
+            <th>Last check-in (MYT)</th>
           </tr>
         </thead>
         <tbody>
           {team.map((member) => (
-            <tr key={member.id} className="border-b border-line align-top text-navy">
-              <td className="p-3">{member.name}</td>
-              <td className="p-3">{ROLE_LABELS[member.role]}</td>
-              <td className="p-3">
+            <tr key={member.id}>
+              <td>{member.name}</td>
+              <td>{ROLE_LABELS[member.role]}</td>
+              <td>
                 <ul className="flex flex-col gap-1">
                   {member.clients.map((client) => (
                     <li key={client.id}>
@@ -56,12 +54,12 @@ async function Team() {
                   ))}
                 </ul>
               </td>
-              <td className="p-3">{member.jobs}</td>
-              <td className="p-3">{member.hoursThisWeek}</td>
-              <td className="p-3">
+              <td>{member.jobs}</td>
+              <td>{member.hoursThisWeek}</td>
+              <td>
                 <UtilisationCell utilisation={member.utilisation} />
               </td>
-              <td className="p-3">
+              <td>
                 {member.lastCheckIn ? (
                   <div className="flex flex-col gap-1">
                     {formatDateTime(member.lastCheckIn)}
@@ -71,37 +69,24 @@ async function Team() {
                   <span className="text-navy/70">No check-ins</span>
                 )}
               </td>
-              <td className="p-3">
-                {member.leaveThisWeek.length > 0 ? (
-                  <ul className="flex flex-col gap-1">
-                    {member.leaveThisWeek.map((leave) => (
-                      <li key={leave.date.toISOString()}>
-                        {formatDate(leave.date)} · {leaveLabel(leave.hours)}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <span className="text-navy/70">—</span>
-                )}
-              </td>
             </tr>
           ))}
           {team.length === 0 && (
             <tr>
-              <td colSpan={8} className="p-3 text-navy/70">
+              <td colSpan={7} className="text-navy/70">
                 No Seniors or Juniors are assigned to your clients.
               </td>
             </tr>
           )}
         </tbody>
-      </table>
+      </DataTable>
     </div>
   );
 }
 
 export default function TeamPage() {
   return (
-    <PageShell title="Team Overview" back="/">
+    <PageShell title="Team Overview">
       <Suspense fallback={null}>
         <Team />
       </Suspense>

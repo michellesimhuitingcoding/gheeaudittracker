@@ -1,3 +1,4 @@
+import { Card } from "@/components/ui";
 import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { addInternalNoteAction } from "./actions";
@@ -13,14 +14,13 @@ export async function NotesSection({ clientId, jobId }: { clientId: string; jobI
   });
 
   return (
-    <section className="flex max-w-2xl flex-col gap-3">
-      <h2 className="font-medium text-navy">Internal notes</h2>
+    <Card title="Internal notes" className="max-w-5xl">
       <p className="text-sm text-navy/70">For staff only. Notes cannot be edited or deleted.</p>
       <NoteForm action={addInternalNoteAction.bind(null, clientId, jobId ?? null)} />
       {notes.length === 0 && <p className="text-sm text-navy/70">No notes yet.</p>}
       <ul className="flex flex-col gap-3">
         {notes.map((note) => (
-          <li key={note.id} className="rounded border border-line bg-white p-3 text-sm">
+          <li key={note.id} className="rounded-md border border-line bg-alabaster p-3 text-sm">
             <p className="text-xs text-navy/60">
               {note.author.name} · {formatDateTime(note.createdAt)}
               {!jobId && note.job && ` · FY ${note.job.year} audit`}
@@ -29,6 +29,6 @@ export async function NotesSection({ clientId, jobId }: { clientId: string; jobI
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }

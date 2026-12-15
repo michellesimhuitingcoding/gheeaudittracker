@@ -12,7 +12,7 @@ async function Welcome() {
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="rounded-lg border border-line bg-white p-5">
+      <section className="rounded-lg border border-t-4 border-line border-t-gold bg-white p-5">
         <p className="text-lg font-semibold text-navy">Welcome, {staff.name}</p>
         <p className="text-sm text-navy/70">{ROLE_LABELS[staff.role]}</p>
       </section>
@@ -21,7 +21,7 @@ async function Welcome() {
           <Link
             key={item.key}
             href={item.href}
-            className="flex items-center gap-3 rounded-lg border border-line bg-white px-4 py-3 text-sm font-medium text-navy hover:border-cobalt"
+            className="flex items-center gap-3 rounded-lg border border-t-4 border-line border-t-cobalt bg-white px-4 py-3 text-sm font-medium text-navy hover:border-cobalt"
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-alabaster text-cobalt">
               <NavIcon name={item.key} />

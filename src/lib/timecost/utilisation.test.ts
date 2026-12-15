@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   availableHours,
-  leaveHoursOnWorkingDays,
   monthToDateInMyt,
   utilisationPercent,
   workingDays,
@@ -45,24 +44,5 @@ describe("utilisation", () => {
 
   it("is null with no available hours", () => {
     expect(utilisationPercent(4, 0)).toBeNull();
-  });
-});
-
-describe("leaveHoursOnWorkingDays", () => {
-  it("adds whole and part days on working days", () => {
-    const leave = [
-      { date: day("2026-10-05"), hours: 8 },
-      { date: day("2026-10-06"), hours: 4 },
-      { date: day("2026-10-08"), hours: 1.5 },
-    ];
-    expect(leaveHoursOnWorkingDays(leave, new Set())).toBe(13.5);
-  });
-
-  it("ignores leave on weekends and public holidays", () => {
-    const leave = [
-      { date: day("2026-10-07"), hours: 8 },
-      { date: day("2026-10-10"), hours: 8 },
-    ];
-    expect(leaveHoursOnWorkingDays(leave, new Set(["2026-10-07"]))).toBe(0);
   });
 });

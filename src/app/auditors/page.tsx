@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
+import { Card, DataTable } from "@/components/ui";
 import { MANAGE_AUDIT_FIRMS } from "@/lib/audit-firms/schema";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -26,12 +27,12 @@ async function Auditors() {
         Firms listed here are the choices for a client&apos;s &ldquo;Audit by&rdquo;. A hidden firm is no longer offered,
         but clients already using it keep it.
       </p>
-      <table className="w-full max-w-3xl border-collapse bg-white text-left text-sm">
+      <DataTable className="max-w-3xl">
         <thead>
-          <tr className="border-b border-line text-navy/70">
-            <th className="p-3 font-medium">Firm</th>
-            <th className="p-3 font-medium">Type</th>
-            <th className="p-3 font-medium">Status</th>
+          <tr>
+            <th>Firm</th>
+            <th>Type</th>
+            <th>Status</th>
           </tr>
         </thead>
         <tbody>
@@ -46,18 +47,17 @@ async function Auditors() {
             />
           ))}
         </tbody>
-      </table>
-      <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-navy">Add an external auditor</h2>
+      </DataTable>
+      <Card title="Add an external auditor">
         <AddAuditFirmForm action={addAuditFirmAction} />
-      </section>
+      </Card>
     </div>
   );
 }
 
 export default function AuditorsPage() {
   return (
-    <PageShell title="Auditors" back="/">
+    <PageShell title="Auditors">
       <Suspense fallback={null}>
         <Auditors />
       </Suspense>

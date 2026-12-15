@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
+import { Card, DataTable, StatusPill } from "@/components/ui";
 import { canCheckIn, lastActivity } from "@/lib/checkin/activity";
 import { canViewClient } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
@@ -12,6 +13,7 @@ import { db } from "@/lib/db";
 import { formatDate, isoDate } from "@/lib/deadlines";
 import { formatDateTime, todayInMyt } from "@/lib/format";
 import { canConfirmPreAuditDeadline } from "@/lib/jobs/deadline";
+import { stageTone } from "@/lib/status-tones";
 import { STAGES, STAGE_LABELS, checkStageMove, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
 import { hasRole } from "@/lib/permissions";
 import { VIEW_HOURLY_RATES, canSetJobBudget } from "@/lib/timecost/permissions";
@@ -90,26 +92,48 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-1 text-sm text-navy">
-        <Link href={`/clients/${job.client.id}`} className="font-medium text-navy underline">
-          {job.client.name}
-        </Link>
-        <span>Financial year {job.year}</span>
-        <span>
-          Current stage: <strong>{stageLabel(job.stage)}</strong>
-        </span>
+      <section className="flex flex-col gap-4 rounded-lg border border-t-4 border-line border-t-cobalt bg-white p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <Link href={`/clients/${job.client.id}`} className="text-lg font-semibold text-navy hover:text-cobalt hover:underline">
+              {job.client.name}
+            </Link>
+            <span className="text-sm text-navy/70">Financial year {job.year}</span>
+          </div>
+          <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
+        </div>
         {last && (
-          <span className="text-navy/70">
+          <span className="text-xs text-navy/70">
             Last updated by {last.by.name} at {formatDateTime(last.at)}
           </span>
         )}
-      </div>
+        <ol className="flex flex-wrap gap-2 text-xs">
+          {STAGES.map((stage, index) => (
+            <li
+              key={stage}
+              aria-current={index === currentIndex ? "step" : undefined}
+              className={`rounded-full border px-2.5 py-0.5 font-semibold ${
+                index < currentIndex
+                  ? "border-cobalt/30 bg-cobalt/10 text-cobalt"
+                  : index === currentIndex
+                    ? "border-cobalt bg-cobalt text-white"
+                    : "border-line bg-alabaster text-navy/60"
+              }`}
+            >
+              {STAGE_LABELS[stage]}
+            </li>
+          ))}
+        </ol>
+      </section>
 
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center gap-3">
-          <h2 className="font-medium text-navy">Daily check-in</h2>
-          <ActivityBadge lastActivity={activity} />
-        </div>
+      <Card
+        title={
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            Daily check-in
+            <ActivityBadge lastActivity={activity} />
+          </span>
+        }
+      >
         {canCheckIn(viewer.role) && (
           <CheckInButton
             action={checkInAction.bind(null, job.id)}
@@ -121,28 +145,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             ? `Working on this today: ${todaysCheckIns.map((row) => row.staff.name).join(", ")}`
             : "No one has checked in today."}
         </p>
-      </section>
+      </Card>
 
-      <ol className="flex flex-wrap gap-2 text-xs">
-        {STAGES.map((stage, index) => (
-          <li
-            key={stage}
-            aria-current={index === currentIndex ? "step" : undefined}
-            className={
-              index < currentIndex
-                ? "rounded bg-line px-2 py-1 text-navy"
-                : index === currentIndex
-                  ? "rounded bg-cobalt px-2 py-1 text-white"
-                  : "rounded border border-line px-2 py-1 text-navy/60"
-            }
-          >
-            {STAGE_LABELS[stage]}
-          </li>
-        ))}
-      </ol>
-
-      <section className="flex flex-col gap-2">
-        <h2 className="font-medium text-navy">Pre-audit deadline</h2>
+      <Card title="Pre-audit deadline">
         {job.preAuditDeadline ? (
           <p className="text-sm text-navy">
             {formatDate(job.preAuditDeadline)}
@@ -159,10 +164,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             current={job.preAuditDeadline ? isoDate(job.preAuditDeadline) : null}
           />
         )}
-      </section>
+      </Card>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-navy">Timesheet lock</h2>
+      <Card title="Timesheet lock">
         <p className="text-sm text-navy">
           Status: <strong>{LOCK_LABELS[job.timesheetLock]}</strong>
           {job.timesheetLock === "OPEN" && <span className="text-navy/60"> · entries can still be changed</span>}
@@ -183,46 +187,46 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             label={lockTo === "REVIEWED" ? "Mark timesheet Reviewed (locks entries)" : "Mark timesheet Billed"}
           />
         )}
-      </section>
+      </Card>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-navy">Budget vs actual</h2>
-        <table className="w-full max-w-2xl border-collapse bg-white text-left text-sm">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Budget vs actual</h2>
+        <DataTable className="max-w-2xl">
           <thead>
-            <tr className="border-b border-line text-navy/70">
-              <th className="p-3 font-medium" />
-              <th className="p-3 font-medium">Budget</th>
-              <th className="p-3 font-medium">Actual</th>
-              <th className="p-3 font-medium">Variance</th>
+            <tr>
+              <th />
+              <th>Budget</th>
+              <th>Actual</th>
+              <th>Variance</th>
             </tr>
           </thead>
           <tbody>
-            <tr className="border-b border-line text-navy">
-              <td className="p-3 text-navy/70">Hours</td>
-              <td className="p-3">{timecost.budgetHours ?? "—"}</td>
-              <td className="p-3">{timecost.hours}</td>
-              <td className="p-3">
+            <tr>
+              <td className="text-navy/70">Hours</td>
+              <td>{timecost.budgetHours ?? "—"}</td>
+              <td>{timecost.hours}</td>
+              <td>
                 <Variance value={timecost.hoursVariance} format={(hours) => `${hours} h`} />
               </td>
             </tr>
             {showCost && (
-              <tr className="border-b border-line text-navy">
-                <td className="p-3 text-navy/70">Timecost</td>
-                <td className="p-3">{timecost.budgetCost === null ? "—" : formatRinggit(timecost.budgetCost)}</td>
-                <td className="p-3">{formatRinggit(timecost.cost)}</td>
-                <td className="p-3">
+              <tr>
+                <td className="text-navy/70">Timecost</td>
+                <td>{timecost.budgetCost === null ? "—" : formatRinggit(timecost.budgetCost)}</td>
+                <td>{formatRinggit(timecost.cost)}</td>
+                <td>
                   <Variance value={timecost.costVariance} format={formatRinggit} />
                 </td>
               </tr>
             )}
           </tbody>
-        </table>
+        </DataTable>
         <p className="text-sm text-navy/70">
           Actual is Work and Overtime logged to this job. Training/CPD is excluded.
           {frozen && " Frozen when the timesheet was reviewed."}
         </p>
         {showCost && timecost.unratedHours > 0 && (
-          <p className="text-sm text-amber-700">
+          <p className="self-start rounded-md border border-gold/40 bg-gold/15 px-3 py-2 text-sm font-medium text-gold-ink">
             {timecost.unratedHours} hours are from staff with no hourly rate and are not in the timecost.
           </p>
         )}
@@ -235,8 +239,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         )}
       </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-navy">Move stage</h2>
+      <Card title="Move stage">
         {move.ok ? (
           <StageMoveForm
             action={moveAuditStageAction.bind(null, job.id)}
@@ -245,49 +248,49 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             needsReviewNote={needsReviewNote(job.stage)}
           />
         ) : (
-          <p className="rounded border border-line bg-line/60 px-3 py-2 text-sm text-navy/60">{move.reason}</p>
+          <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">{move.reason}</p>
         )}
-      </section>
+      </Card>
 
       <NotesSection clientId={job.client.id} jobId={job.id} />
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-medium text-navy">History</h2>
-        <table className="w-full max-w-6xl border-collapse bg-white text-left text-sm">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">History</h2>
+        <DataTable>
           <thead>
-            <tr className="border-b border-line text-navy/70">
-              <th className="p-3 font-medium">When (MYT)</th>
-              <th className="p-3 font-medium">Who</th>
-              <th className="p-3 font-medium">Stage</th>
-              <th className="p-3 font-medium">Hours</th>
-              <th className="p-3 font-medium">Progress note</th>
-              <th className="p-3 font-medium">Next action</th>
-              <th className="p-3 font-medium">Review note</th>
+            <tr>
+              <th>When (MYT)</th>
+              <th>Who</th>
+              <th>Stage</th>
+              <th>Hours</th>
+              <th>Progress note</th>
+              <th>Next action</th>
+              <th>Review note</th>
             </tr>
           </thead>
           <tbody>
             {job.stageChanges.map((change) => (
-              <tr key={change.id} className="border-b border-line align-top text-navy">
-                <td className="whitespace-nowrap p-3">{formatDateTime(change.at)}</td>
-                <td className="p-3">{change.by.name}</td>
-                <td className="p-3">
+              <tr key={change.id}>
+                <td className="whitespace-nowrap">{formatDateTime(change.at)}</td>
+                <td>{change.by.name}</td>
+                <td>
                   {stageLabel(change.fromStage)} → {stageLabel(change.toStage)}
                 </td>
-                <td className="p-3">{change.hours.toString()}</td>
-                <td className="whitespace-pre-wrap p-3">{change.progressNote}</td>
-                <td className="p-3">{change.nextAction}</td>
-                <td className="whitespace-pre-wrap p-3">{change.reviewNote ?? "—"}</td>
+                <td>{change.hours.toString()}</td>
+                <td className="whitespace-pre-wrap">{change.progressNote}</td>
+                <td>{change.nextAction}</td>
+                <td className="whitespace-pre-wrap">{change.reviewNote ?? "—"}</td>
               </tr>
             ))}
             {job.stageChanges.length === 0 && (
               <tr>
-                <td colSpan={7} className="p-3 text-navy/70">
+                <td colSpan={7} className="text-navy/70">
                   No stage changes yet.
                 </td>
               </tr>
             )}
           </tbody>
-        </table>
+        </DataTable>
       </section>
     </div>
   );
@@ -295,14 +298,14 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
 
 function Variance({ value, format }: { value: number | null; format: (value: number) => string }) {
   if (value === null) return <span className="text-navy/60">No budget</span>;
-  if (value > 0) return <span className="text-red-700">{format(value)} over</span>;
-  if (value < 0) return <span className="text-green-700">{format(-value)} under</span>;
-  return <span>On budget</span>;
+  if (value > 0) return <StatusPill tone="alert">{format(value)} over</StatusPill>;
+  if (value < 0) return <StatusPill tone="cobalt">{format(-value)} under</StatusPill>;
+  return <StatusPill tone="cobalt">On budget</StatusPill>;
 }
 
 export default function JobPage({ params }: PageProps<"/jobs/[id]">) {
   return (
-    <PageShell title="Audit job" back="/clients">
+    <PageShell title="Audit job" parent={{ label: "Jobs board", href: "/jobs" }}>
       <Suspense fallback={null}>
         <JobDetails params={params} />
       </Suspense>

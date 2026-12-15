@@ -11,14 +11,14 @@ export function ForgotPasswordForm() {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <p className="text-sm text-navy/70">Enter your work email and we&apos;ll ask the Master Admin to reset your password.</p>
-      <label className="flex flex-col gap-1 text-sm text-navy">
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-navy">
         Email
         <input
           name="email"
           type="email"
           autoComplete="email"
           required
-          className="rounded border border-line px-3 py-2 text-navy"
+          className="rounded-md border border-line bg-white px-3 py-2 text-sm text-navy"
         />
         <FieldError state={state} name="email" />
       </label>

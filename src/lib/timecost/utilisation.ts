@@ -38,18 +38,6 @@ export function availableHours(start: Date, end: Date, holidays: ReadonlySet<str
   return workingDays(start, end, holidays) * STANDARD_HOURS_PER_DAY;
 }
 
-// Leave hours that fall on working days, at most a standard day per date.
-// Leave on a weekend or public holiday is already outside available hours.
-export function leaveHoursOnWorkingDays(
-  entries: readonly { date: Date; hours: number }[],
-  holidays: ReadonlySet<string>,
-): number {
-  const hundredths = entries
-    .filter((entry) => isWorkingDay(entry.date, holidays))
-    .reduce((sum, entry) => sum + Math.round(Math.min(entry.hours, STANDARD_HOURS_PER_DAY) * 100), 0);
-  return hundredths / 100;
-}
-
 // Billable hours ÷ available hours, as a whole percentage. Null when there
 // are no available hours yet (e.g. the 1st of the month is a Saturday).
 export function utilisationPercent(billableHours: number, available: number): number | null {

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
+import { DataTable, StatusPill } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
@@ -26,51 +27,51 @@ async function StaffList() {
       {actor.role === "MASTER_ADMIN" && (
         <Link
           href="/staff/new"
-          className="self-start rounded bg-cobalt px-4 py-2 text-sm font-medium text-white"
+          className="self-start rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy"
         >
           Add staff
         </Link>
       )}
-      <table className="w-full max-w-5xl border-collapse bg-white text-left text-sm">
+      <DataTable>
         <thead>
-          <tr className="border-b border-line text-navy/70">
-            <th className="p-3 font-medium">Staff ID</th>
-            <th className="p-3 font-medium">Name</th>
-            <th className="p-3 font-medium">Email</th>
-            <th className="p-3 font-medium">Role</th>
-            <th className="p-3 font-medium">Status</th>
+          <tr>
+            <th>Staff ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Status</th>
           </tr>
         </thead>
         <tbody>
           {staff.map((member) => (
-            <tr key={member.id} className="border-b border-line text-navy">
-              <td className="p-3">{member.staffId}</td>
-              <td className="p-3">
+            <tr key={member.id}>
+              <td>{member.staffId}</td>
+              <td>
                 <Link href={`/staff/${member.id}`} className="underline">
                   {member.name}
                 </Link>
               </td>
-              <td className="p-3">{member.email}</td>
-              <td className="p-3">{ROLE_LABELS[member.role]}</td>
-              <td className="p-3">
-                {member.active ? "Active" : "Inactive"}
-                {member.active && member.lastDay && (
-                  <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
-                    Leaving {formatDate(member.lastDay)}
-                  </span>
-                )}
+              <td>{member.email}</td>
+              <td>{ROLE_LABELS[member.role]}</td>
+              <td>
+                <span className="flex flex-wrap gap-2">
+                  <StatusPill tone={member.active ? "cobalt" : "muted"}>{member.active ? "Active" : "Inactive"}</StatusPill>
+                  {member.active && member.lastDay && (
+                    <StatusPill tone="gold">Leaving {formatDate(member.lastDay)}</StatusPill>
+                  )}
+                </span>
               </td>
             </tr>
           ))}
         </tbody>
-      </table>
+      </DataTable>
     </div>
   );
 }
 
 export default function StaffPage() {
   return (
-    <PageShell title="Staff" back="/">
+    <PageShell title="Staff">
       <Suspense fallback={null}>
         <StaffList />
       </Suspense>

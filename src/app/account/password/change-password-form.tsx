@@ -6,8 +6,8 @@ import { useFormAction } from "@/components/use-form-action";
 import { MIN_PASSWORD_LENGTH } from "@/lib/staff-schema";
 import { changePasswordAction } from "./actions";
 
-const inputClass = "rounded border border-line px-3 py-2 text-navy";
-const labelClass = "flex flex-col gap-1 text-sm text-navy";
+const inputClass = "rounded-md border border-line bg-white px-3 py-2 text-sm text-navy";
+const labelClass = "flex flex-col gap-1.5 text-sm font-medium text-navy";
 
 export function ChangePasswordForm({ temporary }: { temporary: boolean }) {
   const [state, onSubmit, pending] = useFormAction(changePasswordAction);

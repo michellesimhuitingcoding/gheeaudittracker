@@ -7,7 +7,7 @@ export function LogoutButton() {
     <button
       type="button"
       onClick={() => signOut({ callbackUrl: "/login" })}
-      className="rounded border border-line px-3 py-1.5 text-sm text-navy hover:bg-alabaster"
+      className="rounded-md border border-line bg-white px-3 py-1.5 text-sm text-navy hover:bg-alabaster"
     >
       Log out
     </button>

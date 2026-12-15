@@ -5,9 +5,15 @@ import { navItemsFor } from "@/lib/navigation";
 const keys = (role: Role) => navItemsFor({ id: "s1", role }).map((item) => item.key);
 
 describe("navItemsFor", () => {
-  it("gives everyone home, leave, notifications and change password", () => {
+  it("gives everyone home, notifications and change password", () => {
     for (const role of ["JUNIOR", "MANAGER", "SECRETARIAL", "MASTER_ADMIN"] as Role[]) {
-      expect(keys(role)).toEqual(expect.arrayContaining(["home", "leave", "notifications", "password"]));
+      expect(keys(role)).toEqual(expect.arrayContaining(["home", "notifications", "password"]));
+    }
+  });
+
+  it("has no Leave page (leave is tracked outside GHEE SPACE)", () => {
+    for (const role of ["JUNIOR", "MANAGER", "ADMIN", "MASTER_ADMIN"] as Role[]) {
+      expect(navItemsFor({ id: "s1", role }).map((item) => item.href)).not.toContain("/leave");
     }
   });
 

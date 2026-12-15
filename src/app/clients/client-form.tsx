@@ -1,6 +1,7 @@
 "use client";
 
 import { FieldError, FormMessage } from "@/components/form-message";
+import { FormSection, inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
 import type {
   ClientStatus,
@@ -49,18 +50,9 @@ export type ClientFormValues = {
   address: string | null;
 };
 
-const inputClass = "rounded border border-line px-3 py-2 text-navy disabled:bg-alabaster";
-const labelClass = "flex flex-col gap-1 text-sm text-navy";
+const wideLabelClass = `${labelClass} md:col-span-2`;
+const groupClass = "flex min-w-0 flex-col gap-1.5 text-sm font-medium text-navy md:col-span-2";
 const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <fieldset className="flex flex-col gap-4">
-      <legend className="mb-2 font-medium text-navy">{title}</legend>
-      {children}
-    </fieldset>
-  );
-}
 
 export function ClientForm({
   action,
@@ -82,9 +74,9 @@ export function ClientForm({
   const [state, onSubmit, pending] = useFormAction(action);
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-8">
-      <Section title="Identity">
-        <label className={labelClass}>
+    <form onSubmit={onSubmit} className="flex max-w-5xl flex-col gap-6">
+      <FormSection title="Identity">
+        <label className={wideLabelClass}>
           Client name
           <input name="name" defaultValue={values?.name} required className={inputClass} />
           <FieldError state={state} name="name" />
@@ -103,19 +95,17 @@ export function ClientForm({
           </select>
           <FieldError state={state} name="entityType" />
         </label>
+        <label className={labelClass}>
+          Registration no.
+          <input name="regNo" defaultValue={values?.regNo ?? ""} className={inputClass} />
+          <FieldError state={state} name="regNo" />
+        </label>
+        <label className={labelClass}>
+          TIN
+          <input name="tin" defaultValue={values?.tin ?? ""} className={inputClass} />
+          <FieldError state={state} name="tin" />
+        </label>
         <div className="grid grid-cols-2 gap-4">
-          <label className={labelClass}>
-            Registration no.
-            <input name="regNo" defaultValue={values?.regNo ?? ""} className={inputClass} />
-            <FieldError state={state} name="regNo" />
-          </label>
-          <label className={labelClass}>
-            TIN
-            <input name="tin" defaultValue={values?.tin ?? ""} className={inputClass} />
-            <FieldError state={state} name="tin" />
-          </label>
-        </div>
-        <div className="grid grid-cols-3 gap-4">
           <label className={labelClass}>
             FYE day
             <select name="fyeDay" defaultValue={values?.fyeDay ?? ""} required className={inputClass}>
@@ -144,20 +134,20 @@ export function ClientForm({
             </select>
             <FieldError state={state} name="fyeMonth" />
           </label>
-          <label className={labelClass}>
-            Incorporation date
-            <input
-              name="incorporationDate"
-              type="date"
-              defaultValue={values?.incorporationDate ?? ""}
-              className={inputClass}
-            />
-            <FieldError state={state} name="incorporationDate" />
-          </label>
         </div>
-      </Section>
+        <label className={labelClass}>
+          Incorporation date
+          <input
+            name="incorporationDate"
+            type="date"
+            defaultValue={values?.incorporationDate ?? ""}
+            className={inputClass}
+          />
+          <FieldError state={state} name="incorporationDate" />
+        </label>
+      </FormSection>
 
-      <Section title="People">
+      <FormSection title="People">
         <label className={labelClass}>
           Sourced by (owner)
           <select
@@ -180,32 +170,30 @@ export function ClientForm({
           {ownerLocked && <span className="text-xs text-navy/60">Locked after intake. Ask Admin to change it.</span>}
           <FieldError state={state} name="ownerId" />
         </label>
-        <div className="grid grid-cols-2 gap-4">
-          <label className={labelClass}>
-            Manager
-            <select name="managerId" defaultValue={values?.managerId ?? ""} className={inputClass}>
-              <option value="">Not assigned</option>
-              {people.managers.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-            </select>
-            <FieldError state={state} name="managerId" />
-          </label>
-          <label className={labelClass}>
-            Partner
-            <select name="partnerId" defaultValue={values?.partnerId ?? ""} className={inputClass}>
-              <option value="">Not assigned</option>
-              {people.partners.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {person.name}
-                </option>
-              ))}
-            </select>
-            <FieldError state={state} name="partnerId" />
-          </label>
-        </div>
+        <label className={labelClass}>
+          Manager
+          <select name="managerId" defaultValue={values?.managerId ?? ""} className={inputClass}>
+            <option value="">Not assigned</option>
+            {people.managers.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.name}
+              </option>
+            ))}
+          </select>
+          <FieldError state={state} name="managerId" />
+        </label>
+        <label className={labelClass}>
+          Partner
+          <select name="partnerId" defaultValue={values?.partnerId ?? ""} className={inputClass}>
+            <option value="">Not assigned</option>
+            {people.partners.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.name}
+              </option>
+            ))}
+          </select>
+          <FieldError state={state} name="partnerId" />
+        </label>
         <label className={labelClass}>
           Senior
           <select name="seniorId" defaultValue={values?.seniorId ?? ""} className={inputClass}>
@@ -218,9 +206,9 @@ export function ClientForm({
           </select>
           <FieldError state={state} name="seniorId" />
         </label>
-        <div className="flex flex-col gap-1 text-sm text-navy">
+        <div className={groupClass}>
           Assigned staff (Juniors and Seniors on the job or assisting)
-          <div className="flex flex-wrap gap-4">
+          <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-md border border-line px-3 py-2.5 font-normal">
             {people.assignable.map((person) => (
               <label key={person.id} className="flex items-center gap-2">
                 <input
@@ -236,12 +224,12 @@ export function ClientForm({
           </div>
           <FieldError state={state} name="assignedStaffIds" />
         </div>
-      </Section>
+      </FormSection>
 
-      <Section title="Work">
-        <div className="flex flex-col gap-1 text-sm text-navy">
+      <FormSection title="Work">
+        <div className={groupClass}>
           Services
-          <div className="flex flex-wrap gap-4">
+          <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-md border border-line px-3 py-2.5 font-normal">
             {SERVICES.map((service) => (
               <label key={service} className="flex items-center gap-2">
                 <input
@@ -256,37 +244,35 @@ export function ClientForm({
           </div>
           <FieldError state={state} name="services" />
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <label className={labelClass}>
-            Status
-            <select name="status" defaultValue={values?.status ?? "ACTIVE"} className={inputClass}>
-              {CLIENT_STATUSES.map((status) => (
+        <label className={labelClass}>
+          Status
+          <select name="status" defaultValue={values?.status ?? "ACTIVE"} className={inputClass}>
+            {CLIENT_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {CLIENT_STATUS_LABELS[status]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={labelClass}>
+          Payment status
+          {canEditPayment ? (
+            <select name="paymentStatus" defaultValue={values?.paymentStatus ?? "NOT_INVOICED"} className={inputClass}>
+              {PAYMENT_STATUSES.map((status) => (
                 <option key={status} value={status}>
-                  {CLIENT_STATUS_LABELS[status]}
+                  {PAYMENT_STATUS_LABELS[status]}
                 </option>
               ))}
             </select>
-          </label>
-          <label className={labelClass}>
-            Payment status
-            {canEditPayment ? (
-              <select name="paymentStatus" defaultValue={values?.paymentStatus ?? "NOT_INVOICED"} className={inputClass}>
-                {PAYMENT_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {PAYMENT_STATUS_LABELS[status]}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span className="py-2 text-navy">
-                {PAYMENT_STATUS_LABELS[values?.paymentStatus ?? "NOT_INVOICED"]}
-                <span className="block text-xs text-navy/60">Set by Admin.</span>
-              </span>
-            )}
-            <FieldError state={state} name="paymentStatus" />
-          </label>
-        </div>
-        <div className="flex flex-wrap gap-6 text-sm text-navy">
+          ) : (
+            <span className="py-2 font-normal text-navy">
+              {PAYMENT_STATUS_LABELS[values?.paymentStatus ?? "NOT_INVOICED"]}
+              <span className="block text-xs text-navy/60">Set by Admin.</span>
+            </span>
+          )}
+          <FieldError state={state} name="paymentStatus" />
+        </label>
+        <div className="flex flex-wrap gap-6 text-sm text-navy md:col-span-2">
           <label className="flex items-center gap-2">
             <input type="checkbox" name="dormant" defaultChecked={values?.dormant} />
             Dormant
@@ -296,9 +282,9 @@ export function ClientForm({
             Prepare Form EA
           </label>
         </div>
-      </Section>
+      </FormSection>
 
-      <Section title="Audit">
+      <FormSection title="Audit">
         <label className={labelClass}>
           Audit by
           <select name="auditFirmId" defaultValue={values?.auditFirmId ?? ""} className={inputClass}>
@@ -311,9 +297,9 @@ export function ClientForm({
           </select>
           <FieldError state={state} name="auditFirmId" />
         </label>
-        <div className="flex flex-col gap-1 text-sm text-navy">
+        <div className={groupClass}>
           Signing partners
-          <div className="flex flex-wrap gap-4">
+          <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-md border border-line px-3 py-2.5 font-normal">
             {people.signingPartners.map((person) => (
               <label key={person.id} className="flex items-center gap-2">
                 <input
@@ -329,43 +315,39 @@ export function ClientForm({
           </div>
           <FieldError state={state} name="signingPartnerIds" />
         </div>
-      </Section>
+      </FormSection>
 
-      <Section title="Contact">
-        <div className="grid grid-cols-2 gap-4">
-          <label className={labelClass}>
-            Contact name
-            <input name="contactName" defaultValue={values?.contactName ?? ""} className={inputClass} />
-          </label>
-          <label className={labelClass}>
-            Contact phone
-            <input name="contactPhone" defaultValue={values?.contactPhone ?? ""} className={inputClass} />
-          </label>
-        </div>
+      <FormSection title="Contact">
         <label className={labelClass}>
+          Contact name
+          <input name="contactName" defaultValue={values?.contactName ?? ""} className={inputClass} />
+        </label>
+        <label className={labelClass}>
+          Contact phone
+          <input name="contactPhone" defaultValue={values?.contactPhone ?? ""} className={inputClass} />
+        </label>
+        <label className={wideLabelClass}>
           Contact email
           <input name="contactEmail" type="email" defaultValue={values?.contactEmail ?? ""} className={inputClass} />
           <FieldError state={state} name="contactEmail" />
         </label>
-        <label className={labelClass}>
+        <label className={wideLabelClass}>
           Address
           <textarea name="address" defaultValue={values?.address ?? ""} rows={3} className={inputClass} />
         </label>
-      </Section>
+      </FormSection>
 
       <FormMessage state={state} />
       {state && !state.ok && state.fieldErrors && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="rounded-md border border-navy bg-navy px-3 py-2 text-sm font-medium text-gold">
           Please fix the highlighted fields.
         </p>
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="self-start rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-      >
-        {pending ? "Saving…" : submitLabel}
-      </button>
+      <div className="flex justify-end">
+        <button type="submit" disabled={pending} className={primaryButtonClass}>
+          {pending ? "Saving…" : submitLabel}
+        </button>
+      </div>
     </form>
   );
 }

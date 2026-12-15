@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
+import { DataTable } from "@/components/ui";
 import { AUDIT_ACTIONS, isAuditAction } from "@/lib/audit";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -75,7 +76,7 @@ async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
       <form className="flex flex-wrap items-end gap-3 text-sm">
         <label className="flex flex-col gap-1 text-navy">
           Person
-          <select name="actor" defaultValue={actor ?? ""} className="rounded border border-line px-3 py-2 text-navy">
+          <select name="actor" defaultValue={actor ?? ""} className="rounded-md border border-line bg-white px-3 py-2 text-sm text-navy">
             <option value="">Everyone</option>
             {staff.map((member) => (
               <option key={member.id} value={member.id}>
@@ -86,7 +87,7 @@ async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
         </label>
         <label className="flex flex-col gap-1 text-navy">
           Action
-          <select name="action" defaultValue={action ?? ""} className="rounded border border-line px-3 py-2 text-navy">
+          <select name="action" defaultValue={action ?? ""} className="rounded-md border border-line bg-white px-3 py-2 text-sm text-navy">
             <option value="">All actions</option>
             {Object.entries(AUDIT_ACTIONS).map(([key, label]) => (
               <option key={key} value={key}>
@@ -95,31 +96,31 @@ async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
             ))}
           </select>
         </label>
-        <button type="submit" className="rounded bg-cobalt px-4 py-2 font-medium text-white">
+        <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           Filter
         </button>
       </form>
 
-      <table className="w-full max-w-6xl border-collapse bg-white text-left text-sm">
+      <DataTable>
         <thead>
-          <tr className="border-b border-line text-navy/70">
-            <th className="p-3 font-medium">When (MYT)</th>
-            <th className="p-3 font-medium">Who</th>
-            <th className="p-3 font-medium">Action</th>
-            <th className="p-3 font-medium">Record</th>
-            <th className="p-3 font-medium">Details</th>
+          <tr>
+            <th>When (MYT)</th>
+            <th>Who</th>
+            <th>Action</th>
+            <th>Record</th>
+            <th>Details</th>
           </tr>
         </thead>
         <tbody>
           {entries.slice(0, PAGE_SIZE).map((entry) => (
-            <tr key={entry.id} className="border-b border-line align-top text-navy">
-              <td className="whitespace-nowrap p-3">{formatDateTime(entry.at)}</td>
-              <td className="p-3">{entry.actor?.name ?? "—"}</td>
-              <td className="p-3">{isAuditAction(entry.action) ? AUDIT_ACTIONS[entry.action] : entry.action}</td>
-              <td className="p-3">
+            <tr key={entry.id}>
+              <td className="whitespace-nowrap">{formatDateTime(entry.at)}</td>
+              <td>{entry.actor?.name ?? "—"}</td>
+              <td>{isAuditAction(entry.action) ? AUDIT_ACTIONS[entry.action] : entry.action}</td>
+              <td>
                 {recordName(entry.entityType, entry.entityId)}
               </td>
-              <td className="p-3">
+              <td>
                 {describeChanges(entry.changes).map((line) => (
                   <div key={line}>{line}</div>
                 ))}
@@ -129,13 +130,13 @@ async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
           ))}
           {entries.length === 0 && (
             <tr>
-              <td colSpan={5} className="p-3 text-navy/70">
+              <td colSpan={5} className="text-navy/70">
                 No entries.
               </td>
             </tr>
           )}
         </tbody>
-      </table>
+      </DataTable>
 
       <nav className="flex gap-4 text-sm">
         {page > 1 && (
@@ -155,7 +156,7 @@ async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
 
 export default function AuditPage({ searchParams }: PageProps<"/audit">) {
   return (
-    <PageShell title="Audit log" back="/">
+    <PageShell title="Audit log">
       <Suspense fallback={null}>
         <AuditLog searchParams={searchParams} />
       </Suspense>

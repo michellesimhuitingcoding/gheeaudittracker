@@ -9,8 +9,8 @@ type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 type Option = { value: string; label: string };
 type Defaults = { category: string; jobId: string; hours: string; note: string };
 
-const inputClass = "rounded border border-line px-3 py-2 text-navy";
-const labelClass = "flex flex-col gap-1 text-sm text-navy";
+const inputClass = "rounded-md border border-line bg-white px-3 py-2 text-sm text-navy";
+const labelClass = "flex flex-col gap-1.5 text-sm font-medium text-navy";
 
 export function EntryForm({
   action,
@@ -85,7 +85,7 @@ export function EntryForm({
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded bg-cobalt px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className="self-start rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-50"
       >
         {pending ? "Saving…" : submitLabel}
       </button>
@@ -104,7 +104,7 @@ export function RemoveEntryButton({ action }: { action: () => Promise<FormState>
         onClick={() => {
           if (window.confirm("Remove this entry?")) startTransition(() => dispatch());
         }}
-        className="self-start text-sm text-red-700 underline disabled:opacity-50"
+        className="self-start text-sm font-medium text-navy underline hover:text-cobalt disabled:opacity-50"
       >
         Remove
       </button>

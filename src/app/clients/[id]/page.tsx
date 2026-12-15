@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
+import { Card, StatusPill } from "@/components/ui";
 import { lastActivity } from "@/lib/checkin/activity";
 import {
   CLIENT_STATUS_LABELS,
@@ -21,6 +22,7 @@ import { db } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { stageLabel } from "@/lib/jobs/stages";
 import { canCreateAuditJob, isAuditable } from "@/lib/jobs/service";
+import { stageTone } from "@/lib/status-tones";
 import { createAuditJobAction } from "../../jobs/actions";
 import { NotesSection } from "../../notes/notes-section";
 import { CreateJobForm } from "../../jobs/job-forms";
@@ -86,7 +88,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   const editable = canEditClient(viewer, client);
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="flex max-w-5xl flex-col gap-6">
       {lastChange && (
         <p className="text-sm text-navy/70">
           Last updated by {lastChange.actor?.name ?? "—"} at {formatDateTime(lastChange.at)}
@@ -109,7 +111,8 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           submitLabel="Save changes"
         />
       ) : (
-        <dl className="grid max-w-3xl grid-cols-2 gap-4 text-sm sm:grid-cols-3">
+        <Card title="Client details">
+          <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <Detail label="Entity type" value={ENTITY_TYPE_LABELS[client.entityType]} />
           <Detail label="Registration no." value={client.regNo} />
           <Detail label="TIN" value={client.tin} />
@@ -134,20 +137,21 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <Detail label="Contact phone" value={client.contactPhone} />
           <Detail label="Contact email" value={client.contactEmail} />
           <Detail label="Address" value={client.address} />
-        </dl>
+          </dl>
+        </Card>
       )}
 
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       {isAuditable(client) && (
-        <section className="flex max-w-2xl flex-col gap-3">
-          <h2 className="font-medium text-navy">Audit jobs</h2>
+        <Card title="Audit jobs">
           {client.auditJobs.length === 0 && <p className="text-sm text-navy/70">No audit jobs yet.</p>}
-          <ul className="flex flex-col gap-1 text-sm">
+          <ul className="flex flex-col divide-y divide-line text-sm">
             {client.auditJobs.map((job) => (
-              <li key={job.id}>
-                <Link href={`/jobs/${job.id}`} className="underline">
+              <li key={job.id} className="flex flex-wrap items-center gap-2 py-2">
+                <Link href={`/jobs/${job.id}`} className="font-medium text-navy underline">
                   FY {job.year}
-                </Link>{" "}
-                — {stageLabel(job.stage)}{" "}
+                </Link>
+                <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
                 <ActivityBadge
                   lastActivity={
                     lastActivity([job.createdAt, job.checkIns[0]?.createdAt, job.stageChanges[0]?.at]) ?? job.createdAt
@@ -162,11 +166,10 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
               defaultYear={new Date().getFullYear()}
             />
           )}
-        </section>
+        </Card>
       )}
 
-      <section className="flex max-w-2xl flex-col gap-3">
-        <h2 className="font-medium text-navy">External auditors</h2>
+      <Card title="External auditors">
         {client.externalAuditors.length === 0 && <p className="text-sm text-navy/70">None recorded.</p>}
         {client.externalAuditors.map((auditor) =>
           editable ? (
@@ -177,7 +180,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
               removeAction={removeExternalAuditorAction.bind(null, auditor.id)}
             />
           ) : (
-            <dl key={auditor.id} className="grid grid-cols-2 gap-3 rounded border border-line bg-white p-4 text-sm">
+            <dl key={auditor.id} className="grid grid-cols-2 gap-3 rounded-md border border-line bg-alabaster p-4 text-sm">
               <Detail label="Firm" value={auditor.firmName} />
               <Detail label="Contact" value={auditor.contact} />
               <Detail label="Audit deadline" value={dateOnly(auditor.auditDeadline)} />
@@ -186,7 +189,8 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           ),
         )}
         {editable && <AddExternalAuditor action={addExternalAuditorAction.bind(null, client.id)} />}
-      </section>
+      </Card>
+      </div>
 
       <NotesSection clientId={client.id} />
     </div>
@@ -195,7 +199,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
 
 export default function ClientPage({ params }: PageProps<"/clients/[id]">) {
   return (
-    <PageShell title="Client" back="/clients">
+    <PageShell title="Client" parent={{ label: "Clients", href: "/clients" }}>
       <Suspense fallback={null}>
         <ClientDetails params={params} />
       </Suspense>
