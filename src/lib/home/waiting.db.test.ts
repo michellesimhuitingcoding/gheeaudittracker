@@ -1,0 +1,50 @@
+import { randomUUID } from "node:crypto";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { Role } from "@/generated/prisma/enums";
+import { db } from "@/lib/db";
+import { waitingOnMe } from "@/lib/home/waiting";
+
+type Person = { id: string; role: Role };
+const tag = () => randomUUID().slice(0, 8);
+let manager: Person, partner: Person, senior: Person, outsider: Person, printer: Person, biller: Person;
+const run = tag(); // this run's clients only, so rows left by earlier runs do not count
+
+async function staff(role: Role, name: string): Promise<Person> {
+  const id = tag();
+  const member = await db.staff.create({ data: { staffId: `W-${id}`, name, email: `w-${id}@example.com`, role, passwordHash: "x" } });
+  return { id: member.id, role };
+}
+
+beforeAll(async () => {
+  manager = await staff("MANAGER", "Wait Manager");
+  partner = await staff("PARTNER", "Wait Partner");
+  senior = await staff("SENIOR_1", "Wait Senior");
+  outsider = await staff("SENIOR_1", "Wait Outsider");
+  printer = await staff("AUDIT_ADMIN_ASSISTANT", "Wait Printer");
+  biller = await staff("ADMIN", "Wait Biller");
+  const client = await db.client.create({
+    data: { name: `Wait Co ${run}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT", "TAX"] },
+  });
+  await db.auditJob.create({ data: { clientId: client.id, year: 2026, stage: "MANAGER_REVIEW", createdById: manager.id } });
+  await db.taxJob.create({ data: { clientId: client.id, form: "FORM_C", periodEnd: new Date("2026-12-31"), stage: "PARTNER_REVIEW", createdById: manager.id } });
+  const ent = await db.client.create({
+    data: { name: `Wait Ent ${run}`, entityType: "ENTERPRISE", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["TAX"] },
+  });
+  await db.taxJob.create({ data: { clientId: ent.id, form: "FORM_B", periodEnd: new Date("2026-12-31"), stage: "PRINTING", createdById: manager.id } });
+});
+
+const mine = async (person: Person) => (await waitingOnMe(person)).filter((item) => item.clientName.endsWith(run));
+
+describe("waitingOnMe (Home page list)", () => {
+  it("lists a job only for the person whose turn it is", async () => {
+    expect((await mine(manager)).map((item) => item.what)).toEqual(["Audit FY 2026"]);
+    expect((await mine(partner)).map((item) => item.what)).toEqual(["Form C 2026"]);
+    expect(await mine(senior)).toEqual([]);
+    expect(await mine(outsider)).toEqual([]);
+  });
+
+  it("gives printing to Audit Admin and billing to Admin, whichever client", async () => {
+    expect((await mine(printer)).map((item) => item.stage)).toEqual(["Send for printing"]);
+    expect(await mine(biller)).toEqual([]);
+  });
+});

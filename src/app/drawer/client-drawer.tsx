@@ -1,24 +1,22 @@
 import Link from "next/link";
 import { isTaxJobFinished } from "@/lib/tax/forms";
 import type { ReactNode } from "react";
-import { StageMoveForm } from "@/app/jobs/job-forms";
-import { moveAuditStageAction } from "@/app/jobs/actions";
 import { ClosureBadge } from "@/components/closure-badge";
 import { StatusPill } from "@/components/ui";
 import { daysSince } from "@/lib/checkin/activity";
 import { CLIENT_STATUS_LABELS, ENTITY_TYPE_LABELS, PAYMENT_STATUS_LABELS, SERVICE_LABELS, formatFye } from "@/lib/clients/options";
 import { updatedLabel } from "@/lib/clients/list";
-import { canEditClient, canViewClient } from "@/lib/clients/permissions";
+import { canEditClient } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { formatDateTime, todayInMyt } from "@/lib/format";
 import { daysInStageTone } from "@/lib/jobs/board";
-import { DRAWER_TABS, DRAWER_TAB_LABELS, HANDOVER_CHIPS, drawerHref, parseDrawer, type DrawerTab } from "@/lib/jobs/drawer";
+import { DRAWER_TABS, DRAWER_TAB_LABELS, drawerHref, parseDrawer, type DrawerTab } from "@/lib/jobs/drawer";
 import { isAuditable } from "@/lib/jobs/service";
 import { formatDate } from "@/lib/deadlines";
 import { TAX_STAGE_LABELS, daysUntil, dueTone } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
-import { STAGES, STAGE_LABELS, checkStageMove, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
+import { STAGES, STAGE_LABELS, stageLabel } from "@/lib/jobs/stages";
 import { ROLE_LABELS } from "@/lib/roles";
 import { stageTone } from "@/lib/status-tones";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
@@ -108,8 +106,6 @@ export async function ClientDrawer({
   if (!client) return shell("Client not found", null, <p className="p-5 text-sm text-navy/70">This client no longer exists.</p>);
 
   const job = request.year ? client.auditJobs.find((candidate) => candidate.year === request.year) : client.auditJobs[0];
-  const assignedStaffIds = client.assignedStaff.map((row) => row.staffId);
-  const canWork = canViewClient(viewer, { ...client, assignedStaffIds });
   const now = new Date();
 
   const tabs = (
@@ -200,11 +196,6 @@ export async function ClientDrawer({
       const lastChange = job.stageChanges[0];
       const stageSince = lastChange?.at ?? job.createdAt;
       const days = daysSince(stageSince, now);
-      const move = checkStageMove(viewer, job.stage, {
-        ...client,
-        signingPartnerIds: client.signingPartners.map((row) => row.partnerId),
-        preAuditDelegated: job.preAuditDelegatedAt !== null,
-      });
       const currentIndex = job.stage ? STAGES.indexOf(job.stage) : -1;
       progress = (
         <div className="flex flex-col gap-5 p-5">
@@ -254,29 +245,8 @@ export async function ClientDrawer({
             </ol>
           </section>
 
-          <section className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Move this job on</h3>
-            {!canWork ? (
-              <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
-                Only the client’s team can move this job’s stage.
-              </p>
-            ) : move.ok ? (
-              <StageMoveForm
-                compact
-                action={moveAuditStageAction.bind(null, job.id)}
-                fromStage={job.stage ?? ""}
-                toLabel={STAGE_LABELS[move.to].replace(/^\d+\.\s*/, "")}
-                needsReviewNote={needsReviewNote(job.stage)}
-                chips={HANDOVER_CHIPS}
-                defaultNextAction={`Continue at ${STAGE_LABELS[move.to].replace(/^\d+\.\s*/, "")}`}
-              />
-            ) : (
-              <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">{move.reason}</p>
-            )}
-          </section>
-
           <Link href={`/jobs/${job.id}`} className="self-start text-sm text-cobalt underline">
-            Open the full job page
+            Open the job to update it or move it on
           </Link>
           {taxSection}
         </div>

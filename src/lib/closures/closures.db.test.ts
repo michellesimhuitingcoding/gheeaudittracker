@@ -3,7 +3,6 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { closureBadges, createClosureCase, moveClosureStage, updateClosureDetails } from "@/lib/closures/service";
-import { clientListWhere, parseClientListSearch } from "@/lib/clients/list";
 import { openDueFormEJobs, raiseRevisionReminders } from "@/lib/tax/service";
 
 type Person = { id: string; role: Role };
@@ -94,19 +93,13 @@ describe("strike off and winding up cases", () => {
     expect(await db.closureUpdate.count({ where: { caseId: made.id } })).toBe(5);
   });
 
-  it("gives the badge and the client-list status filter", async () => {
+  it("gives the badge", async () => {
     const strike = await client();
     const plain = await client();
     await createClosureCase(partner, { clientId: strike.id, type: "STRIKE_OFF", applicationDate: "2026-12-01" });
     const badges = await closureBadges([strike.id, plain.id]);
     expect(badges.get(strike.id)).toEqual({ type: "STRIKE_OFF", stage: "RESOLUTION_CESSATION" });
     expect(badges.has(plain.id)).toBe(false);
-
-    const found = await db.client.findMany({
-      where: clientListWhere({ id: { in: [strike.id, plain.id] } }, parseClientListSearch({ state: "strike-off" })),
-      select: { id: true },
-    });
-    expect(found.map((row) => row.id)).toEqual([strike.id]);
   });
 
   it("stops Form E jobs and CP204 reminders opening on their own", async () => {

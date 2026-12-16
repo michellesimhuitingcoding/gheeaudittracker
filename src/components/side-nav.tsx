@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { BrandLogo, LogoImage } from "@/components/brand-logo";
 import { NavIcon } from "@/components/nav-icon";
 import { useShell } from "@/components/shell-state";
+import { NAV_GROUP_LABELS } from "@/lib/nav-groups";
 import type { NavItem } from "@/lib/navigation";
 
 type User = { name: string; roleLabel: string };
@@ -40,11 +41,20 @@ function NavLinks({ items, collapsed, onNavigate }: { items: NavItem[]; collapse
   const pathname = usePathname();
   return (
     <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-3">
-      {items.map((item) => {
+      {items.map((item, index) => {
         const active = isActive(pathname, item.href);
+        const startsGroup = item.group !== undefined && item.group !== items[index - 1]?.group;
         return (
+          <Fragment key={item.key}>
+            {startsGroup &&
+              (collapsed ? (
+                <span className="mx-3 my-2 border-t border-white/20" aria-hidden />
+              ) : (
+                <span className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-white/50">
+                  {NAV_GROUP_LABELS[item.group!]}
+                </span>
+              ))}
           <Link
-            key={item.key}
             href={item.href}
             title={collapsed ? item.label : undefined}
             aria-current={active ? "page" : undefined}
@@ -57,6 +67,7 @@ function NavLinks({ items, collapsed, onNavigate }: { items: NavItem[]; collapse
             <NavIcon name={item.key} className="h-5 w-5 shrink-0" />
             {!collapsed && <span className="truncate">{item.label}</span>}
           </Link>
+          </Fragment>
         );
       })}
     </nav>

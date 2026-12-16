@@ -17,7 +17,6 @@ import {
   boardColumns,
   boardViewsFor,
   daysInStageTone,
-  inBoardView,
   matchesBoardFilters,
   parseBoardFilters,
   parseBoardView,
@@ -102,14 +101,14 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
         stage: row.stage,
         year: row.year,
         daysInStage: daysSince(stageSince, now),
-        client: { managerId: row.client.managerId, seniorId: row.client.seniorId, assignedCount: assignedStaffIds.length },
+        client: { managerId: row.client.managerId },
       },
     };
   });
 
   const scopeOf = (option: BoardView) => (option === "firm" ? jobs : jobs.filter((job) => job.mine));
   const years = [...new Set(scopeOf(view).map((job) => job.year))].sort((a, b) => b - a);
-  const shown = scopeOf(view).filter((job) => matchesBoardFilters(job.view, filters) && inBoardView(view, job.view));
+  const shown = scopeOf(view).filter((job) => matchesBoardFilters(job.view, filters));
   const columns = boardColumns(shown);
   const data: BoardColumnData[] = BOARD_COLUMNS.map((key) => ({
     key,
@@ -132,25 +131,12 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-4 text-sm">
-        <nav aria-label="View" className="flex items-center gap-1">
-          <span className="rounded-md bg-cobalt px-3 py-1.5 text-white" aria-current="page">
-            Board
-          </span>
-          <Link href="/calendar" className="rounded-md border border-line bg-white px-3 py-1.5 text-navy">
-            Calendar
-          </Link>
-          <Link href="/clients" className="rounded-md border border-line bg-white px-3 py-1.5 text-navy">
-            Master Listing
-          </Link>
-        </nav>
-        <span className="text-navy/70">Open a job to move its stage.</span>
-      </div>
+      <p className="text-sm text-navy/70">Open a job to move its stage.</p>
 
       {views.length > 1 && (
         <nav aria-label="Queue" className="flex flex-wrap items-center gap-1 text-sm">
           {views.map((option) => {
-            const count = scopeOf(option).filter((job) => matchesBoardFilters(job.view, filters) && inBoardView(option, job.view)).length;
+            const count = scopeOf(option).filter((job) => matchesBoardFilters(job.view, filters)).length;
             return (
               <Link
                 key={option}

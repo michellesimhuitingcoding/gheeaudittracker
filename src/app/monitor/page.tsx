@@ -26,7 +26,6 @@ import {
   canViewMonitor,
   matchesMonitorFilter,
   parseMonitorFilter,
-  waitingOnPerson,
   waitingText,
   type AuditItem,
   type Flag,
@@ -130,7 +129,6 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       next,
       nextDue: iso(next?.due ?? null),
       waiting: waitingText(audit, tax, people),
-      waitingOnMe: waitingOnPerson(viewer.id, audit, tax, people),
     };
   });
 

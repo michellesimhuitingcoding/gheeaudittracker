@@ -69,8 +69,8 @@ describe("closure permissions", () => {
     expect(navItemsFor({ id: "a", role: "JUNIOR_1" }).some((item) => item.key === "closures")).toBe(false);
   });
 
-  it("adds Strike off and Winding up to the client list status row", () => {
-    expect(parseClientListSearch({ state: "strike-off" }).state).toBe("strike-off");
-    expect(parseClientListSearch({ state: "winding-up" }).state).toBe("winding-up");
+  it("keeps Strike off and Winding up out of the client list status row", () => {
+    expect(parseClientListSearch({ state: "strike-off" }).state).toBe("active");
+    expect(parseClientListSearch({ state: "winding-up" }).state).toBe("active");
   });
 });

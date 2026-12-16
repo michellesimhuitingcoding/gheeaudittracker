@@ -5,7 +5,6 @@ import { FieldError, FormMessage } from "@/components/form-message";
 import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
 import type { FormState } from "@/lib/form-state";
-import { addHandoverPhrase } from "@/lib/jobs/drawer";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
@@ -18,34 +17,26 @@ function useResetOnSuccess(state: FormState) {
   return ref;
 }
 
-// `chips` adds one-click handover phrases; `compact` is for the narrow drawer.
 export function StageMoveForm({
   action,
   fromStage,
   toLabel,
   needsReviewNote,
-  chips,
-  defaultNextAction,
-  compact,
 }: {
   action: Action;
   fromStage: string;
   toLabel: string;
   needsReviewNote: boolean;
-  chips?: readonly string[];
-  defaultNextAction?: string;
-  compact?: boolean;
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
   const ref = useResetOnSuccess(state);
-  const noteRef = useRef<HTMLTextAreaElement>(null);
-  const span = compact ? "" : "md:col-span-2";
+  const span = "md:col-span-2";
 
   return (
     <form
       ref={ref}
       onSubmit={onSubmit}
-      className={`grid grid-cols-1 gap-4 ${compact ? "" : "max-w-4xl md:grid-cols-2"}`}
+      className="grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-2"
     >
       <input type="hidden" name="fromStage" value={fromStage} />
       <div className={`flex flex-col gap-2 ${span}`}>
@@ -54,28 +45,10 @@ export function StageMoveForm({
           <textarea
             name="progressNote"
             rows={2}
-            ref={noteRef}
             className={inputClass}
           />
           <FieldError state={state} name="progressNote" />
         </label>
-        {chips && (
-          <div className="flex flex-wrap gap-1.5" aria-label="Handover notes">
-            {chips.map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                onClick={() => {
-                  const field = noteRef.current;
-                  if (field) field.value = addHandoverPhrase(field.value, chip);
-                }}
-                className="rounded-full border border-line bg-white px-2.5 py-1 text-xs font-medium text-navy hover:border-cobalt"
-              >
-                {chip}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
       <label className={labelClass}>
         Hours (optional)
@@ -84,7 +57,7 @@ export function StageMoveForm({
       </label>
       <label className={labelClass}>
         Next action (optional)
-        <input name="nextAction" defaultValue={defaultNextAction} key={defaultNextAction} className={inputClass} />
+        <input name="nextAction" className={inputClass} />
         <FieldError state={state} name="nextAction" />
       </label>
       {needsReviewNote && (
@@ -99,7 +72,7 @@ export function StageMoveForm({
       </div>
       <div className={`flex justify-end ${span}`}>
         <button type="submit" disabled={pending} className={primaryButtonClass}>
-          {pending ? "Saving…" : compact ? `Advance to ${toLabel} →` : `Move to ${toLabel}`}
+          {pending ? "Saving…" : `Move to ${toLabel}`}
         </button>
       </div>
     </form>

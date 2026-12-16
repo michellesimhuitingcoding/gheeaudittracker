@@ -9,7 +9,6 @@ import {
   matchesMonitorFilter,
   parseMonitorFilter,
   taxWaiting,
-  waitingOnPerson,
   waitingText,
 } from "@/lib/monitor/monitor";
 
@@ -93,7 +92,7 @@ describe("closing steps", () => {
     expect(auditWaiting("PRINTING", people)).toEqual({ who: "Audit Admin", ids: [] });
     expect(auditWaiting("BILL", people)).toEqual({ who: "Admin", ids: [] });
     expect(auditWaiting("DESPATCH", people)).toEqual({ who: "Staff", ids: ["s"] });
-    expect(matchesMonitorFilter("closing", { overdue: false, due30: false, stuck: false, closing: true, waitingOnMe: false })).toBe(true);
+    expect(matchesMonitorFilter("closing", { overdue: false, due30: false, stuck: false, closing: true })).toBe(true);
   });
 });
 
@@ -106,13 +105,11 @@ describe("who it is waiting on", () => {
     expect(taxWaiting("PREPARING", { ...people, seniorId: null })).toEqual({ who: "Staff", ids: ["a1"] });
   });
 
-  it("says it in words and finds the person", () => {
+  it("says it in words", () => {
     const audit = { stage: "MANAGER_REVIEW" as const, daysInStage: 1, preAuditDeadline: null };
     const tax = [{ form: "FORM_B" as const, title: "", stage: "CLIENT_OK" as const, dueDate: "2027-06-30" }];
     expect(waitingText(audit, tax, people)).toBe("Audit: Manager · Tax: Client (Client OK)");
     expect(waitingText(null, [], people)).toBe("—");
-    expect(waitingOnPerson("m", audit, tax, people)).toBe(true);
-    expect(waitingOnPerson("s", audit, tax, people)).toBe(false);
   });
 });
 
@@ -120,10 +117,9 @@ describe("filters and order", () => {
   it("parses the filter and matches the tiles", () => {
     expect(parseMonitorFilter("nonsense")).toBe("all");
     expect(parseMonitorFilter("stuck")).toBe("stuck");
-    const row = { overdue: true, due30: false, stuck: false, closing: false, waitingOnMe: true };
+    const row = { overdue: true, due30: false, stuck: false, closing: false };
     expect(matchesMonitorFilter("overdue", row)).toBe(true);
     expect(matchesMonitorFilter("stuck", row)).toBe(false);
-    expect(matchesMonitorFilter("waiting", row)).toBe(true);
   });
 
   it("puts the worst clients first", () => {

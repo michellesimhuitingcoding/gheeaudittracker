@@ -22,15 +22,11 @@ export function boardColumns<T extends { stage: AuditStage | null; lastActivity:
 
 // ---- Queues and filters (Phase 2, Section 2) ----
 
-export type BoardView = "mine" | "portfolio" | "review" | "docs" | "stuck" | "signoff" | "firm";
+export type BoardView = "mine" | "portfolio" | "firm";
 
 export const BOARD_VIEW_LABELS: Record<BoardView, string> = {
   mine: "My Assigned Jobs",
   portfolio: "My Portfolio",
-  review: "Needs My Review",
-  docs: "Docs Received (Unassigned)",
-  stuck: "Stuck > 14d",
-  signoff: "Awaiting Partner Sign-Off",
   firm: "All Firm Jobs",
 };
 
@@ -43,8 +39,7 @@ export function boardViewLabel(view: BoardView, role: Role): string {
 // switch to the whole firm's jobs, read-only unless they are on the client.
 export function boardViewsFor(role: Role): BoardView[] {
   if (isOperationalRole(role)) return ["mine", "firm"];
-  if (isManagerRole(role)) return ["portfolio", "review", "docs", "stuck", "firm"];
-  if (role === "PARTNER") return ["signoff", "firm"];
+  if (isManagerRole(role)) return ["portfolio", "firm"];
   return ["firm"];
 }
 
@@ -54,31 +49,15 @@ export function parseBoardView(role: Role, raw: string | undefined): BoardView {
 }
 
 export const STUCK_AFTER_DAYS = 14;
-// Stages 6 to 8 wait on the Partner.
-const SIGN_OFF_STAGES: readonly AuditStage[] = ["PARTNER_REVIEW", "CLEAR_REVIEW", "FINAL_REVIEW"];
 
 export type BoardJob = {
   stage: AuditStage | null;
   year: number;
   daysInStage: number;
-  client: { managerId: string | null; seniorId: string | null; assignedCount: number };
+  client: { managerId: string | null };
 };
 
-// Whether a job belongs in a view. Visibility (whose clients) is decided by the query.
-export function inBoardView(view: BoardView, job: BoardJob): boolean {
-  switch (view) {
-    case "review":
-      return job.stage === "MANAGER_REVIEW";
-    case "docs":
-      return job.stage === "DOCUMENTS_RECEIVED" && !job.client.seniorId && job.client.assignedCount === 0;
-    case "stuck":
-      return job.daysInStage > STUCK_AFTER_DAYS;
-    case "signoff":
-      return job.stage !== null && SIGN_OFF_STAGES.includes(job.stage);
-    default:
-      return true;
-  }
-}
+// Which jobs a view shows (whose clients) is decided by the page's query, not here.
 
 export type BoardFilters = { managerId?: string; year?: number };
 

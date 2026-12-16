@@ -10,9 +10,6 @@ export const DRAWER_TAB_LABELS: Record<DrawerTab, string> = {
   hours: "Hours & Handover Log",
 };
 
-// Quick phrases that fill the progress note when a job is handed on.
-export const HANDOVER_CHIPS = ["Working papers complete", "Queries cleared", "Ready for sign-off", "Docs verified"] as const;
-
 export type DrawerRequest = { clientId: string; year?: number; tab: DrawerTab };
 
 type RawSearch = Record<string, string | string[] | undefined>;
@@ -46,12 +43,4 @@ export function drawerHref(
   }
   const query = params.toString();
   return query ? `${basePath}?${query}` : basePath;
-}
-
-// Appends a handover phrase to a progress note without repeating it.
-export function addHandoverPhrase(note: string, phrase: string): string {
-  const trimmed = note.trim();
-  if (!trimmed) return phrase;
-  if (trimmed.split(/;\s*/).includes(phrase)) return trimmed;
-  return `${trimmed.replace(/[;.\s]+$/, "")}; ${phrase}`;
 }
