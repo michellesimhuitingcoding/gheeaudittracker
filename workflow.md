@@ -375,6 +375,16 @@ today as Work on that job (the usual rules apply: assigned staff only, the 24 ho
 note is added to the job's internal notes (on a tax job the note is added to the client's notes, starting with the form name
 and year), and on an audit job the person is also checked in for today. The hours are saved first; if they are refused, nothing
 else is saved and the error shows under the hours box.
+Check-ins for tax jobs, without a button (built). Tax jobs record who worked on them each day, like audit jobs, but nobody
+presses a check-in button: saving a Quick update, logging hours to the job, or moving its stage counts as working on it today
+(audit jobs get this too, and keep their manual button). Only roles that check in are recorded (Junior, Senior, Audit
+Administrative, the Manager roles and Partners). The tax job page shows who worked on it and when ("Worked on by Chong today,
+Ben 3 days ago").
+Quiet tax jobs get one warning. A tax job at Preparing, Manager Review or Partner Review, with a due date within 60 days (or
+already overdue) and no activity for 14 days, sends one "No activity" warning to the client's PIC (or the assigned staff when
+there is no PIC). If it is still quiet 7 days later the Manager is told once. Nothing is repeated for the same quiet spell, any
+activity closes the warnings, and jobs at Docs In or Client OK (waiting on the client) are never chased. The Portfolio monitor
+shows such a job as Watch with the reason "no activity for N days".
 ## 18. Collections (10 total)
 portfolios, jobs (includes progress), timesheet, staff, settings, billing, payments, auditlog, queries
 

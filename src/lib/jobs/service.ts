@@ -8,6 +8,7 @@ import type { FormState } from "@/lib/form-state";
 import { createJobSchema, stageChangeSchema } from "@/lib/jobs/schema";
 import { checkStageMove, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
 import type { JobPeople } from "@/lib/notifications/rules";
+import { recordWork } from "@/lib/checkin/auto";
 import { notifyJobCreated, notifyStageChange } from "@/lib/notifications/service";
 
 type Actor = { id: string; role: Role };
@@ -148,6 +149,7 @@ export async function moveAuditStage(actor: Actor, jobId: string, input: unknown
           ...(change.reviewNote ? { reviewNote: change.reviewNote } : {}),
         },
       });
+      await recordWork(tx, actor, { auditJobId: jobId });
       await notifyStageChange(
         tx,
         actor.id,

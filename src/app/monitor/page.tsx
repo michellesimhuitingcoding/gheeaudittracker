@@ -6,7 +6,7 @@ import { ClosureBadge } from "@/components/closure-badge";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { DataTable, StatusPill, secondaryButtonClass, inputClass } from "@/components/ui";
-import { daysSince } from "@/lib/checkin/activity";
+import { daysSince, lastActivity } from "@/lib/checkin/activity";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -30,6 +30,7 @@ import {
   type Flag,
   type TaxItem,
 } from "@/lib/monitor/monitor";
+import { taxQuietDays } from "@/lib/tax/quiet";
 import { nextTaxDue } from "@/lib/tax/summary";
 
 export const metadata: Metadata = { title: "Portfolio monitor" };
@@ -79,7 +80,18 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
           stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
         },
       },
-      taxJobs: { where: { stage: { not: "DONE" } }, select: { form: true, title: true, stage: true, dueDate: true } },
+      taxJobs: {
+        where: { stage: { not: "DONE" } },
+        select: {
+          form: true,
+          title: true,
+          stage: true,
+          dueDate: true,
+          createdAt: true,
+          checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
+          stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
+        },
+      },
     },
   });
 
@@ -88,7 +100,16 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
     const audit: AuditItem | null = job
       ? { stage: job.stage, daysInStage: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now), preAuditDeadline: iso(job.preAuditDeadline) }
       : null;
-    const tax: TaxItem[] = client.taxJobs.map((row) => ({ form: row.form, title: row.title, stage: row.stage, dueDate: iso(row.dueDate) }));
+    const tax: TaxItem[] = client.taxJobs.map((row) => {
+      const last = lastActivity([row.createdAt, row.checkIns[0]?.createdAt, row.stageChanges[0]?.at]) ?? row.createdAt;
+      return {
+        form: row.form,
+        title: row.title,
+        stage: row.stage,
+        dueDate: iso(row.dueDate),
+        quietDays: taxQuietDays({ stage: row.stage, dueDate: iso(row.dueDate) }, todayInMyt(last), today),
+      };
+    });
     const people = {
       managerId: client.managerId,
       partnerId: client.partnerId,
@@ -234,7 +255,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       </DataTable>
       <p className="text-xs text-navy/60">
         Needs attention: tax overdue or due within 14 days, an audit stuck over 14 days, or a pre-audit deadline that has passed.
-        Watch: tax due within 30 days, or an audit with no update for 8 to 14 days. Filed tax jobs are not chased.
+        Watch: tax due within 30 days, a tax job with no activity for 14 days when it is due within 60 days, or an audit with no update for 8 to 14 days. Filed tax jobs are not chased.
       </p>
     </div>
   );

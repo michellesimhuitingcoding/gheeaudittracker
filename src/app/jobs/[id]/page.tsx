@@ -145,7 +145,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         <p className="text-sm text-navy/70">
           {todaysCheckIns.length > 0
             ? `Working on this today: ${todaysCheckIns.map((row) => row.staff.name).join(", ")}`
-            : "No one has checked in today."}
+            : "No one has worked on this today."}
         </p>
       </Card>
 

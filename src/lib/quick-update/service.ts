@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Role } from "@/generated/prisma/enums";
 import { canCheckIn } from "@/lib/checkin/activity";
-import { checkIn } from "@/lib/checkin/service";
+import { recordWork } from "@/lib/checkin/auto";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { todayInMyt } from "@/lib/format";
@@ -56,6 +56,11 @@ export async function quickUpdate(actor: Actor, target: QuickTarget, input: unkn
     return { ok: false, fieldErrors: { note: [`Notes can be at most ${MAX_NOTE_LENGTH} characters.`] } };
   }
 
+  const today = new Date(todayInMyt());
+  const alreadyIn =
+    target.kind === "audit"
+      ? (await db.jobCheckIn.count({ where: { jobId: target.id, staffId: actor.id, date: today } })) > 0
+      : (await db.taxJobCheckIn.count({ where: { taxJobId: target.id, staffId: actor.id, date: today } })) > 0;
   const done: string[] = [];
   if (hours !== null) {
     const logged = await addTimesheetEntry(actor, {
@@ -82,9 +87,12 @@ export async function quickUpdate(actor: Actor, target: QuickTarget, input: unkn
     if (!added.ok) return added;
     done.push("note added");
   }
-  if (target.kind === "audit" && canCheckIn(actor.role)) {
-    const checked = await checkIn(actor, target.id);
-    if (checked.ok && checked.message === "Checked in for today.") done.push("checked in");
+  // Doing the update is the check-in, for audit and tax jobs alike.
+  if (canCheckIn(actor.role)) {
+    await db.$transaction((tx) =>
+      recordWork(tx, actor, target.kind === "audit" ? { auditJobId: target.id } : { taxJobId: target.id }),
+    );
+    if (!alreadyIn) done.push("checked in");
   }
   const text = done.join(", ");
   return { ok: true, message: `Saved: ${text}.` };

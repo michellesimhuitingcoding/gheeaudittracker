@@ -19,7 +19,8 @@ export const RED_TAX_DAYS = 14; // a tax form due within this many days is red
 export const AMBER_TAX_DAYS = 30; // and within this many is amber
 
 export type AuditItem = { stage: AuditStage | null; daysInStage: number; preAuditDeadline: string | null };
-export type TaxItem = { form: TaxForm; title: string; stage: TaxStage; dueDate: string | null };
+// quietDays is set when the job has had no activity for long enough to flag (see taxQuietDays).
+export type TaxItem = { form: TaxForm; title: string; stage: TaxStage; dueDate: string | null; quietDays?: number | null };
 
 // Stages before work starts, where a pre-audit deadline still matters.
 const BEFORE_FIELDWORK: readonly (AuditStage | null)[] = [null, "DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY"];
@@ -60,6 +61,10 @@ export function assessTax(items: readonly TaxItem[], today: string): Assessment 
     if (item.stage === "FILED" || item.stage === "DONE" || !item.dueDate) continue;
     const days = daysUntil(item.dueDate, today);
     const name = taxFormName(item);
+    if (item.quietDays) {
+      out.flag = worse(out.flag, "amber");
+      out.reasons.push(`${name}: no activity for ${plural(item.quietDays, "day")}`);
+    }
     if (days < 0) {
       out.flag = "red";
       out.overdue = true;

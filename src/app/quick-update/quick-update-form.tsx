@@ -64,7 +64,7 @@ export function QuickUpdateForm({ action, checkInNote }: { action: Action; check
       </div>
       <p className="text-xs text-navy/60">
         The hours go on your timesheet for today as Work on this job.
-        {checkInNote && " This also checks you in for today."}
+        {checkInNote && " This also counts as working on it today."}
       </p>
       <div className="flex items-center gap-3">
         <button type="submit" disabled={pending} className={primaryButtonClass}>

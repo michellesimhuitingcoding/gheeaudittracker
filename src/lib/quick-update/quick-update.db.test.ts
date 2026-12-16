@@ -64,8 +64,9 @@ describe("quick update (database)", () => {
   it("logs hours to a tax job and tags the note with the form", async () => {
     expect(await quickUpdate(senior, { kind: "tax", id: taxJobId }, { note: "Computation drafted", hours: "2" })).toEqual({
       ok: true,
-      message: "Saved: hours logged, note added.",
+      message: "Saved: hours logged, note added, checked in.",
     });
+    expect(await db.taxJobCheckIn.count({ where: { taxJobId, staffId: senior.id } })).toBe(1);
     expect(await db.timesheetEntry.count({ where: { staffId: senior.id, taxJobId } })).toBe(1);
     expect(await db.internalNote.count({ where: { clientId, jobId: null, body: "[Form C 2026] Computation drafted" } })).toBe(1);
   });

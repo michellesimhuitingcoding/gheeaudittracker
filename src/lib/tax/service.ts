@@ -19,6 +19,7 @@ import {
   revisionWindows,
   skipsPartnerReview,
 } from "@/lib/tax/forms";
+import { recordWork } from "@/lib/checkin/auto";
 import { notifyTaxDocsReceived, notifyTaxJobCreated, notifyTaxStageChange, type TaxJobRef } from "@/lib/notifications/tax";
 import { formatDate } from "@/lib/deadlines";
 import { canMarkTaxDocsReceived, canAnswerRevision, canCreateTaxJob, canOpenFormEJobs, canSetFormEFields } from "@/lib/tax/permissions";
@@ -201,6 +202,7 @@ export async function moveTaxStage(actor: Actor, jobId: string, input: unknown):
       },
     });
     await tx.taxJob.update({ where: { id: jobId }, data: { stage: check.to } });
+    await recordWork(tx, actor, { taxJobId: jobId });
     await notifyTaxStageChange(tx, actor.id, { ...taxJobRef(job), name: `${job.client.name}, ${taxJobRef(job).name}` }, team, check.to);
     await recordAudit(tx, {
       action: "TAX_STAGE_CHANGED",

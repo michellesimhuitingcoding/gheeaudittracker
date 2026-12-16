@@ -51,6 +51,14 @@ describe("tax flags", () => {
     expect(assessTax([job("2027-02-01")], today)).toMatchObject({ flag: "green", due30: false });
   });
 
+  it("turns amber when a job due soon has had no activity", () => {
+    expect(assessTax([{ ...job("2027-02-15"), quietDays: 16 }], today)).toMatchObject({
+      flag: "amber",
+      reasons: ["Form C: no activity for 16 days"],
+    });
+    expect(assessTax([{ ...job("2027-02-15"), quietDays: null }], today).flag).toBe("green");
+  });
+
   it("ignores filed jobs and jobs with no due date", () => {
     expect(assessTax([job("2026-12-01", "FILED")], today).flag).toBe("green");
     expect(assessTax([job(null)], today).flag).toBe("green");

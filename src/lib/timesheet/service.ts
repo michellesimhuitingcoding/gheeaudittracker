@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
 import { diffFields, recordAudit } from "@/lib/audit";
+import { recordWork } from "@/lib/checkin/auto";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import type { TaxForm } from "@/generated/prisma/enums";
@@ -139,6 +140,10 @@ export async function addTimesheetEntry(actor: Actor, input: unknown): Promise<R
     if ("ok" in check) return check;
 
     const created = await tx.timesheetEntry.create({ data: { ...columns(entry), staffId: actor.id } });
+    if (JOB_CATEGORIES.includes(entry.category)) {
+      if (entry.jobId) await recordWork(tx, actor, { auditJobId: entry.jobId });
+      if (entry.taxJobId) await recordWork(tx, actor, { taxJobId: entry.taxJobId });
+    }
     await recordAudit(tx, {
       action: "TIMESHEET_ENTRY_ADDED",
       actorId: actor.id,
