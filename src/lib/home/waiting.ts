@@ -40,11 +40,13 @@ const peopleOf = (client: Team) => ({
   assignedStaffIds: client.assignedStaff.map((row) => row.staffId),
 });
 
-// Printing is Audit Admin's turn and billing is Admin's, for any client; everything else
-// is the turn of the named people on that client.
-function isMyTurn(viewer: { id: string; role: Role }, waiting: { who: string; ids: string[] }): boolean {
+// Printing is Audit Admin's turn and billing is Admin's, for any client. Work at a staff stage is the
+// turn of the person in charge and of every Junior or Senior assigned to the client, since any of them
+// may move it on. Everything else is the turn of the named Manager or Partner.
+function isMyTurn(viewer: { id: string; role: Role }, waiting: { who: string; ids: string[] }, team: Team): boolean {
   if (waiting.who === "Audit Admin") return PRINTING_ROLES.includes(viewer.role);
   if (waiting.who === "Admin") return BILLING_ROLES.includes(viewer.role);
+  if (waiting.who === "Staff") return viewer.id === team.seniorId || team.assignedStaff.some((row) => row.staffId === viewer.id);
   return waiting.ids.includes(viewer.id);
 }
 
@@ -80,7 +82,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
 
   const items: WaitingItem[] = [];
   for (const job of auditJobs) {
-    if (!isMyTurn(viewer, auditWaiting(job.stage, peopleOf(job.client), job.preAuditDelegatedAt !== null))) continue;
+    if (!isMyTurn(viewer, auditWaiting(job.stage, peopleOf(job.client), job.preAuditDelegatedAt !== null), job.client)) continue;
     items.push({
       key: `a-${job.id}`,
       href: `/jobs/${job.id}`,
@@ -91,7 +93,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
     });
   }
   for (const job of taxJobs) {
-    if (!isMyTurn(viewer, taxWaiting(job.stage, peopleOf(job.client)))) continue;
+    if (!isMyTurn(viewer, taxWaiting(job.stage, peopleOf(job.client)), job.client)) continue;
     items.push({
       key: `t-${job.id}`,
       href: `/tax-jobs/${job.id}`,

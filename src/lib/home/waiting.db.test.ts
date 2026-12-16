@@ -6,7 +6,7 @@ import { waitingOnMe } from "@/lib/home/waiting";
 
 type Person = { id: string; role: Role };
 const tag = () => randomUUID().slice(0, 8);
-let manager: Person, partner: Person, senior: Person, outsider: Person, printer: Person, biller: Person;
+let manager: Person, partner: Person, senior: Person, junior: Person, outsider: Person, printer: Person, biller: Person;
 const run = tag(); // this run's clients only, so rows left by earlier runs do not count
 
 async function staff(role: Role, name: string): Promise<Person> {
@@ -19,12 +19,14 @@ beforeAll(async () => {
   manager = await staff("MANAGER", "Wait Manager");
   partner = await staff("PARTNER", "Wait Partner");
   senior = await staff("SENIOR_1", "Wait Senior");
+  junior = await staff("JUNIOR_1", "Wait Junior");
   outsider = await staff("SENIOR_1", "Wait Outsider");
   printer = await staff("AUDIT_ADMIN_ASSISTANT", "Wait Printer");
   biller = await staff("ADMIN", "Wait Biller");
   const client = await db.client.create({
-    data: { name: `Wait Co ${run}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT", "TAX"] },
+    data: { name: `Wait Co ${run}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT", "TAX"], assignedStaff: { create: [{ staffId: junior.id }] } },
   });
+  await db.auditJob.create({ data: { clientId: client.id, year: 2025, stage: "IN_PROGRESS", createdById: manager.id } });
   await db.auditJob.create({ data: { clientId: client.id, year: 2026, stage: "MANAGER_REVIEW", createdById: manager.id } });
   await db.taxJob.create({ data: { clientId: client.id, form: "FORM_C", periodEnd: new Date("2026-12-31"), stage: "PARTNER_REVIEW", createdById: manager.id } });
   const ent = await db.client.create({
@@ -39,8 +41,12 @@ describe("waitingOnMe (Home page list)", () => {
   it("lists a job only for the person whose turn it is", async () => {
     expect((await mine(manager)).map((item) => item.what)).toEqual(["Audit FY 2026"]);
     expect((await mine(partner)).map((item) => item.what)).toEqual(["Form C 2026"]);
-    expect(await mine(senior)).toEqual([]);
     expect(await mine(outsider)).toEqual([]);
+  });
+
+  it("gives work at a staff stage to the person in charge and to the assigned Junior, not to others", async () => {
+    expect((await mine(senior)).map((item) => item.what)).toEqual(["Audit FY 2025"]);
+    expect((await mine(junior)).map((item) => item.what)).toEqual(["Audit FY 2025"]);
   });
 
   it("gives printing to Audit Admin and billing to Admin, whichever client", async () => {

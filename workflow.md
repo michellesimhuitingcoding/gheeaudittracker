@@ -477,7 +477,7 @@ person on a temporary password sees the plain card with Log out). The Calendar s
 set, if it was changed), the pre-audit deadlines, and the statutory Form C date only where there is no Form C job for it yet.
 
 **Home: waiting on you.** Below the morning briefing, Home lists every open audit and tax job whose turn it is on the signed-in person,
-longest wait first (client, job, stage, days waiting; the first 15, then a link to Jobs). Printing shows for Audit Admin and billing for Admin. It
+longest wait first (client, job, stage, days waiting; the first 15, then a link to Jobs). Work at a staff stage shows for the person in charge and for every Junior or Senior assigned to the client; printing shows for Audit Admin and billing for Admin. It
 is hidden when nothing is waiting.
 
 **Where each thing lives (no repeats).** Jobs waiting on you: Home. Stuck or late work and tax due dates: Portfolio monitor. Job stages: the Jobs board. Who has which jobs: Active Portfolio.
