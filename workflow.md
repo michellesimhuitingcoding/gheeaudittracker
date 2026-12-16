@@ -69,9 +69,9 @@ Nothing changes unless every ticked client passes the edit rules.
 **The jobs board** has one scrollable column per audit stage (plus Not started) with a navy header that stays in view.
 Each card shows the client and FY, the PIC / Manager, a days-in-stage badge and "Updated Xd ago by Name". Days in stage
 count from the last stage move: up to 7 days is calm, 8 to 14 gold, over 14 alert. Each role starts on its own queue:
-Juniors, Seniors and Audit Administrative staff on My Assigned Jobs; Managers on My Portfolio, with Needs My Review
-(stage 5), Docs Received (Unassigned) (stage 1, no PIC or staff) and Stuck > 14d; Partners on Awaiting Partner Sign-Off
-(stages 6 to 8); everyone else on the full firm. Everyone can switch to All Firm Jobs (Partners call it Full Firm
+Juniors, Seniors and Audit Administrative staff on My Assigned Jobs; Managers on My Portfolio, with Docs Received
+(Unassigned) (stage 1, no PIC or staff); Partners and everyone else on the full firm. "Jobs waiting on me" lives on Home and "stuck" jobs on
+the Portfolio monitor, so the board has no queues for them. Everyone can switch to All Firm Jobs (Partners call it Full Firm
 Portfolio), read-only on clients that are not theirs. Everyone can also filter by Manager and FY year. "Select" lets people who may edit a client tick cards and
 set the PIC (and, for Admin and Partners, the Manager) in bulk. People are assigned to a client, so ticking two jobs of
 one client assigns that client once.
@@ -256,7 +256,7 @@ dismissed, gives the counts of items needing action, updates to read, and open a
 - Chase log (date, method, notes)
 - 365+ rule: monthly alert + Partner explanation
 - Manager Dashboard (with the former My Progress jobs table) + Partner Firm Overview sections
-- Partners open the same Dashboard and Team Overview pages across the whole firm, including other Partners’ and Managers’ clients (Waiting on you is stage 6). Juniors, Seniors and Audit Administrative staff do not see them.
+- Partners open the same Dashboard and Team Overview pages across the whole firm, including other Partners’ and Managers’ clients (their jobs waiting on them show on Home). Juniors, Seniors and Audit Administrative staff do not see them.
 
 ## 16. Commission Model (Phase 2)
 - Audit 16%, Tax 20%, Secretarial 3%, Bookkeeping 10/20%
@@ -363,7 +363,7 @@ tax due and days left, and who the work is waiting on (Staff, Manager, Partner o
 the soonest tax due. The flag is Needs attention (red) when a tax form is overdue or due within 14 days, an audit has had no
 stage move for over 14 days, or the pre-audit deadline has passed before fieldwork starts; Watch (amber) when tax is due
 within 30 days or an audit has had no stage move for 8 to 14 days; otherwise On track. Tax jobs already Filed are not chased.
-Filter tiles (All, Overdue, Tax due in 30 days, Audit stuck, Waiting on me) show counts, and a "Person in charge" filter
+Filter tiles (All, Overdue, Tax due in 30 days, Audit stuck, Printing/billing/despatch) show counts, and a "Person in charge" filter
 narrows the list. Managers see their own clients; Partners start with theirs and can show the whole firm; Admin and Master
 Admin see all. Dormant and inactive clients are left out.
 Turning audit off. Whether a client has audit is a choice: only a Sdn Bhd with the Audit service has audit. A Sdn Bhd that no
@@ -434,7 +434,7 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
 - Client payment status, audit by, signing partners, external auditors
 - Audit 9-stage tracker
 - Internal notes
-- Manager Dashboard: workflow tiles, audit jobs by stage with the jobs table (this replaces the separate My Progress page; /progress now redirects to /dashboard)
+- Manager Dashboard: overdue and soon-due pre-audit and Form C dates, and jobs over budget. It no longer repeats job progress (Jobs board, Portfolio monitor, Home) or team hours (Team Overview); /progress redirects to /dashboard.
 - Team Overview
 - Manager Dashboard
 - Notification bell
@@ -482,3 +482,6 @@ set, if it was changed), the pre-audit deadlines, and the statutory Form C date 
 **Home: waiting on you.** Below the morning briefing, Home lists every open audit and tax job whose turn it is on the signed-in person,
 longest wait first (client, job, stage, days waiting; the first 15, then a link to Jobs). Printing shows for Audit Admin and billing for Admin. It
 is hidden when nothing is waiting.
+
+**Where each thing lives (no repeats).** Jobs waiting on you: Home. Stuck or late work and tax due dates: Portfolio monitor. Job stages: the Jobs board. Who has which jobs: Active Portfolio.
+Team hours and utilisation: Team Overview. Budget and deadlines: Dashboard.

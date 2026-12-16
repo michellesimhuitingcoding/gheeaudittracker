@@ -164,13 +164,7 @@ export function waitingText(audit: AuditItem | null, tax: readonly TaxItem[], pe
   return parts.join(" · ") || "—";
 }
 
-// Is the viewer the person whose turn it is on any of the client's open work?
-export function waitingOnPerson(personId: string, audit: AuditItem | null, tax: readonly TaxItem[], people: People): boolean {
-  if (audit && auditWaiting(audit.stage, people, audit.delegated).ids.includes(personId)) return true;
-  return tax.some((item) => item.stage !== "DONE" && taxWaiting(item.stage, people).ids.includes(personId));
-}
-
-export const MONITOR_FILTERS = ["all", "overdue", "due30", "stuck", "waiting", "closing"] as const;
+export const MONITOR_FILTERS = ["all", "overdue", "due30", "stuck", "closing"] as const;
 export type MonitorFilter = (typeof MONITOR_FILTERS)[number];
 
 export const MONITOR_FILTER_LABELS: Record<MonitorFilter, string> = {
@@ -178,7 +172,6 @@ export const MONITOR_FILTER_LABELS: Record<MonitorFilter, string> = {
   overdue: "Overdue",
   due30: "Tax due in 30 days",
   stuck: "Audit stuck",
-  waiting: "Waiting on me",
   closing: "Printing, billing, despatch",
 };
 
@@ -186,13 +179,12 @@ export function parseMonitorFilter(value: string | undefined): MonitorFilter {
   return (MONITOR_FILTERS as readonly string[]).includes(value ?? "") ? (value as MonitorFilter) : "all";
 }
 
-type Matchable = Pick<Assessment, "overdue" | "due30" | "stuck" | "closing"> & { waitingOnMe: boolean };
+type Matchable = Pick<Assessment, "overdue" | "due30" | "stuck" | "closing">;
 
 export function matchesMonitorFilter(filter: MonitorFilter, row: Matchable): boolean {
   if (filter === "overdue") return row.overdue;
   if (filter === "due30") return row.due30;
   if (filter === "stuck") return row.stuck;
-  if (filter === "waiting") return row.waitingOnMe;
   if (filter === "closing") return row.closing;
   return true;
 }

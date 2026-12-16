@@ -7,7 +7,7 @@ import { waitingOnMe } from "@/lib/home/waiting";
 type Person = { id: string; role: Role };
 const tag = () => randomUUID().slice(0, 8);
 let manager: Person, partner: Person, senior: Person, outsider: Person, printer: Person, biller: Person;
-let clientName: string;
+const run = tag(); // this run's clients only, so rows left by earlier runs do not count
 
 async function staff(role: Role, name: string): Promise<Person> {
   const id = tag();
@@ -22,19 +22,18 @@ beforeAll(async () => {
   outsider = await staff("SENIOR_1", "Wait Outsider");
   printer = await staff("AUDIT_ADMIN_ASSISTANT", "Wait Printer");
   biller = await staff("ADMIN", "Wait Biller");
-  clientName = `Wait Co ${tag()}`;
   const client = await db.client.create({
-    data: { name: clientName, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT", "TAX"] },
+    data: { name: `Wait Co ${run}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT", "TAX"] },
   });
   await db.auditJob.create({ data: { clientId: client.id, year: 2026, stage: "MANAGER_REVIEW", createdById: manager.id } });
   await db.taxJob.create({ data: { clientId: client.id, form: "FORM_C", periodEnd: new Date("2026-12-31"), stage: "PARTNER_REVIEW", createdById: manager.id } });
   const ent = await db.client.create({
-    data: { name: `Wait Ent ${tag()}`, entityType: "ENTERPRISE", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["TAX"] },
+    data: { name: `Wait Ent ${run}`, entityType: "ENTERPRISE", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["TAX"] },
   });
   await db.taxJob.create({ data: { clientId: ent.id, form: "FORM_B", periodEnd: new Date("2026-12-31"), stage: "PRINTING", createdById: manager.id } });
 });
 
-const mine = async (person: Person) => (await waitingOnMe(person)).filter((item) => item.clientName.startsWith("Wait "));
+const mine = async (person: Person) => (await waitingOnMe(person)).filter((item) => item.clientName.endsWith(run));
 
 describe("waitingOnMe (Home page list)", () => {
   it("lists a job only for the person whose turn it is", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Deadline, isOverBudget, splitDeadlines, teamTotals } from "@/lib/dashboard/summary";
+import { type Deadline, isOverBudget, splitDeadlines } from "@/lib/dashboard/summary";
 import { compareToBudget } from "@/lib/timecost/timecost";
 
 const deadline = (iso: string, label: string): Deadline => ({
@@ -29,24 +29,6 @@ describe("splitDeadlines", () => {
 
   it("handles no deadlines", () => {
     expect(splitDeadlines([], today)).toEqual({ overdue: [], dueSoon: [] });
-  });
-});
-
-describe("teamTotals", () => {
-  it("adds hours and pools utilisation", () => {
-    const totals = teamTotals([
-      { hoursThisWeek: 10.5, utilisation: { billableHours: 60, availableHours: 80, percent: 75 } },
-      { hoursThisWeek: 0.25, utilisation: { billableHours: 20, availableHours: 40, percent: 50 } },
-    ]);
-    expect(totals).toEqual({
-      people: 2,
-      hoursThisWeek: 10.75,
-      utilisation: { billableHours: 80, availableHours: 120, percent: 67 },
-    });
-  });
-
-  it("has no utilisation without a team", () => {
-    expect(teamTotals([]).utilisation.percent).toBeNull();
   });
 });
 

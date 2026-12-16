@@ -1,14 +1,10 @@
 import type { AuditStage, Role } from "@/generated/prisma/enums";
 import { clientListFilter } from "@/lib/clients/permissions";
-import { type Deadline, DUE_SOON_DAYS, isOverBudget, splitDeadlines, teamTotals } from "@/lib/dashboard/summary";
+import { type Deadline, DUE_SOON_DAYS, isOverBudget, splitDeadlines } from "@/lib/dashboard/summary";
 import { db } from "@/lib/db";
 import { isLeadershipRole } from "@/lib/roles";
 import { formCApplies, formCDuesBetween, todayDate } from "@/lib/deadlines";
 import { ForbiddenError } from "@/lib/permissions";
-import { type ProgressJob, myProgress } from "@/lib/progress/service";
-import type { ProgressSummary } from "@/lib/progress/summary";
-import { teamOverview } from "@/lib/team/service";
-import type { Utilisation } from "@/lib/timecost/service";
 import { type JobTimecost, compareToBudget, jobTimecost } from "@/lib/timecost/timecost";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 
@@ -18,17 +14,13 @@ const BEFORE_READY: readonly AuditStage[] = ["DOCUMENTS_RECEIVED", "PRE_AUDIT"];
 export type OverBudgetJob = { id: string; year: number; clientId: string; clientName: string; timecost: JobTimecost };
 
 export type ManagerDashboard = {
-  progress: ProgressSummary;
-  // The audit jobs behind the progress numbers, for the jobs table on the Dashboard.
-  jobs: ProgressJob[];
-  team: { people: number; hoursThisWeek: number; utilisation: Utilisation };
   overBudget: OverBudgetJob[];
   overdue: Deadline[];
   dueSoon: Deadline[];
 };
 
-// WORKFLOW.md §20 Manager Dashboard: a roll-up of My Progress, Team Overview,
-// budget vs actual and deadlines on the Manager's own clients.
+// WORKFLOW.md §20 Manager Dashboard: budget vs actual and deadlines on the Manager's own clients.
+// Job progress is on the Jobs board and the Portfolio monitor, and team hours on Team Overview.
 export async function managerDashboard(viewer: { id: string; role: Role }, now = new Date()): Promise<ManagerDashboard> {
   if (!isLeadershipRole(viewer.role)) throw new ForbiddenError();
   const clientFilter = clientListFilter(viewer);
@@ -37,9 +29,7 @@ export async function managerDashboard(viewer: { id: string; role: Role }, now =
   const today = todayDate(now);
   const horizon = new Date(today.getTime() + DUE_SOON_DAYS * 86_400_000);
 
-  const [{ summary, jobs }, team, budgeted, clients, preAudit] = await Promise.all([
-    myProgress(viewer, now),
-    teamOverview(viewer, now),
+  const [budgeted, clients, preAudit] = await Promise.all([
     db.auditJob.findMany({
       where: { client: clientFilter, OR: [{ budgetHours: { not: null } }, { budgetCost: { not: null } }] },
       select: {
@@ -125,5 +115,5 @@ export async function managerDashboard(viewer: { id: string; role: Role }, now =
     })),
   ];
 
-  return { progress: summary, jobs, team: teamTotals(team), overBudget, ...splitDeadlines(deadlines, today) };
+  return { overBudget, ...splitDeadlines(deadlines, today) };
 }
