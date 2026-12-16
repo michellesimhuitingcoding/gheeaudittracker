@@ -2,7 +2,9 @@ import type { Prisma } from "@/generated/prisma/client";
 import { AuditStage, type Role } from "@/generated/prisma/enums";
 import { MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
 
-export const STAGES = Object.values(AuditStage);
+// Finalisation is no longer a stage of its own (it is part of Final review). The value stays in the
+// database only for old history rows, so it is left out of the stages a job moves through.
+export const STAGES: readonly AuditStage[] = Object.values(AuditStage).filter((stage) => stage !== "FINALISATION");
 
 export const STAGE_LABELS: Record<AuditStage, string> = {
   DOCUMENTS_RECEIVED: "1. Documents received",
@@ -12,11 +14,11 @@ export const STAGE_LABELS: Record<AuditStage, string> = {
   MANAGER_REVIEW: "5. Manager review",
   PARTNER_REVIEW: "6. Partner review",
   CLEAR_REVIEW: "7. Clear review",
-  FINAL_REVIEW: "8. Final review",
-  FINALISATION: "9. Finalisation",
-  PRINTING: "10. Send for printing",
-  BILL: "11. Bill",
-  DESPATCH: "12. Client sign and despatch",
+  FINAL_REVIEW: "8. Final review and finalisation",
+  FINALISATION: "Finalised (old stage)",
+  PRINTING: "9. Send for printing",
+  BILL: "10. Bill",
+  DESPATCH: "11. Client sign and despatch",
 };
 
 // The last three stages are closing steps. Audit Admin prints the report and Admin raises the bill;
@@ -32,7 +34,7 @@ export const adminRolesFor = (stage: AuditStage | null): readonly Role[] =>
 
 // A job is finished once its report has been despatched. Anything earlier is open work.
 export const openAuditJobWhere: Prisma.AuditJobWhereInput = {
-  OR: [{ stage: null }, { stage: { not: "DESPATCH" } }, { despatchedAt: null }],
+  OR: [{ stage: null }, { stage: { notIn: ["DESPATCH", "FINALISATION"] } }, { stage: "DESPATCH", despatchedAt: null }],
 };
 
 export function stageLabel(stage: AuditStage | null): string {
@@ -41,6 +43,7 @@ export function stageLabel(stage: AuditStage | null): string {
 
 export function nextStage(current: AuditStage | null): AuditStage | null {
   if (current === null) return STAGES[0];
+  if (current === "FINALISATION") return null;
   return STAGES[STAGES.indexOf(current) + 1] ?? null;
 }
 
@@ -58,8 +61,8 @@ const MOVES_FROM: Record<AuditStage | "START", { roles: readonly Role[]; label: 
   MANAGER_REVIEW: { roles: MANAGER_ROLES, label: "the client's Manager" },
   PARTNER_REVIEW: { roles: ["PARTNER"], label: "the client's Partner or a signing partner" },
   CLEAR_REVIEW: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
-  FINAL_REVIEW: { roles: MANAGER_ROLES, label: "the client's Manager" },
-  FINALISATION: { roles: MANAGER_ROLES, label: "the client's Manager" },
+  FINAL_REVIEW: { roles: [...MANAGER_ROLES, ...OPERATIONAL_ROLES], label: "the client's Manager or the team (Junior or Senior)" },
+  FINALISATION: { roles: [], label: "nobody (an old stage)" },
   PRINTING: { roles: PRINTING_ROLES, label: "Audit Admin" },
   BILL: { roles: BILLING_ROLES, label: "Admin" },
   DESPATCH: { roles: [], label: "nobody (the person in charge records the despatch)" },
@@ -84,7 +87,8 @@ export function checkStageMove(viewer: Viewer, current: AuditStage | null, peopl
   const rule = MOVES_FROM[current ?? "START"];
   const reason = `Only ${rule.label} can move this job on from ${stageLabel(current)}.`;
   if (!rule.roles.includes(viewer.role)) return { ok: false, reason };
-  if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW" || current === "FINALISATION") {
+  // A Manager may only move their own client's job. Staff on the client may send a finalised job for printing.
+  if (current === "MANAGER_REVIEW" || (current === "FINAL_REVIEW" && MANAGER_ROLES.includes(viewer.role))) {
     if (people.managerId !== viewer.id) return { ok: false, reason };
   }
   if (current === "PARTNER_REVIEW") {
@@ -97,7 +101,7 @@ export type StageWorker = "STAFF" | "MANAGER" | "PARTNER" | "ADMIN";
 
 // Who must act while a job sits at `current` (null = not started).
 export function stageWorker(current: AuditStage | null): StageWorker | null {
-  if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW" || current === "FINALISATION") return "MANAGER";
+  if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW") return "MANAGER";
   if (current === "PARTNER_REVIEW") return "PARTNER";
   if (current === "PRINTING" || current === "BILL") return "ADMIN";
   if (current === "DESPATCH") return "STAFF"; // the person in charge confirms the despatch

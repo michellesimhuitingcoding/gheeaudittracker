@@ -31,7 +31,7 @@ async function Progress({ raw }: { raw: Record<string, string | string[] | undef
     <div className="flex flex-col gap-6">
       <StatGrid>
         <StatCard label="Audit jobs" value={summary.total} context={firm ? "Across the whole firm" : "On the clients you manage"} />
-        <StatCard label="Waiting on you" value={summary.waitingOnYou} context={firm ? "At stage 6" : "At stages 5, 8 or 9"} accent="gold" />
+        <StatCard label="Waiting on you" value={summary.waitingOnYou} context={firm ? "At stage 6" : "At stages 5 or 8"} accent="gold" />
         <StatCard label="No update for 7+ days" value={summary.stale} context="No check-in or stage move" accent="gold" />
       </StatGrid>
 

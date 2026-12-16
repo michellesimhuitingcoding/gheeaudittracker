@@ -19,7 +19,7 @@ async function staff(role: Role, name: string): Promise<Person> {
 }
 
 const note = (extra: Record<string, unknown> = {}) => ({
-  fromStage: "FINALISATION", progressNote: "Report signed.", hours: "1", nextAction: "Print", ...extra,
+  fromStage: "FINAL_REVIEW", progressNote: "Report signed.", hours: "1", nextAction: "Print", ...extra,
 });
 
 beforeAll(async () => {
@@ -36,14 +36,15 @@ beforeAll(async () => {
     },
   });
   clientId = client.id;
-  jobId = (await db.auditJob.create({ data: { clientId, year: 2026, stage: "FINALISATION", createdById: manager.id } })).id;
+  jobId = (await db.auditJob.create({ data: { clientId, year: 2026, stage: "FINAL_REVIEW", createdById: manager.id } })).id;
 });
 
 describe("printing, billing and despatch (database)", () => {
   it("runs Finalisation → printing → bill → despatch, each by the right person", async () => {
-    // The client's Manager sends the finalised report for printing.
-    expect(await moveAuditStage(senior, jobId, note())).toMatchObject({ ok: false });
-    expect(await moveAuditStage(manager, jobId, note())).toMatchObject({ ok: true });
+    // Final review and finalisation are one stage: once the review is done, the team (or the Manager)
+    // sends the report for printing. People outside the client cannot.
+    expect(await moveAuditStage(outsider, jobId, note())).toMatchObject({ ok: false });
+    expect(await moveAuditStage(senior, jobId, note())).toMatchObject({ ok: true });
     expect((await db.auditJob.findUniqueOrThrow({ where: { id: jobId } })).stage).toBe("PRINTING");
     // Audit Admin is told it is their turn; Admin is not, yet.
     expect(await db.notification.count({ where: { jobId, recipientId: admin.id, kind: "YOUR_TURN", closedAt: null } })).toBe(1);
@@ -59,7 +60,7 @@ describe("printing, billing and despatch (database)", () => {
     expect(await completeAdminStep(admin, jobId, "BILL", billed)).toMatchObject({ ok: false, error: expect.stringContaining("Someone else") });
     expect(await completeAdminStep(admin, jobId, "PRINTING", printed)).toMatchObject({ ok: true });
     expect(await db.notification.count({ where: { jobId, recipientId: billing.id, kind: "YOUR_TURN", closedAt: null } })).toBe(1);
-    expect(await completeAdminStep(admin, jobId, "FINALISATION", billed)).toMatchObject({ ok: false });
+    expect(await completeAdminStep(admin, jobId, "FINAL_REVIEW", billed)).toMatchObject({ ok: false });
     expect(await completeAdminStep(admin, jobId, "BILL", billed)).toMatchObject({ ok: false });
     expect(await completeAdminStep(billing, jobId, "BILL", billed)).toMatchObject({ ok: true });
     expect((await db.auditJob.findUniqueOrThrow({ where: { id: jobId } })).stage).toBe("DESPATCH");

@@ -20,7 +20,7 @@ describe("turnRecipients", () => {
     expect(turnRecipients("PARTNER_REVIEW", people)).toEqual(["ptr", "sp"]);
     expect(turnRecipients("CLEAR_REVIEW", people)).toEqual(["snr"]);
     expect(turnRecipients("FINAL_REVIEW", people)).toEqual(["mgr"]);
-    expect(turnRecipients("FINALISATION", people)).toEqual(["mgr"]);
+    expect(turnRecipients("FINALISATION", people)).toEqual([]);
     // Printing and billing are Admin's; the people on the client are not told (Admin is added when the move is saved).
     expect(turnRecipients("PRINTING", people)).toEqual([]);
     expect(turnRecipients("BILL", people)).toEqual([]);
