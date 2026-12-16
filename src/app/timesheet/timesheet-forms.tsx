@@ -7,7 +7,7 @@ import type { FormState } from "@/lib/form-state";
 import { HOUR_PILLS, NOTE_PRESETS } from "@/lib/timesheet/week";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
-type Option = { value: string; label: string };
+type Option = { value: string; label: string; group?: string };
 type Defaults = {
   category: string;
   jobId: string;
@@ -104,13 +104,17 @@ export function EntryForm({
             className={`${inputClass} disabled:bg-alabaster disabled:text-navy/50`}
           >
             <option value="">{noJob ? "— No job for this category —" : "— Choose a job —"}</option>
-            <optgroup label="Audit Jobs">
-              {jobs.map((job) => (
-                <option key={job.value} value={job.value}>
-                  {job.label}
-                </option>
-              ))}
-            </optgroup>
+            {["Audit Jobs", "Tax Jobs"].map((group) => (
+              <optgroup key={group} label={group}>
+                {jobs
+                  .filter((job) => (job.group ?? "Audit Jobs") === group)
+                  .map((job) => (
+                    <option key={job.value} value={job.value}>
+                      {job.label}
+                    </option>
+                  ))}
+              </optgroup>
+            ))}
           </select>
           <FieldError state={state} name="jobId" />
           {!noJob && pinned.length > 0 && (

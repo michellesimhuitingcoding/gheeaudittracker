@@ -270,9 +270,47 @@ dismissed, gives the counts of items needing action, updates to read, and open a
 - Form P (Partnership) — 30 Jun / 15 Jul
 - Form B (Enterprise, Individual) — 30 Jun / 15 Jul
 - Form BE (Individual) — 30 Apr / 15 May
-- Form E (Employer) — 31 March
+- Form E (Employer) — end of April (firm's rule, 2026-12-15; the public date is 31 March, 30 April for e-filing)
 - Form EA (Employee) — end February
 - CP204/CP204A — 30 days before basis period
+
+**Tax jobs (built).** A tax job is one return for one client and one period end (a company's accounting year end;
+31 December for individuals and Form E). Forms offered (as LHDN names them), because as tax agents we may be asked for any of them:
+annual returns Form C (company), PT (limited liability partnership, i.e. PLT), B (individual with business income),
+BE (individual without), M (non-resident individual), P (partnership), TA (trust body), TC (unit or property trust),
+TF (association) and TP (deceased person's estate); employer forms E, EA, CP58, CP22, CP22A, CP21; CP204, CP204A and CP500;
+withholding tax CP37, CP37A, CP37D; tax appeals Form Q (appeal) and Form N (late appeal); and "Other tax service", named by
+hand (suggestions: CP39 monthly tax deduction, RPGT forms such as CKHT 1A, tax audit or investigation, tax clearance,
+stamp duty, tax advisory). The code is the firm's reading of LHDN's list and can be corrected. The client needs the Tax service. Anyone on the client's team, and the intake roles,
+can open one from the client's page; each client type suggests its usual form (Sdn Bhd Form C, PLT Form PT, Enterprise Form B,
+Partnership Form P, Association Form TF, Individual Form BE). "Association" is a new client type. LHDN lists Form TF for
+associations and Form TP for a deceased person's estate.
+
+Stages: Docs In, Preparing, Manager Review, Partner Review, Client OK, Filed, Done. Enterprise and Individual clients, and
+routine filings (Form EA, CP58, CP22, CP22A, CP21, CP204, CP204A, CP500, CP37, CP37A, CP37D and other services), have no Partner Review (Manager Review goes straight to Client OK); Sdn Bhd, PLT,
+Partnership and Association keep it. As with audit jobs, only the people who do the job move it: the client's own
+Junior/Senior staff at Docs In, Preparing, Client OK and Filed; the client's Manager at Manager Review; the client's
+Partner or a signing partner at Partner Review. Each move needs a progress note, hours and a next action, and a review note
+when finishing a review stage. Everyone who handles jobs can read every tax job.
+
+Due dates are worked out from the public ruling and shown with days left or overdue: Form C and Form PT 7 months after the
+year end (end of that month); Form B and P 30 June after the year end; Form BE, M, TA, TC, TF and TP 30 April after the
+year end (30 June if there is business income, so edit it); Form E 30 April after the calendar year (firm's rule); Form EA
+end of February; CP58 31 March; Form Q 30 days after the date on the assessment notice, which is entered when the job is
+opened. CP204, CP204A, CP500, CP37, CP37A, CP37D, CP22, CP22A, CP21, Form N and other services start blank for staff to fill in. CP204, CP204A and CP500 are grouped as "Tax in advance". Any staff member can set or change a due date (a wrong calculation or a
+government notice) and must give a reason; the calculated date stays on the job, the change is in the audit log, and
+"Reset to calculated date" puts it back. Form BE jobs also track the EA statement (not yet received, received from client,
+prepared by us) and, for clients with rental income, whether the rental income statement is prepared.
+
+Form E opens by itself. Each client has "Has employees" (Yes, No, Not checked), an "E number" and "Form E service"
+(Ours, Client does it), which the client's team, any Manager, Admin and Master Admin can set; they replace the old "Prepare
+Form EA" tick (clients that had it ticked became Has employees = Yes, Ours). A company that has staff must file Form E; a
+company with an E number but no staff must still file an empty (nil) return; a company with neither files none. Some
+companies file their own ("Client does it": no job); for the rest the job opens by itself, due 30 April, from 1 February to
+30 June for the calendar year just ended, by the daily job and as soon as the fields are saved in those months. A Manager,
+Partner or Admin can still press "Open Form E jobs" for a year to open or catch up by hand. The jobs we file are the ones to
+bill the client for; billing is still done outside the system. Tax jobs also appear under Tax Jobs in the timesheet job list, with the same own-portfolio rule as audit jobs. Not yet
+built: notifications for tax jobs, tax time in the job timecost, and timesheet locks on tax jobs.
 
 ## 18. Collections (10 total)
 portfolios, jobs (includes progress), timesheet, staff, settings, billing, payments, auditlog, queries

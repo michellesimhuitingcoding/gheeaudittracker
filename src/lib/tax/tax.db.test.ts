@@ -1,0 +1,232 @@
+import { randomUUID } from "node:crypto";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { EntityType, Role } from "@/generated/prisma/enums";
+import { db } from "@/lib/db";
+import {
+  createTaxJob,
+  moveTaxStage,
+  openDueFormEJobs,
+  openFormEJobs,
+  resetTaxDueDate,
+  setFormEFields,
+  setTaxDueDate,
+  setTaxExtras,
+} from "@/lib/tax/service";
+
+type Person = { id: string; role: Role };
+const tag = () => randomUUID().slice(0, 8);
+let manager: Person, partner: Person, senior: Person, junior: Person, outsider: Person, admin: Person, master: Person;
+
+async function staff(role: Role, name: string): Promise<Person> {
+  const id = tag();
+  const member = await db.staff.create({
+    data: { staffId: `X-${id}`, name, email: `x-${id}@example.com`, role, passwordHash: "x" },
+  });
+  return { id: member.id, role };
+}
+
+async function client(entityType: EntityType, extra: Record<string, unknown> = {}) {
+  return db.client.create({
+    data: {
+      name: `Tax Co ${tag()}`,
+      entityType,
+      fyeDay: 31,
+      fyeMonth: 12,
+      ownerId: manager.id,
+      managerId: manager.id,
+      partnerId: partner.id,
+      seniorId: senior.id,
+      services: ["TAX"],
+      assignedStaff: { create: [{ staffId: junior.id }] },
+      ...extra,
+    },
+  });
+}
+
+const move = (actor: Person, jobId: string, fromStage: string, extra: Record<string, unknown> = {}) =>
+  moveTaxStage(actor, jobId, {
+    fromStage,
+    progressNote: "Done",
+    hours: "1",
+    nextAction: "Next",
+    ...extra,
+  });
+
+beforeAll(async () => {
+  manager = await staff("MANAGER", "Tax Manager");
+  partner = await staff("PARTNER", "Tax Partner");
+  senior = await staff("SENIOR_1", "Tax Senior");
+  junior = await staff("JUNIOR_1", "Tax Junior");
+  outsider = await staff("SENIOR_2", "Tax Outsider");
+  admin = await staff("ADMIN", "Tax Admin");
+  master = await staff("MASTER_ADMIN", "Tax Master");
+});
+
+describe("tax jobs (database)", () => {
+  it("creates a job with the due date worked out from the year end", async () => {
+    const sdn = await client("SDN_BHD", { fyeDay: 30, fyeMonth: 6 });
+    expect(await createTaxJob(senior, sdn.id, { form: "FORM_C", year: "2026" })).toMatchObject({ ok: true });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
+    expect(job.periodEnd.toISOString().slice(0, 10)).toBe("2026-06-30");
+    expect(job.dueDate?.toISOString().slice(0, 10)).toBe("2027-01-31");
+    expect(job.stage).toBe("DOCS_IN");
+
+    expect(await createTaxJob(senior, sdn.id, { form: "FORM_C", year: "2026" })).toMatchObject({ ok: false });
+    expect(await createTaxJob(outsider, sdn.id, { form: "CP204", year: "2026" })).toMatchObject({ ok: false });
+    expect(await createTaxJob(senior, sdn.id, { form: "OTHER", year: "2026" })).toMatchObject({
+      ok: false,
+      fieldErrors: { title: ["Name the tax service."] },
+    });
+    expect(await createTaxJob(senior, sdn.id, { form: "OTHER", year: "2026", title: "RPGT" })).toMatchObject({ ok: true });
+    const audit = await db.auditLog.findFirst({ where: { action: "TAX_JOB_CREATED", entityId: job.id } });
+    expect(audit).not.toBeNull();
+  });
+
+  it("opens a Form PT for a PLT and an appeal due 30 days after the notice", async () => {
+    const plt = await client("PLT", { fyeDay: 31, fyeMonth: 3 });
+    expect(await createTaxJob(senior, plt.id, { form: "FORM_PT", year: 2026 })).toMatchObject({ ok: true });
+    const pt = await db.taxJob.findFirstOrThrow({ where: { clientId: plt.id, form: "FORM_PT" } });
+    expect(pt.dueDate?.toISOString().slice(0, 10)).toBe("2026-10-31");
+
+    expect(await createTaxJob(senior, plt.id, { form: "FORM_Q", year: 2025 })).toMatchObject({
+      ok: false,
+      fieldErrors: { noticeDate: ["Enter the date on the assessment notice."] },
+    });
+    expect(await createTaxJob(senior, plt.id, { form: "FORM_Q", year: 2025, noticeDate: "2026-12-01" })).toMatchObject({ ok: true });
+    const q = await db.taxJob.findFirstOrThrow({ where: { clientId: plt.id, form: "FORM_Q" } });
+    expect(q.dueDate?.toISOString().slice(0, 10)).toBe("2026-12-31");
+    expect(q.noticeDate?.toISOString().slice(0, 10)).toBe("2026-12-01");
+    for (const form of ["CP37", "FORM_TA", "CP22"] as const) {
+      expect(await createTaxJob(senior, plt.id, { form, year: 2026 })).toMatchObject({ ok: true });
+    }
+  });
+
+  it("refuses a client without the Tax service", async () => {
+    const noTax = await client("SDN_BHD", { services: ["AUDIT"] });
+    expect(await createTaxJob(senior, noTax.id, { form: "FORM_C", year: 2026 })).toMatchObject({
+      ok: false,
+      error: "This client does not have the Tax service.",
+    });
+  });
+
+  it("moves a company through Partner Review, and an enterprise straight past it", async () => {
+    const sdn = await client("SDN_BHD");
+    await createTaxJob(senior, sdn.id, { form: "FORM_C", year: 2026 });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
+
+    expect(await move(outsider, job.id, "DOCS_IN")).toMatchObject({ ok: false });
+    expect(await move(manager, job.id, "DOCS_IN")).toMatchObject({ ok: false });
+    expect(await move(junior, job.id, "DOCS_IN")).toMatchObject({ ok: true });
+    expect(await move(junior, job.id, "DOCS_IN")).toMatchObject({ ok: false }); // stale
+    expect(await move(senior, job.id, "PREPARING")).toMatchObject({ ok: true });
+    expect(await move(manager, job.id, "MANAGER_REVIEW")).toMatchObject({ ok: false }); // review note
+    expect(await move(manager, job.id, "MANAGER_REVIEW", { reviewNote: "Checked" })).toMatchObject({ ok: true });
+    expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage).toBe("PARTNER_REVIEW");
+    expect(await move(manager, job.id, "PARTNER_REVIEW", { reviewNote: "x" })).toMatchObject({ ok: false });
+    expect(await move(partner, job.id, "PARTNER_REVIEW", { reviewNote: "Signed off" })).toMatchObject({ ok: true });
+    expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage).toBe("CLIENT_OK");
+    expect(await db.taxStageChange.count({ where: { jobId: job.id } })).toBe(4);
+
+    const ent = await client("ENTERPRISE");
+    await createTaxJob(senior, ent.id, { form: "FORM_B", year: 2026 });
+    const bJob = await db.taxJob.findFirstOrThrow({ where: { clientId: ent.id } });
+    expect(bJob.dueDate?.toISOString().slice(0, 10)).toBe("2027-06-30");
+    await move(senior, bJob.id, "DOCS_IN");
+    await move(senior, bJob.id, "PREPARING");
+    await move(manager, bJob.id, "MANAGER_REVIEW", { reviewNote: "Checked" });
+    expect((await db.taxJob.findUniqueOrThrow({ where: { id: bJob.id } })).stage).toBe("CLIENT_OK");
+  });
+
+  it("lets any staff change a due date, and keeps the calculated one", async () => {
+    const sdn = await client("SDN_BHD");
+    await createTaxJob(senior, sdn.id, { form: "FORM_C", year: 2026 });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
+
+    expect(await setTaxDueDate(master, job.id, { dueDate: "2027-09-30", reason: "" })).toMatchObject({ ok: false });
+    expect(await setTaxDueDate(master, job.id, { dueDate: "2027-09-30", reason: "LHDN extension notice" })).toMatchObject({ ok: true });
+    let after = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
+    expect(after.dueDate?.toISOString().slice(0, 10)).toBe("2027-09-30");
+    expect(after.calculatedDueDate?.toISOString().slice(0, 10)).toBe("2027-07-31");
+    expect(after).toMatchObject({ dueDateReason: "LHDN extension notice", dueDateEditedById: master.id });
+
+    expect(await resetTaxDueDate(admin, job.id)).toMatchObject({ ok: true });
+    after = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
+    expect(after.dueDate?.toISOString().slice(0, 10)).toBe("2027-07-31");
+    expect(after.dueDateReason).toBeNull();
+    expect(await db.auditLog.count({ where: { action: "TAX_DUE_DATE_CHANGED", entityId: job.id } })).toBe(2);
+
+    // A form the system cannot calculate starts blank and Admin sets it.
+    await createTaxJob(senior, sdn.id, { form: "CP204", year: 2026 });
+    const cp = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204" } });
+    expect(cp.dueDate).toBeNull();
+    expect(await resetTaxDueDate(admin, cp.id)).toMatchObject({ ok: false });
+    expect(await setTaxDueDate(admin, cp.id, { dueDate: "2026-11-30", reason: "Firm rule" })).toMatchObject({ ok: true });
+  });
+
+  it("tracks the EA statement and rental income on a Form BE job", async () => {
+    const person = await client("INDIVIDUAL");
+    await createTaxJob(senior, person.id, { form: "FORM_BE", year: 2026 });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: person.id } });
+    expect(job.eaStatus).toBe("NOT_YET");
+    expect(job.dueDate?.toISOString().slice(0, 10)).toBe("2027-04-30");
+
+    const ok = { eaStatus: "RECEIVED", hasRentalIncome: true, rentalStatementDone: true };
+    expect(await setTaxExtras(outsider, job.id, ok)).toMatchObject({ ok: false });
+    expect(await setTaxExtras(senior, job.id, ok)).toMatchObject({ ok: true });
+    expect(await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({
+      eaStatus: "RECEIVED",
+      hasRentalIncome: true,
+      rentalStatementDone: true,
+    });
+    // No rental income means the statement cannot be marked done.
+    await setTaxExtras(senior, job.id, { eaStatus: "PREPARED_BY_US", hasRentalIncome: false, rentalStatementDone: true });
+    expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).rentalStatementDone).toBe(false);
+
+    const sdn = await client("SDN_BHD");
+    await createTaxJob(senior, sdn.id, { form: "FORM_C", year: 2026 });
+    const cJob = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
+    expect(await setTaxExtras(senior, cJob.id, ok)).toMatchObject({ ok: false });
+  });
+
+  it("sets the Form E fields and opens one job per client we file for", async () => {
+    const withStaff = await client("SDN_BHD");
+    const theirs = await client("SDN_BHD");
+    const nobody = await client("SDN_BHD");
+    const nilReturn = await client("SDN_BHD");
+    expect(await setFormEFields(outsider, withStaff.id, { hasEmployees: "YES", formEService: "OURS" })).toMatchObject({ ok: false });
+    expect(await setFormEFields(junior, withStaff.id, { hasEmployees: "YES", formEService: "OURS" })).toMatchObject({ ok: true });
+    expect(await setFormEFields(admin, theirs.id, { hasEmployees: "YES", formEService: "CLIENT" })).toMatchObject({ ok: true });
+    // No staff and no E number: nothing to file, so we cannot be set to file it.
+    expect(await setFormEFields(manager, nobody.id, { hasEmployees: "NO", formEService: "OURS" })).toMatchObject({
+      ok: false,
+      fieldErrors: { formEService: expect.any(Array) },
+    });
+    expect(await setFormEFields(manager, nobody.id, { hasEmployees: "NO", formEService: "" })).toMatchObject({ ok: true });
+    // An E number with no staff still needs an empty return.
+    expect(await setFormEFields(manager, nilReturn.id, { hasEmployees: "NO", employerENo: "E9988776", formEService: "OURS" })).toMatchObject({ ok: true });
+
+    expect(await openFormEJobs(senior, 2026)).toMatchObject({ ok: false });
+    expect(await openFormEJobs(manager, 2026)).toMatchObject({ ok: true });
+    // (Saving the fields in December opens nothing by itself; 2026 is opened here by hand.)
+    const year2026 = { form: "FORM_E" as const, periodEnd: new Date("2026-12-31") };
+    expect(await db.taxJob.count({ where: { clientId: withStaff.id, ...year2026 } })).toBe(1);
+    expect(await db.taxJob.count({ where: { clientId: nilReturn.id, ...year2026 } })).toBe(1);
+    expect(await db.taxJob.count({ where: { clientId: { in: [theirs.id, nobody.id] }, form: "FORM_E" } })).toBe(0);
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: withStaff.id, ...year2026 } });
+    expect(job.dueDate?.toISOString().slice(0, 10)).toBe("2027-04-30");
+    expect(await openFormEJobs(manager, 2026)).toMatchObject({ ok: true, message: "Every Form E job for 2026 is already open." });
+  });
+
+  it("opens Form E by itself: when the fields are saved, and in the daily job", async () => {
+    // Before 1 February nothing opens; from 1 February the year just ended does.
+    const later = await client("SDN_BHD");
+    await db.client.update({ where: { id: later.id }, data: { hasEmployees: "YES", formEService: "OURS" } });
+    expect(await openDueFormEJobs("2027-01-15")).toBe(0);
+    const opened = await openDueFormEJobs("2027-03-01");
+    expect(opened).toBeGreaterThanOrEqual(1);
+    const made = await db.taxJob.findFirstOrThrow({ where: { clientId: later.id, form: "FORM_E" } });
+    expect(made.periodEnd.toISOString().slice(0, 10)).toBe("2026-12-31");
+    expect(made.createdById).toBe(manager.id);
+    expect(await openDueFormEJobs("2027-03-02")).toBe(0); // never twice
+  });
+});

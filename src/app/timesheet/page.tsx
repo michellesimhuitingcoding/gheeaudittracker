@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { todayInMyt } from "@/lib/format";
 import { monthToDateUtilisation } from "@/lib/timecost/service";
 import { ROLE_LABELS } from "@/lib/roles";
+import { TAX_FORM_LABELS } from "@/lib/tax/forms";
 import { frequentNotes } from "@/lib/timesheet/frequent";
 import {
   CATEGORY_LABELS,
@@ -67,7 +68,8 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
   const href = (params: { date?: string; view?: string }) =>
     `/timesheet?date=${params.date ?? date}&view=${params.view ?? view}${staffQuery}`;
 
-  const [jobs, firmJobs, history, entries, utilisation, weekEntries, recent] = await Promise.all([
+  const taxSelect = { id: true, form: true, title: true, periodEnd: true, client: { select: { name: true } } } as const;
+  const [jobs, firmJobs, history, entries, utilisation, weekEntries, recent, taxJobs, firmTaxJobs] = await Promise.all([
     // Work and Overtime are limited to the jobs you are assigned to.
     isOwn
       ? db.auditJob.findMany({
@@ -91,7 +93,10 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
     db.timesheetEntry.findMany({
       where: { staffId: subject.id, date: new Date(`${date}T00:00:00Z`) },
       orderBy: { createdAt: "asc" },
-      include: { job: { select: { year: true, timesheetLock: true, client: { select: { name: true } } } } },
+      include: {
+        job: { select: { year: true, timesheetLock: true, client: { select: { name: true } } } },
+        taxJob: { select: taxSelect },
+      },
     }),
     // Partners log overtime only, so utilisation does not apply to them.
     subject.role === "PARTNER" ? null : monthToDateUtilisation([subject.id]).then((rows) => rows.get(subject.id)!),
@@ -104,27 +109,53 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             category: true,
             aiAssisted: true,
             jobId: true,
+            taxJobId: true,
             job: { select: { year: true, client: { select: { name: true } } } },
+            taxJob: { select: taxSelect },
           },
         })
       : [],
     // The last four different jobs this person logged time to, for one-click picking.
     isOwn
       ? db.timesheetEntry.findMany({
-          where: { staffId: subject.id, jobId: { not: null } },
+          where: { staffId: subject.id, OR: [{ jobId: { not: null } }, { taxJobId: { not: null } }] },
           orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-          distinct: ["jobId"],
+          distinct: ["jobId", "taxJobId"],
           take: 12,
-          select: { jobId: true },
+          select: { jobId: true, taxJobId: true },
         })
       : [],
+    isOwn
+      ? db.taxJob.findMany({
+          where: { client: assignedClientWhere(viewer.id), stage: { not: "DONE" } },
+          orderBy: [{ client: { name: "asc" } }, { periodEnd: "desc" }],
+          select: taxSelect,
+        })
+      : [],
+    canCover
+      ? db.taxJob.findMany({ where: { stage: { not: "DONE" } }, orderBy: [{ client: { name: "asc" } }, { periodEnd: "desc" }], select: taxSelect })
+      : [],
   ]);
-  const openJobIds = new Set(jobs.map((job) => job.id));
-  const pinnedIds = recent.map((row) => row.jobId).filter((id): id is string => Boolean(id) && openJobIds.has(id as string)).slice(0, 4);
-  const jobOptions = jobs.map((job) => ({ value: job.id, label: `${job.client.name} · FY ${job.year}` }));
-  const firmOptions = canCover
-    ? firmJobs.map((job) => ({ value: job.id, label: `${job.client.name} · FY ${job.year}` }))
-    : null;
+  // One job box holds both kinds of job: audit jobs by id, tax jobs as "tax:<id>".
+  const auditOption = (job: (typeof jobs)[number]) => ({
+    value: job.id,
+    label: `${job.client.name} · FY ${job.year}`,
+    group: "Audit Jobs",
+  });
+  const taxOption = (job: (typeof taxJobs)[number]) => ({
+    value: `tax:${job.id}`,
+    label: `${job.client.name} · ${taxJobLabel(job)}`,
+    group: "Tax Jobs",
+  });
+  const jobOptions = [...jobs.map(auditOption), ...taxJobs.map(taxOption)];
+  const firmOptions = canCover ? [...firmJobs.map(auditOption), ...firmTaxJobs.map(taxOption)] : null;
+  const openValues = new Set(jobOptions.map((job) => job.value));
+  const pinnedIds = recent
+    .map((row) => (row.taxJobId ? `tax:${row.taxJobId}` : row.jobId))
+    .filter((value): value is string => Boolean(value) && openValues.has(value as string))
+    .slice(0, 4);
+  const entryJobValue = (entry: { jobId: string | null; taxJobId: string | null }) =>
+    entry.taxJobId ? `tax:${entry.taxJobId}` : (entry.jobId ?? "");
   const frequent = frequentNotes(history) as Record<string, string[]>;
   const categoryOptions = allowed.map((category) => ({ value: category, label: CATEGORY_LABELS[category] }));
   const total = entries.reduce((sum, entry) => sum + Math.round(Number(entry.hours) * 100), 0) / 100;
@@ -251,7 +282,13 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
           <tbody>
             {entries.map((entry) => (
               <tr key={entry.id}>
-                <td>{entry.job ? `${entry.job.client.name} · FY ${entry.job.year}` : "—"}</td>
+                <td>
+                  {entry.job
+                    ? `${entry.job.client.name} · FY ${entry.job.year}`
+                    : entry.taxJob
+                      ? `${entry.taxJob.client.name} · ${taxJobLabel(entry.taxJob)}`
+                      : "—"}
+                </td>
                 <td>{CATEGORY_LABELS[entry.category]}</td>
                 <td>{entry.hours.toString()}</td>
                 <td className="whitespace-pre-wrap">
@@ -276,11 +313,11 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
                               categories={categoryOptions}
                               defaults={{
                                 category: entry.category,
-                                jobId: entry.jobId ?? "",
+                                jobId: entryJobValue(entry),
                                 hours: entry.hours.toString(),
                                 note: entry.note ?? "",
                                 aiAssisted: entry.aiAssisted,
-                                includeAllFirm: Boolean(entry.jobId && !openJobIds.has(entry.jobId) && firmOptions),
+                                includeAllFirm: Boolean(entryJobValue(entry) && !openValues.has(entryJobValue(entry)) && firmOptions),
                               }}
                               submitLabel="Save"
                             />
@@ -314,8 +351,22 @@ type WeekEntry = {
   category: keyof typeof CATEGORY_LABELS;
   aiAssisted: boolean;
   jobId: string | null;
+  taxJobId: string | null;
   job: { year: number; client: { name: string } } | null;
+  taxJob: TaxJobRef | null;
 };
+
+type TaxJobRef = {
+  form: keyof typeof TAX_FORM_LABELS;
+  title: string;
+  periodEnd: Date;
+  client: { name: string };
+};
+
+function taxJobLabel(job: { form: keyof typeof TAX_FORM_LABELS; title: string; periodEnd: Date }) {
+  const name = job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form];
+  return `${name} ${job.periodEnd.getUTCFullYear()}`;
+}
 
 // Monday to Saturday (Sunday only if something was logged), one row per job or category.
 function WeekGrid({
@@ -333,9 +384,14 @@ function WeekGrid({
   const days = weekDays(start, hasSunday);
   const rows = new Map<string, { label: string; byDay: Map<string, number> }>();
   for (const entry of entries) {
-    const key = entry.jobId ? `${entry.jobId}:${entry.category}` : entry.category;
-    const label = entry.job ? `${entry.job.client.name} · FY ${entry.job.year}` : CATEGORY_LABELS[entry.category];
-    const row = rows.get(key) ?? { label: `${label}${entry.jobId ? ` (${CATEGORY_LABELS[entry.category]})` : ""}`, byDay: new Map() };
+    const charged = entry.jobId ?? entry.taxJobId;
+    const key = charged ? `${charged}:${entry.category}` : entry.category;
+    const label = entry.job
+      ? `${entry.job.client.name} · FY ${entry.job.year}`
+      : entry.taxJob
+        ? `${entry.taxJob.client.name} · ${taxJobLabel(entry.taxJob)}`
+        : CATEGORY_LABELS[entry.category];
+    const row = rows.get(key) ?? { label: `${label}${charged ? ` (${CATEGORY_LABELS[entry.category]})` : ""}`, byDay: new Map() };
     const day = entry.date.toISOString().slice(0, 10);
     row.byDay.set(day, addHours(row.byDay.get(day) ?? 0, Number(entry.hours)));
     rows.set(key, row);

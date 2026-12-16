@@ -1,0 +1,125 @@
+import { z } from "zod";
+import { FormEService, HasEmployees, TaxEaStatus, TaxForm, TaxStage } from "@/generated/prisma/enums";
+
+const note = (label: string) =>
+  z
+    .string({ error: `${label} is required.` })
+    .trim()
+    .min(1, { error: `${label} is required.` })
+    .max(2000, { error: `${label} is too long.` });
+
+const text = (formData: FormData, name: string) => {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : undefined;
+};
+
+export const createTaxJobSchema = z
+  .object({
+    form: z.enum(TaxForm, { error: "Choose the form." }),
+    year: z.coerce
+      .number({ error: "Enter the year." })
+      .int({ error: "Enter the year." })
+      .min(2000, { error: "Enter a year from 2000." })
+      .max(2100, { error: "Enter a year up to 2100." }),
+    title: z.string().trim().max(120, { error: "Title is too long." }).optional().transform((v) => v ?? ""),
+    noticeDate: z
+      .string()
+      .optional()
+      .transform((value) => (value ? value : null))
+      .refine((value) => value === null || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))), {
+        error: "Choose a date.",
+      }),
+  })
+  .superRefine((job, ctx) => {
+    if (job.form === "OTHER" && !job.title) {
+      ctx.addIssue({ code: "custom", path: ["title"], message: "Name the tax service." });
+    }
+    if (job.form === "FORM_Q" && !job.noticeDate) {
+      ctx.addIssue({ code: "custom", path: ["noticeDate"], message: "Enter the date on the assessment notice." });
+    }
+  })
+  .transform((job) => ({
+    ...job,
+    title: job.form === "OTHER" ? job.title : "",
+    noticeDate: job.form === "FORM_Q" || job.form === "FORM_N" ? job.noticeDate : null,
+  }));
+
+export const taxStageChangeSchema = z.object({
+  fromStage: z.enum(TaxStage, { error: "Refresh the page and try again." }),
+  progressNote: note("Progress note"),
+  hours: z.coerce
+    .number({ error: "Enter the hours spent." })
+    .gt(0, { error: "Hours must be more than 0." })
+    .max(999.99, { error: "Hours must be under 1,000." })
+    .refine((hours) => Math.abs(hours * 100 - Math.round(hours * 100)) < 1e-6, {
+      error: "Use at most 2 decimal places.",
+    }),
+  nextAction: note("Next action"),
+  reviewNote: z
+    .string()
+    .trim()
+    .max(2000, { error: "Review note is too long." })
+    .optional()
+    .transform((value) => (value ? value : null)),
+});
+
+export const dueDateSchema = z.object({
+  dueDate: z
+    .string({ error: "Choose a date." })
+    .refine((value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), {
+      error: "Choose a date.",
+    }),
+  reason: note("Reason"),
+});
+
+export const taxExtrasSchema = z.object({
+  eaStatus: z.enum(TaxEaStatus, { error: "Choose the EA status." }),
+  hasRentalIncome: z.boolean(),
+  rentalStatementDone: z.boolean(),
+});
+
+export const formESchema = z.object({
+  hasEmployees: z.enum(HasEmployees, { error: "Choose Yes, No or Not checked." }),
+  employerENo: z
+    .string()
+    .trim()
+    .max(30, { error: "E number is too long." })
+    .optional()
+    .transform((value) => (value ? value : null)),
+  formEService: z
+    .enum(FormEService)
+    .or(z.literal(""))
+    .transform((value) => (value ? value : null)),
+});
+
+export const taxStageFormValues = (formData: FormData) => ({
+  fromStage: text(formData, "fromStage"),
+  progressNote: text(formData, "progressNote"),
+  hours: text(formData, "hours"),
+  nextAction: text(formData, "nextAction"),
+  reviewNote: text(formData, "reviewNote"),
+});
+
+export const createTaxJobFormValues = (formData: FormData) => ({
+  form: text(formData, "form"),
+  year: text(formData, "year"),
+  title: text(formData, "title"),
+  noticeDate: text(formData, "noticeDate"),
+});
+
+export const dueDateFormValues = (formData: FormData) => ({
+  dueDate: text(formData, "dueDate"),
+  reason: text(formData, "reason"),
+});
+
+export const taxExtrasFormValues = (formData: FormData) => ({
+  eaStatus: text(formData, "eaStatus"),
+  hasRentalIncome: formData.get("hasRentalIncome") === "on",
+  rentalStatementDone: formData.get("rentalStatementDone") === "on",
+});
+
+export const formEFormValues = (formData: FormData) => ({
+  hasEmployees: text(formData, "hasEmployees"),
+  employerENo: text(formData, "employerENo"),
+  formEService: text(formData, "formEService") ?? "",
+});

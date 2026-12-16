@@ -27,6 +27,11 @@ export const timesheetEntrySchema = z
       .string()
       .optional()
       .transform((value) => (value ? value : null)),
+    // A tax job instead of an audit job (the form sends "tax:<id>" in the job box).
+    taxJobId: z
+      .string()
+      .optional()
+      .transform((value) => (value ? value : null)),
     hours: z.coerce
       .number({ error: "Enter the hours." })
       .gt(0, { error: "Hours must be more than 0." })
@@ -51,15 +56,18 @@ export const timesheetEntrySchema = z
       .transform((value) => (value ? value : null)),
   })
   .superRefine((entry, ctx) => {
-    if (!NO_JOB_CATEGORIES.includes(entry.category) && !entry.jobId) {
+    if (!NO_JOB_CATEGORIES.includes(entry.category) && !entry.jobId && !entry.taxJobId) {
       ctx.addIssue({ code: "custom", path: ["jobId"], message: "Choose a job." });
+    }
+    if (entry.jobId && entry.taxJobId) {
+      ctx.addIssue({ code: "custom", path: ["jobId"], message: "Choose one job." });
     }
     if (entry.category === "INTERNAL_AI_OPS" && !entry.note) {
       ctx.addIssue({ code: "custom", path: ["note"], message: "Describe what you did." });
     }
   })
   // Training/CPD and Admin & Internal Ops are never charged to a job.
-  .transform((entry) => (NO_JOB_CATEGORIES.includes(entry.category) ? { ...entry, jobId: null } : entry));
+  .transform((entry) => (NO_JOB_CATEGORIES.includes(entry.category) ? { ...entry, jobId: null, taxJobId: null } : entry));
 
 export type TimesheetEntryInput = z.infer<typeof timesheetEntrySchema>;
 
@@ -68,10 +76,14 @@ export function timesheetFormValues(formData: FormData) {
     const value = formData.get(name);
     return typeof value === "string" ? value : undefined;
   };
+  // One job box holds both kinds of job: "tax:<id>" is a tax job.
+  const job = text("jobId") ?? "";
+  const isTax = job.startsWith("tax:");
   return {
     date: text("date"),
     category: text("category"),
-    jobId: text("jobId"),
+    jobId: isTax ? "" : job,
+    taxJobId: isTax ? job.slice(4) : "",
     hours: text("hours"),
     note: text("note"),
     aiAssisted: text("aiAssisted"),

@@ -4,6 +4,8 @@ import type { Role } from "@/generated/prisma/enums";
 import { diffFields, recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
+import type { TaxForm } from "@/generated/prisma/enums";
+import { TAX_FORM_LABELS } from "@/lib/tax/forms";
 import { jobTimecost } from "@/lib/timecost/timecost";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
@@ -54,6 +56,32 @@ async function loggableJob(
   return { name: `${job.client.name} · FY ${job.year}` };
 }
 
+// The same assignment rule for a tax job; tax jobs have no timesheet lock yet.
+async function loggableTaxJob(
+  tx: Tx,
+  actor: Actor,
+  taxJobId: string,
+  includeAllFirm: boolean,
+): Promise<{ name: string } | { error: string }> {
+  const job = await tx.taxJob.findUnique({
+    where: { id: taxJobId },
+    include: { client: { include: { assignedStaff: true, signingPartners: true } } },
+  });
+  if (!job) return { error: "Job not found." };
+  const assigned = isAssignedToClient(actor.id, {
+    ...job.client,
+    assignedStaffIds: job.client.assignedStaff.map((row) => row.staffId),
+    signingPartnerIds: job.client.signingPartners.map((row) => row.partnerId),
+  });
+  if (!assigned && !(includeAllFirm && canCoverFirmJobs(actor.role))) {
+    return { error: "You can only log Work or Overtime to jobs you are assigned to." };
+  }
+  return { name: `${job.client.name} · ${taxJobName(job)}` };
+}
+
+const taxJobName = (job: { form: TaxForm; title: string; periodEnd: Date }) =>
+  `${job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form]} ${job.periodEnd.getUTCFullYear()}`;
+
 // Checks shared by add and update; returns the job name for the audit trail.
 async function checkEntry(
   tx: Tx,
@@ -68,6 +96,11 @@ async function checkEntry(
   let jobName: string | null = null;
   if (entry.jobId && JOB_CATEGORIES.includes(entry.category)) {
     const job = await loggableJob(tx, actor, entry.jobId, entry.includeAllFirm);
+    if ("error" in job) return { ok: false, fieldErrors: { jobId: [job.error] } };
+    jobName = job.name;
+  }
+  if (entry.taxJobId && JOB_CATEGORIES.includes(entry.category)) {
+    const job = await loggableTaxJob(tx, actor, entry.taxJobId, entry.includeAllFirm);
     if ("error" in job) return { ok: false, fieldErrors: { jobId: [job.error] } };
     jobName = job.name;
   }
@@ -86,8 +119,8 @@ async function checkEntry(
 
 // The fields stored on the entry (includeAllFirm only widens the job check).
 function columns(entry: TimesheetEntryInput) {
-  const { date, category, jobId, hours, note, aiAssisted } = entry;
-  return { date, category, jobId, hours, note, aiAssisted };
+  const { date, category, jobId, taxJobId, hours, note, aiAssisted } = entry;
+  return { date, category, jobId, taxJobId, hours, note, aiAssisted };
 }
 
 const serializable = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
@@ -131,7 +164,10 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
   return db.$transaction(async (tx) => {
     const existing = await tx.timesheetEntry.findUnique({
       where: { id: entryId },
-      include: { job: { include: { client: { select: { name: true } } } } },
+      include: {
+        job: { include: { client: { select: { name: true } } } },
+        taxJob: { include: { client: { select: { name: true } } } },
+      },
     });
     if (!existing || existing.staffId !== actor.id) {
       return { ok: false, error: "You can only change your own timesheet entries." };
@@ -143,7 +179,11 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
     await tx.timesheetEntry.update({ where: { id: entryId }, data: columns(entry) });
     const before = {
       date: isoDate(existing.date),
-      job: existing.job ? `${existing.job.client.name} · FY ${existing.job.year}` : null,
+      job: existing.job
+        ? `${existing.job.client.name} · FY ${existing.job.year}`
+        : existing.taxJob
+          ? `${existing.taxJob.client.name} · ${taxJobName(existing.taxJob)}`
+          : null,
       category: CATEGORY_LABELS[existing.category],
       hours: Number(existing.hours),
       aiAssisted: existing.aiAssisted,
@@ -175,7 +215,10 @@ export async function removeTimesheetEntry(actor: Actor, entryId: string): Promi
   return db.$transaction(async (tx) => {
     const existing = await tx.timesheetEntry.findUnique({
       where: { id: entryId },
-      include: { job: { include: { client: { select: { name: true } } } } },
+      include: {
+        job: { include: { client: { select: { name: true } } } },
+        taxJob: { include: { client: { select: { name: true } } } },
+      },
     });
     if (!existing || existing.staffId !== actor.id) {
       return { ok: false, error: "You can only remove your own timesheet entries." };
@@ -190,7 +233,11 @@ export async function removeTimesheetEntry(actor: Actor, entryId: string): Promi
       entityId: entryId,
       changes: {
         date: isoDate(existing.date),
-        job: existing.job ? `${existing.job.client.name} · FY ${existing.job.year}` : null,
+        job: existing.job
+        ? `${existing.job.client.name} · FY ${existing.job.year}`
+        : existing.taxJob
+          ? `${existing.taxJob.client.name} · ${taxJobName(existing.taxJob)}`
+          : null,
         category: CATEGORY_LABELS[existing.category],
         hours: Number(existing.hours),
         note: existing.note,

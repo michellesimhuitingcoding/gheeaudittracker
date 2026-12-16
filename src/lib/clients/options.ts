@@ -6,6 +6,7 @@ export const ENTITY_TYPE_LABELS: Record<EntityType, string> = {
   ENTERPRISE: "Enterprise",
   PARTNERSHIP: "Partnership",
   INDIVIDUAL: "Individual",
+  ASSOCIATION: "Association",
 };
 
 export const SERVICE_LABELS: Record<Service, string> = {
