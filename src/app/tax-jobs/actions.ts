@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/current-staff";
+import { recordTaxDespatch } from "@/lib/jobs/despatch";
 import { setTaxJobBudget } from "@/lib/timecost/service";
 import { advanceTaxTimesheetLock } from "@/lib/timesheet/service";
 import type { FormState } from "@/lib/form-state";
@@ -16,6 +17,7 @@ import {
 } from "@/lib/tax/schema";
 import {
   answerRevisionReminder,
+  completeTaxAdminStep,
   createTaxJob,
   moveTaxStage,
   openFormEJobs,
@@ -117,6 +119,27 @@ export async function setTaxJobBudgetAction(jobId: string, _prev: FormState, for
     budgetHours: formText(formData, "budgetHours"),
     budgetCost: formText(formData, "budgetCost"),
   });
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function completeTaxAdminStepAction(
+  jobId: string,
+  fromStage: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const actor = await requireStaff();
+  const date = formData.get("date");
+  const result = await completeTaxAdminStep(actor, jobId, fromStage, typeof date === "string" ? date : undefined);
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function recordTaxDespatchAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const date = formData.get("date");
+  const result = await recordTaxDespatch(actor, jobId, { date: typeof date === "string" ? date : undefined });
   if (result.ok) refresh();
   return result;
 }

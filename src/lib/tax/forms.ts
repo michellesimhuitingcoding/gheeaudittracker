@@ -1,4 +1,6 @@
+import type { Prisma } from "@/generated/prisma/client";
 import type { EntityType, Role, TaxForm, TaxStage } from "@/generated/prisma/enums";
+import { BILLING_ROLES, PRINTING_ROLES } from "@/lib/jobs/stages";
 import { MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
 
 export const TAX_FORM_LABELS: Record<TaxForm, string> = {
@@ -127,10 +129,37 @@ export const TAX_STAGE_LABELS: Record<TaxStage, string> = {
   PARTNER_REVIEW: "Partner Review",
   CLIENT_OK: "Client OK",
   FILED: "Filed",
+  PRINTING: "Send for printing",
+  BILL: "Bill",
+  DESPATCH: "Client sign and despatch",
   DONE: "Done",
 };
 
 export const TAX_STAGES = Object.keys(TAX_STAGE_LABELS) as TaxStage[];
+
+// Enterprise tax returns end like an audit report: after filing, Audit Admin prints, Admin bills,
+// then the signed report is despatched (the last stage). Other tax jobs go from Filed to Done.
+export const CLOSING_TAX_STAGES: readonly TaxStage[] = ["PRINTING", "BILL", "DESPATCH"];
+export const hasClosingSteps = (form: TaxForm, entityType: EntityType): boolean => entityType === "ENTERPRISE" && form === "FORM_B";
+
+// The names staff see on a job with closing steps: the Enterprise report and tax computation,
+// the client signing it, and its submission to LHDN.
+export const taxStageLabelFor = (stage: TaxStage, closing: boolean): string =>
+  closing && stage === "PREPARING"
+    ? "Report and tax computation"
+    : closing && stage === "CLIENT_OK"
+      ? "Client sign"
+      : closing && stage === "FILED"
+        ? "Submitted to LHDN"
+        : TAX_STAGE_LABELS[stage];
+
+export const isTaxJobFinished = (job: { stage: TaxStage; despatchedAt: Date | null }): boolean =>
+  job.stage === "DONE" || (job.stage === "DESPATCH" && job.despatchedAt !== null);
+
+// A job is finished at Done, or (with closing steps) once its despatch is recorded.
+export const openTaxJobWhere: Prisma.TaxJobWhereInput = {
+  OR: [{ stage: { notIn: ["DONE", "DESPATCH"] } }, { stage: "DESPATCH", despatchedAt: null }],
+};
 
 // Form E is filed every year by an employer. It applies when the client has staff, or has an
 // E number (then an empty return is still due). Only the ones we file for get a job.
@@ -159,7 +188,9 @@ export function skipsPartnerReview(form: TaxForm, entityType: EntityType): boole
   return entityType === "ENTERPRISE" || entityType === "INDIVIDUAL" || NO_PARTNER_REVIEW.includes(form);
 }
 
-export function nextTaxStage(current: TaxStage, skipPartner: boolean): TaxStage | null {
+export function nextTaxStage(current: TaxStage, skipPartner: boolean, closing = false): TaxStage | null {
+  if (current === "FILED") return closing ? "PRINTING" : "DONE";
+  if (current === "DESPATCH") return null;
   const index = TAX_STAGES.indexOf(current);
   const next = TAX_STAGES[index + 1];
   if (!next) return null;
@@ -167,8 +198,12 @@ export function nextTaxStage(current: TaxStage, skipPartner: boolean): TaxStage 
 }
 
 // The stages shown for one job (Partner Review left out when it is skipped).
-export const stagesFor = (skipPartner: boolean): TaxStage[] =>
-  skipPartner ? TAX_STAGES.filter((stage) => stage !== "PARTNER_REVIEW") : TAX_STAGES;
+export const stagesFor = (skipPartner: boolean, closing = false): TaxStage[] =>
+  TAX_STAGES.filter(
+    (stage) =>
+      !(skipPartner && stage === "PARTNER_REVIEW") &&
+      !(closing ? stage === "DONE" : CLOSING_TAX_STAGES.includes(stage)),
+  );
 
 const STAFF_LABEL = "Junior, Senior or Audit Administrative";
 
@@ -179,6 +214,9 @@ const MOVES_FROM: Record<TaxStage, { roles: readonly Role[]; label: string }> = 
   PARTNER_REVIEW: { roles: ["PARTNER"], label: "the client's Partner or a signing partner" },
   CLIENT_OK: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
   FILED: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
+  PRINTING: { roles: PRINTING_ROLES, label: "Audit Admin" },
+  BILL: { roles: BILLING_ROLES, label: "Admin" },
+  DESPATCH: { roles: [], label: "nobody (the person in charge records the despatch)" },
   DONE: { roles: [], label: "nobody (last stage)" },
 };
 
@@ -196,8 +234,8 @@ export type TaxMoveCheck = { ok: true; to: TaxStage } | { ok: false; reason: str
 // Only the people who do the job move it: the client's own Junior/Senior staff at the
 // working stages, the client's Manager at Manager Review, and the client's Partner or a
 // signing partner at Partner Review.
-export function checkTaxMove(viewer: Viewer, current: TaxStage, people: People, skipPartner: boolean): TaxMoveCheck {
-  const to = nextTaxStage(current, skipPartner);
+export function checkTaxMove(viewer: Viewer, current: TaxStage, people: People, skipPartner: boolean, closing = false): TaxMoveCheck {
+  const to = nextTaxStage(current, skipPartner, closing);
   if (!to) return { ok: false, reason: "This tax job is done." };
 
   const rule = MOVES_FROM[current];

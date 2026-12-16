@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
-import type { Role } from "@/generated/prisma/enums";
+import type { Role, TaxStage } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
@@ -17,6 +17,7 @@ import {
   ordinalMonth,
   periodEndFor,
   revisionWindows,
+  hasClosingSteps,
   skipsPartnerReview,
 } from "@/lib/tax/forms";
 import { recordWork } from "@/lib/checkin/auto";
@@ -173,8 +174,43 @@ export async function createTaxJob(actor: Actor, clientId: string, input: unknow
 export async function moveTaxStage(actor: Actor, jobId: string, input: unknown): Promise<Result> {
   const parsed = taxStageChangeSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const change = parsed.data;
+  return applyTaxStageMove(actor, jobId, parsed.data);
+}
 
+// Printing and billing are finished with one click and a date: no hours, no long note. The move
+// itself is the same one, so the stage rules, history and notifications all apply.
+const TAX_ADMIN_STEP: Partial<Record<TaxStage, { note: string; next: string; column: "printedAt" | "billedAt" }>> = {
+  PRINTING: { note: "Printing done", next: "Raise the bill.", column: "printedAt" },
+  BILL: { note: "Bill raised", next: "Client signs and the report is despatched.", column: "billedAt" },
+};
+
+const stepDateSchema = z
+  .string({ error: "Choose the date." })
+  .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Choose the date." })
+  .refine((value) => value <= todayInMyt(), { error: "The date cannot be in the future." });
+
+export async function completeTaxAdminStep(actor: Actor, jobId: string, fromStage: unknown, date: unknown): Promise<Result> {
+  const stage = typeof fromStage === "string" && fromStage in TAX_ADMIN_STEP ? (fromStage as TaxStage) : null;
+  if (!stage) return { ok: false, error: "This stage is not a printing or billing step." };
+  const parsedDate = stepDateSchema.safeParse(date);
+  if (!parsedDate.success) return { ok: false, fieldErrors: { date: [parsedDate.error.issues[0].message] } };
+  const text = TAX_ADMIN_STEP[stage]!;
+  return applyTaxStageMove(
+    actor,
+    jobId,
+    { fromStage: stage, progressNote: `${text.note} on ${formatDate(asDate(parsedDate.data))}.`, hours: 0, nextAction: text.next, reviewNote: null },
+    { [text.column]: asDate(parsedDate.data) },
+  );
+}
+
+type TaxStageChangeInput = z.infer<typeof taxStageChangeSchema>;
+
+async function applyTaxStageMove(
+  actor: Actor,
+  jobId: string,
+  change: TaxStageChangeInput,
+  extra: Prisma.TaxJobUpdateInput = {},
+): Promise<Result> {
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
     if (!job) return { ok: false, error: "Tax job not found." };
@@ -183,7 +219,7 @@ export async function moveTaxStage(actor: Actor, jobId: string, input: unknown):
     }
     const team = teamOf(job.client);
     const skip = skipsPartnerReview(job.form, job.client.entityType);
-    const check = checkTaxMove(actor, job.stage, team, skip);
+    const check = checkTaxMove(actor, job.stage, team, skip, hasClosingSteps(job.form, job.client.entityType));
     if (!check.ok) return { ok: false, error: check.reason };
     if (needsTaxReviewNote(job.stage) && !change.reviewNote) {
       return { ok: false, fieldErrors: { reviewNote: ["A review note is required to complete a review stage."] } };
@@ -203,7 +239,7 @@ export async function moveTaxStage(actor: Actor, jobId: string, input: unknown):
         reviewNote: change.reviewNote,
       },
     });
-    await tx.taxJob.update({ where: { id: jobId }, data: { stage: check.to } });
+    await tx.taxJob.update({ where: { id: jobId }, data: { stage: check.to, ...extra } });
     await recordWork(tx, actor, { taxJobId: jobId });
     await notifyTaxStageChange(tx, actor.id, { ...taxJobRef(job), name: `${job.client.name}, ${taxJobRef(job).name}` }, team, check.to);
     await recordAudit(tx, {

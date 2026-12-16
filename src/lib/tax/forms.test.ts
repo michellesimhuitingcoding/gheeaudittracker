@@ -9,6 +9,10 @@ import {
   isNilFormE,
   mainFormFor,
   nextTaxStage,
+  hasClosingSteps,
+  isTaxJobFinished,
+  stagesFor,
+  taxStageLabelFor,
   periodEndFor,
   revisionWindows,
   skipsPartnerReview,
@@ -121,6 +125,36 @@ describe("tax stages", () => {
     expect(nextTaxStage("MANAGER_REVIEW", false)).toBe("PARTNER_REVIEW");
     expect(nextTaxStage("MANAGER_REVIEW", true)).toBe("CLIENT_OK");
     expect(nextTaxStage("DONE", false)).toBeNull();
+  });
+
+  it("ends an Enterprise Form B with printing, bill and despatch, and other jobs at Done", () => {
+    expect(hasClosingSteps("FORM_B", "ENTERPRISE")).toBe(true);
+    expect(hasClosingSteps("FORM_C", "SDN_BHD")).toBe(false);
+    expect(hasClosingSteps("CP204", "ENTERPRISE")).toBe(false);
+    expect(nextTaxStage("FILED", true, true)).toBe("PRINTING");
+    expect(nextTaxStage("PRINTING", true, true)).toBe("BILL");
+    expect(nextTaxStage("BILL", true, true)).toBe("DESPATCH");
+    expect(nextTaxStage("DESPATCH", true, true)).toBeNull();
+    expect(nextTaxStage("FILED", false, false)).toBe("DONE");
+    expect(stagesFor(true, true)).toEqual(["DOCS_IN", "PREPARING", "MANAGER_REVIEW", "CLIENT_OK", "FILED", "PRINTING", "BILL", "DESPATCH"]);
+    expect(stagesFor(false, false)).toEqual(["DOCS_IN", "PREPARING", "MANAGER_REVIEW", "PARTNER_REVIEW", "CLIENT_OK", "FILED", "DONE"]);
+    expect(taxStageLabelFor("PREPARING", true)).toBe("Report and tax computation");
+    expect(taxStageLabelFor("FILED", true)).toBe("Submitted to LHDN");
+    expect(taxStageLabelFor("PREPARING", false)).toBe("Preparing");
+    expect(isTaxJobFinished({ stage: "DESPATCH", despatchedAt: null })).toBe(false);
+    expect(isTaxJobFinished({ stage: "DESPATCH", despatchedAt: new Date() })).toBe(true);
+    expect(isTaxJobFinished({ stage: "DONE", despatchedAt: null })).toBe(true);
+  });
+
+  it("has staff send a filed Enterprise return for printing, then Audit Admin prints and Admin bills", () => {
+    const team = { managerId: "m1", partnerId: "p1", seniorId: "s1", signingPartnerIds: [], assignedStaffIds: [] };
+    expect(checkTaxMove({ id: "s1", role: "SENIOR_1" }, "FILED", team, true, true)).toEqual({ ok: true, to: "PRINTING" });
+    expect(checkTaxMove({ id: "a1", role: "AUDIT_ADMIN_ASSISTANT" }, "PRINTING", team, true, true)).toEqual({ ok: true, to: "BILL" });
+    expect(checkTaxMove({ id: "a1", role: "ADMIN" }, "PRINTING", team, true, true)).toMatchObject({ ok: false });
+    expect(checkTaxMove({ id: "a1", role: "ADMIN" }, "BILL", team, true, true)).toEqual({ ok: true, to: "DESPATCH" });
+    expect(checkTaxMove({ id: "a1", role: "AUDIT_ADMIN_MANAGER" }, "BILL", team, true, true)).toMatchObject({ ok: false });
+    expect(checkTaxMove({ id: "s1", role: "SENIOR_1" }, "BILL", team, true, true)).toMatchObject({ ok: false });
+    expect(checkTaxMove({ id: "s1", role: "SENIOR_1" }, "DESPATCH", team, true, true)).toMatchObject({ ok: false });
   });
 
   const people = {

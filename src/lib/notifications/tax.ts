@@ -1,6 +1,8 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { NotificationKind, TaxStage } from "@/generated/prisma/enums";
+import { BILLING_ROLES, PRINTING_ROLES } from "@/lib/jobs/stages";
 import { TURN_KINDS } from "@/lib/notifications/rules";
+import { TAX_STAGE_LABELS } from "@/lib/tax/forms";
 
 type Tx = Prisma.TransactionClient;
 
@@ -48,6 +50,16 @@ export async function notifyTaxDocsReceived(tx: Tx, actorId: string, job: TaxJob
 // Moving to Manager Review is the Manager's turn; moving to Partner Review is the Partner's.
 export async function notifyTaxStageChange(tx: Tx, actorId: string, job: TaxJobRef, people: TaxPeople, to: TaxStage) {
   await closeTaxTurns(tx, job.id);
+  // The closing steps: Audit Admin prints, Admin bills, and the person in charge confirms the despatch.
+  if (to === "PRINTING" || to === "BILL") {
+    const roles = to === "PRINTING" ? PRINTING_ROLES : BILLING_ROLES;
+    const admins = (await tx.staff.findMany({ where: { active: true, role: { in: [...roles] } }, select: { id: true } })).map((row) => row.id);
+    await notifyTax(tx, job, "YOUR_TURN", others(admins, actorId), `${job.name} is at ${TAX_STAGE_LABELS[to]} - your turn.`);
+  }
+  if (to === "DESPATCH") {
+    const staff = people.seniorId ? [people.seniorId] : people.assignedStaffIds;
+    await notifyTax(tx, job, "YOUR_TURN", others(staff, actorId), `${job.name} is at ${TAX_STAGE_LABELS[to]} - please record the despatch.`);
+  }
   if (to === "MANAGER_REVIEW") {
     await notifyTax(tx, job, "MANAGER_REVIEW", others([people.managerId], actorId), `${job.name} is at Manager Review - your turn.`);
   }

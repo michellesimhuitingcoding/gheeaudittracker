@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { EntityType, Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { raiseTaxDespatchChecks, recordTaxDespatch } from "@/lib/jobs/despatch";
+import { openTaxJobWhere } from "@/lib/tax/forms";
 import { setTaxJobBudget } from "@/lib/timecost/service";
 import { addTimesheetEntry, advanceTaxTimesheetLock } from "@/lib/timesheet/service";
 import {
@@ -18,6 +20,7 @@ import {
   setTaxDocsReceived,
   setTaxDueDate,
   setTaxExtras,
+  completeTaxAdminStep,
 } from "@/lib/tax/service";
 
 type Person = { id: string; role: Role };
@@ -354,5 +357,59 @@ describe("tax job notifications, documents received and timesheet lock", () => {
     expect(await advanceTaxTimesheetLock(admin, job.id)).toMatchObject({ ok: true });
     expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).timesheetLock).toBe("BILLED");
     expect(await advanceTaxTimesheetLock(admin, job.id)).toMatchObject({ ok: false });
+  });
+});
+
+describe("Enterprise closing steps (database)", () => {
+  it("runs filed → printing → bill → despatch, each by the right person, with dates and one warning", async () => {
+    const auditAdmin = await staff("AUDIT_ADMIN_ASSISTANT", "Tax Audit Admin");
+    const biller = await staff("ADMIN", "Tax Biller");
+    const ent = await client("ENTERPRISE");
+    expect(await createTaxJob(senior, ent.id, { form: "FORM_B", year: "2026" })).toMatchObject({ ok: true });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: ent.id } });
+    await db.taxJob.update({ where: { id: job.id }, data: { stage: "FILED" } });
+
+    // Staff send it for printing; people outside the client cannot.
+    expect(await move(outsider, job.id, "FILED")).toMatchObject({ ok: false });
+    expect(await move(senior, job.id, "FILED")).toMatchObject({ ok: true });
+    expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage).toBe("PRINTING");
+    expect(await db.notification.count({ where: { taxJobId: job.id, recipientId: auditAdmin.id, kind: "YOUR_TURN", closedAt: null } })).toBe(1);
+
+    // Audit Admin prints, Admin bills, each with a date.
+    expect(await completeTaxAdminStep(biller, job.id, "PRINTING", "2026-12-10")).toMatchObject({ ok: false });
+    expect(await completeTaxAdminStep(auditAdmin, job.id, "PRINTING", "2999-01-01")).toMatchObject({ ok: false, fieldErrors: { date: expect.any(Array) } });
+    expect(await completeTaxAdminStep(auditAdmin, job.id, "PRINTING", "2026-12-10")).toMatchObject({ ok: true });
+    expect(await db.notification.count({ where: { taxJobId: job.id, recipientId: biller.id, kind: "YOUR_TURN", closedAt: null } })).toBe(1);
+    expect(await completeTaxAdminStep(auditAdmin, job.id, "BILL", "2026-12-11")).toMatchObject({ ok: false });
+    expect(await completeTaxAdminStep(biller, job.id, "BILL", "2026-12-12")).toMatchObject({ ok: true });
+    const billed = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
+    expect(billed.stage).toBe("DESPATCH");
+    expect([billed.printedAt?.toISOString().slice(0, 10), billed.billedAt?.toISOString().slice(0, 10)]).toEqual(["2026-12-10", "2026-12-12"]);
+    expect(await db.notification.count({ where: { taxJobId: job.id, recipientId: senior.id, kind: "YOUR_TURN", closedAt: null, message: { contains: "record the despatch" } } })).toBe(1);
+
+    // Only the person in charge records the despatch, once. That finishes the job.
+    const today = new Date().toISOString().slice(0, 10);
+    expect(await recordTaxDespatch(outsider, job.id, { date: today })).toMatchObject({ ok: false });
+    expect(await recordTaxDespatch(biller, job.id, { date: today })).toMatchObject({ ok: false, error: "Your role does not record despatch." });
+    expect(await recordTaxDespatch(senior, job.id, { date: today })).toMatchObject({ ok: true });
+    expect(await recordTaxDespatch(senior, job.id, { date: today })).toMatchObject({ ok: false, error: "The despatch is already recorded." });
+    const done = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
+    expect(done).toMatchObject({ stage: "DESPATCH", despatchedById: senior.id });
+    expect(await db.taxJob.count({ where: { id: job.id, ...openTaxJobWhere } })).toBe(0);
+  });
+
+  it("warns the person in charge once when the despatch is not confirmed for a month", async () => {
+    const ent = await client("ENTERPRISE");
+    const job = await db.taxJob.create({
+      data: { clientId: ent.id, form: "FORM_B", periodEnd: new Date("2025-12-31"), stage: "DESPATCH", createdById: manager.id, createdAt: new Date(Date.now() - 50 * 86_400_000) },
+    });
+    await db.taxStageChange.create({
+      data: { jobId: job.id, fromStage: "BILL", toStage: "DESPATCH", byId: admin.id, at: new Date(Date.now() - 31 * 86_400_000), progressNote: "Bill raised.", hours: 0, nextAction: "Despatch" },
+    });
+    const warnings = () => db.notification.count({ where: { taxJobId: job.id, kind: "DESPATCH_CHECK" } });
+    await raiseTaxDespatchChecks();
+    expect(await warnings()).toBe(1);
+    await raiseTaxDespatchChecks(new Date(Date.now() + 60 * 86_400_000));
+    expect(await warnings()).toBe(1);
   });
 });

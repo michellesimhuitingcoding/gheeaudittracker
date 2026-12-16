@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { openTaxJobWhere } from "@/lib/tax/forms";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
@@ -127,13 +128,13 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
       : [],
     isOwn
       ? db.taxJob.findMany({
-          where: { client: assignedClientWhere(viewer.id), stage: { not: "DONE" }, timesheetLock: "OPEN" },
+          where: { client: assignedClientWhere(viewer.id), ...openTaxJobWhere, timesheetLock: "OPEN" },
           orderBy: [{ client: { name: "asc" } }, { periodEnd: "desc" }],
           select: taxSelect,
         })
       : [],
     canCover
-      ? db.taxJob.findMany({ where: { stage: { not: "DONE" }, timesheetLock: "OPEN" }, orderBy: [{ client: { name: "asc" } }, { periodEnd: "desc" }], select: taxSelect })
+      ? db.taxJob.findMany({ where: { ...openTaxJobWhere, timesheetLock: "OPEN" }, orderBy: [{ client: { name: "asc" } }, { periodEnd: "desc" }], select: taxSelect })
       : [],
   ]);
   // One job box holds both kinds of job: audit jobs by id, tax jobs as "tax:<id>".

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { openTaxJobWhere } from "@/lib/tax/forms";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ClientTable, type ClientRow } from "@/app/clients/client-table";
@@ -136,7 +137,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         partner: { select: { name: true } },
         senior: { select: { name: true } },
         taxJobs: {
-          where: { stage: { not: "DONE" } },
+          where: openTaxJobWhere,
           select: { form: true, title: true, dueDate: true },
         },
         auditJobs: {
