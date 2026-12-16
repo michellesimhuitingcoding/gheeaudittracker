@@ -28,13 +28,22 @@ describe("checkStageMove", () => {
     }
   });
 
-  it("gives stages 1–4 and 7 to Junior/Senior only", () => {
-    for (const stage of ["DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY", "IN_PROGRESS", "CLEAR_REVIEW"] as AuditStage[]) {
+  it("gives stages 1, 3, 4 and 7 to Junior/Senior only", () => {
+    for (const stage of ["DOCUMENTS_RECEIVED", "READY", "IN_PROGRESS", "CLEAR_REVIEW"] as AuditStage[]) {
       expect(canMove("JUNIOR_1", stage)).toBe(true);
       expect(canMove("SENIOR_1", stage)).toBe(true);
       expect(canMove("AUDIT_ADMIN_ASSISTANT", stage)).toBe(false);
       expect(canMove("MANAGER", stage, "mgr")).toBe(false);
     }
+  });
+
+  it("lets the Partner, a signing partner or the client's Manager approve the pre-audit, not staff", () => {
+    expect(canMove("PARTNER", "PRE_AUDIT", "ptr")).toBe(true);
+    expect(canMove("PARTNER", "PRE_AUDIT", "sp")).toBe(true);
+    expect(canMove("PARTNER", "PRE_AUDIT", "other")).toBe(false);
+    expect(canMove("MANAGER", "PRE_AUDIT", "mgr")).toBe(true);
+    expect(canMove("MANAGER", "PRE_AUDIT", "other")).toBe(false);
+    for (const role of ["JUNIOR_1", "SENIOR_1", "AUDIT_ADMIN_ASSISTANT", "ADMIN"] as Role[]) expect(canMove(role, "PRE_AUDIT")).toBe(false);
   });
 
   it("gives stages 5 and 8 to the client's own Manager", () => {

@@ -55,7 +55,7 @@ const AUDIT_ADMIN: readonly Role[] = ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANA
 const MOVES_FROM: Record<AuditStage | "START", { roles: readonly Role[]; label: string }> = {
   START: { roles: [...AUDIT_ADMIN, ...OPERATIONAL_ROLES], label: "Audit Admin, Junior or Senior" },
   DOCUMENTS_RECEIVED: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
-  PRE_AUDIT: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
+  PRE_AUDIT: { roles: ["PARTNER", ...MANAGER_ROLES], label: "the client's Partner, a signing partner or the client's Manager (approval)" },
   READY: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
   IN_PROGRESS: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
   MANAGER_REVIEW: { roles: MANAGER_ROLES, label: "the client's Manager" },
@@ -87,10 +87,11 @@ export function checkStageMove(viewer: Viewer, current: AuditStage | null, peopl
   const rule = MOVES_FROM[current ?? "START"];
   const reason = `Only ${rule.label} can move this job on from ${stageLabel(current)}.`;
   if (!rule.roles.includes(viewer.role)) return { ok: false, reason };
-  if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW") {
+  if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW" || (current === "PRE_AUDIT" && MANAGER_ROLES.includes(viewer.role))) {
     if (people.managerId !== viewer.id) return { ok: false, reason };
   }
-  if (current === "PARTNER_REVIEW") {
+  // The pre-audit is approved by the Partner or, when the Partner prefers not to look, the client's Manager.
+  if (current === "PARTNER_REVIEW" || (current === "PRE_AUDIT" && viewer.role === "PARTNER")) {
     if (people.partnerId !== viewer.id && !people.signingPartnerIds.includes(viewer.id)) return { ok: false, reason };
   }
   return { ok: true, to };
@@ -101,7 +102,7 @@ export type StageWorker = "STAFF" | "MANAGER" | "PARTNER" | "ADMIN";
 // Who must act while a job sits at `current` (null = not started).
 export function stageWorker(current: AuditStage | null): StageWorker | null {
   if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW") return "MANAGER";
-  if (current === "PARTNER_REVIEW") return "PARTNER";
+  if (current === "PARTNER_REVIEW" || current === "PRE_AUDIT") return "PARTNER";
   if (current === "PRINTING" || current === "BILL") return "ADMIN";
   if (current === "DESPATCH") return "STAFF"; // the person in charge confirms the despatch
   return MOVES_FROM[current ?? "START"].roles.includes("SENIOR_1") ? "STAFF" : null;

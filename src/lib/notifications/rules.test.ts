@@ -18,6 +18,8 @@ describe("turnRecipients", () => {
     expect(turnRecipients("IN_PROGRESS", people)).toEqual(["snr"]);
     expect(turnRecipients("MANAGER_REVIEW", people)).toEqual(["mgr"]);
     expect(turnRecipients("PARTNER_REVIEW", people)).toEqual(["ptr", "sp"]);
+    // The Partner is asked to approve the pre-audit first; the Manager is only informed (and may approve instead).
+    expect(turnRecipients("PRE_AUDIT", people)).toEqual(["ptr", "sp"]);
     expect(turnRecipients("CLEAR_REVIEW", people)).toEqual(["snr"]);
     expect(turnRecipients("FINAL_REVIEW", people)).toEqual(["mgr"]);
     expect(turnRecipients("FINALISATION", people)).toEqual([]);

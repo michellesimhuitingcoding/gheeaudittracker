@@ -72,6 +72,11 @@ export async function notifyStageChange(
   const turn = [...turnRecipients(to, people), ...admins].filter((id) => id !== actorId);
   await notify(tx, job, turnKind(to), turn, `${jobName(job)} is at ${stageLabel(to)} — your turn.`);
 
+  // The Manager approved the pre-audit in the Partner's place: the Partner hears it, as information only.
+  if (from === "PRE_AUDIT" && people.managerId === actorId) {
+    await notify(tx, job, "STAGE_CHANGED", [people.partnerId, ...people.signingPartnerIds].filter((id): id is string => Boolean(id)), `${jobName(job)} pre-audit was approved by the Manager.`);
+  }
+
   const manager = people.managerId && people.managerId !== actorId && !turn.includes(people.managerId) ? [people.managerId] : [];
   // Documents in with nobody assigned yet is the Manager's cue to assign staff.
   const unassigned = !people.seniorId && people.assignedStaff.length === 0;

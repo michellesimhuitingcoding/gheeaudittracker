@@ -73,7 +73,22 @@ describe("audit jobs (database)", () => {
 
     expect(await moveAuditStage(auditAdmin, job.id, gate(""))).toMatchObject({ ok: true });
     expect(await moveAuditStage(outsider, job.id, gate("DOCUMENTS_RECEIVED"))).toMatchObject({ ok: false });
-    for (const from of ["DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY", "IN_PROGRESS"]) {
+    expect(await moveAuditStage(senior, job.id, gate("DOCUMENTS_RECEIVED"))).toMatchObject({ ok: true });
+    // The pre-audit is approved by the Partner or the client's Manager, never by staff or another Manager.
+    expect(await moveAuditStage(senior, job.id, gate("PRE_AUDIT"))).toMatchObject({ ok: false });
+    expect(await moveAuditStage(otherManager, job.id, gate("PRE_AUDIT"))).toMatchObject({ ok: false });
+    expect(await moveAuditStage(partner, job.id, gate("PRE_AUDIT"))).toMatchObject({ ok: true });
+
+    // When the Partner would rather not look, the client's Manager approves instead, and the Partner is told.
+    await createAuditJob(admin, clientId, { year: 2023 });
+    const second = await db.auditJob.findFirstOrThrow({ where: { clientId, year: 2023 } });
+    await db.auditJob.update({ where: { id: second.id }, data: { stage: "PRE_AUDIT" } });
+    expect(await moveAuditStage(manager, second.id, gate("PRE_AUDIT"))).toMatchObject({ ok: true });
+    expect((await db.auditJob.findUniqueOrThrow({ where: { id: second.id } })).stage).toBe("READY");
+    expect(
+      await db.notification.count({ where: { jobId: second.id, recipientId: partner.id, kind: "STAGE_CHANGED", message: { contains: "approved by the Manager" } } }),
+    ).toBe(1);
+    for (const from of ["READY", "IN_PROGRESS"]) {
       expect(await moveAuditStage(senior, job.id, gate(from))).toMatchObject({ ok: true });
     }
     expect(await moveAuditStage(senior, job.id, gate("MANAGER_REVIEW", { reviewNote: "x" }))).toMatchObject({

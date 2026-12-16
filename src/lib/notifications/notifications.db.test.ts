@@ -66,7 +66,8 @@ describe("notifications (database)", () => {
 
     let stage = "";
     for (const next of ["DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY", "IN_PROGRESS"]) {
-      expect(await move(senior, job.id, stage)).toMatchObject({ ok: true });
+      // The Partner approves the pre-audit; staff do the other stages.
+      expect(await move(stage === "PRE_AUDIT" ? partner : senior, job.id, stage)).toMatchObject({ ok: true });
       stage = next;
     }
     expect(await move(senior, job.id, "IN_PROGRESS")).toMatchObject({ ok: true });

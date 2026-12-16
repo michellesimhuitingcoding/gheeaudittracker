@@ -117,12 +117,15 @@ type People = {
   assignedStaffIds: string[];
 };
 
-export type Waiting = "Staff" | "Manager" | "Partner" | "Client" | "Admin" | "Audit Admin";
+export type Waiting = "Staff" | "Manager" | "Partner" | "Partner or Manager" | "Client" | "Admin" | "Audit Admin";
 
 const staffOf = (people: People) => (people.seniorId ? [people.seniorId] : people.assignedStaffIds);
 
 export function auditWaiting(stage: AuditStage | null, people: People): { who: Waiting; ids: string[] } {
   const worker = stageWorker(stage);
+  if (stage === "PRE_AUDIT") {
+    return { who: "Partner or Manager", ids: [people.partnerId, ...people.signingPartnerIds, people.managerId].filter((id): id is string => Boolean(id)) };
+  }
   if (worker === "MANAGER") return { who: "Manager", ids: people.managerId ? [people.managerId] : [] };
   if (worker === "PARTNER") {
     return { who: "Partner", ids: [people.partnerId, ...people.signingPartnerIds].filter((id): id is string => Boolean(id)) };

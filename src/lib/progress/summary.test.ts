@@ -26,9 +26,9 @@ describe("summarise", () => {
 });
 
 describe("waitingStagesFor", () => {
-  it("is stages 5 and 8 for a Manager and stage 6 for a Partner", () => {
-    expect(waitingStagesFor("MANAGER")).toEqual(["MANAGER_REVIEW", "FINAL_REVIEW"]);
-    expect(waitingStagesFor("PARTNER")).toEqual(["PARTNER_REVIEW"]);
+  it("is stages 2, 5 and 8 for a Manager and stages 2 and 6 for a Partner", () => {
+    expect(waitingStagesFor("MANAGER")).toEqual(["PRE_AUDIT", "MANAGER_REVIEW", "FINAL_REVIEW"]);
+    expect(waitingStagesFor("PARTNER")).toEqual(["PRE_AUDIT", "PARTNER_REVIEW"]);
     const rows = [
       { stage: "PARTNER_REVIEW", days: 1 },
       { stage: "MANAGER_REVIEW", days: 1 },
