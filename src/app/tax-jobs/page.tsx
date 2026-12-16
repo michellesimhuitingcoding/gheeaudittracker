@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { isTaxJobFinished } from "@/lib/tax/forms";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ClosureBadge } from "@/components/closure-badge";
@@ -40,7 +41,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
       client: { select: { id: true, name: true, entityType: true, closureCase: { select: { type: true, stage: true } }, manager: { select: { name: true } }, senior: { select: { name: true } } } },
     },
   });
-  const open = all.filter((job) => showDone || job.stage !== "DONE");
+  const open = all.filter((job) => showDone || !isTaxJobFinished(job));
   const jobs = open
     .filter((job) => inTaxFilter(filter, job))
     .sort((a, b) => {
@@ -100,7 +101,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
                   {due && job.dueDate ? (
                     <span className="flex flex-wrap items-center gap-2">
                       {formatDate(job.dueDate)}
-                      {job.stage !== "DONE" && days !== null && (
+                      {!isTaxJobFinished(job) && days !== null && (
                         <StatusPill tone={dueTone(days)}>{days < 0 ? `${-days}d overdue` : `${days}d left`}</StatusPill>
                       )}
                       {job.dueDateEditedAt && <span className="text-xs text-navy/60">edited</span>}
@@ -110,7 +111,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
                   )}
                 </td>
                 <td>
-                  <StatusPill tone={job.stage === "DONE" ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
+                  <StatusPill tone={isTaxJobFinished(job) ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
                     {TAX_STAGE_LABELS[job.stage]}
                   </StatusPill>
                 </td>

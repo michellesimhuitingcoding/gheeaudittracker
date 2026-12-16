@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isTaxJobFinished } from "@/lib/tax/forms";
 import type { ReactNode } from "react";
 import { StageMoveForm } from "@/app/jobs/job-forms";
 import { moveAuditStageAction } from "@/app/jobs/actions";
@@ -63,7 +64,7 @@ export async function ClientDrawer({
       closureCase: { select: { type: true, stage: true } },
       taxJobs: {
         orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { periodEnd: "desc" }],
-        select: { id: true, form: true, title: true, periodEnd: true, stage: true, dueDate: true },
+        select: { id: true, form: true, title: true, periodEnd: true, stage: true, dueDate: true, despatchedAt: true },
       },
       assignedStaff: { select: { staffId: true, staff: { select: { name: true, role: true } } } },
       signingPartners: { select: { partnerId: true, partner: { select: { name: true } } } },
@@ -134,7 +135,7 @@ export async function ClientDrawer({
   // The client's tax jobs: the whole Progress tab for a client with no audit, and the
   // second half of it for one with an audit.
   const today = todayInMyt();
-  const openTax = client.taxJobs.filter((row) => row.stage !== "DONE");
+  const openTax = client.taxJobs.filter((row) => !isTaxJobFinished(row));
   const taxSection = (
     <section className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Tax jobs</h3>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { openTaxJobWhere } from "@/lib/tax/forms";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
@@ -83,7 +84,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
         },
       },
       taxJobs: {
-        where: { stage: { not: "DONE" } },
+        where: openTaxJobWhere,
         select: {
           form: true,
           title: true,

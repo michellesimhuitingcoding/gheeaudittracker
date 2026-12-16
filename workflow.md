@@ -398,6 +398,13 @@ despatched. That completes the audit. A report with no confirmed despatch shows 
 page, and after one month the person in charge gets one "Despatch not confirmed" warning. It is raised once per job, the
 Manager is not copied, and it is never repeated. The Portfolio monitor has a "Printing, billing, despatch" filter and shows
 Watch (amber) after a month with no confirmed despatch. Audit jobs that were at the old Finalisation stage before these steps existed were marked completed when this was added (moved to the last stage, with the date of their last stage move as the despatch date); their history is kept. A job counts as open work until its despatch is recorded.
+Enterprise tax jobs end like an audit (built). An Enterprise client's Form B has the stages Docs In, Report and tax
+computation, Manager Review (no Partner Review), Client sign, Submitted to LHDN, Send for printing, Bill, and Client sign and
+despatch. After it is submitted to LHDN the client's own staff send it for printing; Audit Admin then presses "Printing done" and
+Admin presses "Bill raised", each with a date; and the person in charge records the despatch date, which completes the job. The
+despatch warning is the same: one "Despatch not confirmed" notice to the person in charge after a month, never repeated. Other
+tax jobs, including every other form for an Enterprise client, still go from Filed to Done.
+
 Pre-audit sign-off, with room to hand over (built). By default the Partner (or a signing partner) signs off the pre-audit,
 which moves the job to Ready; staff and Managers cannot. The Partner and signing partners get the "your turn" notice, and
 the client's Manager is only informed. When the Partner would rather not look at one particular job, the Pre-audit sign-off

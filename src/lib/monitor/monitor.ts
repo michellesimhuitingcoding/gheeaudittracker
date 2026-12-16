@@ -3,7 +3,7 @@ import { STUCK_AFTER_DAYS } from "@/lib/jobs/board";
 import { CLOSING_STAGES, stageLabel, stageWorker } from "@/lib/jobs/stages";
 import { DESPATCH_WARNING_DAYS } from "@/lib/jobs/despatch";
 import { MANAGER_ROLES } from "@/lib/roles";
-import { TAX_STAGE_LABELS, daysUntil } from "@/lib/tax/forms";
+import { CLOSING_TAX_STAGES, TAX_STAGE_LABELS, daysUntil } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
 
 // Who may open the portfolio monitor: managers (their own clients), Partners, Admin and Master Admin.
@@ -82,7 +82,9 @@ export function assessAudit(item: AuditItem | null, today: string): Assessment {
 export function assessTax(items: readonly TaxItem[], today: string): Assessment {
   const out: Assessment = fresh();
   for (const item of items) {
-    if (item.stage === "FILED" || item.stage === "DONE" || !item.dueDate) continue;
+    if (CLOSING_TAX_STAGES.includes(item.stage)) out.closing = true;
+    // Once filed, the job is no longer chased for its due date.
+    if (item.stage === "FILED" || item.stage === "DONE" || CLOSING_TAX_STAGES.includes(item.stage) || !item.dueDate) continue;
     const days = daysUntil(item.dueDate, today);
     const name = taxFormName(item);
     if (item.quietDays) {
@@ -111,7 +113,7 @@ export function assess(audit: AuditItem | null, tax: readonly TaxItem[], today: 
     overdue: a.overdue || t.overdue,
     due30: a.due30 || t.due30,
     stuck: a.stuck || t.stuck,
-    closing: a.closing,
+    closing: a.closing || t.closing,
   };
 }
 
@@ -145,6 +147,8 @@ export function taxWaiting(stage: TaxStage, people: People): { who: Waiting; ids
   if (stage === "PARTNER_REVIEW") {
     return { who: "Partner", ids: [people.partnerId, ...people.signingPartnerIds].filter((id): id is string => Boolean(id)) };
   }
+  if (stage === "PRINTING") return { who: "Audit Admin", ids: [] };
+  if (stage === "BILL") return { who: "Admin", ids: [] };
   if (stage === "CLIENT_OK") return { who: "Client", ids: [] };
   return { who: "Staff", ids: staffOf(people) };
 }

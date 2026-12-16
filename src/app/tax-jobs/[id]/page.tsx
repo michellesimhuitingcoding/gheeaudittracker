@@ -20,10 +20,13 @@ import {
   skipsPartnerReview,
   stagesFor,
 } from "@/lib/tax/forms";
-import { isNilFormE, TAX_FORM_NAMES } from "@/lib/tax/forms";
+import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageLabelFor, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { teamOf } from "@/lib/tax/service";
 import { canViewClient } from "@/lib/clients/permissions";
-import { JobBudgetForm, StageMoveForm, TimesheetLockButton } from "../../jobs/job-forms";
+import { AdminStepButton, DespatchForm, JobBudgetForm, StageMoveForm, TimesheetLockButton } from "../../jobs/job-forms";
+import { daysSince } from "@/lib/checkin/activity";
+import { canRecordDespatch } from "@/lib/jobs/despatch";
+import type { TaxStage } from "@/generated/prisma/enums";
 import { hasRole } from "@/lib/permissions";
 import { VIEW_HOURLY_RATES, canSetJobBudget } from "@/lib/timecost/permissions";
 import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/timecost";
@@ -39,6 +42,8 @@ import {
   setTaxJobBudgetAction,
   answerRevisionAction,
   moveTaxStageAction,
+  completeTaxAdminStepAction,
+  recordTaxDespatchAction,
   resetTaxDueDateAction,
   setRevisionDateAction,
   setTaxDueDateAction,
@@ -70,6 +75,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         },
       },
       checkIns: { orderBy: { date: "desc" }, take: 20, include: { staff: { select: { name: true } } } },
+      despatchedBy: { select: { name: true } },
       dueDateEditedBy: { select: { name: true } },
       docsReceivedBy: { select: { name: true } },
       timesheetReviewedBy: { select: { name: true } },
@@ -84,8 +90,11 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
   // Everyone can read a tax job. Only the client's team moves it or adds notes.
   const canWork = canViewClient(viewer, { ...job.client, assignedStaffIds: team.assignedStaffIds });
   const skip = skipsPartnerReview(job.form, job.client.entityType);
-  const move = checkTaxMove(viewer, job.stage, team, skip);
-  const stages = stagesFor(skip);
+  const closing = hasClosingSteps(job.form, job.client.entityType);
+  const move = checkTaxMove(viewer, job.stage, team, skip, closing);
+  const stages = stagesFor(skip, closing);
+  const label = (stage: TaxStage) => taxStageLabelFor(stage, closing);
+  const finished = isTaxJobFinished(job);
   const currentIndex = stages.indexOf(job.stage);
   const today = todayInMyt();
   const due = job.dueDate ? job.dueDate.toISOString().slice(0, 10) : null;
@@ -140,8 +149,8 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
               Manager {job.client.manager?.name ?? "—"} · PIC {job.client.senior?.name ?? "—"}
             </span>
           </div>
-          <StatusPill tone={job.stage === "DONE" ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
-            {TAX_STAGE_LABELS[job.stage]}
+          <StatusPill tone={finished ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
+            {label(job.stage)}
           </StatusPill>
         </div>
         <ol className="flex flex-wrap gap-2 text-xs">
@@ -157,11 +166,11 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
                     : "border-line bg-alabaster text-navy/60"
               }`}
             >
-              {TAX_STAGE_LABELS[stage]}
+              {label(stage)}
             </li>
           ))}
         </ol>
-        {skip && <p className="text-xs text-navy/60">This job has no Partner Review: Manager Review goes straight to Client OK.</p>}
+        {skip && <p className="text-xs text-navy/60">This job has no Partner Review: Manager Review goes straight to {label("CLIENT_OK")}.</p>}
       </section>
 
       {canWork && (
@@ -177,7 +186,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         {due && job.dueDate ? (
           <p className="flex flex-wrap items-center gap-3 text-sm text-navy">
             <strong>{formatDate(job.dueDate)}</strong>
-            {job.stage !== "DONE" && days !== null && (
+            {!finished && days !== null && (
               <StatusPill tone={dueTone(days)}>{days < 0 ? `${-days} days overdue` : `${days} days left`}</StatusPill>
             )}
             {edited && <span className="text-navy/70">edited by {job.dueDateEditedBy?.name ?? "—"}</span>}
@@ -349,16 +358,54 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         )}
       </section>
 
+      {job.stage === "DESPATCH" && (
+        <Card title="Client sign and despatch">
+          {job.despatchedAt ? (
+            <p className="text-sm text-navy">
+              Despatched on {formatDate(job.despatchedAt)}
+              {job.despatchedBy && <span className="text-navy/60"> · recorded by {job.despatchedBy.name}</span>}. This tax job is complete.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-navy">
+                Waiting for the person in charge to confirm the signed report was despatched
+                {" "}
+                ({daysSince(job.stageChanges[0]?.at ?? job.createdAt)} {daysSince(job.stageChanges[0]?.at ?? job.createdAt) === 1 ? "day" : "days"} so far).
+              </p>
+              {canWork && canRecordDespatch(viewer.role) && (
+                <DespatchForm action={recordTaxDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+              )}
+            </>
+          )}
+        </Card>
+      )}
+
+      {(job.printedAt || job.billedAt) && (
+        <Card title="Printing and billing">
+          <ul className="flex flex-col gap-1 text-sm text-navy">
+            {job.printedAt && <li>Printed on {formatDate(job.printedAt)}</li>}
+            {job.billedAt && <li>Billed on {formatDate(job.billedAt)}</li>}
+          </ul>
+        </Card>
+      )}
+
       <Card title="Move stage">
-        {!canWork ? (
+        {!canWork && !(move.ok && (job.stage === "PRINTING" || job.stage === "BILL")) ? (
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
             Only the client’s team can move this job’s stage.
           </p>
+        ) : move.ok && (job.stage === "PRINTING" || job.stage === "BILL") ? (
+          <AdminStepButton
+            action={completeTaxAdminStepAction.bind(null, job.id, job.stage)}
+            label={job.stage === "PRINTING" ? "Printing done" : "Bill raised"}
+            dateLabel={job.stage === "PRINTING" ? "Date printed" : "Date billed"}
+            today={todayInMyt()}
+          />
         ) : move.ok ? (
           <StageMoveForm
             action={moveTaxStageAction.bind(null, job.id)}
             fromStage={job.stage}
-            toLabel={TAX_STAGE_LABELS[move.to]}
+            toLabel={label(move.to)}
             needsReviewNote={needsTaxReviewNote(job.stage)}
           />
         ) : (
