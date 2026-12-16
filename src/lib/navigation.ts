@@ -20,7 +20,6 @@ export type NavKey =
   | "monitor"
   | "calendar"
   | "dashboard"
-  | "team"
   | "timesheet"
   | "notifications"
   | "staff"
@@ -47,7 +46,6 @@ const GROUP_OF: Record<NavKey, NavGroup | undefined> = {
   notifications: "work",
   monitor: "monitor",
   dashboard: "monitor",
-  team: "monitor",
   staff: "admin",
   rates: "admin",
   auditors: "admin",
@@ -74,7 +72,6 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   if (isLeadershipRole(staff.role)) {
     items.push(
       { key: "dashboard", label: "Dashboard", href: "/dashboard" },
-      { key: "team", label: "Team Overview", href: "/team" },
     );
   }
   // Only people who keep a timesheet, or may read others', see the link.

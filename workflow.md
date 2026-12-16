@@ -253,7 +253,7 @@ dismissed, gives the counts of items needing action, updates to read, and open a
 - Chase log (date, method, notes)
 - 365+ rule: monthly alert + Partner explanation
 - Manager Dashboard (with the former My Progress jobs table) + Partner Firm Overview sections
-- Partners open the same Dashboard and Team Overview pages across the whole firm, including other Partners’ and Managers’ clients (their jobs waiting on them show on Home). Juniors, Seniors and Audit Administrative staff do not see them.
+- Partners open the same Dashboard and Active Portfolio pages across the whole firm, including other Partners’ and Managers’ clients (their jobs waiting on them show on Home). Juniors, Seniors and Audit Administrative staff do not see them.
 
 ## 16. Commission Model (Phase 2)
 - Audit 16%, Tax 20%, Secretarial 3%, Bookkeeping 10/20%
@@ -431,8 +431,8 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
 - Client payment status, audit by, signing partners, external auditors
 - Audit 9-stage tracker
 - Internal notes
-- Manager Dashboard: overdue and soon-due pre-audit and Form C dates, and jobs over budget. It no longer repeats job progress (Jobs board, Portfolio monitor, Home) or team hours (Team Overview); /progress redirects to /dashboard.
-- Team Overview
+- Manager Dashboard: overdue and soon-due pre-audit and Form C dates, and jobs over budget. It no longer repeats job progress (Jobs board, Portfolio monitor, Home) or team hours (Active Portfolio); /progress redirects to /dashboard.
+- Active Portfolio (with each person's hours, utilisation and last check-in for Managers and Partners; there is no separate Team Overview page, /team redirects)
 - Manager Dashboard
 - Notification bell
 - Jobs Board
@@ -468,7 +468,7 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
 (/jobs) and the Tax jobs list (/tax-jobs); people who can see only one of them get no tabs. Tax job pages keep the Jobs item highlighted.
 
 **Grouped sidebar.** The menu has Home on top, then four headings: Clients (Master Listing, Strike off & winding up), Work (Jobs, Calendar,
-Active Portfolio, Timesheet, Notifications), Monitor (Portfolio monitor, Dashboard, Team Overview) and Admin (Staff, Rates & holidays,
+Active Portfolio, Timesheet, Notifications), Monitor (Portfolio monitor, Dashboard) and Admin (Staff, Rates & holidays,
 Auditors, Audit log, Change password). A person sees only the links their role allows, and a heading appears only above a link they can see.
 
 **Nothing repeated or empty.** The Jobs page no longer carries its own Calendar and Master Listing buttons (they are in the sidebar), Home no
@@ -481,7 +481,11 @@ longest wait first (client, job, stage, days waiting; the first 15, then a link 
 is hidden when nothing is waiting.
 
 **Where each thing lives (no repeats).** Jobs waiting on you: Home. Stuck or late work and tax due dates: Portfolio monitor. Job stages: the Jobs board. Who has which jobs: Active Portfolio.
-Team hours and utilisation: Team Overview. Budget and deadlines: Dashboard.
+Team hours and utilisation: Active Portfolio (Managers and Partners only). Budget and deadlines: Dashboard.
 
 **Strike off and winding up.** Clients with a case are found on the Strike off & winding up page only; the Master Listing status row has Active, Dormant,
 Inactive and All.
+
+**Team figures on the Active Portfolio.** For Managers and Partners, each Senior, Junior and Audit Administrative row also shows hours this week,
+utilisation for the month (billable hours over available hours) and the last check-in. A Manager sees these only for people assigned to their own
+clients, a Partner for everyone. Seniors and Juniors never see them. The job counts come from the open jobs listed beside the name, so the two always agree.

@@ -10,7 +10,6 @@ const tag = () => randomUUID().slice(0, 8);
 const NOW = new Date("2026-10-17T03:00:00Z");
 let manager: Person, otherManager: Person, partner: Person;
 let senior: Person, junior: Person, otherSenior: Person, leaver: Person;
-let managedId: string, sourcedId: string;
 
 async function staff(role: Role, name: string, active = true): Promise<Person> {
   const id = tag();
@@ -48,10 +47,8 @@ beforeAll(async () => {
 
   // Managed by the Manager; the senior is also on assigned staff.
   const managed = await client("Managed Co", partner.id, manager.id, senior.id, [senior.id, junior.id, leaver.id, partner.id]);
-  managedId = managed.id;
   // Sourced by the Manager, managed by someone else.
   const sourced = await client("Sourced Co", manager.id, otherManager.id, senior.id, []);
-  sourcedId = sourced.id;
   // Not the Manager's client at all.
   const other = await client("Other Co", partner.id, otherManager.id, otherSenior.id, [junior.id]);
 
@@ -83,12 +80,10 @@ describe("team overview (database)", () => {
 
     expect(team.map((member) => member.id).sort()).toEqual([senior.id, junior.id].sort());
     const bySenior = team.find((member) => member.id === senior.id);
-    expect(bySenior?.clients.map((c) => c.id).sort()).toEqual([managedId, sourcedId].sort());
-    expect(bySenior).toMatchObject({ jobs: 2, hoursThisWeek: 4.75, lastCheckIn: null });
+    expect(bySenior).toMatchObject({ hoursThisWeek: 4.75, lastCheckIn: null });
 
     const byJunior = team.find((member) => member.id === junior.id);
-    expect(byJunior?.clients.map((c) => c.id)).toEqual([managedId]);
-    expect(byJunior).toMatchObject({ jobs: 1, hoursThisWeek: 0, lastCheckIn: new Date("2026-10-14T01:00:00Z") });
+    expect(byJunior).toMatchObject({ hoursThisWeek: 0, lastCheckIn: new Date("2026-10-14T01:00:00Z") });
   });
 
   it("does not include another Manager's staff", async () => {
