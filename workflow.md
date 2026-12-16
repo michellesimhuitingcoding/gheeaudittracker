@@ -297,7 +297,7 @@ Due dates are worked out from the public ruling and shown with days left or over
 year end (end of that month); Form B and P 30 June after the year end; Form BE, M, TA, TC, TF and TP 30 April after the
 year end (30 June if there is business income, so edit it); Form E 30 April after the calendar year (firm's rule); Form EA
 end of February; CP58 31 March; Form Q 30 days after the date on the assessment notice, which is entered when the job is
-opened. CP204, CP204A, CP500, CP37, CP37A, CP37D, CP22, CP22A, CP21, Form N and other services start blank for Admin to set. Master Admin and Admin can change a due date (a wrong calculation or a
+opened. CP204, CP204A, CP500, CP37, CP37A, CP37D, CP22, CP22A, CP21, Form N and other services start blank for staff to fill in. CP204, CP204A and CP500 are grouped as "Tax in advance". Any staff member can set or change a due date (a wrong calculation or a
 government notice) and must give a reason; the calculated date stays on the job, the change is in the audit log, and
 "Reset to calculated date" puts it back. Form BE jobs also track the EA statement (not yet received, received from client,
 prepared by us) and, for clients with rental income, whether the rental income statement is prepared.

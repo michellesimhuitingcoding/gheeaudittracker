@@ -15,7 +15,7 @@ import {
   periodEndFor,
   skipsPartnerReview,
 } from "@/lib/tax/forms";
-import { canCreateTaxJob, canEditDueDate, canOpenFormEJobs, canSetFormEFields } from "@/lib/tax/permissions";
+import { canCreateTaxJob, canOpenFormEJobs, canSetFormEFields } from "@/lib/tax/permissions";
 import {
   createTaxJobSchema,
   dueDateSchema,
@@ -185,10 +185,9 @@ export async function moveTaxStage(actor: Actor, jobId: string, input: unknown):
   }, serializable);
 }
 
-// Master Admin or Admin sets the due date when the system's calculation is wrong or the
+// Any staff member sets the due date when the system's calculation is wrong or the
 // government postpones it. The calculated date stays on the job and the reason is kept.
 export async function setTaxDueDate(actor: Actor, jobId: string, input: unknown): Promise<Result> {
-  if (!canEditDueDate(actor.role)) return { ok: false, error: "Only Master Admin or Admin can change a due date." };
   const parsed = dueDateSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { dueDate, reason } = parsed.data;
@@ -226,7 +225,6 @@ export async function setTaxDueDate(actor: Actor, jobId: string, input: unknown)
 
 // Puts the due date back to what the system calculated.
 export async function resetTaxDueDate(actor: Actor, jobId: string): Promise<Result> {
-  if (!canEditDueDate(actor.role)) return { ok: false, error: "Only Master Admin or Admin can change a due date." };
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, select: { dueDate: true, calculatedDueDate: true } });
     if (!job) return { ok: false, error: "Tax job not found." };

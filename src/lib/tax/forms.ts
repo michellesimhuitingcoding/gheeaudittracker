@@ -64,7 +64,7 @@ export const TAX_FORM_NAMES: Record<TaxForm, string> = {
 export const TAX_FORM_GROUPS: { label: string; forms: TaxForm[] }[] = [
   { label: "Annual returns", forms: ["FORM_C", "FORM_PT", "FORM_B", "FORM_BE", "FORM_M", "FORM_P", "FORM_TA", "FORM_TC", "FORM_TF", "FORM_TP"] },
   { label: "Employer", forms: ["FORM_E", "FORM_EA", "CP58", "CP22", "CP22A", "CP21"] },
-  { label: "Estimates and instalments", forms: ["CP204", "CP204A", "CP500"] },
+  { label: "Tax in advance", forms: ["CP204", "CP204A", "CP500"] },
   { label: "Withholding tax", forms: ["CP37", "CP37A", "CP37D"] },
   { label: "Appeals", forms: ["FORM_Q", "FORM_N"] },
   { label: "Other", forms: ["OTHER"] },

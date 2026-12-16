@@ -137,12 +137,11 @@ describe("tax jobs (database)", () => {
     expect((await db.taxJob.findUniqueOrThrow({ where: { id: bJob.id } })).stage).toBe("CLIENT_OK");
   });
 
-  it("lets only Master Admin or Admin change a due date, and keeps the calculated one", async () => {
+  it("lets any staff change a due date, and keeps the calculated one", async () => {
     const sdn = await client("SDN_BHD");
     await createTaxJob(senior, sdn.id, { form: "FORM_C", year: 2026 });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
 
-    expect(await setTaxDueDate(manager, job.id, { dueDate: "2027-09-30", reason: "LHDN notice" })).toMatchObject({ ok: false });
     expect(await setTaxDueDate(master, job.id, { dueDate: "2027-09-30", reason: "" })).toMatchObject({ ok: false });
     expect(await setTaxDueDate(master, job.id, { dueDate: "2027-09-30", reason: "LHDN extension notice" })).toMatchObject({ ok: true });
     let after = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });

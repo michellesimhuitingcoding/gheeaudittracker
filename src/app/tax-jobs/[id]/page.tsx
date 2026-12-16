@@ -19,7 +19,6 @@ import {
   stagesFor,
 } from "@/lib/tax/forms";
 import { isNilFormE, TAX_FORM_NAMES } from "@/lib/tax/forms";
-import { canEditDueDate } from "@/lib/tax/permissions";
 import { teamOf } from "@/lib/tax/service";
 import { canViewClient } from "@/lib/clients/permissions";
 import { StageMoveForm } from "../../jobs/job-forms";
@@ -130,14 +129,12 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             The system calculated {calculated ? formatDate(job.calculatedDueDate!) : "no date"}. Reason: {job.dueDateReason}
           </p>
         )}
-        {canEditDueDate(viewer.role) && (
-          <DueDateForm
-            action={setTaxDueDateAction.bind(null, job.id)}
-            reset={resetTaxDueDateAction.bind(null, job.id)}
-            current={due ?? ""}
-            canReset={edited && Boolean(calculated)}
-          />
-        )}
+        <DueDateForm
+          action={setTaxDueDateAction.bind(null, job.id)}
+          reset={resetTaxDueDateAction.bind(null, job.id)}
+          current={due ?? ""}
+          canReset={edited && Boolean(calculated)}
+        />
       </Card>
 
       {job.form === "FORM_BE" && (

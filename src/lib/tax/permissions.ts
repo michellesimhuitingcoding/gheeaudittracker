@@ -17,10 +17,6 @@ type ClientTeam = {
 export const canCreateTaxJob = (viewer: Viewer, client: ClientTeam): boolean =>
   CLIENT_INTAKE_ROLES.includes(viewer.role) || canViewClient(viewer, client);
 
-// Only Master Admin and Admin change a due date (a wrong calculation, or a government notice).
-export const DUE_DATE_ROLES: readonly Role[] = ["MASTER_ADMIN", "ADMIN"];
-export const canEditDueDate = (role: Role): boolean => DUE_DATE_ROLES.includes(role);
-
 // Form E fields on the client: the client's team, Admin and Master Admin, and any Manager.
 export const canSetFormEFields = (viewer: Viewer, client: ClientTeam): boolean =>
   viewer.role === "ADMIN" ||
