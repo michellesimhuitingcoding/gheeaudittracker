@@ -2,6 +2,7 @@ import type { Role } from "@/generated/prisma/enums";
 import { MANAGE_AUDIT_FIRMS } from "@/lib/audit-firms/schema";
 import { VIEW_STAFF_DIRECTORY } from "@/lib/away/schema";
 import { clientListFilter } from "@/lib/clients/permissions";
+import { canViewClosures } from "@/lib/closures/permissions";
 import { canViewWorkload } from "@/lib/workload/workload";
 import { hasRole } from "@/lib/permissions";
 import { VIEW_AUDIT_LOG, isLeadershipRole } from "@/lib/roles";
@@ -15,6 +16,7 @@ export type NavKey =
   | "jobs"
   | "workload"
   | "taxjobs"
+  | "closures"
   | "calendar"
   | "dashboard"
   | "progress"
@@ -46,6 +48,7 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
       { key: "taxjobs", label: "Tax jobs", href: "/tax-jobs" },
     );
   }
+  if (canViewClosures(staff.role)) items.push({ key: "closures", label: "Strike off & winding up", href: "/closures" });
   if (isLeadershipRole(staff.role)) {
     items.push(
       { key: "dashboard", label: "Dashboard", href: "/dashboard" },

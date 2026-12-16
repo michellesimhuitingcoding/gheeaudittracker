@@ -4,14 +4,16 @@ import { EntityType, PaymentStatus, Service } from "@/generated/prisma/enums";
 export type Show = "all" | "mine" | "unassigned";
 
 // Which clients by life-cycle: Active is the default so dormant and inactive
-// clients stay out of the daily list. Strike Off / Winding Up joins later.
-export const CLIENT_STATES = ["active", "dormant", "inactive", "all"] as const;
+// clients stay out of the daily list. Strike Off and Winding Up show the clients with a case.
+export const CLIENT_STATES = ["active", "dormant", "inactive", "strike-off", "winding-up", "all"] as const;
 export type ClientState = (typeof CLIENT_STATES)[number];
 
 export const CLIENT_STATE_LABELS: Record<ClientState, string> = {
   active: "Active",
   dormant: "Dormant",
   inactive: "Inactive",
+  "strike-off": "Strike off",
+  "winding-up": "Winding up",
   all: "All statuses",
 };
 
@@ -63,6 +65,8 @@ const STATE_WHERE: Record<ClientState, Prisma.ClientWhereInput | null> = {
   active: { status: "ACTIVE", dormant: false },
   dormant: { dormant: true },
   inactive: { status: "INACTIVE", dormant: false },
+  "strike-off": { closureCase: { is: { type: "STRIKE_OFF" } } },
+  "winding-up": { closureCase: { is: { type: "WINDING_UP" } } },
   all: null,
 };
 

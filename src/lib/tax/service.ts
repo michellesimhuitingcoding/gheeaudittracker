@@ -306,6 +306,8 @@ async function createFormEJobs(tx: Tx, year: number, only: { clientId?: string; 
     where: {
       ...(only.clientId ? { id: only.clientId } : {}),
       formEService: "OURS",
+      // A client being struck off or wound up gets no new jobs on its own.
+      closureCase: { is: null },
       OR: [{ hasEmployees: "YES" }, { employerENo: { not: null } }],
       status: "ACTIVE",
       dormant: false,
@@ -401,7 +403,7 @@ export async function openDueFormEJobs(today = todayInMyt()): Promise<number> {
 // reminders existed, for example). Returns how many were added.
 export async function raiseRevisionReminders(today = todayInMyt()): Promise<number> {
   const jobs = await db.taxJob.findMany({
-    where: { form: "CP204", periodEnd: { gte: asDate(today) }, client: { status: "ACTIVE" } },
+    where: { form: "CP204", periodEnd: { gte: asDate(today) }, client: { status: "ACTIVE", closureCase: { is: null } } },
     select: { id: true, periodEnd: true },
   });
   let added = 0;
@@ -419,7 +421,7 @@ export async function openRevisionReminders(viewer: { id: string; role: Role }, 
       status: "OPEN",
       opensOn: { lte: asDate(today) },
       calculatedDueOn: { gte: asDate(addDays(today, -31)) },
-      taxJob: { periodEnd: { gte: asDate(today) }, client: filter },
+      taxJob: { periodEnd: { gte: asDate(today) }, client: { AND: [filter, { closureCase: { is: null } }] } },
     },
     orderBy: { dueOn: "asc" },
     select: {
