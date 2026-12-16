@@ -10,9 +10,13 @@ import { updatedLabel } from "@/lib/clients/list";
 import { canEditClient, canViewClient } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, todayInMyt } from "@/lib/format";
 import { daysInStageTone } from "@/lib/jobs/board";
 import { DRAWER_TABS, DRAWER_TAB_LABELS, HANDOVER_CHIPS, drawerHref, parseDrawer, type DrawerTab } from "@/lib/jobs/drawer";
+import { isAuditable } from "@/lib/jobs/service";
+import { formatDate } from "@/lib/deadlines";
+import { TAX_STAGE_LABELS, daysUntil, dueTone } from "@/lib/tax/forms";
+import { taxFormName } from "@/lib/tax/summary";
 import { STAGES, STAGE_LABELS, checkStageMove, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
 import { ROLE_LABELS } from "@/lib/roles";
 import { stageTone } from "@/lib/status-tones";
@@ -57,6 +61,10 @@ export async function ClientDrawer({
       senior: { select: { name: true } },
       auditFirm: { select: { name: true } },
       closureCase: { select: { type: true, stage: true } },
+      taxJobs: {
+        orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { periodEnd: "desc" }],
+        select: { id: true, form: true, title: true, periodEnd: true, stage: true, dueDate: true },
+      },
       assignedStaff: { select: { staffId: true, staff: { select: { name: true, role: true } } } },
       signingPartners: { select: { partnerId: true, partner: { select: { name: true } } } },
       auditJobs: {
@@ -123,9 +131,60 @@ export async function ClientDrawer({
   );
   const subtitle = `${ENTITY_TYPE_LABELS[client.entityType]} · FYE ${formatFye(client.fyeDay, client.fyeMonth)}`;
 
+  // The client's tax jobs: the whole Progress tab for a client with no audit, and the
+  // second half of it for one with an audit.
+  const today = todayInMyt();
+  const openTax = client.taxJobs.filter((row) => row.stage !== "DONE");
+  const taxSection = (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Tax jobs</h3>
+      {openTax.length === 0 ? (
+        <p className="text-sm text-navy/70">
+          No open tax jobs.
+          {client.taxJobs.length > 0 && ` ${client.taxJobs.length} finished.`}
+        </p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-line rounded-md border border-line text-sm">
+          {openTax.map((row) => {
+            const days = row.dueDate ? daysUntil(row.dueDate.toISOString().slice(0, 10), today) : null;
+            return (
+              <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                <Link href={`/tax-jobs/${row.id}`} className="font-medium text-navy underline hover:text-cobalt">
+                  {taxFormName(row)} · year end {formatDate(row.periodEnd)}
+                </Link>
+                <span className="flex flex-wrap items-center gap-2">
+                  <StatusPill tone="muted">{TAX_STAGE_LABELS[row.stage]}</StatusPill>
+                  {row.dueDate && days !== null ? (
+                    <StatusPill tone={dueTone(days)}>
+                      {formatDate(row.dueDate)} · {days < 0 ? `${-days} days overdue` : `${days} days left`}
+                    </StatusPill>
+                  ) : (
+                    <span className="text-xs text-navy/60">No due date</span>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <Link href={`/clients/${client.id}`} className="self-start text-sm text-cobalt underline">
+        Open the client page for all tax jobs
+      </Link>
+    </section>
+  );
+
   // ---- Tab 1: progress and updates ----
   let progress: ReactNode = null;
-  if (request.tab === "progress") {
+  if (request.tab === "progress" && !isAuditable(client)) {
+    progress = (
+      <div className="flex flex-col gap-4 p-5">
+        <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
+          This client has no audit. Only tax is done for it.
+        </p>
+        {taxSection}
+      </div>
+    );
+  } else if (request.tab === "progress") {
     if (!job) {
       progress = (
         <div className="flex flex-col gap-3 p-5 text-sm text-navy">
@@ -133,6 +192,7 @@ export async function ClientDrawer({
           <Link href={`/clients/${client.id}`} className="self-start text-cobalt underline">
             Open the client page to start one
           </Link>
+          {taxSection}
         </div>
       );
     } else {
@@ -213,6 +273,7 @@ export async function ClientDrawer({
           <Link href={`/jobs/${job.id}`} className="self-start text-sm text-cobalt underline">
             Open the full job page
           </Link>
+          {taxSection}
         </div>
       );
     }

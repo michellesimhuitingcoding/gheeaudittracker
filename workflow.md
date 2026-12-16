@@ -348,6 +348,12 @@ and notes. Every stage move and detail change is kept in the case history and th
 and the Client Progress & Details drawer. While a client has a case (running or finished) the system no longer opens its Form E
 jobs or CP204 revise reminders on its own; staff can still open a tax job by hand for the final returns.
 
+**Audit and tax on one client (built).** Staff handle both audit and tax for the same client, so both show together. Audit
+applies only to Sdn Bhd clients with the Audit service; every other client (Enterprise, PLT, Partnership, Individual, or a Sdn
+Bhd without Audit) is tax only: the Master Listing shows "Tax only" in the Audit stage column and the Client Progress & Details
+drawer says the client has no audit and lists only its tax jobs. The Master Listing has a "Next tax due" column (the open tax
+job due soonest, "+N more", and days left, overdue or no due date), and the drawer's Progress tab ends with a Tax jobs list
+(form, year end, stage, due date and days left, each linking to the tax job) for every client.
 ## 18. Collections (10 total)
 portfolios, jobs (includes progress), timesheet, staff, settings, billing, payments, auditlog, queries
 

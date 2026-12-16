@@ -29,7 +29,10 @@ import {
 import { canChangeClientLeads, canCreateClient, canEditClient, clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
+import { isAuditable } from "@/lib/jobs/service";
 import { stageLabel } from "@/lib/jobs/stages";
+import { nextTaxDue } from "@/lib/tax/summary";
+import { todayInMyt } from "@/lib/format";
 import { MANAGER_ROLES, SENIOR_ROLES, isManagerRole, isOperationalRole } from "@/lib/roles";
 import { clientStatusTone, paymentTone, stageTone } from "@/lib/status-tones";
 
@@ -132,6 +135,10 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         manager: { select: { name: true } },
         partner: { select: { name: true } },
         senior: { select: { name: true } },
+        taxJobs: {
+          where: { stage: { not: "DONE" } },
+          select: { form: true, title: true, dueDate: true },
+        },
         auditJobs: {
           orderBy: { year: "desc" },
           take: 1,
@@ -158,6 +165,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   ]);
 
   const now = new Date();
+  const today = todayInMyt();
   const rows: ClientRow[] = withLetterStarts(clients).map((client) => {
     const job = client.auditJobs[0];
     const change = job?.stageChanges[0];
@@ -171,6 +179,8 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       entity: ENTITY_TYPE_LABELS[client.entityType],
       regNo: client.regNo,
       fye: formatFye(client.fyeDay, client.fyeMonth),
+      auditApplies: isAuditable(client),
+      tax: nextTaxDue(client.taxJobs, today),
       audit:
         job
           ? {

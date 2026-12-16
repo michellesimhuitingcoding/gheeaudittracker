@@ -21,6 +21,10 @@ export type ClientRow = {
   fye: string;
   // Hidden (null) from staff outside the client's team.
   audit: { label: string; tone: Tone; updated: string | null } | null;
+  // Audit is for Sdn Bhd clients with the Audit service; the others show tax only.
+  auditApplies: boolean;
+  // The open tax job due soonest, with a total of the others.
+  tax: { name: string; due: Date | null; text: string; tone: Tone; more: number } | null;
   manager: string | null;
   partner: string | null;
   senior: string | null;
@@ -79,6 +83,7 @@ export function ClientTable({
               <th>Reg. no.</th>
               <th>FYE</th>
               <th>Audit stage</th>
+              <th>Next tax due</th>
               <th>Manager / Partner</th>
               <th>PIC</th>
               <th>Services</th>
@@ -117,10 +122,25 @@ export function ClientTable({
                 <td className="whitespace-nowrap">{row.regNo ?? "—"}</td>
                 <td className="whitespace-nowrap">{row.fye}</td>
                 <td>
-                  {row.audit ? (
+                  {!row.auditApplies ? (
+                    <span className="text-xs text-navy/60">Tax only</span>
+                  ) : row.audit ? (
                     <div className="flex flex-col items-start gap-1">
                       <StatusPill tone={row.audit.tone}>{row.audit.label}</StatusPill>
                       {row.audit.updated && <span className="text-xs text-navy/60">{row.audit.updated}</span>}
+                    </div>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td>
+                  {row.tax ? (
+                    <div className="flex flex-col items-start gap-1">
+                      <span>
+                        {row.tax.name}
+                        {row.tax.more > 0 && <span className="text-xs text-navy/60"> +{row.tax.more} more</span>}
+                      </span>
+                      <StatusPill tone={row.tax.tone}>{row.tax.text}</StatusPill>
                     </div>
                   ) : (
                     "—"
