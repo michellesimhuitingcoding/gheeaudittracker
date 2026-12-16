@@ -18,6 +18,7 @@ import {
   skipsPartnerReview,
   stagesFor,
 } from "@/lib/tax/forms";
+import { isNilFormE, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { canEditDueDate } from "@/lib/tax/permissions";
 import { teamOf } from "@/lib/tax/service";
 import { canViewClient } from "@/lib/clients/permissions";
@@ -78,6 +79,11 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             </Link>
             <span className="text-sm text-navy/70">
               {formName} · year end {formatDate(job.periodEnd)}
+            </span>
+            <span className="text-sm text-navy/70">
+              {TAX_FORM_NAMES[job.form]}
+              {job.noticeDate && ` · notice dated ${formatDate(job.noticeDate)}`}
+              {job.form === "FORM_E" && isNilFormE(job.client) && " · nil return (no employees, but the company has an E number)"}
             </span>
             <span className="text-sm text-navy/70">
               Manager {job.client.manager?.name ?? "—"} · PIC {job.client.senior?.name ?? "—"}

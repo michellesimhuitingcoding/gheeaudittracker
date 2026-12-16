@@ -8,6 +8,8 @@ import {
   TAX_FORM_LABELS,
   TAX_STAGE_LABELS,
   calculateDueDate,
+  formEApplies,
+  formEYearToOpen,
   checkTaxMove,
   needsTaxReviewNote,
   periodEndFor,
@@ -22,6 +24,7 @@ import {
   taxStageChangeSchema,
 } from "@/lib/tax/schema";
 import { canViewClient } from "@/lib/clients/permissions";
+import { todayInMyt } from "@/lib/format";
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
@@ -64,12 +67,20 @@ export function teamOf(client: TeamClient) {
   };
 }
 
-function dueFields(form: Parameters<typeof calculateDueDate>[0], periodEnd: string) {
-  const calculated = calculateDueDate(form, periodEnd);
+function dueFields(form: Parameters<typeof calculateDueDate>[0], periodEnd: string, noticeDate: string | null) {
+  const calculated = calculateDueDate(form, periodEnd, noticeDate);
   return { calculatedDueDate: calculated ? asDate(calculated) : null, dueDate: calculated ? asDate(calculated) : null };
 }
 
-async function insertJob(tx: Tx, actor: Actor, client: TeamClient, form: Parameters<typeof calculateDueDate>[0], year: number, title: string) {
+async function insertJob(
+  tx: Tx,
+  actor: { id: string },
+  client: TeamClient,
+  form: Parameters<typeof calculateDueDate>[0],
+  year: number,
+  title: string,
+  noticeDate: string | null = null,
+) {
   const periodEnd = periodEndFor(form, year, client);
   const job = await tx.taxJob.create({
     data: {
@@ -77,9 +88,10 @@ async function insertJob(tx: Tx, actor: Actor, client: TeamClient, form: Paramet
       form,
       title,
       periodEnd: asDate(periodEnd),
+      noticeDate: noticeDate ? asDate(noticeDate) : null,
       createdById: actor.id,
       eaStatus: form === "FORM_BE" ? "NOT_YET" : null,
-      ...dueFields(form, periodEnd),
+      ...dueFields(form, periodEnd, noticeDate),
     },
   });
   await recordAudit(tx, {
@@ -91,6 +103,7 @@ async function insertJob(tx: Tx, actor: Actor, client: TeamClient, form: Paramet
       client: client.name,
       form: title ? `${TAX_FORM_LABELS[form]}: ${title}` : TAX_FORM_LABELS[form],
       periodEnd,
+      noticeDate,
       dueDate: job.dueDate ? isoDate(job.dueDate) : null,
     },
   });
@@ -100,7 +113,7 @@ async function insertJob(tx: Tx, actor: Actor, client: TeamClient, form: Paramet
 export async function createTaxJob(actor: Actor, clientId: string, input: unknown): Promise<Result> {
   const parsed = createTaxJobSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const { form, year, title } = parsed.data;
+  const { form, year, title, noticeDate } = parsed.data;
 
   try {
     return await db.$transaction(async (tx) => {
@@ -112,7 +125,7 @@ export async function createTaxJob(actor: Actor, clientId: string, input: unknow
       if (!client.services.includes("TAX")) {
         return { ok: false, error: "This client does not have the Tax service." };
       }
-      await insertJob(tx, actor, client, form, year, title);
+      await insertJob(tx, actor, client, form, year, title, noticeDate);
       return { ok: true, message: `${TAX_FORM_LABELS[form]} for ${year} created.` };
     });
   } catch (error) {
@@ -265,7 +278,36 @@ export async function setTaxExtras(actor: Actor, jobId: string, input: unknown):
   }, serializable);
 }
 
-// Form E fields on the client: whether they have staff, and who files the return.
+// Opens the Form E job for each client we file for that does not have one yet for `year`.
+// A client needs a Form E job when it has staff or an E number (an empty return is still due)
+// and the firm files it. Clients that file it themselves get none.
+async function createFormEJobs(tx: Tx, year: number, only: { clientId?: string; createdById?: string }) {
+  const clients = await tx.client.findMany({
+    where: {
+      ...(only.clientId ? { id: only.clientId } : {}),
+      formEService: "OURS",
+      OR: [{ hasEmployees: "YES" }, { employerENo: { not: null } }],
+      status: "ACTIVE",
+      dormant: false,
+    },
+    select: { ...teamSelect, hasEmployees: true, employerENo: true },
+  });
+  const existing = await tx.taxJob.findMany({
+    where: { form: "FORM_E", periodEnd: asDate(`${year}-12-31`), ...(only.clientId ? { clientId: only.clientId } : {}) },
+    select: { clientId: true },
+  });
+  const have = new Set(existing.map((row) => row.clientId));
+  let created = 0;
+  for (const client of clients) {
+    if (have.has(client.id) || !formEApplies(client)) continue;
+    await insertJob(tx, { id: only.createdById ?? client.managerId ?? client.ownerId }, client, "FORM_E", year, "");
+    created += 1;
+  }
+  return created;
+}
+
+// Form E fields on the client: whether they have staff, their E number and who files the return.
+// Saving them opens this year's Form E job straight away when one is due.
 export async function setFormEFields(actor: Actor, clientId: string, input: unknown): Promise<Result> {
   const parsed = formESchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
@@ -274,18 +316,21 @@ export async function setFormEFields(actor: Actor, clientId: string, input: unkn
   return db.$transaction(async (tx) => {
     const client = await tx.client.findUnique({
       where: { id: clientId },
-      select: { ...teamSelect, hasEmployees: true, formEService: true },
+      select: { ...teamSelect, hasEmployees: true, formEService: true, employerENo: true },
     });
     if (!client) return { ok: false, error: "Client not found." };
     if (!canSetFormEFields(actor, teamOf(client))) {
       return { ok: false, error: "Only the client's team, a Manager or an Admin can change this." };
     }
-    if (next.hasEmployees !== "YES" && next.formEService) {
-      return { ok: false, fieldErrors: { formEService: ["Choose Yes for \"Has employees\" before choosing who does Form E."] } };
+    if (next.formEService && !formEApplies({ hasEmployees: next.hasEmployees, employerENo: next.employerENo })) {
+      return {
+        ok: false,
+        fieldErrors: { formEService: ["Choose Yes for \"Has employees\" or enter an E number before choosing who files Form E."] },
+      };
     }
     await tx.client.update({
       where: { id: clientId },
-      data: { hasEmployees: next.hasEmployees, formEService: next.formEService },
+      data: { hasEmployees: next.hasEmployees, formEService: next.formEService, employerENo: next.employerENo },
     });
     await recordAudit(tx, {
       action: "FORM_E_FIELDS_CHANGED",
@@ -294,14 +339,20 @@ export async function setFormEFields(actor: Actor, clientId: string, input: unkn
       entityId: clientId,
       changes: {
         hasEmployees: { from: client.hasEmployees, to: next.hasEmployees },
+        employerENo: { from: client.employerENo, to: next.employerENo },
         formEService: { from: client.formEService, to: next.formEService },
       },
     });
-    return { ok: true, message: "Saved." };
+    const year = formEYearToOpen(todayInMyt());
+    const opened = year ? await createFormEJobs(tx, year, { clientId, createdById: actor.id }) : 0;
+    return {
+      ok: true,
+      message: opened > 0 ? `Saved. The Form E job for ${year} is open.` : "Saved.",
+    };
   }, serializable);
 }
 
-// Opens the year's Form E job for every active client that has staff and that we file for.
+// A Manager, Partner or Admin can open the year's Form E jobs by hand (they also open by themselves).
 export async function openFormEJobs(actor: Actor, year: number): Promise<Result> {
   if (!canOpenFormEJobs(actor.role)) {
     return { ok: false, error: "Only a Manager, Partner or Admin can open the Form E jobs." };
@@ -309,24 +360,17 @@ export async function openFormEJobs(actor: Actor, year: number): Promise<Result>
   if (!Number.isInteger(year) || year < 2000 || year > 2100) return { ok: false, error: "Enter a year from 2000 to 2100." };
 
   return db.$transaction(async (tx) => {
-    const clients = await tx.client.findMany({
-      where: { hasEmployees: "YES", formEService: "OURS", status: "ACTIVE", dormant: false },
-      select: teamSelect,
-    });
-    const existing = await tx.taxJob.findMany({
-      where: { form: "FORM_E", periodEnd: asDate(`${year}-12-31`) },
-      select: { clientId: true },
-    });
-    const have = new Set(existing.map((row) => row.clientId));
-    let created = 0;
-    for (const client of clients) {
-      if (have.has(client.id)) continue;
-      await insertJob(tx, actor, client, "FORM_E", year, "");
-      created += 1;
-    }
+    const created = await createFormEJobs(tx, year, { createdById: actor.id });
     return {
       ok: true,
       message: created === 0 ? `Every Form E job for ${year} is already open.` : `Opened ${created} Form E job${created === 1 ? "" : "s"} for ${year}.`,
     };
   }, serializable);
+}
+
+// The daily job: from 1 February, opens Form E for the year just ended for every client that needs it.
+export async function openDueFormEJobs(today = todayInMyt()): Promise<number> {
+  const year = formEYearToOpen(today);
+  if (!year) return 0;
+  return db.$transaction((tx) => createFormEJobs(tx, year, {}), serializable);
 }

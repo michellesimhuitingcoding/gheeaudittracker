@@ -130,8 +130,9 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
       {canOpenFormEJobs(viewer.role) && (
         <Card title="Form E (employer's return)">
           <p className="text-sm text-navy/80">
-            Opens one Form E job, due 30 April the next year, for every active client that has employees and where the firm
-            files Form E. Jobs already open are left alone. Set the two Form E fields on each client&rsquo;s page.
+            Form E jobs open by themselves from 1 February for every active client that has employees, or an E number, and
+            where we file it (a client with an E number but no staff gets an empty return). Use this button only to open them
+            early or to catch up. Jobs already open are left alone. Set the Form E fields on each client&rsquo;s page.
           </p>
           <OpenFormEForm action={openFormEJobsAction} defaultYear={Number(today.slice(0, 4)) - (today.slice(5, 7) < "07" ? 1 : 0)} />
         </Card>

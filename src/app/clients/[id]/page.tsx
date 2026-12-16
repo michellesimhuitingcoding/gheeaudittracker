@@ -31,7 +31,7 @@ import { stageTone } from "@/lib/status-tones";
 import { createAuditJobAction } from "../../jobs/actions";
 import { createTaxJobAction, setFormEFieldsAction } from "../../tax-jobs/actions";
 import { CreateTaxJobForm, FormEFieldsForm } from "../../tax-jobs/tax-forms";
-import { TAX_FORM_LABELS, TAX_FORMS, TAX_STAGE_LABELS, mainFormFor } from "@/lib/tax/forms";
+import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, TAX_STAGE_LABELS, mainFormFor } from "@/lib/tax/forms";
 import { canCreateTaxJob, canSetFormEFields } from "@/lib/tax/permissions";
 import { NotesSection } from "../../notes/notes-section";
 import { CreateJobForm } from "../../jobs/job-forms";
@@ -199,7 +199,14 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           {canCreateTaxJob(viewer, { ...team, signingPartnerIds }) && (
             <CreateTaxJobForm
               action={createTaxJobAction.bind(null, client.id)}
-              forms={TAX_FORMS.map((form) => ({ value: form, label: TAX_FORM_LABELS[form] }))}
+              groups={TAX_FORM_GROUPS.map((group) => ({
+                label: group.label,
+                options: group.forms.map((form) => ({
+                  value: form,
+                  label: form === "OTHER" ? TAX_FORM_LABELS[form] : `${TAX_FORM_LABELS[form]} — ${TAX_FORM_NAMES[form]}`,
+                })),
+              }))}
+              ideas={OTHER_SERVICE_IDEAS}
               defaultForm={mainFormFor(client.entityType)}
               defaultYear={new Date().getFullYear()}
             />
@@ -209,9 +216,14 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
 
       {client.services.includes("TAX") && (
         <Card title="Form E (employer's return)">
+          <p className="text-sm text-navy/80">
+            Say whether the company has staff. If it has staff, or has an E number (an empty return is still due), and we file
+            for it, the Form E job opens by itself every year from 1 February (it is due 30 April). No staff and no E number means no Form E.
+            Choose &ldquo;Client does it&rdquo; if the company files its own.
+          </p>
           <FormEFieldsForm
             action={setFormEFieldsAction.bind(null, client.id)}
-            defaults={{ hasEmployees: client.hasEmployees, formEService: client.formEService ?? "" }}
+            defaults={{ hasEmployees: client.hasEmployees, employerENo: client.employerENo ?? "", formEService: client.formEService ?? "" }}
             canEdit={canSetFormEFields(viewer, { ...team, signingPartnerIds })}
           />
         </Card>

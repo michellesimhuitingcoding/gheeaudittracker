@@ -5,7 +5,14 @@
 ALTER TYPE "EntityType" ADD VALUE 'ASSOCIATION';
 
 -- New enums
-CREATE TYPE "TaxForm" AS ENUM ('FORM_C', 'FORM_B', 'FORM_P', 'FORM_TP', 'FORM_BE', 'FORM_E', 'CP204', 'CP500', 'OTHER');
+CREATE TYPE "TaxForm" AS ENUM (
+    'FORM_C', 'FORM_PT', 'FORM_B', 'FORM_BE', 'FORM_M', 'FORM_P', 'FORM_TA', 'FORM_TC', 'FORM_TF', 'FORM_TP',
+    'FORM_E', 'FORM_EA', 'CP58', 'CP22', 'CP22A', 'CP21',
+    'CP204', 'CP204A', 'CP500',
+    'CP37', 'CP37A', 'CP37D',
+    'FORM_Q', 'FORM_N',
+    'OTHER'
+);
 CREATE TYPE "TaxStage" AS ENUM ('DOCS_IN', 'PREPARING', 'MANAGER_REVIEW', 'PARTNER_REVIEW', 'CLIENT_OK', 'FILED', 'DONE');
 CREATE TYPE "TaxEaStatus" AS ENUM ('NOT_YET', 'RECEIVED', 'PREPARED_BY_US');
 CREATE TYPE "HasEmployees" AS ENUM ('YES', 'NO', 'NOT_CHECKED');
@@ -14,6 +21,7 @@ CREATE TYPE "FormEService" AS ENUM ('OURS', 'CLIENT');
 -- Form E fields on the client; existing "prepare Form EA" ticks become "Ours"
 ALTER TABLE "Client" ADD COLUMN "hasEmployees" "HasEmployees" NOT NULL DEFAULT 'NOT_CHECKED';
 ALTER TABLE "Client" ADD COLUMN "formEService" "FormEService";
+ALTER TABLE "Client" ADD COLUMN "employerENo" TEXT;
 UPDATE "Client" SET "formEService" = 'OURS', "hasEmployees" = 'YES' WHERE "prepareFormEA" = true;
 
 -- Tax jobs
@@ -23,6 +31,7 @@ CREATE TABLE "TaxJob" (
     "form" "TaxForm" NOT NULL,
     "title" TEXT NOT NULL DEFAULT '',
     "periodEnd" DATE NOT NULL,
+    "noticeDate" DATE,
     "stage" "TaxStage" NOT NULL DEFAULT 'DOCS_IN',
     "calculatedDueDate" DATE,
     "dueDate" DATE,

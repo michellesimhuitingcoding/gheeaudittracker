@@ -3,37 +3,107 @@ import { MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
 
 export const TAX_FORM_LABELS: Record<TaxForm, string> = {
   FORM_C: "Form C",
+  FORM_PT: "Form PT",
   FORM_B: "Form B",
-  FORM_P: "Form P",
-  FORM_TP: "Form TP",
   FORM_BE: "Form BE",
+  FORM_M: "Form M",
+  FORM_P: "Form P",
+  FORM_TA: "Form TA",
+  FORM_TC: "Form TC",
+  FORM_TF: "Form TF",
+  FORM_TP: "Form TP",
   FORM_E: "Form E",
+  FORM_EA: "Form EA",
+  CP58: "CP58",
+  CP22: "CP22",
+  CP22A: "CP22A",
+  CP21: "CP21",
   CP204: "CP204",
+  CP204A: "CP204A",
   CP500: "CP500",
+  CP37: "CP37",
+  CP37A: "CP37A",
+  CP37D: "CP37D",
+  FORM_Q: "Form Q",
+  FORM_N: "Form N",
   OTHER: "Other tax service",
 };
 
 export const TAX_FORMS = Object.keys(TAX_FORM_LABELS) as TaxForm[];
 
+// What each form is for, as LHDN names it, shown beside the code when choosing.
+export const TAX_FORM_NAMES: Record<TaxForm, string> = {
+  FORM_C: "Company (Sdn Bhd)",
+  FORM_PT: "Limited liability partnership (PLT)",
+  FORM_B: "Individual with business income (Enterprise)",
+  FORM_BE: "Individual with no business income",
+  FORM_M: "Non-resident individual",
+  FORM_P: "Partnership",
+  FORM_TA: "Trust body",
+  FORM_TC: "Unit trust or property trust",
+  FORM_TF: "Association",
+  FORM_TP: "Deceased person's estate",
+  FORM_E: "Employer's annual return",
+  FORM_EA: "Employee remuneration statements",
+  CP58: "Incentive payments to agents, dealers and distributors",
+  CP22: "New employee notification",
+  CP22A: "Employee leaving notification",
+  CP21: "Employee leaving Malaysia",
+  CP204: "Tax estimate",
+  CP204A: "Revised tax estimate",
+  CP500: "Instalment payments (individual with business)",
+  CP37: "Withholding tax: royalty and interest (section 109)",
+  CP37A: "Withholding tax: contract payments to non-residents (section 107A)",
+  CP37D: "Withholding tax: special classes of income (section 109B)",
+  FORM_Q: "Appeal against an assessment",
+  FORM_N: "Late appeal (extension of time to file Form Q)",
+  OTHER: "Any other service, named by hand",
+};
+
+// The choice list grouped the way a tax agent thinks of the work.
+export const TAX_FORM_GROUPS: { label: string; forms: TaxForm[] }[] = [
+  { label: "Annual returns", forms: ["FORM_C", "FORM_PT", "FORM_B", "FORM_BE", "FORM_M", "FORM_P", "FORM_TA", "FORM_TC", "FORM_TF", "FORM_TP"] },
+  { label: "Employer", forms: ["FORM_E", "FORM_EA", "CP58", "CP22", "CP22A", "CP21"] },
+  { label: "Estimates and instalments", forms: ["CP204", "CP204A", "CP500"] },
+  { label: "Withholding tax", forms: ["CP37", "CP37A", "CP37D"] },
+  { label: "Appeals", forms: ["FORM_Q", "FORM_N"] },
+  { label: "Other", forms: ["OTHER"] },
+];
+
+// Suggestions for naming an "Other tax service" (any wording works).
+export const OTHER_SERVICE_IDEAS = [
+  "CP39 monthly tax deduction (PCB)",
+  "RPGT: disposal of property (CKHT 1A)",
+  "RPGT: acquisition (CKHT 1)",
+  "RPGT: other forms (CKHT 3, 4, 5)",
+  "Tax audit or investigation",
+  "Tax clearance or refund",
+  "Tax registration (TIN)",
+  "Stamp duty",
+  "Tax advisory",
+] as const;
+
 // The return a client of each type normally files for its year end.
 const MAIN_FORM: Record<EntityType, TaxForm> = {
   SDN_BHD: "FORM_C",
-  PLT: "FORM_C",
+  PLT: "FORM_PT",
   ENTERPRISE: "FORM_B",
   PARTNERSHIP: "FORM_P",
-  ASSOCIATION: "FORM_TP",
+  ASSOCIATION: "FORM_TF",
   INDIVIDUAL: "FORM_BE",
 };
 
 export const mainFormFor = (entityType: EntityType): TaxForm => MAIN_FORM[entityType];
 
 // Filter tabs on the Tax jobs page.
-export const TAX_FILTERS = ["all", "sdn", "enterprise", "other"] as const;
+export const TAX_FILTERS = ["all", "sdn", "plt", "enterprise", "appeals", "other"] as const;
 export type TaxFilter = (typeof TAX_FILTERS)[number];
 export const TAX_FILTER_LABELS: Record<TaxFilter, string> = {
   all: "All",
   sdn: "Sdn Bhd (Form C)",
+  plt: "PLT (Form PT)",
   enterprise: "Enterprise (Form B)",
+  appeals: "Appeals",
   other: "Other",
 };
 
@@ -41,11 +111,13 @@ export function parseTaxFilter(value: string | undefined): TaxFilter {
   return TAX_FILTERS.find((filter) => filter === value) ?? "all";
 }
 
-export function inTaxFilter(filter: TaxFilter, job: { form: TaxForm; client: { entityType: EntityType } }): boolean {
+export function inTaxFilter(filter: TaxFilter, job: { form: TaxForm }): boolean {
   if (filter === "all") return true;
   if (filter === "sdn") return job.form === "FORM_C";
+  if (filter === "plt") return job.form === "FORM_PT";
   if (filter === "enterprise") return job.form === "FORM_B";
-  return job.form !== "FORM_C" && job.form !== "FORM_B";
+  if (filter === "appeals") return job.form === "FORM_Q" || job.form === "FORM_N";
+  return !["FORM_C", "FORM_PT", "FORM_B", "FORM_Q", "FORM_N"].includes(job.form);
 }
 
 export const TAX_STAGE_LABELS: Record<TaxStage, string> = {
@@ -60,10 +132,31 @@ export const TAX_STAGE_LABELS: Record<TaxStage, string> = {
 
 export const TAX_STAGES = Object.keys(TAX_STAGE_LABELS) as TaxStage[];
 
-// Enterprise and individual clients skip Partner Review, and so do the small special
-// services (CP204, CP500 and other tax services): Manager Review goes straight to Client OK.
+// Form E is filed every year by an employer. It applies when the client has staff, or has an
+// E number (then an empty return is still due). Only the ones we file for get a job.
+export function formEApplies(client: { hasEmployees: string; employerENo: string | null }): boolean {
+  return client.hasEmployees === "YES" || Boolean(client.employerENo?.trim());
+}
+
+export const isNilFormE = (client: { hasEmployees: string }) => client.hasEmployees !== "YES";
+
+// Form E jobs open by themselves from 1 February to 30 June (the due date is 30 April) for the calendar
+// year just ended. Outside those months nothing opens by itself; the manual button still works.
+export function formEYearToOpen(today: string): number | null {
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  return month >= 2 && month <= 6 ? year - 1 : null;
+}
+
+// Forms that are routine filings: no Partner Review, whoever the client is.
+const NO_PARTNER_REVIEW: readonly TaxForm[] = [
+  "FORM_EA", "CP58", "CP22", "CP22A", "CP21", "CP204", "CP204A", "CP500", "CP37", "CP37A", "CP37D", "OTHER",
+];
+
+// Enterprise and individual clients skip Partner Review, and so do routine filings:
+// Manager Review goes straight to Client OK.
 export function skipsPartnerReview(form: TaxForm, entityType: EntityType): boolean {
-  return entityType === "ENTERPRISE" || entityType === "INDIVIDUAL" || form === "CP204" || form === "CP500" || form === "OTHER";
+  return entityType === "ENTERPRISE" || entityType === "INDIVIDUAL" || NO_PARTNER_REVIEW.includes(form);
 }
 
 export function nextTaxStage(current: TaxStage, skipPartner: boolean): TaxStage | null {
@@ -137,22 +230,35 @@ function endOfMonthAfter(date: string, months: number): string {
   return `${y}-${pad(m)}-${pad(lastDay(y, m))}`;
 }
 
-// What the system works out from the public ruling. Null when the firm has to set it:
-// Form TP, CP204, CP500 and special tax services.
-//  - Form C: 7 months after the accounting year end.
+// What the system works out from the public ruling. Null when the firm has to set it
+// (instalments, withholding tax, employee notifications, late appeals, other services).
+//  - Form C and Form PT: 7 months after the accounting year end, to the end of that month.
 //  - Form B and Form P: 30 June after the year end.
-//  - Form BE and Form E: 30 April after the calendar year.
-export function calculateDueDate(form: TaxForm, periodEnd: string): string | null {
+//  - Form BE, M, TA, TC, TF and TP: 30 April after the year end (30 June if there is business income: edit it).
+//  - Form E: 30 April after the calendar year (the firm's rule); Form EA: end of February; CP58: 31 March.
+//  - Form Q (appeal): 30 days after the date of the assessment notice.
+export function calculateDueDate(form: TaxForm, periodEnd: string, noticeDate?: string | null): string | null {
   const year = Number(periodEnd.slice(0, 4));
-  if (form === "FORM_C") return endOfMonthAfter(periodEnd, 7);
+  if (form === "FORM_C" || form === "FORM_PT") return endOfMonthAfter(periodEnd, 7);
   if (form === "FORM_B" || form === "FORM_P") return `${year + 1}-06-30`;
-  if (form === "FORM_BE" || form === "FORM_E") return `${year + 1}-04-30`;
+  if (["FORM_BE", "FORM_M", "FORM_TA", "FORM_TC", "FORM_TF", "FORM_TP", "FORM_E"].includes(form)) return `${year + 1}-04-30`;
+  if (form === "FORM_EA") return `${year + 1}-02-${pad(lastDay(year + 1, 2))}`;
+  if (form === "CP58") return `${year + 1}-03-31`;
+  if (form === "FORM_Q") return noticeDate ? addDays(noticeDate, 30) : null;
   return null;
 }
 
-// Individuals and Form E run on the calendar year; everything else on the client's year end.
+function addDays(date: string, days: number): string {
+  const moved = new Date(`${date}T00:00:00Z`);
+  moved.setUTCDate(moved.getUTCDate() + days);
+  return moved.toISOString().slice(0, 10);
+}
+
+// Individuals, employer forms and CP58 run on the calendar year; the rest on the client's year end.
+const CALENDAR_YEAR_FORMS: readonly TaxForm[] = ["FORM_BE", "FORM_M", "FORM_E", "FORM_EA", "CP58"];
+
 export function periodEndFor(form: TaxForm, year: number, client: { fyeDay: number; fyeMonth: number }): string {
-  if (form === "FORM_BE" || form === "FORM_E") return `${year}-12-31`;
+  if (CALENDAR_YEAR_FORMS.includes(form)) return `${year}-12-31`;
   const day = Math.min(client.fyeDay, lastDay(year, client.fyeMonth));
   return `${year}-${pad(client.fyeMonth)}-${pad(day)}`;
 }

@@ -22,13 +22,27 @@ export const createTaxJobSchema = z
       .min(2000, { error: "Enter a year from 2000." })
       .max(2100, { error: "Enter a year up to 2100." }),
     title: z.string().trim().max(120, { error: "Title is too long." }).optional().transform((v) => v ?? ""),
+    noticeDate: z
+      .string()
+      .optional()
+      .transform((value) => (value ? value : null))
+      .refine((value) => value === null || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))), {
+        error: "Choose a date.",
+      }),
   })
   .superRefine((job, ctx) => {
     if (job.form === "OTHER" && !job.title) {
       ctx.addIssue({ code: "custom", path: ["title"], message: "Name the tax service." });
     }
+    if (job.form === "FORM_Q" && !job.noticeDate) {
+      ctx.addIssue({ code: "custom", path: ["noticeDate"], message: "Enter the date on the assessment notice." });
+    }
   })
-  .transform((job) => (job.form === "OTHER" ? job : { ...job, title: "" }));
+  .transform((job) => ({
+    ...job,
+    title: job.form === "OTHER" ? job.title : "",
+    noticeDate: job.form === "FORM_Q" || job.form === "FORM_N" ? job.noticeDate : null,
+  }));
 
 export const taxStageChangeSchema = z.object({
   fromStage: z.enum(TaxStage, { error: "Refresh the page and try again." }),
@@ -66,6 +80,12 @@ export const taxExtrasSchema = z.object({
 
 export const formESchema = z.object({
   hasEmployees: z.enum(HasEmployees, { error: "Choose Yes, No or Not checked." }),
+  employerENo: z
+    .string()
+    .trim()
+    .max(30, { error: "E number is too long." })
+    .optional()
+    .transform((value) => (value ? value : null)),
   formEService: z
     .enum(FormEService)
     .or(z.literal(""))
@@ -84,6 +104,7 @@ export const createTaxJobFormValues = (formData: FormData) => ({
   form: text(formData, "form"),
   year: text(formData, "year"),
   title: text(formData, "title"),
+  noticeDate: text(formData, "noticeDate"),
 });
 
 export const dueDateFormValues = (formData: FormData) => ({
@@ -99,5 +120,6 @@ export const taxExtrasFormValues = (formData: FormData) => ({
 
 export const formEFormValues = (formData: FormData) => ({
   hasEmployees: text(formData, "hasEmployees"),
+  employerENo: text(formData, "employerENo"),
   formEService: text(formData, "formEService") ?? "",
 });

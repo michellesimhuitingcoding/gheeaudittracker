@@ -187,6 +187,8 @@ model Client {
   // Form E (employer's return): whether the client has staff and who files it.
   hasEmployees      HasEmployees  @default(NOT_CHECKED)
   formEService      FormEService?
+  // The employer's E number. A client with one must file Form E even with no staff (a nil return).
+  employerENo       String?
   paymentStatus     PaymentStatus @default(NOT_INVOICED)
   // Replaced by auditFirm; kept (unused) until removal is approved (RULES.md 5).
   auditBy           AuditBy?
@@ -329,13 +331,29 @@ model AuditJob {
 
 enum TaxForm {
   FORM_C
+  FORM_PT
   FORM_B
-  FORM_P
-  FORM_TP
   FORM_BE
+  FORM_M
+  FORM_P
+  FORM_TA
+  FORM_TC
+  FORM_TF
+  FORM_TP
   FORM_E
+  FORM_EA
+  CP58
+  CP22
+  CP22A
+  CP21
   CP204
+  CP204A
   CP500
+  CP37
+  CP37A
+  CP37D
+  FORM_Q
+  FORM_N
   OTHER
 }
 
@@ -376,6 +394,8 @@ model TaxJob {
   title               String       @default("")
   // The company's accounting year end, or 31 December for individuals and Form E.
   periodEnd           DateTime     @db.Date
+  // Date of the assessment notice, for appeals (Form Q and Form N).
+  noticeDate          DateTime?    @db.Date
   stage               TaxStage     @default(DOCS_IN)
   // What the system worked out from the public ruling, and the date actually in use.
   calculatedDueDate   DateTime?    @db.Date
