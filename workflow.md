@@ -76,7 +76,7 @@ Portfolio), read-only on clients that are not theirs. Everyone can also filter b
 set the PIC (and, for Admin and Partners, the Manager) in bulk. People are assigned to a client, so ticking two jobs of
 one client assigns that client once.
 **The progress drawer** ("Client Progress & Details") is a 560px panel that slides in from the right, without animation, when
-a client is clicked on the Master Listing, the Jobs board, Active Portfolio or the Dashboard. The page stays
+a client is clicked on the Master Listing, the Jobs page (audit board), Active Portfolio or the Dashboard. The page stays
 behind it, and closing it returns to the same list and filters. It has three tabs. Progress & Updates shows the eleven audit
 stages, the days in stage and who updated last, and an "Advance to [next stage]" form: the progress note can be filled
 with one click from handover phrases (Working papers complete, Queries cleared, Ready for sign-off, Docs verified), the next
@@ -464,3 +464,7 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
 - Raise Concern
 - Partner ISQM Dashboard
 - ISQM Deficiency gate
+
+
+**One Jobs menu item.** Audit and tax jobs share one "Jobs" item in the sidebar. Inside it, two tabs switch between the audit Jobs board
+(/jobs) and the Tax jobs list (/tax-jobs); people who can see only one of them get no tabs. Tax job pages keep the Jobs item highlighted.

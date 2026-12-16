@@ -16,7 +16,6 @@ export type NavKey =
   | "clients"
   | "jobs"
   | "workload"
-  | "taxjobs"
   | "closures"
   | "monitor"
   | "calendar"
@@ -39,16 +38,13 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   if (clientListFilter(staff)) {
     items.push(
       { key: "clients", label: "Master Listing", href: "/clients" },
-      { key: "jobs", label: "Jobs board", href: "/jobs" },
+      { key: "jobs", label: "Jobs", href: "/jobs" },
       { key: "calendar", label: "Calendar", href: "/calendar" },
     );
   }
   if (canViewMonitor(staff.role)) items.push({ key: "monitor", label: "Portfolio monitor", href: "/monitor" });
   if (canViewWorkload(staff.role)) {
-    items.push(
-      { key: "workload", label: "Active Portfolio", href: "/workload" },
-      { key: "taxjobs", label: "Tax jobs", href: "/tax-jobs" },
-    );
+    items.push({ key: "workload", label: "Active Portfolio", href: "/workload" });
   }
   if (canViewClosures(staff.role)) items.push({ key: "closures", label: "Strike off & winding up", href: "/closures" });
   if (isLeadershipRole(staff.role)) {
