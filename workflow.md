@@ -76,7 +76,7 @@ Portfolio), read-only on clients that are not theirs. Everyone can also filter b
 set the PIC (and, for Admin and Partners, the Manager) in bulk. People are assigned to a client, so ticking two jobs of
 one client assigns that client once.
 **The progress drawer** ("Client Progress & Details") is a 560px panel that slides in from the right, without animation, when
-a client is clicked on the Master Listing, the Jobs board, Active Portfolio, My Progress or the Dashboard. The page stays
+a client is clicked on the Master Listing, the Jobs board, Active Portfolio or the Dashboard. The page stays
 behind it, and closing it returns to the same list and filters. It has three tabs. Progress & Updates shows the eleven audit
 stages, the days in stage and who updated last, and an "Advance to [next stage]" form: the progress note can be filled
 with one click from handover phrases (Working papers complete, Queries cleared, Ready for sign-off, Docs verified), the next
@@ -254,8 +254,8 @@ dismissed, gives the counts of items needing action, updates to read, and open a
 - Aging buckets
 - Chase log (date, method, notes)
 - 365+ rule: monthly alert + Partner explanation
-- Manager My Progress + Partner Firm Overview sections
-- Partners open the same Dashboard, My Progress and Team Overview pages across the whole firm, including other Partners’ and Managers’ clients (Waiting on you is stage 6). Juniors, Seniors and Audit Administrative staff do not see them.
+- Manager Dashboard (with the former My Progress jobs table) + Partner Firm Overview sections
+- Partners open the same Dashboard and Team Overview pages across the whole firm, including other Partners’ and Managers’ clients (Waiting on you is stage 6). Juniors, Seniors and Audit Administrative staff do not see them.
 
 ## 16. Commission Model (Phase 2)
 - Audit 16%, Tax 20%, Secretarial 3%, Bookkeeping 10/20%
@@ -346,7 +346,7 @@ and LHDN tax clearance; 3 SSM Section 550 application lodged (Strike off) / Liqu
 Dissolved (Winding up). Fields: application date, cessation date, SSM reference (MyCoID, Section 550 submission or
 lodgement), LHDN clearance reference (tax clearance letter, CP21, CP22B or e-SPC), gazette date, liquidator (winding up only)
 and notes. Every stage move and detail change is kept in the case history and the audit log. A STRIKE OFF or WINDING UP badge
-(STRUCK OFF or DISSOLVED once finished) shows beside the client's name on the Master Listing, Jobs board, Tax jobs, My Progress
+(STRUCK OFF or DISSOLVED once finished) shows beside the client's name on the Master Listing, Jobs board, Tax jobs, Dashboard
 and the Client Progress & Details drawer. While a client has a case (running or finished) the system no longer opens its Form E
 jobs or CP204 revise reminders on its own; staff can still open a tax job by hand for the final returns.
 
@@ -433,7 +433,7 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
 - Client payment status, audit by, signing partners, external auditors
 - Audit 9-stage tracker
 - Internal notes
-- My Progress (Manager)
+- Manager Dashboard: workflow tiles, audit jobs by stage with the jobs table (this replaces the separate My Progress page; /progress now redirects to /dashboard)
 - Team Overview
 - Manager Dashboard
 - Notification bell

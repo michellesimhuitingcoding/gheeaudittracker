@@ -21,7 +21,6 @@ export type NavKey =
   | "monitor"
   | "calendar"
   | "dashboard"
-  | "progress"
   | "team"
   | "timesheet"
   | "notifications"
@@ -55,7 +54,6 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   if (isLeadershipRole(staff.role)) {
     items.push(
       { key: "dashboard", label: "Dashboard", href: "/dashboard" },
-      { key: "progress", label: "My Progress", href: "/progress" },
       { key: "team", label: "Team Overview", href: "/team" },
     );
   }

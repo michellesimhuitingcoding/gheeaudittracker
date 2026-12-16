@@ -3,7 +3,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
-import { Card, DataTable, StatCard, StatGrid } from "@/components/ui";
+import { ActivityBadge } from "@/components/activity-badge";
+import { ClosureBadge } from "@/components/closure-badge";
+import { Card, DataTable, StatCard, StatGrid, StatusPill } from "@/components/ui";
+import { closureBadges } from "@/lib/closures/service";
+import { formatDateTime } from "@/lib/format";
+import { STAGES, stageLabel } from "@/lib/jobs/stages";
+import { stageTone } from "@/lib/status-tones";
 import { requireStaff } from "@/lib/current-staff";
 import { type Deadline, DUE_SOON_DAYS } from "@/lib/dashboard/summary";
 import { managerDashboard } from "@/lib/dashboard/service";
@@ -44,26 +50,28 @@ async function Dashboard({ raw }: { raw: Record<string, string | string[] | unde
   if (!isLeadershipRole(viewer.role)) return <NoPermission />;
   const firm = viewer.role === "PARTNER";
 
-  const { progress, team, overBudget, overdue, dueSoon } = await managerDashboard(viewer);
+  const { progress, jobs, team, overBudget, overdue, dueSoon } = await managerDashboard(viewer);
+  const now = new Date();
+  const badges = await closureBadges(jobs.map((job) => job.clientId));
 
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Workflow</h2>
         <StatGrid>
-          <StatCard label="Audit jobs" value={progress.total} context={firm ? "Across the whole firm" : "On the clients you manage"} href="/progress" />
+          <StatCard label="Audit jobs" value={progress.total} context={firm ? "Across the whole firm" : "On the clients you manage"} href="#jobs" />
           <StatCard
             label="Waiting on you"
             value={progress.waitingOnYou}
             context={firm ? "At stages 2 or 6" : "At stages 2, 5 or 8"}
-            href="/progress"
+            href="#jobs"
             accent="gold"
           />
           <StatCard
             label="No update for 7+ days"
             value={progress.stale}
             context="No check-in or stage move"
-            href="/progress"
+            href="#jobs"
             accent="gold"
           />
           <StatCard
@@ -74,6 +82,66 @@ async function Dashboard({ raw }: { raw: Record<string, string | string[] | unde
             accent="gold"
           />
         </StatGrid>
+      </section>
+
+      <section id="jobs" className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Audit jobs by stage</h2>
+        <ul className="flex flex-wrap gap-2 text-xs">
+          {[null, ...STAGES].map((stage) => (
+            <li key={stage ?? "none"}>
+              <StatusPill tone={stageTone(stage)}>
+                {stageLabel(stage)}: {progress.byStage.get(stage) ?? 0}
+              </StatusPill>
+            </li>
+          ))}
+        </ul>
+        <DataTable>
+          <thead>
+            <tr>
+              <th>Client</th>
+              <th>Year</th>
+              <th>Stage</th>
+              <th>Activity</th>
+              <th>Last update (MYT)</th>
+              <th>Hours logged</th>
+            </tr>
+          </thead>
+          <tbody>
+            {jobs.map((job) => (
+              <tr key={job.id}>
+                <td>
+                  <Link href={drawerHref("/dashboard", raw, { clientId: job.clientId, year: job.year })} className="underline">
+                    {job.clientName}
+                  </Link>{" "}
+                  <ClosureBadge closure={badges.get(job.clientId)} />
+                </td>
+                <td>
+                  <Link href={drawerHref("/dashboard", raw, { clientId: job.clientId, year: job.year })} className="underline">
+                    FY {job.year}
+                  </Link>
+                </td>
+                <td>
+                  <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
+                </td>
+                <td>
+                  <ActivityBadge lastActivity={job.lastActivity} now={now} />
+                </td>
+                <td>
+                  {formatDateTime(job.lastActivity)}
+                  {job.lastUpdatedBy && <div className="text-navy/70">Stage moved by {job.lastUpdatedBy}</div>}
+                </td>
+                <td>{job.hours}</td>
+              </tr>
+            ))}
+            {jobs.length === 0 && (
+              <tr>
+                <td colSpan={6} className="text-navy/70">
+                  {firm ? "No audit jobs yet." : "No audit jobs on your clients."}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </DataTable>
       </section>
 
       <section className="flex flex-col gap-3">
