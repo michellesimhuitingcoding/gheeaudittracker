@@ -22,12 +22,11 @@ export function boardColumns<T extends { stage: AuditStage | null; lastActivity:
 
 // ---- Queues and filters (Phase 2, Section 2) ----
 
-export type BoardView = "mine" | "portfolio" | "docs" | "firm";
+export type BoardView = "mine" | "portfolio" | "firm";
 
 export const BOARD_VIEW_LABELS: Record<BoardView, string> = {
   mine: "My Assigned Jobs",
   portfolio: "My Portfolio",
-  docs: "Docs Received (Unassigned)",
   firm: "All Firm Jobs",
 };
 
@@ -40,7 +39,7 @@ export function boardViewLabel(view: BoardView, role: Role): string {
 // switch to the whole firm's jobs, read-only unless they are on the client.
 export function boardViewsFor(role: Role): BoardView[] {
   if (isOperationalRole(role)) return ["mine", "firm"];
-  if (isManagerRole(role)) return ["portfolio", "docs", "firm"];
+  if (isManagerRole(role)) return ["portfolio", "firm"];
   return ["firm"];
 }
 
@@ -55,18 +54,10 @@ export type BoardJob = {
   stage: AuditStage | null;
   year: number;
   daysInStage: number;
-  client: { managerId: string | null; seniorId: string | null; assignedCount: number };
+  client: { managerId: string | null };
 };
 
-// Whether a job belongs in a view. Visibility (whose clients) is decided by the query.
-export function inBoardView(view: BoardView, job: BoardJob): boolean {
-  switch (view) {
-    case "docs":
-      return job.stage === "DOCUMENTS_RECEIVED" && !job.client.seniorId && job.client.assignedCount === 0;
-    default:
-      return true;
-  }
-}
+// Which jobs a view shows (whose clients) is decided by the page's query, not here.
 
 export type BoardFilters = { managerId?: string; year?: number };
 

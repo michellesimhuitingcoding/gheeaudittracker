@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addHandoverPhrase, drawerHref, parseDrawer } from "@/lib/jobs/drawer";
+import { drawerHref, parseDrawer } from "@/lib/jobs/drawer";
 
 describe("parseDrawer", () => {
   it("reads the client, year and tab, and ignores nonsense", () => {
@@ -25,13 +25,5 @@ describe("drawerHref", () => {
   it("closes by dropping only the drawer parameters", () => {
     expect(drawerHref("/clients", { show: "all", drawer: "c1", fy: "2026", tab: "hours" }, null)).toBe("/clients?show=all");
     expect(drawerHref("/clients", { drawer: "c1" }, null)).toBe("/clients");
-  });
-});
-
-describe("addHandoverPhrase", () => {
-  it("fills an empty note, appends after text, and never repeats", () => {
-    expect(addHandoverPhrase("", "Queries cleared")).toBe("Queries cleared");
-    expect(addHandoverPhrase("Bank rec done.", "Queries cleared")).toBe("Bank rec done; Queries cleared");
-    expect(addHandoverPhrase("Queries cleared", "Queries cleared")).toBe("Queries cleared");
   });
 });

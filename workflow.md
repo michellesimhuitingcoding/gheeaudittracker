@@ -69,8 +69,7 @@ Nothing changes unless every ticked client passes the edit rules.
 **The jobs board** has one scrollable column per audit stage (plus Not started) with a navy header that stays in view.
 Each card shows the client and FY, the PIC / Manager, a days-in-stage badge and "Updated Xd ago by Name". Days in stage
 count from the last stage move: up to 7 days is calm, 8 to 14 gold, over 14 alert. Each role starts on its own queue:
-Juniors, Seniors and Audit Administrative staff on My Assigned Jobs; Managers on My Portfolio, with Docs Received
-(Unassigned) (stage 1, no PIC or staff); Partners and everyone else on the full firm. "Jobs waiting on me" lives on Home and "stuck" jobs on
+Juniors, Seniors and Audit Administrative staff on My Assigned Jobs; Managers on My Portfolio; Partners and everyone else on the full firm. Jobs with nobody assigned are listed on the Active Portfolio. "Jobs waiting on me" lives on Home and "stuck" jobs on
 the Portfolio monitor, so the board has no queues for them. Everyone can switch to All Firm Jobs (Partners call it Full Firm
 Portfolio), read-only on clients that are not theirs. Everyone can also filter by Manager and FY year. "Select" lets people who may edit a client tick cards and
 set the PIC (and, for Admin and Partners, the Manager) in bulk. People are assigned to a client, so ticking two jobs of
@@ -78,12 +77,10 @@ one client assigns that client once.
 **The progress drawer** ("Client Progress & Details") is a 560px panel that slides in from the right, without animation, when
 a client is clicked on the Master Listing, the Jobs page (audit board), Active Portfolio or the Dashboard. The page stays
 behind it, and closing it returns to the same list and filters. It has three tabs. Progress & Updates shows the eleven audit
-stages, the days in stage and who updated last, and an "Advance to [next stage]" form: the progress note can be filled
-with one click from handover phrases (Working papers complete, Queries cleared, Ready for sign-off, Docs verified), the next
-action is pre-filled, and the note and hours are optional, as the stage gate (section 7) says. Client Details & Team shows the
+stages, the days in stage and who updated last, with a link to open the job. The drawer is a read-only quick look: a stage is moved,
+and a quick update written, on the job page only (section 7). Client Details & Team shows the
 client, its team and contact details. Hours & Handover Log shows the job's hours (per person only for people whose
-timesheet the viewer may read) and every stage change with its notes. Everyone can open the drawer and read it;
-only the people who do the job can advance it.
+timesheet the viewer may read) and every stage change with its notes. Everyone can open the drawer and read it.
 
 **Who moves a stage.** Only the people who do the job: the client’s own Juniors and Seniors at stages 1 to 4 and 7, the
 client’s own Manager at stages 5 and 8, the client’s Partner or a signing partner at stage 6, and Audit Admin or a Junior
@@ -485,3 +482,6 @@ is hidden when nothing is waiting.
 
 **Where each thing lives (no repeats).** Jobs waiting on you: Home. Stuck or late work and tax due dates: Portfolio monitor. Job stages: the Jobs board. Who has which jobs: Active Portfolio.
 Team hours and utilisation: Team Overview. Budget and deadlines: Dashboard.
+
+**Strike off and winding up.** Clients with a case are found on the Strike off & winding up page only; the Master Listing status row has Active, Dormant,
+Inactive and All.

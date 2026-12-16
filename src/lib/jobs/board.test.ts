@@ -4,7 +4,6 @@ import {
   boardColumns,
   boardViewsFor,
   daysInStageTone,
-  inBoardView,
   matchesBoardFilters,
   parseBoardFilters,
   parseBoardView,
@@ -48,7 +47,7 @@ const boardJob = (overrides: Partial<BoardJob> = {}, client: Partial<BoardJob["c
   stage: "IN_PROGRESS",
   year: 2026,
   daysInStage: 2,
-  client: { managerId: "m1", seniorId: "s1", assignedCount: 1, ...client },
+  client: { managerId: "m1", ...client },
   ...overrides,
 });
 
@@ -56,7 +55,7 @@ describe("board views", () => {
   it("gives each role its queues, default first", () => {
     expect(boardViewsFor("JUNIOR_1")).toEqual(["mine", "firm"]);
     expect(boardViewsFor("AUDIT_ADMINISTRATIVE")).toEqual(["mine", "firm"]);
-    expect(boardViewsFor("MANAGER")).toEqual(["portfolio", "docs", "firm"]);
+    expect(boardViewsFor("MANAGER")).toEqual(["portfolio", "firm"]);
     expect(boardViewsFor("ASSISTANT_MANAGER")[0]).toBe("portfolio");
     expect(boardViewsFor("PARTNER")).toEqual(["firm"]);
     expect(boardViewsFor("ADMIN")).toEqual(["firm"]);
@@ -64,24 +63,11 @@ describe("board views", () => {
 
   it("falls back to the default for a view the role may not use", () => {
     expect(parseBoardView("JUNIOR_1", "firm")).toBe("firm");
-    expect(parseBoardView("JUNIOR_1", "docs")).toBe("mine");
-    expect(parseBoardView("MANAGER", "docs")).toBe("docs");
-    expect(parseBoardView("MANAGER", "review")).toBe("portfolio");
+    expect(parseBoardView("JUNIOR_1", "portfolio")).toBe("mine");
+    expect(parseBoardView("MANAGER", "docs")).toBe("portfolio");
     expect(parseBoardView("MANAGER", undefined)).toBe("portfolio");
     expect(parseBoardView("PARTNER", "firm")).toBe("firm");
     expect(parseBoardView("PARTNER", "review")).toBe("firm");
-  });
-
-  it("docs received (unassigned) needs stage 1 and nobody assigned", () => {
-    const docs = { stage: "DOCUMENTS_RECEIVED" } as const;
-    expect(inBoardView("docs", boardJob(docs, { seniorId: null, assignedCount: 0 }))).toBe(true);
-    expect(inBoardView("docs", boardJob(docs, { seniorId: "s1", assignedCount: 0 }))).toBe(false);
-    expect(inBoardView("docs", boardJob(docs, { seniorId: null, assignedCount: 2 }))).toBe(false);
-    expect(inBoardView("docs", boardJob({ stage: "PRE_AUDIT" }, { seniorId: null, assignedCount: 0 }))).toBe(false);
-  });
-
-  it("other views list every job", () => {
-    for (const view of ["mine", "portfolio", "firm"] as const) expect(inBoardView(view, boardJob())).toBe(true);
   });
 });
 
