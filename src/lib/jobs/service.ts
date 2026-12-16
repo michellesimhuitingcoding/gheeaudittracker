@@ -162,15 +162,17 @@ async function applyStageMove(
         return { ok: false, fieldErrors: { reviewNote: ["A review note is required to complete a review stage."] } };
       }
 
+      const progressNote = change.progressNote ?? `Moved to ${stageLabel(check.to)}.`;
+      const nextAction = change.nextAction ?? `Continue at ${stageLabel(check.to)}`;
       await tx.auditStageChange.create({
         data: {
           jobId,
           fromStage: job.stage,
           toStage: check.to,
           byId: actor.id,
-          progressNote: change.progressNote,
+          progressNote,
           hours: change.hours,
-          nextAction: change.nextAction,
+          nextAction,
           reviewNote: change.reviewNote,
         },
       });
@@ -183,8 +185,8 @@ async function applyStageMove(
         changes: {
           stage: { from: stageLabel(job.stage), to: stageLabel(check.to) },
           hours: change.hours,
-          progressNote: change.progressNote,
-          nextAction: change.nextAction,
+          progressNote,
+          nextAction,
           ...(change.reviewNote ? { reviewNote: change.reviewNote } : {}),
         },
       });

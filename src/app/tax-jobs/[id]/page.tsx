@@ -390,7 +390,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
                 <td>
                   {change.fromStage ? TAX_STAGE_LABELS[change.fromStage] : "—"} → {TAX_STAGE_LABELS[change.toStage]}
                 </td>
-                <td>{change.hours.toString()}</td>
+                <td>{Number(change.hours) > 0 ? change.hours.toString() : "—"}</td>
                 <td className="whitespace-pre-wrap">{change.progressNote}</td>
                 <td>{change.nextAction}</td>
                 <td className="whitespace-pre-wrap">{change.reviewNote ?? "—"}</td>

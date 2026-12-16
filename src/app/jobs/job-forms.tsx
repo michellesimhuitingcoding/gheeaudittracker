@@ -50,11 +50,10 @@ export function StageMoveForm({
       <input type="hidden" name="fromStage" value={fromStage} />
       <div className={`flex flex-col gap-2 ${span}`}>
         <label className={labelClass}>
-          Progress note
+          Progress note (optional)
           <textarea
             name="progressNote"
-            rows={3}
-            required
+            rows={2}
             ref={noteRef}
             className={inputClass}
           />
@@ -79,13 +78,13 @@ export function StageMoveForm({
         )}
       </div>
       <label className={labelClass}>
-        Hours
-        <input name="hours" type="number" step="0.25" min="0.25" required className={inputClass} />
+        Hours (optional)
+        <input name="hours" type="number" inputMode="decimal" step="0.25" min="0" className={`${inputClass} !w-32`} />
         <FieldError state={state} name="hours" />
       </label>
       <label className={labelClass}>
-        Next action
-        <input name="nextAction" required defaultValue={defaultNextAction} key={defaultNextAction} className={inputClass} />
+        Next action (optional)
+        <input name="nextAction" defaultValue={defaultNextAction} key={defaultNextAction} className={inputClass} />
         <FieldError state={state} name="nextAction" />
       </label>
       {needsReviewNote && (

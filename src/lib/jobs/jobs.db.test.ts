@@ -141,3 +141,22 @@ describe("pre-audit deadline (database)", () => {
     expect(entry.changes).toEqual({ preAuditDeadline: { from: "2027-03-31", to: "2027-04-15" } });
   });
 });
+
+describe("quick stage moves (database)", () => {
+  it("moves with no note, hours or next action and writes plain defaults", async () => {
+    const senior = await db.staff.create({
+      data: { staffId: `QM-${randomUUID().slice(0, 8)}`, name: "Quick Mover", email: `qm-${randomUUID().slice(0, 8)}@example.com`, role: "SENIOR_1", passwordHash: "x" },
+    });
+    const manager = await db.staff.create({
+      data: { staffId: `QN-${randomUUID().slice(0, 8)}`, name: "Quick Boss", email: `qn-${randomUUID().slice(0, 8)}@example.com`, role: "MANAGER", passwordHash: "x" },
+    });
+    const client = await db.client.create({
+      data: { name: `Quick Move Co ${randomUUID().slice(0, 8)}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, services: ["AUDIT"] },
+    });
+    const job = await db.auditJob.create({ data: { clientId: client.id, year: 2026, stage: "IN_PROGRESS", createdById: manager.id } });
+    expect(await moveAuditStage({ id: senior.id, role: senior.role }, job.id, { fromStage: "IN_PROGRESS" })).toMatchObject({ ok: true });
+    const change = await db.auditStageChange.findFirstOrThrow({ where: { jobId: job.id } });
+    expect(change).toMatchObject({ progressNote: "Moved to 5. Manager review.", nextAction: "Continue at 5. Manager review" });
+    expect(Number(change.hours)).toBe(0);
+  });
+});

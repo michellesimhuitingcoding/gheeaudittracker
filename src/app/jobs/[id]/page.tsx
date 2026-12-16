@@ -330,7 +330,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
                 <td>
                   {stageLabel(change.fromStage)} → {stageLabel(change.toStage)}
                 </td>
-                <td>{change.hours.toString()}</td>
+                <td>{Number(change.hours) > 0 ? change.hours.toString() : "—"}</td>
                 <td className="whitespace-pre-wrap">{change.progressNote}</td>
                 <td>{change.nextAction}</td>
                 <td className="whitespace-pre-wrap">{change.reviewNote ?? "—"}</td>

@@ -41,7 +41,7 @@ Form E job (employer return): Receive payroll → Prepare Form E → Manager rev
 5. Manager Review (review note required)
 6. Partner Review (review note required; can raise queries)
 7. Clear Review
-8. Final review and finalisation (one stage: the client's Manager, or staff on the client once the review is done, sends it for printing)
+8. Final review and finalisation (one stage; the client's Manager completes it, and the team is then notified to send the report for printing)
 9. Send for printing (Audit Admin marks printing done, with the date)
 10. Bill (Admin marks the bill raised, with the date; the invoice itself is made outside this system)
 11. Client sign and despatch (the last stage; the person in charge records the despatch)
@@ -80,7 +80,7 @@ a client is clicked on the Master Listing, the Jobs board, Active Portfolio, My 
 behind it, and closing it returns to the same list and filters. It has three tabs. Progress & Updates shows the eleven audit
 stages, the days in stage and who updated last, and an "Advance to [next stage]" form: the progress note can be filled
 with one click from handover phrases (Working papers complete, Queries cleared, Ready for sign-off, Docs verified), the next
-action is pre-filled, and hours are still required, as the stage gate (section 7) says. Client Details & Team shows the
+action is pre-filled, and the note and hours are optional, as the stage gate (section 7) says. Client Details & Team shows the
 client, its team and contact details. Hours & Handover Log shows the job's hours (per person only for people whose
 timesheet the viewer may read) and every stage change with its notes. Everyone can open the drawer and read it;
 only the people who do the job can advance it.
@@ -164,9 +164,9 @@ staff record.
 - Flag: accountReceived (soft gate for Pre-audit)
 
 ## 7. Stage Change Gate
-Required 3 fields: progress note + hours + next action
-Blocks if any empty
-At review stages (5, 6): additional review note (mandatory)
+Moving a stage is quick. The progress note, hours and next action are all optional: when they are left empty the history
+records "Moved to [stage]" and "Continue at [stage]" with no hours, and time is logged through the Quick update or the
+timesheet instead. Anything typed is kept. Only the review stages (5, 6) block: they still need a review note (mandatory).
 
 ## 8. Daily Check-in
 - One click per job: "I'm working on this today"
@@ -292,8 +292,8 @@ Stages: Docs In, Preparing, Manager Review, Partner Review, Client OK, Filed, Do
 routine filings (Form EA, CP58, CP22, CP22A, CP21, CP204, CP204A, CP500, CP37, CP37A, CP37D and other services), have no Partner Review (Manager Review goes straight to Client OK); Sdn Bhd, PLT,
 Partnership and Association keep it. As with audit jobs, only the people who do the job move it: the client's own
 Junior/Senior staff at Docs In, Preparing, Client OK and Filed; the client's Manager at Manager Review; the client's
-Partner or a signing partner at Partner Review. Each move needs a progress note, hours and a next action, and a review note
-when finishing a review stage. Everyone who handles jobs can read every tax job.
+Partner or a signing partner at Partner Review. Moves are quick: the note, hours and next action are optional, and a review note is
+required when finishing a review stage. Everyone who handles jobs can read every tax job.
 
 Due dates are worked out from the public ruling and shown with days left or overdue: Form C and Form PT 7 months after the
 year end (end of that month); Form B and P 30 June after the year end; Form BE, M, TA, TC, TF and TP 30 April after the
@@ -388,7 +388,7 @@ there is no PIC). If it is still quiet 7 days later the Manager is told once. No
 activity closes the warnings, and jobs at Docs In or Client OK (waiting on the client) are never chased. The Portfolio monitor
 shows such a job as Watch with the reason "no activity for N days".
 Printing, billing and despatch (built, audit jobs). After Final review and finalisation (one stage) an audit report goes through three closing stages. The
-client's Manager, or any Junior or Senior on the client once the review is done, moves the job to Send for printing. Audit Admin (Assistant or Manager) then
+client's Manager completes it, which moves the job to Send for printing; the team on the client is told to send the report for printing and Audit Admin is told printing is waiting. Audit Admin (Assistant or Manager) then
 presses "Printing done", which moves it to Bill, and Admin presses "Bill raised", which moves it to Client sign and despatch.
 Each asks for the date it was done (today by default, never in the future), with no hours and no long note. The dates are kept
 on the job ("Printed on", "Billed on"), the history records them, and the people whose turn it is are told. The bill is
