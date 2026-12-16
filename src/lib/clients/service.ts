@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isAuditable } from "@/lib/jobs/service";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
 import { diffFields, recordAudit } from "@/lib/audit";
@@ -254,6 +255,22 @@ export async function updateClient(actor: Actor, id: string, input: unknown): Pr
             ...(data.partnerId !== current.partnerId ? { partnerId: message } : {}),
           },
         };
+      }
+      // Audit only applies to a Sdn Bhd with the Audit service. Turning it off (or changing the entity
+      // type away from Sdn Bhd) must wait until the open audit job is finalised.
+      const hadAudit = isAuditable(current);
+      const keepsAudit = isAuditable({ entityType: data.entityType, services: data.services });
+      if (hadAudit && !keepsAudit) {
+        const open = await tx.auditJob.count({
+          where: { clientId: id, OR: [{ stage: null }, { stage: { not: "FINALISATION" } }] },
+        });
+        if (open > 0) {
+          const message = ["Finalise the open audit job first, then turn audit off."];
+          return {
+            ok: false,
+            fieldErrors: data.entityType !== current.entityType ? { entityType: message } : { services: message },
+          };
+        }
       }
       const paymentStatus = data.paymentStatus ?? current.paymentStatus;
       if (paymentStatus !== current.paymentStatus && !canChangePaymentStatus(actor)) {
