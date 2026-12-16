@@ -29,7 +29,31 @@ export type NavKey =
   | "audit"
   | "password";
 
-export type NavItem = { key: NavKey; label: string; href: string };
+import type { NavGroup } from "@/lib/nav-groups";
+
+const GROUP_ORDER: readonly (NavGroup | undefined)[] = [undefined, "clients", "work", "monitor", "admin"];
+
+// Home has no group and stays at the top.
+export type NavItem = { key: NavKey; label: string; href: string; group?: NavGroup };
+
+const GROUP_OF: Record<NavKey, NavGroup | undefined> = {
+  home: undefined,
+  clients: "clients",
+  closures: "clients",
+  jobs: "work",
+  calendar: "work",
+  workload: "work",
+  timesheet: "work",
+  notifications: "work",
+  monitor: "monitor",
+  dashboard: "monitor",
+  team: "monitor",
+  staff: "admin",
+  rates: "admin",
+  auditors: "admin",
+  audit: "admin",
+  password: "admin",
+};
 
 // Menu links for a staff member. Showing a link grants nothing: every page
 // still checks permissions on the server.
@@ -63,5 +87,8 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   if (hasRole(staff.role, MANAGE_AUDIT_FIRMS)) items.push({ key: "auditors", label: "Auditors", href: "/auditors" });
   if (hasRole(staff.role, VIEW_AUDIT_LOG)) items.push({ key: "audit", label: "Audit log", href: "/audit" });
   items.push({ key: "password", label: "Change password", href: "/account/password" });
-  return items;
+  // Group the links under headings, keeping each group's order.
+  return GROUP_ORDER.flatMap((group) =>
+    items.filter((item) => GROUP_OF[item.key] === group).map((item) => ({ ...item, group })),
+  );
 }

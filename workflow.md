@@ -468,3 +468,7 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
 
 **One Jobs menu item.** Audit and tax jobs share one "Jobs" item in the sidebar. Inside it, two tabs switch between the audit Jobs board
 (/jobs) and the Tax jobs list (/tax-jobs); people who can see only one of them get no tabs. Tax job pages keep the Jobs item highlighted.
+
+**Grouped sidebar.** The menu has Home on top, then four headings: Clients (Master Listing, Strike off & winding up), Work (Jobs, Calendar,
+Active Portfolio, Timesheet, Notifications), Monitor (Portfolio monitor, Dashboard, Team Overview) and Admin (Staff, Rates & holidays,
+Auditors, Audit log, Change password). A person sees only the links their role allows, and a heading appears only above a link they can see.

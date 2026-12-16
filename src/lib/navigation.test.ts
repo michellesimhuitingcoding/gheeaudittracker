@@ -54,4 +54,13 @@ describe("Workload link", () => {
     }
     expect(keys("SECRETARIAL")).not.toContain("workload");
   });
+
+  it("groups the links under Clients, Work, Monitor and Admin, with Home first", () => {
+    const items = navItemsFor({ id: "s1", role: "MANAGER" });
+    expect(items[0]).toMatchObject({ key: "home", group: undefined });
+    const order = items.map((item) => item.group).filter((group, index, all) => group !== all[index - 1]);
+    expect(order).toEqual(["clients", "work", "monitor", "admin"]);
+    expect(items.find((item) => item.key === "password")?.group).toBe("admin");
+    expect(items.find((item) => item.key === "timesheet")?.group).toBe("work");
+  });
 });
