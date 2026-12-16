@@ -49,8 +49,18 @@ describe("waitingOnMe (Home page list)", () => {
     expect((await mine(junior)).map((item) => item.what)).toEqual(["Audit FY 2025"]);
   });
 
-  it("gives printing to Audit Admin and billing to Admin, whichever client", async () => {
-    expect((await mine(printer)).map((item) => item.stage)).toEqual(["Send for printing"]);
-    expect(await mine(biller)).toEqual([]);
+  it("gives printing to Audit Admin and billing to Admin at the same time, whichever client", async () => {
+    expect((await mine(printer)).map((item) => item.stage)).toEqual(["Printing and billing"]);
+    expect((await mine(biller)).map((item) => item.stage)).toEqual(["Printing and billing"]);
+    expect(await mine(senior)).not.toContainEqual(expect.objectContaining({ stage: "Printing and billing" }));
+  });
+
+  it("drops a job from the list of the person whose closing step is already done", async () => {
+    const done = await db.client.create({
+      data: { name: `Wait Done ${run}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT"] },
+    });
+    await db.auditJob.create({ data: { clientId: done.id, year: 2026, stage: "PRINTING", printedAt: new Date("2026-12-10"), createdById: manager.id } });
+    expect((await mine(printer)).filter((item) => item.clientName.startsWith("Wait Done"))).toEqual([]);
+    expect((await mine(biller)).filter((item) => item.clientName.startsWith("Wait Done")).map((item) => item.what)).toEqual(["Audit FY 2026"]);
   });
 });

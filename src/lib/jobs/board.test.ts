@@ -17,13 +17,14 @@ const job = (id: string, stage: Parameters<typeof boardColumns>[0][number]["stag
 });
 
 describe("boardColumns", () => {
-  it("has a not-started column then the 11 stages in order", () => {
-    expect(BOARD_COLUMNS).toHaveLength(12);
+  it("has a not-started column then the 10 stages in order", () => {
+    expect(BOARD_COLUMNS).toHaveLength(11);
     expect(BOARD_COLUMNS[0]).toBe("NOT_STARTED");
     expect(BOARD_COLUMNS[1]).toBe("DOCUMENTS_RECEIVED");
     expect(BOARD_COLUMNS[8]).toBe("FINAL_REVIEW");
-    expect(BOARD_COLUMNS.slice(9)).toEqual(["PRINTING", "BILL", "DESPATCH"]);
+    expect(BOARD_COLUMNS.slice(9)).toEqual(["PRINTING", "DESPATCH"]);
     expect(BOARD_COLUMNS).not.toContain("FINALISATION");
+    expect(BOARD_COLUMNS).not.toContain("BILL");
   });
 
   it("puts each job in its stage column, stalest first, and keeps empty columns", () => {

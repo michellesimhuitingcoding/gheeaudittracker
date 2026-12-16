@@ -25,6 +25,7 @@ import { teamOf } from "@/lib/tax/service";
 import { canViewClient } from "@/lib/clients/permissions";
 import { AdminStepButton, DespatchForm, JobBudgetForm, StageMoveForm, TimesheetLockButton } from "../../jobs/job-forms";
 import { daysSince } from "@/lib/checkin/activity";
+import { CLOSING_STEPS, CLOSING_STEP_LABELS, closingStepsFor } from "@/lib/jobs/stages";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
 import type { TaxStage } from "@/generated/prisma/enums";
 import { hasRole } from "@/lib/permissions";
@@ -380,27 +381,51 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         </Card>
       )}
 
-      {(job.printedAt || job.billedAt) && (
+      {job.stage === "PRINTING" ? (
         <Card title="Printing and billing">
-          <ul className="flex flex-col gap-1 text-sm text-navy">
-            {job.printedAt && <li>Printed on {formatDate(job.printedAt)}</li>}
-            {job.billedAt && <li>Billed on {formatDate(job.billedAt)}</li>}
+          <p className="mb-3 text-sm text-navy/70">
+            Audit Admin prints the report and Admin raises the bill, in either order. The job moves to despatch when both are done.
+          </p>
+          <ul className="flex flex-col gap-4">
+            {CLOSING_STEPS.map((step) => {
+              const text = CLOSING_STEP_LABELS[step];
+              const on = step === "PRINTING" ? job.printedAt : job.billedAt;
+              return (
+                <li key={step} className="flex flex-col gap-2">
+                  <span className="text-sm font-medium text-navy">
+                    {text.title}:{" "}
+                    {on ? <span className="font-normal">{text.done} on {formatDate(on)}</span> : <span className="font-normal text-navy/70">not done yet</span>}
+                  </span>
+                  {closingStepsFor(viewer.role, job).includes(step) && (
+                    <AdminStepButton
+                      action={completeTaxAdminStepAction.bind(null, job.id, step)}
+                      label={text.button}
+                      dateLabel={text.dateLabel}
+                      today={todayInMyt()}
+                    />
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </Card>
+      ) : (
+        (job.printedAt || job.billedAt) && (
+          <Card title="Printing and billing">
+            <ul className="flex flex-col gap-1 text-sm text-navy">
+              {job.printedAt && <li>Printed on {formatDate(job.printedAt)}</li>}
+              {job.billedAt && <li>Billed on {formatDate(job.billedAt)}</li>}
+            </ul>
+          </Card>
+        )
       )}
 
+      {job.stage !== "PRINTING" && (
       <Card title="Move stage">
-        {!canWork && !(move.ok && (job.stage === "PRINTING" || job.stage === "BILL")) ? (
+        {!canWork ? (
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
             Only the client’s team can move this job’s stage.
           </p>
-        ) : move.ok && (job.stage === "PRINTING" || job.stage === "BILL") ? (
-          <AdminStepButton
-            action={completeTaxAdminStepAction.bind(null, job.id, job.stage)}
-            label={job.stage === "PRINTING" ? "Printing done" : "Bill raised"}
-            dateLabel={job.stage === "PRINTING" ? "Date printed" : "Date billed"}
-            today={todayInMyt()}
-          />
         ) : move.ok ? (
           <StageMoveForm
             action={moveTaxStageAction.bind(null, job.id)}
@@ -412,6 +437,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">{move.reason}</p>
         )}
       </Card>
+      )}
 
       <NotesSection clientId={job.client.id} canAdd={canWork} />
 

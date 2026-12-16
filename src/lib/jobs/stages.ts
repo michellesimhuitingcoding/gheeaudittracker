@@ -2,9 +2,11 @@ import type { Prisma } from "@/generated/prisma/client";
 import { AuditStage, type Role } from "@/generated/prisma/enums";
 import { MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
 
-// Finalisation is no longer a stage of its own (it is part of Final review). The value stays in the
-// database only for old history rows, so it is left out of the stages a job moves through.
-export const STAGES: readonly AuditStage[] = Object.values(AuditStage).filter((stage) => stage !== "FINALISATION");
+// Finalisation (part of Final review) and Bill (now done together with printing) are no longer stages
+// of their own. The values stay in the database only for old history rows, so they are left out of the
+// stages a job moves through.
+const OLD_STAGES: readonly AuditStage[] = ["FINALISATION", "BILL"];
+export const STAGES: readonly AuditStage[] = Object.values(AuditStage).filter((stage) => !OLD_STAGES.includes(stage));
 
 export const STAGE_LABELS: Record<AuditStage, string> = {
   DOCUMENTS_RECEIVED: "1. Documents received",
@@ -16,21 +18,34 @@ export const STAGE_LABELS: Record<AuditStage, string> = {
   CLEAR_REVIEW: "7. Clear review",
   FINAL_REVIEW: "8. Final review and finalisation",
   FINALISATION: "Finalised (old stage)",
-  PRINTING: "9. Send for printing",
-  BILL: "10. Bill",
-  DESPATCH: "11. Client sign and despatch",
+  PRINTING: "9. Printing and billing",
+  BILL: "Billing (old stage)",
+  DESPATCH: "10. Client sign and despatch",
 };
 
-// The last three stages are closing steps. Audit Admin prints the report and Admin raises the bill;
-// at the last stage the person in charge records that the signed report went out to the client.
+// The last two stages are closing steps. At Printing and billing, Audit Admin prints the report and Admin
+// raises the bill, in either order. When both are done the job moves to the last stage, where the person
+// in charge records that the signed report went out to the client.
 export const CLOSING_STAGES: readonly AuditStage[] = ["PRINTING", "BILL", "DESPATCH"];
-export const ADMIN_STEP_STAGES: readonly AuditStage[] = ["PRINTING", "BILL"];
 export const PRINTING_ROLES: readonly Role[] = ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"];
 export const BILLING_ROLES: readonly Role[] = ["ADMIN"];
 
-// Who does the closing step at `stage` (empty for every other stage).
-export const adminRolesFor = (stage: AuditStage | null): readonly Role[] =>
-  stage === "PRINTING" ? PRINTING_ROLES : stage === "BILL" ? BILLING_ROLES : [];
+export type ClosingStep = "PRINTING" | "BILL";
+export const CLOSING_STEPS: readonly ClosingStep[] = ["PRINTING", "BILL"];
+export const CLOSING_STEP_ROLES: Record<ClosingStep, readonly Role[]> = { PRINTING: PRINTING_ROLES, BILL: BILLING_ROLES };
+export const CLOSING_STEP_LABELS: Record<ClosingStep, { title: string; button: string; dateLabel: string; done: string }> = {
+  PRINTING: { title: "Printing", button: "Printing done", dateLabel: "Date printed", done: "Printed" },
+  BILL: { title: "Billing", button: "Bill raised", dateLabel: "Date billed", done: "Billed" },
+};
+
+type ClosingDates = { printedAt: Date | null; billedAt: Date | null };
+export const closingStepDone = (step: ClosingStep, job: ClosingDates): boolean =>
+  step === "PRINTING" ? job.printedAt !== null : job.billedAt !== null;
+// The steps still to do at Printing and billing.
+export const pendingClosingSteps = (job: ClosingDates): ClosingStep[] => CLOSING_STEPS.filter((step) => !closingStepDone(step, job));
+// The steps this person may still do.
+export const closingStepsFor = (role: Role, job: ClosingDates): ClosingStep[] =>
+  pendingClosingSteps(job).filter((step) => CLOSING_STEP_ROLES[step].includes(role));
 
 // A job is finished once its report has been despatched. Anything earlier is open work.
 export const openAuditJobWhere: Prisma.AuditJobWhereInput = {
@@ -43,7 +58,7 @@ export function stageLabel(stage: AuditStage | null): string {
 
 export function nextStage(current: AuditStage | null): AuditStage | null {
   if (current === null) return STAGES[0];
-  if (current === "FINALISATION") return null;
+  if (current === "FINALISATION" || current === "BILL") return null;
   return STAGES[STAGES.indexOf(current) + 1] ?? null;
 }
 
@@ -63,8 +78,8 @@ const MOVES_FROM: Record<AuditStage | "START", { roles: readonly Role[]; label: 
   CLEAR_REVIEW: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
   FINAL_REVIEW: { roles: MANAGER_ROLES, label: "the client's Manager" },
   FINALISATION: { roles: [], label: "nobody (an old stage)" },
-  PRINTING: { roles: PRINTING_ROLES, label: "Audit Admin" },
-  BILL: { roles: BILLING_ROLES, label: "Admin" },
+  PRINTING: { roles: [...PRINTING_ROLES, ...BILLING_ROLES], label: "Audit Admin and Admin" },
+  BILL: { roles: [], label: "nobody (an old stage)" },
   DESPATCH: { roles: [], label: "nobody (the person in charge records the despatch)" },
 };
 
@@ -89,6 +104,11 @@ export type MoveCheck = { ok: true; to: AuditStage } | { ok: false; reason: stri
 export function checkStageMove(viewer: Viewer, current: AuditStage | null, people: JobPeople): MoveCheck {
   const to = nextStage(current);
   if (!to) return { ok: false, reason: "This audit is at the last stage." };
+
+  // Printing and billing are finished one by one (Audit Admin, Admin); the job moves on by itself.
+  if (current === "PRINTING") {
+    return { ok: false, reason: "Audit Admin finishes the printing and Admin the billing. The job moves on when both are done." };
+  }
 
   const rule = MOVES_FROM[current ?? "START"];
   const reason = `Only ${rule.label} can move this job on from ${stageLabel(current)}.`;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
-import type { Role, TaxStage } from "@/generated/prisma/enums";
+import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
@@ -21,7 +21,8 @@ import {
   skipsPartnerReview,
 } from "@/lib/tax/forms";
 import { recordWork } from "@/lib/checkin/auto";
-import { notifyTaxDocsReceived, notifyTaxJobCreated, notifyTaxStageChange, type TaxJobRef } from "@/lib/notifications/tax";
+import { closeTaxClosingTurns, notifyTaxDocsReceived, notifyTaxJobCreated, notifyTaxStageChange, type TaxJobRef } from "@/lib/notifications/tax";
+import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, closingStepDone } from "@/lib/jobs/stages";
 import { formatDate } from "@/lib/deadlines";
 import { canMarkTaxDocsReceived, canAnswerRevision, canCreateTaxJob, canOpenFormEJobs, canSetFormEFields } from "@/lib/tax/permissions";
 import {
@@ -177,40 +178,63 @@ export async function moveTaxStage(actor: Actor, jobId: string, input: unknown):
   return applyTaxStageMove(actor, jobId, parsed.data);
 }
 
-// Printing and billing are finished with one click and a date: no hours, no long note. The move
-// itself is the same one, so the stage rules, history and notifications all apply.
-const TAX_ADMIN_STEP: Partial<Record<TaxStage, { note: string; next: string; column: "printedAt" | "billedAt" }>> = {
-  PRINTING: { note: "Printing done", next: "Raise the bill.", column: "printedAt" },
-  BILL: { note: "Bill raised", next: "Client signs and the report is despatched.", column: "billedAt" },
-};
-
+// Audit Admin finishes the printing and Admin the billing, each with one click and a date, in either
+// order. When both are done the job moves to despatch. No hours and no long note.
 const stepDateSchema = z
   .string({ error: "Choose the date." })
   .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Choose the date." })
   .refine((value) => value <= todayInMyt(), { error: "The date cannot be in the future." });
 
-export async function completeTaxAdminStep(actor: Actor, jobId: string, fromStage: unknown, date: unknown): Promise<Result> {
-  const stage = typeof fromStage === "string" && fromStage in TAX_ADMIN_STEP ? (fromStage as TaxStage) : null;
-  if (!stage) return { ok: false, error: "This stage is not a printing or billing step." };
+export async function completeTaxAdminStep(actor: Actor, jobId: string, step: unknown, date: unknown): Promise<Result> {
+  const which = CLOSING_STEPS.find((candidate) => candidate === step);
+  if (!which) return { ok: false, error: "This is not a printing or billing step." };
   const parsedDate = stepDateSchema.safeParse(date);
   if (!parsedDate.success) return { ok: false, fieldErrors: { date: [parsedDate.error.issues[0].message] } };
-  const text = TAX_ADMIN_STEP[stage]!;
-  return applyTaxStageMove(
-    actor,
-    jobId,
-    { fromStage: stage, progressNote: `${text.note} on ${formatDate(asDate(parsedDate.data))}.`, hours: 0, nextAction: text.next, reviewNote: null },
-    { [text.column]: asDate(parsedDate.data) },
-  );
+  const on = asDate(parsedDate.data);
+
+  return db.$transaction(async (tx) => {
+    const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
+    if (!job) return { ok: false, error: "Tax job not found." };
+    if (job.stage !== "PRINTING") return { ok: false, error: "This job is not at printing and billing." };
+    const label = CLOSING_STEP_LABELS[which];
+    if (!CLOSING_STEP_ROLES[which].includes(actor.role)) {
+      return { ok: false, error: `Only ${which === "PRINTING" ? "Audit Admin" : "Admin"} can record the ${label.title.toLowerCase()}.` };
+    }
+    if (closingStepDone(which, job)) return { ok: false, error: `The ${label.title.toLowerCase()} is already recorded.` };
+
+    const dates = { printedAt: which === "PRINTING" ? on : job.printedAt, billedAt: which === "BILL" ? on : job.billedAt };
+    const finished = dates.printedAt !== null && dates.billedAt !== null;
+    const to = finished ? "DESPATCH" : "PRINTING";
+    const progressNote = `${which === "PRINTING" ? "Printing done" : "Bill raised"} on ${formatDate(on)}.`;
+    const nextAction = finished ? "Client signs and the report is despatched." : which === "PRINTING" ? "Raise the bill." : "Print the report.";
+    await tx.taxStageChange.create({
+      data: { jobId, fromStage: "PRINTING", toStage: to, byId: actor.id, progressNote, hours: 0, nextAction },
+    });
+    await tx.taxJob.update({
+      where: { id: jobId },
+      data: { ...(which === "PRINTING" ? { printedAt: on } : { billedAt: on }), ...(finished ? { stage: "DESPATCH" } : {}) },
+    });
+    await recordWork(tx, actor, { taxJobId: jobId });
+    const ref = { ...taxJobRef(job), name: `${job.client.name}, ${taxJobRef(job).name}` };
+    if (finished) {
+      await notifyTaxStageChange(tx, actor.id, ref, teamOf(job.client), "DESPATCH");
+    } else {
+      await closeTaxClosingTurns(tx, jobId, CLOSING_STEP_ROLES[which]);
+    }
+    await recordAudit(tx, {
+      action: "TAX_STAGE_CHANGED",
+      actorId: actor.id,
+      entityType: "TaxJob",
+      entityId: jobId,
+      changes: { stage: { from: TAX_STAGE_LABELS.PRINTING, to: TAX_STAGE_LABELS[to] }, hours: 0, progressNote, nextAction },
+    });
+    return { ok: true, message: finished ? "Moved to despatch." : `${label.done} recorded. Waiting for the ${which === "PRINTING" ? "billing" : "printing"}.` };
+  }, serializable);
 }
 
 type TaxStageChangeInput = z.infer<typeof taxStageChangeSchema>;
 
-async function applyTaxStageMove(
-  actor: Actor,
-  jobId: string,
-  change: TaxStageChangeInput,
-  extra: Prisma.TaxJobUpdateInput = {},
-): Promise<Result> {
+async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageChangeInput): Promise<Result> {
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
     if (!job) return { ok: false, error: "Tax job not found." };
@@ -239,7 +263,7 @@ async function applyTaxStageMove(
         reviewNote: change.reviewNote,
       },
     });
-    await tx.taxJob.update({ where: { id: jobId }, data: { stage: check.to, ...extra } });
+    await tx.taxJob.update({ where: { id: jobId }, data: { stage: check.to } });
     await recordWork(tx, actor, { taxJobId: jobId });
     await notifyTaxStageChange(tx, actor.id, { ...taxJobRef(job), name: `${job.client.name}, ${taxJobRef(job).name}` }, team, check.to);
     await recordAudit(tx, {

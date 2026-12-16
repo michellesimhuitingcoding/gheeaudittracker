@@ -129,16 +129,17 @@ export const TAX_STAGE_LABELS: Record<TaxStage, string> = {
   PARTNER_REVIEW: "Partner Review",
   CLIENT_OK: "Client OK",
   FILED: "Filed",
-  PRINTING: "Send for printing",
-  BILL: "Bill",
+  PRINTING: "Printing and billing",
+  BILL: "Billing (old stage)",
   DESPATCH: "Client sign and despatch",
   DONE: "Done",
 };
 
-export const TAX_STAGES = Object.keys(TAX_STAGE_LABELS) as TaxStage[];
+// Bill is an old stage (billing is now done together with printing); it is kept only for old history rows.
+export const TAX_STAGES = (Object.keys(TAX_STAGE_LABELS) as TaxStage[]).filter((stage) => stage !== "BILL");
 
-// Enterprise tax returns end like an audit report: after filing, Audit Admin prints, Admin bills,
-// then the signed report is despatched (the last stage). Other tax jobs go from Filed to Done.
+// Enterprise tax returns end like an audit report: after filing, Audit Admin prints and Admin bills (in either
+// order), then the signed report is despatched (the last stage). Other tax jobs go from Filed to Done.
 export const CLOSING_TAX_STAGES: readonly TaxStage[] = ["PRINTING", "BILL", "DESPATCH"];
 export const hasClosingSteps = (form: TaxForm, entityType: EntityType): boolean => entityType === "ENTERPRISE" && form === "FORM_B";
 
@@ -190,7 +191,7 @@ export function skipsPartnerReview(form: TaxForm, entityType: EntityType): boole
 
 export function nextTaxStage(current: TaxStage, skipPartner: boolean, closing = false): TaxStage | null {
   if (current === "FILED") return closing ? "PRINTING" : "DONE";
-  if (current === "DESPATCH") return null;
+  if (current === "DESPATCH" || current === "BILL") return null;
   const index = TAX_STAGES.indexOf(current);
   const next = TAX_STAGES[index + 1];
   if (!next) return null;
@@ -214,8 +215,8 @@ const MOVES_FROM: Record<TaxStage, { roles: readonly Role[]; label: string }> = 
   PARTNER_REVIEW: { roles: ["PARTNER"], label: "the client's Partner or a signing partner" },
   CLIENT_OK: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
   FILED: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
-  PRINTING: { roles: PRINTING_ROLES, label: "Audit Admin" },
-  BILL: { roles: BILLING_ROLES, label: "Admin" },
+  PRINTING: { roles: [...PRINTING_ROLES, ...BILLING_ROLES], label: "Audit Admin and Admin" },
+  BILL: { roles: [], label: "nobody (an old stage)" },
   DESPATCH: { roles: [], label: "nobody (the person in charge records the despatch)" },
   DONE: { roles: [], label: "nobody (last stage)" },
 };
@@ -237,6 +238,10 @@ export type TaxMoveCheck = { ok: true; to: TaxStage } | { ok: false; reason: str
 export function checkTaxMove(viewer: Viewer, current: TaxStage, people: People, skipPartner: boolean, closing = false): TaxMoveCheck {
   const to = nextTaxStage(current, skipPartner, closing);
   if (!to) return { ok: false, reason: "This tax job is done." };
+  // Printing and billing are finished one by one (Audit Admin, Admin); the job moves on by itself.
+  if (current === "PRINTING") {
+    return { ok: false, reason: "Audit Admin finishes the printing and Admin the billing. The job moves on when both are done." };
+  }
 
   const rule = MOVES_FROM[current];
   const reason = `Only ${rule.label} can move this job on from ${TAX_STAGE_LABELS[current]}.`;

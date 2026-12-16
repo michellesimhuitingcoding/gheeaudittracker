@@ -1,8 +1,8 @@
 import type { Prisma } from "@/generated/prisma/client";
-import type { AuditStage, NotificationKind } from "@/generated/prisma/enums";
+import type { AuditStage, NotificationKind, Role } from "@/generated/prisma/enums";
 import { MANAGER_ALERT_DAYS, PARTNER_ALERT_DAYS, daysSince, lastActivity } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
-import { adminRolesFor, stageLabel, stageWorker } from "@/lib/jobs/stages";
+import { BILLING_ROLES, PRINTING_ROLES, stageLabel } from "@/lib/jobs/stages";
 import { availability } from "@/lib/away/status";
 import { ROLE_LABELS } from "@/lib/roles";
 import {
@@ -35,6 +35,15 @@ function close(tx: Tx, jobId: string, kinds: NotificationKind[], now = new Date(
   });
 }
 
+// One closing step is done (printing by Audit Admin, billing by Admin): that role's open turn notices are
+// closed, and the other role's stay open.
+export function closeClosingTurns(tx: Tx, jobId: string, roles: readonly Role[], now = new Date()) {
+  return tx.notification.updateMany({
+    where: { jobId, kind: { in: TURN_KINDS }, closedAt: null, recipient: { role: { in: [...roles] } } },
+    data: { closedAt: now },
+  });
+}
+
 // Activity on a job (check-in or stage move) clears its no-update alerts.
 export function closeNoUpdateAlerts(tx: Tx, jobId: string) {
   return close(tx, jobId, ["NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER"]);
@@ -58,19 +67,23 @@ export async function notifyStageChange(
   await close(tx, job.id, TURN_KINDS);
   await closeNoUpdateAlerts(tx, job.id);
 
-  // Printing is Audit Admin's and billing is Admin's: the active people in that role hear it is their turn.
-  const admins =
-    stageWorker(to) === "ADMIN"
-      ? (await tx.staff.findMany({ where: { active: true, role: { in: [...adminRolesFor(to)] } }, select: { id: true } })).map((row) => row.id)
-      : [];
+  // Printing is Audit Admin's and billing is Admin's, at the same time: the active people in each role hear it is their turn.
+  const activeIn = async (roles: readonly Role[]) =>
+    (await tx.staff.findMany({ where: { active: true, role: { in: [...roles] } }, select: { id: true } })).map((row) => row.id);
+  const printers = to === "PRINTING" ? await activeIn(PRINTING_ROLES) : [];
+  const billers = to === "PRINTING" ? await activeIn(BILLING_ROLES) : [];
   // When the Manager finishes the final review, the team is told to send the report for printing,
   // and Audit Admin is told printing is waiting.
   const team = to === "PRINTING" ? turnRecipients("IN_PROGRESS", people).filter((id) => id !== actorId) : [];
   if (team.length > 0) {
     await notify(tx, job, "YOUR_TURN", team, `Final review is done for ${jobName(job)} — please send the report for printing.`);
   }
-  const turn = [...turnRecipients(to, people), ...admins].filter((id) => id !== actorId);
-  await notify(tx, job, turnKind(to), turn, `${jobName(job)} is at ${stageLabel(to)} — your turn.`);
+  if (to === "PRINTING") {
+    await notify(tx, job, "YOUR_TURN", printers.filter((id) => id !== actorId), `${jobName(job)} is ready for printing — your turn.`);
+    await notify(tx, job, "YOUR_TURN", billers.filter((id) => id !== actorId), `${jobName(job)} is ready for billing — your turn.`);
+  }
+  const turn = to === "PRINTING" ? [...printers, ...billers].filter((id) => id !== actorId) : turnRecipients(to, people).filter((id) => id !== actorId);
+  if (to !== "PRINTING") await notify(tx, job, turnKind(to), turn, `${jobName(job)} is at ${stageLabel(to)} — your turn.`);
 
   // The Manager approved the pre-audit in the Partner's place: the Partner hears it, as information only.
   if (from === "PRE_AUDIT" && people.managerId === actorId) {

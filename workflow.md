@@ -16,7 +16,7 @@ Bookkeeper (homestaff/outsourced), Outsider referrer
 ## 2. Entity Types & Workflows
 
 **Sdn Bhd** (full audit):
-Documents received → Pre-audit → Ready → In Progress → Manager Review → Partner Review → Clear Review → Final Review and finalisation → Send for printing → Bill → Client sign and despatch → XBRL → MBRS → Form C → MITRS → Archive
+Documents received → Pre-audit → Ready → In Progress → Manager Review → Partner Review → Clear Review → Final Review and finalisation → Printing and billing → Client sign and despatch → XBRL → MBRS → Form C → MITRS → Archive
 
 **PLT** (no audit):
 Documents received → Accounts prep → SSM annual declaration → Form C → MITRS → Archive
@@ -33,7 +33,7 @@ Docs → Compute → Relief receipts → Form BE/B → e-Filing submit → Done
 **All companies** also have:
 Form E job (employer return): Receive payroll → Prepare Form E → Manager review → Submit LHDN → Bill → Done
 
-## 3. Audit Track (Sdn Bhd only) — 11 stages
+## 3. Audit Track (Sdn Bhd only) — 10 stages
 1. Documents received (Audit Admin updates)
 2. Pre-audit (staff do the work; the Partner or a signing partner signs it off, and may hand a job to the client's Manager; the Partner confirms the deadline)
 3. Ready
@@ -42,9 +42,8 @@ Form E job (employer return): Receive payroll → Prepare Form E → Manager rev
 6. Partner Review (review note required; can raise queries)
 7. Clear Review
 8. Final review and finalisation (one stage; the client's Manager completes it, and the team is then notified to send the report for printing)
-9. Send for printing (Audit Admin marks printing done, with the date)
-10. Bill (Admin marks the bill raised, with the date; the invoice itself is made outside this system)
-11. Client sign and despatch (the last stage; the person in charge records the despatch)
+9. Printing and billing (two separate steps, in either order: Audit Admin marks printing done, with the date; Admin marks the bill raised, with the date; the invoice itself is made outside this system)
+10. Client sign and despatch (the last stage; opens only when both printing and billing are done; the person in charge records the despatch)
 → XBRL generated (flag) → passed to secretarial
 
 ## 4. Roles & Permissions
@@ -76,7 +75,7 @@ set the PIC (and, for Admin and Partners, the Manager) in bulk. People are assig
 one client assigns that client once.
 **The progress drawer** ("Client Progress & Details") is a 560px panel that slides in from the right, without animation, when
 a client is clicked on the Master Listing, the Jobs page (audit board), Active Portfolio or the Dashboard. The page stays
-behind it, and closing it returns to the same list and filters. It has three tabs. Progress & Updates shows the eleven audit
+behind it, and closing it returns to the same list and filters. It has three tabs. Progress & Updates shows the ten audit
 stages, the days in stage and who updated last, with a link to open the job. The drawer is a read-only quick look: a stage is moved,
 and a quick update written, on the job page only (section 7). Client Details & Team shows the
 client, its team and contact details. Hours & Handover Log shows the job's hours (per person only for people whose
@@ -385,21 +384,19 @@ already overdue) and no activity for 14 days, sends one "No activity" warning to
 there is no PIC). If it is still quiet 7 days later the Manager is told once. Nothing is repeated for the same quiet spell, any
 activity closes the warnings, and jobs at Docs In or Client OK (waiting on the client) are never chased. The Portfolio monitor
 shows such a job as Watch with the reason "no activity for N days".
-Printing, billing and despatch (built, audit jobs). After Final review and finalisation (one stage) an audit report goes through three closing stages. The
-client's Manager completes it, which moves the job to Send for printing; the team on the client is told to send the report for printing and Audit Admin is told printing is waiting. Audit Admin (Assistant or Manager) then
-presses "Printing done", which moves it to Bill, and Admin presses "Bill raised", which moves it to Client sign and despatch.
+Printing, billing and despatch (built, audit jobs). After Final review and finalisation (one stage) an audit report goes through two closing stages. The
+client's Manager completes it, which moves the job to Printing and billing; the team on the client is told to send the report for printing, and Audit Admin and Admin are both told it is their turn at the same time. Printing and billing are separate: Audit Admin (Assistant or Manager) presses "Printing done" and Admin presses "Bill raised", in either order, and each only closes their own notice. When both are done, and only then, the job moves to Client sign and despatch.
 Each asks for the date it was done (today by default, never in the future), with no hours and no long note. The dates are kept
-on the job ("Printed on", "Billed on"), the history records them, and the people whose turn it is are told. The bill is
-raised before the report goes out, and the report is despatched together with the bill. The office boy does not log in, so at
+on the job ("Printed on", "Billed on"), the history records them, and the people whose turn it is are told. Neither step waits for the other, and the report is despatched once both are done. The office boy does not log in, so at
 the last stage the person in charge of the client (a Junior, Senior, Manager or Partner on it) records the date it was
 despatched. That completes the audit. A report with no confirmed despatch shows "Waiting for despatch confirmation" on the job
 page, and after one month the person in charge gets one "Despatch not confirmed" warning. It is raised once per job, the
 Manager is not copied, and it is never repeated. The Portfolio monitor has a "Printing, billing, despatch" filter and shows
 Watch (amber) after a month with no confirmed despatch. Audit jobs that were at the old Finalisation stage before these steps existed were marked completed when this was added (moved to the last stage, with the date of their last stage move as the despatch date); their history is kept. A job counts as open work until its despatch is recorded.
 Enterprise tax jobs end like an audit (built). An Enterprise client's Form B has the stages Docs In, Report and tax
-computation, Manager Review (no Partner Review), Client sign, Submitted to LHDN, Send for printing, Bill, and Client sign and
-despatch. After it is submitted to LHDN the client's own staff send it for printing; Audit Admin then presses "Printing done" and
-Admin presses "Bill raised", each with a date; and the person in charge records the despatch date, which completes the job. The
+computation, Manager Review (no Partner Review), Client sign, Submitted to LHDN, Printing and billing, and Client sign and
+despatch. After it is submitted to LHDN the client's own staff send it for printing and billing; Audit Admin presses "Printing done" and
+Admin presses "Bill raised", each with a date and in either order; when both are done the person in charge records the despatch date, which completes the job. The
 despatch warning is the same: one "Despatch not confirmed" notice to the person in charge after a month, never repeated. Other
 tax jobs, including every other form for an Enterprise client, still go from Filed to Done.
 
@@ -489,3 +486,5 @@ Inactive and All.
 **Team figures on the Active Portfolio.** For Managers and Partners, each Senior, Junior and Audit Administrative row also shows hours this week,
 utilisation for the month (billable hours over available hours) and the last check-in. A Manager sees these only for people assigned to their own
 clients, a Partner for everyone. Seniors and Juniors never see them. The job counts come from the open jobs listed beside the name, so the two always agree.
+
+**Old Bill stage.** Jobs that were waiting at the old Bill stage when printing and billing were joined went back to Printing and billing with their print date kept, so only the billing is left. The old Bill stage stays in old history only.

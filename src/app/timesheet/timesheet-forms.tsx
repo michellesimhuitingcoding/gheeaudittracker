@@ -92,7 +92,7 @@ export function EntryForm({
   return (
     <form ref={ref} onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-4">
       <input type="hidden" name="date" value={date} />
-      <div className="grid grid-cols-[2fr_1fr_1fr] gap-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr_1fr]">
         <div className={labelClass}>
           <label htmlFor={jobFieldId}>Job</label>
           <select

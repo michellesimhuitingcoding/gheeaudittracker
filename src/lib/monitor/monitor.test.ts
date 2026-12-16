@@ -88,9 +88,10 @@ describe("closing steps", () => {
     expect(auditWaiting("PRE_AUDIT", people, true)).toEqual({ who: "Manager", ids: ["m"] });
   });
 
-  it("says Audit Admin is who printing waits on, and Admin billing", () => {
-    expect(auditWaiting("PRINTING", people)).toEqual({ who: "Audit Admin", ids: [] });
-    expect(auditWaiting("BILL", people)).toEqual({ who: "Admin", ids: [] });
+  it("says printing and billing wait on Audit Admin and Admin, until one is done", () => {
+    expect(auditWaiting("PRINTING", people)).toEqual({ who: "Audit Admin and Admin", ids: [] });
+    expect(auditWaiting("PRINTING", people, false, { printed: true, billed: false })).toEqual({ who: "Admin", ids: [] });
+    expect(auditWaiting("PRINTING", people, false, { printed: false, billed: true })).toEqual({ who: "Audit Admin", ids: [] });
     expect(auditWaiting("DESPATCH", people)).toEqual({ who: "Staff", ids: ["s"] });
     expect(matchesMonitorFilter("closing", { overdue: false, due30: false, stuck: false, closing: true })).toBe(true);
   });

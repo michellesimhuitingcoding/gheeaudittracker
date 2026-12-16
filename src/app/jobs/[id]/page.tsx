@@ -14,7 +14,7 @@ import { formatDateTime, todayInMyt } from "@/lib/format";
 import { canConfirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { stageTone } from "@/lib/status-tones";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
-import { ADMIN_STEP_STAGES, STAGES, STAGE_LABELS, checkStageMove, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
+import { CLOSING_STEPS, CLOSING_STEP_LABELS, STAGES, STAGE_LABELS, checkStageMove, closingStepDone, closingStepsFor, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
 import { hasRole } from "@/lib/permissions";
 import { VIEW_HOURLY_RATES, canSetJobBudget } from "@/lib/timecost/permissions";
 import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/timecost";
@@ -303,27 +303,51 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </Card>
       )}
 
-      {(job.printedAt || job.billedAt) && (
+      {job.stage === "PRINTING" ? (
         <Card title="Printing and billing">
-          <ul className="flex flex-col gap-1 text-sm text-navy">
-            {job.printedAt && <li>Printed on {formatDate(job.printedAt)}</li>}
-            {job.billedAt && <li>Billed on {formatDate(job.billedAt)}</li>}
+          <p className="mb-3 text-sm text-navy/70">
+            Audit Admin prints the report and Admin raises the bill, in either order. The job moves to despatch when both are done.
+          </p>
+          <ul className="flex flex-col gap-4">
+            {CLOSING_STEPS.map((step) => {
+              const text = CLOSING_STEP_LABELS[step];
+              const on = step === "PRINTING" ? job.printedAt : job.billedAt;
+              return (
+                <li key={step} className="flex flex-col gap-2">
+                  <span className="text-sm font-medium text-navy">
+                    {text.title}:{" "}
+                    {on ? <span className="font-normal">{text.done} on {formatDate(on)}</span> : <span className="font-normal text-navy/70">not done yet</span>}
+                  </span>
+                  {!closingStepDone(step, job) && canWork && closingStepsFor(viewer.role, job).includes(step) && (
+                    <AdminStepButton
+                      action={completeAdminStepAction.bind(null, job.id, step)}
+                      label={text.button}
+                      dateLabel={text.dateLabel}
+                      today={todayInMyt()}
+                    />
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </Card>
+      ) : (
+        (job.printedAt || job.billedAt) && (
+          <Card title="Printing and billing">
+            <ul className="flex flex-col gap-1 text-sm text-navy">
+              {job.printedAt && <li>Printed on {formatDate(job.printedAt)}</li>}
+              {job.billedAt && <li>Billed on {formatDate(job.billedAt)}</li>}
+            </ul>
+          </Card>
+        )
       )}
 
+      {job.stage !== "PRINTING" && (
       <Card title="Move stage">
         {!canWork ? (
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
             Only the client’s team can move this job’s stage.
           </p>
-        ) : move.ok && job.stage && ADMIN_STEP_STAGES.includes(job.stage) ? (
-          <AdminStepButton
-            action={completeAdminStepAction.bind(null, job.id, job.stage)}
-            label={job.stage === "PRINTING" ? "Printing done" : "Bill raised"}
-            dateLabel={job.stage === "PRINTING" ? "Date printed" : "Date billed"}
-            today={todayInMyt()}
-          />
         ) : move.ok ? (
           <StageMoveForm
             action={moveAuditStageAction.bind(null, job.id)}
@@ -335,6 +359,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">{move.reason}</p>
         )}
       </Card>
+      )}
 
       <NotesSection clientId={job.client.id} jobId={job.id} canAdd={canWork} />
 

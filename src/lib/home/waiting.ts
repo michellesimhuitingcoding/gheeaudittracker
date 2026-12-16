@@ -1,7 +1,7 @@
 import type { Role } from "@/generated/prisma/enums";
 import { daysSince } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
-import { BILLING_ROLES, PRINTING_ROLES, openAuditJobWhere, stageLabel } from "@/lib/jobs/stages";
+import { closingStepsFor, openAuditJobWhere, stageLabel } from "@/lib/jobs/stages";
 import { auditWaiting, taxWaiting } from "@/lib/monitor/monitor";
 import { TAX_FORM_LABELS, openTaxJobWhere, taxStageLabelFor, hasClosingSteps } from "@/lib/tax/forms";
 
@@ -43,9 +43,13 @@ const peopleOf = (client: Team) => ({
 // Printing is Audit Admin's turn and billing is Admin's, for any client. Work at a staff stage is the
 // turn of the person in charge and of every Junior or Senior assigned to the client, since any of them
 // may move it on. Everything else is the turn of the named Manager or Partner.
-function isMyTurn(viewer: { id: string; role: Role }, waiting: { who: string; ids: string[] }, team: Team): boolean {
-  if (waiting.who === "Audit Admin") return PRINTING_ROLES.includes(viewer.role);
-  if (waiting.who === "Admin") return BILLING_ROLES.includes(viewer.role);
+function isMyTurn(
+  viewer: { id: string; role: Role },
+  waiting: { who: string; ids: string[] },
+  team: Team,
+  closing: { printedAt: Date | null; billedAt: Date | null },
+): boolean {
+  if (waiting.who.includes("Admin")) return closingStepsFor(viewer.role, closing).length > 0;
   if (waiting.who === "Staff") return viewer.id === team.seniorId || team.assignedStaff.some((row) => row.staffId === viewer.id);
   return waiting.ids.includes(viewer.id);
 }
@@ -61,6 +65,8 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
         stage: true,
         createdAt: true,
         preAuditDelegatedAt: true,
+        printedAt: true,
+        billedAt: true,
         client: { select: teamSelect },
         stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
       },
@@ -74,6 +80,8 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
         stage: true,
         createdAt: true,
         periodEnd: true,
+        printedAt: true,
+        billedAt: true,
         client: { select: teamSelect },
         stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
       },
@@ -82,7 +90,8 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
 
   const items: WaitingItem[] = [];
   for (const job of auditJobs) {
-    if (!isMyTurn(viewer, auditWaiting(job.stage, peopleOf(job.client), job.preAuditDelegatedAt !== null), job.client)) continue;
+    const closing = { printed: job.printedAt !== null, billed: job.billedAt !== null };
+    if (!isMyTurn(viewer, auditWaiting(job.stage, peopleOf(job.client), job.preAuditDelegatedAt !== null, closing), job.client, job)) continue;
     items.push({
       key: `a-${job.id}`,
       href: `/jobs/${job.id}`,
@@ -93,7 +102,8 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
     });
   }
   for (const job of taxJobs) {
-    if (!isMyTurn(viewer, taxWaiting(job.stage, peopleOf(job.client)), job.client)) continue;
+    const closing = { printed: job.printedAt !== null, billed: job.billedAt !== null };
+    if (!isMyTurn(viewer, taxWaiting(job.stage, peopleOf(job.client), closing), job.client, job)) continue;
     items.push({
       key: `t-${job.id}`,
       href: `/tax-jobs/${job.id}`,
