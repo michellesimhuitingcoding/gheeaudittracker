@@ -30,6 +30,8 @@ export const AUDIT_ACTIONS = {
   TAX_DUE_DATE_CHANGED: "Changed tax due date",
   TAX_JOB_UPDATED: "Changed tax job details",
   FORM_E_FIELDS_CHANGED: "Changed Form E details",
+  TAX_DOCS_RECEIVED: "Marked tax documents received",
+  TAX_JOB_BUDGET_CHANGED: "Changed tax job budget",
   CLOSURE_OPENED: "Opened strike off / winding up case",
   CLOSURE_UPDATED: "Changed strike off / winding up details",
   CLOSURE_STAGE_CHANGED: "Moved strike off / winding up stage",

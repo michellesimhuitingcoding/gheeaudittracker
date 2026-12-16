@@ -86,6 +86,41 @@ export async function setJobBudget(actor: Actor, jobId: string, input: unknown):
   }, serializable);
 }
 
+// The same budget on a tax job, set by the client's Manager or Partner.
+export async function setTaxJobBudget(actor: Actor, taxJobId: string, input: unknown): Promise<Result> {
+  const parsed = jobBudgetSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  const after = { budgetHours: fixed(parsed.data.budgetHours), budgetCost: fixed(parsed.data.budgetCost) };
+
+  return db.$transaction(async (tx) => {
+    const job = await tx.taxJob.findUnique({
+      where: { id: taxJobId },
+      select: { budgetHours: true, budgetCost: true, client: { select: { managerId: true, partnerId: true } } },
+    });
+    if (!job) return { ok: false, error: "Tax job not found." };
+    if (!canSetJobBudget(actor, job.client)) {
+      return { ok: false, error: "Only the client's Manager or Partner can set the budget." };
+    }
+
+    const before = { budgetHours: amount(job.budgetHours), budgetCost: amount(job.budgetCost) };
+    const changes: Record<string, { from: string | null; to: string | null }> = {};
+    for (const field of ["budgetHours", "budgetCost"] as const) {
+      if (before[field] !== after[field]) changes[field] = { from: before[field], to: after[field] };
+    }
+    if (Object.keys(changes).length === 0) return { ok: true, message: "No changes to save." };
+
+    await tx.taxJob.update({ where: { id: taxJobId }, data: after });
+    await recordAudit(tx, {
+      action: "TAX_JOB_BUDGET_CHANGED",
+      actorId: actor.id,
+      entityType: "TaxJob",
+      entityId: taxJobId,
+      changes,
+    });
+    return { ok: true, message: "Budget saved." };
+  }, serializable);
+}
+
 export async function addPublicHoliday(actor: Actor, input: unknown): Promise<Result> {
   if (!MANAGE_PUBLIC_HOLIDAYS.includes(actor.role)) {
     return { ok: false, error: "Only the Master Admin can change public holidays." };
