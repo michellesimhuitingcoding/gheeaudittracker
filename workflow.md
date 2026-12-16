@@ -94,8 +94,9 @@ can move another team’s job. This replaces the Admin and Master Admin locks in
 Juniors, Admin and Audit Admin Assistant see their own only. Seniors see Juniors and Seniors. Assistant Managers, Managers
 and Senior Managers see Juniors, Seniors and Audit Administrative staff. Partners, Audit Administrative staff and the
 Master Admin see everyone.
-**The Active Portfolio page** (by staff) lists every Partner, Manager and Junior/Senior grade with the open jobs they handle, each as a chip with
-the client, FY, stage and days in stage, on one page with no sideways scrolling. Jobs with nobody assigned are listed first so
+**The Active Portfolio page** (by staff) lists every Partner, Manager and Junior/Senior grade. Seniors and Juniors show the open jobs they
+handle, each as a chip with the client, FY, stage and days in stage; Partners and Managers show only a line of counts (open jobs, and how many
+are stuck over 14 days), because their jobs are the same ones the team already shows. It fits on one page with no sideways scrolling. Jobs with nobody assigned are listed first so
 they are not missed. Everyone who handles jobs (not Secretarial) can open it; it shows progress only. A chip opens the
 job only for people on that client.
 
@@ -477,3 +478,7 @@ Auditors, Audit log, Change password). A person sees only the links their role a
 longer has a welcome card (only the morning briefing), and Change password opens inside the normal page layout with no Back link (only a
 person on a temporary password sees the plain card with Log out). The Calendar shows every open tax job on its due date (the date the team
 set, if it was changed), the pre-audit deadlines, and the statutory Form C date only where there is no Form C job for it yet.
+
+**Home: waiting on you.** Below the morning briefing, Home lists every open audit and tax job whose turn it is on the signed-in person,
+longest wait first (client, job, stage, days waiting; the first 15, then a link to Jobs). Printing shows for Audit Admin and billing for Admin. It
+is hidden when nothing is waiting.

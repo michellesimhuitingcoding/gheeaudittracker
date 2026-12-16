@@ -9,15 +9,18 @@ import { availability } from "@/lib/away/status";
 import { daysSince } from "@/lib/checkin/activity";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
-import { daysInStageTone } from "@/lib/jobs/board";
+import { STUCK_AFTER_DAYS, daysInStageTone } from "@/lib/jobs/board";
+import type { Role } from "@/generated/prisma/enums";
 import { openAuditJobWhere, stageLabel } from "@/lib/jobs/stages";
 import { stageTone } from "@/lib/status-tones";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
 import { drawerHref } from "@/lib/jobs/drawer";
-import { ROLE_LABELS } from "@/lib/roles";
+import { MANAGER_ROLES, ROLE_LABELS } from "@/lib/roles";
 import { buildWorkload, canViewWorkload, type WorkloadJob } from "@/lib/workload/workload";
 
 export const metadata: Metadata = { title: "Active Portfolio" };
+
+const OVERSEERS: readonly Role[] = ["PARTNER", ...MANAGER_ROLES];
 
 function JobChip({ job, href }: { job: WorkloadJob; href: string }) {
   const body = (
@@ -107,7 +110,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
           href={showFinalised ? "/workload" : "/workload?finished=1"}
           className="text-navy/70 underline"
         >
-          {showFinalised ? "Hide finalised jobs" : "Show finalised jobs"}
+          {showFinalised ? "Hide finished jobs" : "Show finished jobs"}
         </Link>
       </div>
 
@@ -130,6 +133,20 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
           <ul className="divide-y divide-line">
             {group.members.map(({ person, jobs: handled }) => {
               const status = awayOf.get(person.id);
+              // Partners and Managers oversee the same jobs the team below already shows, so they get counts, not a copy of every job.
+              if (OVERSEERS.includes(person.role)) {
+                const stuck = handled.filter((job) => job.daysInStage > STUCK_AFTER_DAYS).length;
+                return (
+                  <li key={person.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 text-sm">
+                    <span className="w-56 font-medium text-navy">{person.name}</span>
+                    <span className="text-navy/70">
+                      {handled.length} {handled.length === 1 ? "open job" : "open jobs"}
+                      {stuck > 0 && <span className="font-medium text-gold-ink"> · {stuck} stuck over 14 days</span>}
+                    </span>
+                    {status && <AvailabilityBadge {...status} />}
+                  </li>
+                );
+              }
               return (
                 <li key={person.id} className="flex flex-col gap-2 p-3 md:flex-row md:gap-4">
                   <div className="flex shrink-0 flex-col items-start gap-1 md:w-56">

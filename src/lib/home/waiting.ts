@@ -1,0 +1,105 @@
+import type { Role } from "@/generated/prisma/enums";
+import { daysSince } from "@/lib/checkin/activity";
+import { db } from "@/lib/db";
+import { BILLING_ROLES, PRINTING_ROLES, openAuditJobWhere, stageLabel } from "@/lib/jobs/stages";
+import { auditWaiting, taxWaiting } from "@/lib/monitor/monitor";
+import { TAX_FORM_LABELS, openTaxJobWhere, taxStageLabelFor, hasClosingSteps } from "@/lib/tax/forms";
+
+export type WaitingItem = {
+  key: string;
+  href: string;
+  clientName: string;
+  what: string;
+  stage: string;
+  days: number;
+};
+
+const teamSelect = {
+  name: true,
+  managerId: true,
+  partnerId: true,
+  seniorId: true,
+  entityType: true,
+  signingPartners: { select: { partnerId: true } },
+  assignedStaff: { select: { staffId: true } },
+} as const;
+
+type Team = {
+  managerId: string | null;
+  partnerId: string | null;
+  seniorId: string | null;
+  signingPartners: { partnerId: string }[];
+  assignedStaff: { staffId: string }[];
+};
+
+const peopleOf = (client: Team) => ({
+  managerId: client.managerId,
+  partnerId: client.partnerId,
+  seniorId: client.seniorId,
+  signingPartnerIds: client.signingPartners.map((row) => row.partnerId),
+  assignedStaffIds: client.assignedStaff.map((row) => row.staffId),
+});
+
+// Printing is Audit Admin's turn and billing is Admin's, for any client; everything else
+// is the turn of the named people on that client.
+function isMyTurn(viewer: { id: string; role: Role }, waiting: { who: string; ids: string[] }): boolean {
+  if (waiting.who === "Audit Admin") return PRINTING_ROLES.includes(viewer.role);
+  if (waiting.who === "Admin") return BILLING_ROLES.includes(viewer.role);
+  return waiting.ids.includes(viewer.id);
+}
+
+// Every open audit and tax job that is waiting on this person right now, longest wait first.
+export async function waitingOnMe(viewer: { id: string; role: Role }, now = new Date()): Promise<WaitingItem[]> {
+  const [auditJobs, taxJobs] = await Promise.all([
+    db.auditJob.findMany({
+      where: openAuditJobWhere,
+      select: {
+        id: true,
+        year: true,
+        stage: true,
+        createdAt: true,
+        preAuditDelegatedAt: true,
+        client: { select: teamSelect },
+        stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
+      },
+    }),
+    db.taxJob.findMany({
+      where: openTaxJobWhere,
+      select: {
+        id: true,
+        form: true,
+        title: true,
+        stage: true,
+        createdAt: true,
+        periodEnd: true,
+        client: { select: teamSelect },
+        stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
+      },
+    }),
+  ]);
+
+  const items: WaitingItem[] = [];
+  for (const job of auditJobs) {
+    if (!isMyTurn(viewer, auditWaiting(job.stage, peopleOf(job.client), job.preAuditDelegatedAt !== null))) continue;
+    items.push({
+      key: `a-${job.id}`,
+      href: `/jobs/${job.id}`,
+      clientName: job.client.name,
+      what: `Audit FY ${job.year}`,
+      stage: stageLabel(job.stage),
+      days: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now),
+    });
+  }
+  for (const job of taxJobs) {
+    if (!isMyTurn(viewer, taxWaiting(job.stage, peopleOf(job.client)))) continue;
+    items.push({
+      key: `t-${job.id}`,
+      href: `/tax-jobs/${job.id}`,
+      clientName: job.client.name,
+      what: job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : `${TAX_FORM_LABELS[job.form]} ${job.periodEnd.getUTCFullYear()}`,
+      stage: taxStageLabelFor(job.stage, hasClosingSteps(job.form, job.client.entityType)),
+      days: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now),
+    });
+  }
+  return items.sort((a, b) => b.days - a.days || a.clientName.localeCompare(b.clientName));
+}
