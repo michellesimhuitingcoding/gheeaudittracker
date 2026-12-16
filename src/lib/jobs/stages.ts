@@ -61,7 +61,7 @@ const MOVES_FROM: Record<AuditStage | "START", { roles: readonly Role[]; label: 
   MANAGER_REVIEW: { roles: MANAGER_ROLES, label: "the client's Manager" },
   PARTNER_REVIEW: { roles: ["PARTNER"], label: "the client's Partner or a signing partner" },
   CLEAR_REVIEW: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
-  FINAL_REVIEW: { roles: [...MANAGER_ROLES, ...OPERATIONAL_ROLES], label: "the client's Manager or the team (Junior or Senior)" },
+  FINAL_REVIEW: { roles: MANAGER_ROLES, label: "the client's Manager" },
   FINALISATION: { roles: [], label: "nobody (an old stage)" },
   PRINTING: { roles: PRINTING_ROLES, label: "Audit Admin" },
   BILL: { roles: BILLING_ROLES, label: "Admin" },
@@ -87,8 +87,7 @@ export function checkStageMove(viewer: Viewer, current: AuditStage | null, peopl
   const rule = MOVES_FROM[current ?? "START"];
   const reason = `Only ${rule.label} can move this job on from ${stageLabel(current)}.`;
   if (!rule.roles.includes(viewer.role)) return { ok: false, reason };
-  // A Manager may only move their own client's job. Staff on the client may send a finalised job for printing.
-  if (current === "MANAGER_REVIEW" || (current === "FINAL_REVIEW" && MANAGER_ROLES.includes(viewer.role))) {
+  if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW") {
     if (people.managerId !== viewer.id) return { ok: false, reason };
   }
   if (current === "PARTNER_REVIEW") {

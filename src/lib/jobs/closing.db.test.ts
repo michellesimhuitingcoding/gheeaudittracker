@@ -41,10 +41,11 @@ beforeAll(async () => {
 
 describe("printing, billing and despatch (database)", () => {
   it("runs Finalisation → printing → bill → despatch, each by the right person", async () => {
-    // Final review and finalisation are one stage: once the review is done, the team (or the Manager)
-    // sends the report for printing. People outside the client cannot.
-    expect(await moveAuditStage(outsider, jobId, note())).toMatchObject({ ok: false });
-    expect(await moveAuditStage(senior, jobId, note())).toMatchObject({ ok: true });
+    // Final review and finalisation are one stage and only the client's Manager completes it.
+    expect(await moveAuditStage(senior, jobId, note())).toMatchObject({ ok: false });
+    expect(await moveAuditStage(manager, jobId, note())).toMatchObject({ ok: true });
+    // The team is then told to send the report for printing.
+    expect(await db.notification.count({ where: { jobId, recipientId: senior.id, kind: "YOUR_TURN", closedAt: null, message: { contains: "please send the report for printing" } } })).toBe(1);
     expect((await db.auditJob.findUniqueOrThrow({ where: { id: jobId } })).stage).toBe("PRINTING");
     // Audit Admin is told it is their turn; Admin is not, yet.
     expect(await db.notification.count({ where: { jobId, recipientId: admin.id, kind: "YOUR_TURN", closedAt: null } })).toBe(1);

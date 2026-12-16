@@ -37,18 +37,12 @@ describe("checkStageMove", () => {
     }
   });
 
-  it("gives stage 5 to the client's own Manager, and stage 8 to the Manager or the team", () => {
-    expect(canMove("MANAGER", "MANAGER_REVIEW", "mgr")).toBe(true);
-    expect(canMove("MANAGER", "MANAGER_REVIEW", "other")).toBe(false);
-    expect(canMove("SENIOR_1", "MANAGER_REVIEW")).toBe(false);
-    // Final review and finalisation are one stage: the Manager, or staff once the review is done, send it for printing.
-    expect(canMove("MANAGER", "FINAL_REVIEW", "mgr")).toBe(true);
-    expect(canMove("MANAGER", "FINAL_REVIEW", "other")).toBe(false);
-    for (const role of ["SENIOR_1", "JUNIOR_1", "AUDIT_ADMINISTRATIVE"] as Role[]) {
-      expect(canMove(role, "FINAL_REVIEW")).toBe(true);
-    }
-    for (const role of ["PARTNER", "ADMIN", "SECRETARIAL"] as Role[]) {
-      expect(canMove(role, "FINAL_REVIEW")).toBe(false);
+  it("gives stages 5 and 8 to the client's own Manager", () => {
+    // Final review and finalisation are one stage. Only the Manager completes it; the team is then told to send the report for printing.
+    for (const stage of ["MANAGER_REVIEW", "FINAL_REVIEW"] as AuditStage[]) {
+      expect(canMove("MANAGER", stage, "mgr")).toBe(true);
+      expect(canMove("MANAGER", stage, "other")).toBe(false);
+      for (const role of ["SENIOR_1", "JUNIOR_1", "PARTNER", "ADMIN"] as Role[]) expect(canMove(role, stage)).toBe(false);
     }
   });
 

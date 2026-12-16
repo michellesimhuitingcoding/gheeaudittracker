@@ -63,6 +63,12 @@ export async function notifyStageChange(
     stageWorker(to) === "ADMIN"
       ? (await tx.staff.findMany({ where: { active: true, role: { in: [...adminRolesFor(to)] } }, select: { id: true } })).map((row) => row.id)
       : [];
+  // When the Manager finishes the final review, the team is told to send the report for printing,
+  // and Audit Admin is told printing is waiting.
+  const team = to === "PRINTING" ? turnRecipients("IN_PROGRESS", people).filter((id) => id !== actorId) : [];
+  if (team.length > 0) {
+    await notify(tx, job, "YOUR_TURN", team, `Final review is done for ${jobName(job)} — please send the report for printing.`);
+  }
   const turn = [...turnRecipients(to, people), ...admins].filter((id) => id !== actorId);
   await notify(tx, job, turnKind(to), turn, `${jobName(job)} is at ${stageLabel(to)} — your turn.`);
 
