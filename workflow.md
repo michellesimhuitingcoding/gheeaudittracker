@@ -354,6 +354,15 @@ Bhd without Audit) is tax only: the Master Listing shows "Tax only" in the Audit
 drawer says the client has no audit and lists only its tax jobs. The Master Listing has a "Next tax due" column (the open tax
 job due soonest, "+N more", and days left, overdue or no due date), and the drawer's Progress tab ends with a Tax jobs list
 (form, year end, stage, due date and days left, each linking to the tax job) for every client.
+**Portfolio monitor (built).** Managers, Partners, Admin and Master Admin have a Portfolio monitor page (/monitor) with one row
+per active client: a status flag, the client (opens the drawer), PIC and Manager, the audit stage and days in stage, the next
+tax due and days left, and who the work is waiting on (Staff, Manager, Partner or Client). Rows are sorted worst first, then by
+the soonest tax due. The flag is Needs attention (red) when a tax form is overdue or due within 14 days, an audit has had no
+stage move for over 14 days, or the pre-audit deadline has passed before fieldwork starts; Watch (amber) when tax is due
+within 30 days or an audit has had no stage move for 8 to 14 days; otherwise On track. Tax jobs already Filed are not chased.
+Filter tiles (All, Overdue, Tax due in 30 days, Audit stuck, Waiting on me) show counts, and a "Person in charge" filter
+narrows the list. Managers see their own clients; Partners start with theirs and can show the whole firm; Admin and Master
+Admin see all. Dormant and inactive clients are left out.
 ## 18. Collections (10 total)
 portfolios, jobs (includes progress), timesheet, staff, settings, billing, payments, auditlog, queries
 

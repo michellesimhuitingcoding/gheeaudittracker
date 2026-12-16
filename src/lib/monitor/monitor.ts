@@ -1,0 +1,171 @@
+import type { AuditStage, Role, TaxForm, TaxStage } from "@/generated/prisma/enums";
+import { STUCK_AFTER_DAYS } from "@/lib/jobs/board";
+import { stageLabel, stageWorker } from "@/lib/jobs/stages";
+import { MANAGER_ROLES } from "@/lib/roles";
+import { TAX_STAGE_LABELS, daysUntil } from "@/lib/tax/forms";
+import { taxFormName } from "@/lib/tax/summary";
+
+// Who may open the portfolio monitor: managers (their own clients), Partners, Admin and Master Admin.
+export const MONITOR_ROLES: readonly Role[] = [...MANAGER_ROLES, "PARTNER", "ADMIN", "MASTER_ADMIN"];
+export const canViewMonitor = (role: Role) => MONITOR_ROLES.includes(role);
+
+export type Flag = "red" | "amber" | "green";
+export const FLAG_RANK: Record<Flag, number> = { red: 2, amber: 1, green: 0 };
+export const FLAG_LABELS: Record<Flag, string> = { red: "Needs attention", amber: "Watch", green: "On track" };
+
+// The thresholds the flags use, in days.
+export const AMBER_QUIET_DAYS = 8; // an audit with no stage move for this long turns amber
+export const RED_TAX_DAYS = 14; // a tax form due within this many days is red
+export const AMBER_TAX_DAYS = 30; // and within this many is amber
+
+export type AuditItem = { stage: AuditStage | null; daysInStage: number; preAuditDeadline: string | null };
+export type TaxItem = { form: TaxForm; title: string; stage: TaxStage; dueDate: string | null };
+
+// Stages before work starts, where a pre-audit deadline still matters.
+const BEFORE_FIELDWORK: readonly (AuditStage | null)[] = [null, "DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY"];
+
+const worse = (a: Flag, b: Flag): Flag => (FLAG_RANK[a] >= FLAG_RANK[b] ? a : b);
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+export type Assessment = { flag: Flag; reasons: string[]; overdue: boolean; due30: boolean; stuck: boolean };
+
+const GREEN: Assessment = { flag: "green", reasons: [], overdue: false, due30: false, stuck: false };
+
+export function assessAudit(item: AuditItem | null, today: string): Assessment {
+  if (!item) return GREEN;
+  const out: Assessment = { flag: "green", reasons: [], overdue: false, due30: false, stuck: false };
+  if (item.preAuditDeadline && BEFORE_FIELDWORK.includes(item.stage)) {
+    const days = daysUntil(item.preAuditDeadline, today);
+    if (days < 0) {
+      out.flag = "red";
+      out.overdue = true;
+      out.reasons.push(`Pre-audit deadline passed ${plural(-days, "day")} ago`);
+    }
+  }
+  if (item.daysInStage > STUCK_AFTER_DAYS) {
+    out.flag = "red";
+    out.stuck = true;
+    out.reasons.push(`Audit stuck ${plural(item.daysInStage, "day")} at ${stageLabel(item.stage)}`);
+  } else if (item.daysInStage >= AMBER_QUIET_DAYS) {
+    out.flag = worse(out.flag, "amber");
+    out.reasons.push(`No audit update for ${plural(item.daysInStage, "day")}`);
+  }
+  return out;
+}
+
+// Open tax jobs only; a job that is already Filed is not chased.
+export function assessTax(items: readonly TaxItem[], today: string): Assessment {
+  const out: Assessment = { flag: "green", reasons: [], overdue: false, due30: false, stuck: false };
+  for (const item of items) {
+    if (item.stage === "FILED" || item.stage === "DONE" || !item.dueDate) continue;
+    const days = daysUntil(item.dueDate, today);
+    const name = taxFormName(item);
+    if (days < 0) {
+      out.flag = "red";
+      out.overdue = true;
+      out.reasons.push(`${name} overdue ${plural(-days, "day")}`);
+    } else if (days <= AMBER_TAX_DAYS) {
+      out.due30 = true;
+      out.flag = worse(out.flag, days <= RED_TAX_DAYS ? "red" : "amber");
+      out.reasons.push(`${name} due in ${plural(days, "day")}`);
+    }
+  }
+  return out;
+}
+
+export function assess(audit: AuditItem | null, tax: readonly TaxItem[], today: string): Assessment {
+  const a = assessAudit(audit, today);
+  const t = assessTax(tax, today);
+  return {
+    flag: worse(a.flag, t.flag),
+    reasons: [...t.reasons, ...a.reasons],
+    overdue: a.overdue || t.overdue,
+    due30: a.due30 || t.due30,
+    stuck: a.stuck || t.stuck,
+  };
+}
+
+type People = {
+  managerId: string | null;
+  partnerId: string | null;
+  seniorId: string | null;
+  signingPartnerIds: string[];
+  assignedStaffIds: string[];
+};
+
+export type Waiting = "Staff" | "Manager" | "Partner" | "Client";
+
+const staffOf = (people: People) => (people.seniorId ? [people.seniorId] : people.assignedStaffIds);
+
+export function auditWaiting(stage: AuditStage | null, people: People): { who: Waiting; ids: string[] } {
+  const worker = stageWorker(stage);
+  if (worker === "MANAGER") return { who: "Manager", ids: people.managerId ? [people.managerId] : [] };
+  if (worker === "PARTNER") {
+    return { who: "Partner", ids: [people.partnerId, ...people.signingPartnerIds].filter((id): id is string => Boolean(id)) };
+  }
+  return { who: "Staff", ids: staffOf(people) };
+}
+
+export function taxWaiting(stage: TaxStage, people: People): { who: Waiting; ids: string[] } {
+  if (stage === "MANAGER_REVIEW") return { who: "Manager", ids: people.managerId ? [people.managerId] : [] };
+  if (stage === "PARTNER_REVIEW") {
+    return { who: "Partner", ids: [people.partnerId, ...people.signingPartnerIds].filter((id): id is string => Boolean(id)) };
+  }
+  if (stage === "CLIENT_OK") return { who: "Client", ids: [] };
+  return { who: "Staff", ids: staffOf(people) };
+}
+
+export function waitingText(audit: AuditItem | null, tax: readonly TaxItem[], people: People): string {
+  const parts: string[] = [];
+  if (audit) parts.push(`Audit: ${auditWaiting(audit.stage, people).who}`);
+  const open = tax.filter((item) => item.stage !== "DONE");
+  if (open.length > 0) {
+    const first = [...open].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"))[0];
+    parts.push(`Tax: ${taxWaiting(first.stage, people).who} (${TAX_STAGE_LABELS[first.stage]})`);
+  }
+  return parts.join(" · ") || "—";
+}
+
+// Is the viewer the person whose turn it is on any of the client's open work?
+export function waitingOnPerson(personId: string, audit: AuditItem | null, tax: readonly TaxItem[], people: People): boolean {
+  if (audit && auditWaiting(audit.stage, people).ids.includes(personId)) return true;
+  return tax.some((item) => item.stage !== "DONE" && taxWaiting(item.stage, people).ids.includes(personId));
+}
+
+export const MONITOR_FILTERS = ["all", "overdue", "due30", "stuck", "waiting"] as const;
+export type MonitorFilter = (typeof MONITOR_FILTERS)[number];
+
+export const MONITOR_FILTER_LABELS: Record<MonitorFilter, string> = {
+  all: "All clients",
+  overdue: "Overdue",
+  due30: "Tax due in 30 days",
+  stuck: "Audit stuck",
+  waiting: "Waiting on me",
+};
+
+export function parseMonitorFilter(value: string | undefined): MonitorFilter {
+  return (MONITOR_FILTERS as readonly string[]).includes(value ?? "") ? (value as MonitorFilter) : "all";
+}
+
+type Matchable = Pick<Assessment, "overdue" | "due30" | "stuck"> & { waitingOnMe: boolean };
+
+export function matchesMonitorFilter(filter: MonitorFilter, row: Matchable): boolean {
+  if (filter === "overdue") return row.overdue;
+  if (filter === "due30") return row.due30;
+  if (filter === "stuck") return row.stuck;
+  if (filter === "waiting") return row.waitingOnMe;
+  return true;
+}
+
+// Worst first, then the soonest tax due, then the longest quiet audit, then A to Z.
+export function byUrgency(
+  a: { flag: Flag; nextDue: string | null; daysInStage: number; name: string },
+  b: { flag: Flag; nextDue: string | null; daysInStage: number; name: string },
+): number {
+  return (
+    FLAG_RANK[b.flag] - FLAG_RANK[a.flag] ||
+    (a.nextDue ?? "9999").localeCompare(b.nextDue ?? "9999") ||
+    b.daysInStage - a.daysInStage ||
+    a.name.localeCompare(b.name, "en", { sensitivity: "base" })
+  );
+}
