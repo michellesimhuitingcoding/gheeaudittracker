@@ -14,7 +14,8 @@ export function boardColumns<T extends { stage: AuditStage | null; lastActivity:
   jobs: readonly T[],
 ): Map<BoardColumnKey, T[]> {
   const columns = new Map<BoardColumnKey, T[]>(BOARD_COLUMNS.map((key) => [key, []]));
-  for (const job of jobs) columns.get(job.stage ?? "NOT_STARTED")!.push(job);
+  // The old Finalisation stage has no column of its own; such a job shows under Despatch rather than crashing the board.
+  for (const job of jobs) (columns.get(job.stage ?? "NOT_STARTED") ?? columns.get("DESPATCH")!).push(job);
   for (const cards of columns.values()) cards.sort((a, b) => a.lastActivity.getTime() - b.lastActivity.getTime());
   return columns;
 }

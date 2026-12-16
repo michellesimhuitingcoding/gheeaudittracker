@@ -37,6 +37,11 @@ describe("boardColumns", () => {
     expect(columns.get("IN_PROGRESS")!.map((j) => j.id)).toEqual(["c", "a"]);
     expect(columns.get("PRINTING")).toEqual([]);
   });
+
+  it("shows a job left at the old Finalisation stage under Despatch instead of failing", () => {
+    const columns = boardColumns([job("old", "FINALISATION", 2)]);
+    expect(columns.get("DESPATCH")!.map((j) => j.id)).toEqual(["old"]);
+  });
 });
 
 const boardJob = (overrides: Partial<BoardJob> = {}, client: Partial<BoardJob["client"]> = {}): BoardJob => ({

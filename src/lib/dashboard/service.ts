@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { isLeadershipRole } from "@/lib/roles";
 import { formCApplies, formCDuesBetween, todayDate } from "@/lib/deadlines";
 import { ForbiddenError } from "@/lib/permissions";
-import { myProgress } from "@/lib/progress/service";
+import { type ProgressJob, myProgress } from "@/lib/progress/service";
 import type { ProgressSummary } from "@/lib/progress/summary";
 import { teamOverview } from "@/lib/team/service";
 import type { Utilisation } from "@/lib/timecost/service";
@@ -19,6 +19,8 @@ export type OverBudgetJob = { id: string; year: number; clientId: string; client
 
 export type ManagerDashboard = {
   progress: ProgressSummary;
+  // The audit jobs behind the progress numbers, for the jobs table on the Dashboard.
+  jobs: ProgressJob[];
   team: { people: number; hoursThisWeek: number; utilisation: Utilisation };
   overBudget: OverBudgetJob[];
   overdue: Deadline[];
@@ -35,7 +37,7 @@ export async function managerDashboard(viewer: { id: string; role: Role }, now =
   const today = todayDate(now);
   const horizon = new Date(today.getTime() + DUE_SOON_DAYS * 86_400_000);
 
-  const [{ summary }, team, budgeted, clients, preAudit] = await Promise.all([
+  const [{ summary, jobs }, team, budgeted, clients, preAudit] = await Promise.all([
     myProgress(viewer, now),
     teamOverview(viewer, now),
     db.auditJob.findMany({
@@ -123,5 +125,5 @@ export async function managerDashboard(viewer: { id: string; role: Role }, now =
     })),
   ];
 
-  return { progress: summary, team: teamTotals(team), overBudget, ...splitDeadlines(deadlines, today) };
+  return { progress: summary, jobs, team: teamTotals(team), overBudget, ...splitDeadlines(deadlines, today) };
 }

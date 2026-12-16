@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { BoardColumns, type BoardColumnData } from "@/app/jobs/board-columns";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
+import { JobsTabs } from "@/components/jobs-tabs";
 import { daysSince, lastActivity } from "@/lib/checkin/activity";
 import { canChangeClientLeads, canEditClient, canViewClient, clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
@@ -27,7 +28,7 @@ import { drawerHref } from "@/lib/jobs/drawer";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
 import { MANAGER_ROLES, SENIOR_ROLES } from "@/lib/roles";
 
-export const metadata: Metadata = { title: "Jobs board" };
+export const metadata: Metadata = { title: "Jobs" };
 
 type RawSearch = Record<string, string | string[] | undefined>;
 
@@ -214,7 +215,10 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
 
 export default function JobsBoardPage({ searchParams }: PageProps<"/jobs">) {
   return (
-    <PageShell title="Jobs board">
+    <PageShell title="Jobs">
+      <Suspense fallback={null}>
+        <JobsTabs active="audit" />
+      </Suspense>
       <Suspense fallback={null}>
         <JobsBoard searchParams={searchParams} />
       </Suspense>

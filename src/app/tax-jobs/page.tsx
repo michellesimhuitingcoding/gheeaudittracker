@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ClosureBadge } from "@/components/closure-badge";
 import { PageShell } from "@/components/page-shell";
+import { JobsTabs } from "@/components/jobs-tabs";
 import { Card, DataTable, StatusPill } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -23,7 +24,7 @@ import { canOpenFormEJobs } from "@/lib/tax/permissions";
 import { openFormEJobsAction } from "./actions";
 import { OpenFormEForm } from "./tax-forms";
 
-export const metadata: Metadata = { title: "Tax jobs" };
+export const metadata: Metadata = { title: "Jobs" };
 
 type Search = { filter?: string | string[]; done?: string | string[] };
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -146,7 +147,10 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
 
 export default function TaxJobsPage({ searchParams }: PageProps<"/tax-jobs">) {
   return (
-    <PageShell title="Tax jobs">
+    <PageShell title="Jobs">
+      <Suspense fallback={null}>
+        <JobsTabs active="tax" />
+      </Suspense>
       <Suspense fallback={null}>
         <TaxJobs searchParams={searchParams} />
       </Suspense>

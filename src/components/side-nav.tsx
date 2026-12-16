@@ -12,6 +12,8 @@ import type { NavItem } from "@/lib/navigation";
 type User = { name: string; roleLabel: string };
 
 function isActive(pathname: string, href: string) {
+  // Tax jobs live under the Jobs menu item.
+  if (href === "/jobs" && (pathname === "/tax-jobs" || pathname.startsWith("/tax-jobs/"))) return true;
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
