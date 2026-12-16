@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ActivityBadge } from "@/components/activity-badge";
 import { AvailabilityBadge } from "@/components/availability-badge";
+import { formatDateTime } from "@/lib/format";
+import { teamOverview, type TeamMember } from "@/lib/team/service";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { StatusPill } from "@/components/ui";
@@ -15,7 +18,7 @@ import { openAuditJobWhere, stageLabel } from "@/lib/jobs/stages";
 import { stageTone } from "@/lib/status-tones";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
 import { drawerHref } from "@/lib/jobs/drawer";
-import { MANAGER_ROLES, ROLE_LABELS } from "@/lib/roles";
+import { MANAGER_ROLES, ROLE_LABELS, isLeadershipRole } from "@/lib/roles";
 import { buildWorkload, canViewWorkload, type WorkloadJob } from "@/lib/workload/workload";
 
 export const metadata: Metadata = { title: "Active Portfolio" };
@@ -48,6 +51,10 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
   const showFinalised = (Array.isArray(raw) ? raw[0] : raw) === "1";
 
   const now = new Date();
+  // Hours, utilisation and last check-in are for Managers and Partners only, and only for people on their clients.
+  const teamFigures = isLeadershipRole(viewer.role)
+    ? new Map((await teamOverview(viewer, now)).map((member) => [member.id, member]))
+    : new Map<string, TeamMember>();
   const [staff, rows] = await Promise.all([
     db.staff.findMany({
       where: { active: true },
@@ -133,6 +140,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
           <ul className="divide-y divide-line">
             {group.members.map(({ person, jobs: handled }) => {
               const status = awayOf.get(person.id);
+              const figures = teamFigures.get(person.id);
               // Partners and Managers oversee the same jobs the team below already shows, so they get counts, not a copy of every job.
               if (OVERSEERS.includes(person.role)) {
                 const stuck = handled.filter((job) => job.daysInStage > STUCK_AFTER_DAYS).length;
@@ -155,6 +163,26 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
                       {ROLE_LABELS[person.role]} · {handled.length} {handled.length === 1 ? "job" : "jobs"}
                     </span>
                     {status && <AvailabilityBadge {...status} />}
+                    {figures && (
+                      <dl className="mt-1 flex flex-col gap-0.5 text-xs text-navy/70">
+                        <div>{figures.hoursThisWeek} h this week</div>
+                        <div>
+                          Utilisation{" "}
+                          {figures.utilisation.percent === null ? "—" : `${figures.utilisation.percent}%`} ({figures.utilisation.billableHours} of{" "}
+                          {figures.utilisation.availableHours} h)
+                        </div>
+                        <div>
+                          {figures.lastCheckIn ? (
+                            <span className="flex flex-wrap items-center gap-1">
+                              Last check-in {formatDateTime(figures.lastCheckIn)}
+                              <ActivityBadge lastActivity={figures.lastCheckIn} now={now} />
+                            </span>
+                          ) : (
+                            "No check-ins"
+                          )}
+                        </div>
+                      </dl>
+                    )}
                   </div>
                   <div className="flex flex-1 flex-wrap content-start gap-2">
                     {handled.length === 0 ? (

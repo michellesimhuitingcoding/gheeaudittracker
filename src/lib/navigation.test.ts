@@ -19,7 +19,7 @@ describe("navItemsFor", () => {
 
   it("shows the dashboards to Managers and Partners only", () => {
     for (const role of ["MANAGER", "SENIOR_MANAGER", "PARTNER"] as Role[]) {
-      expect(keys(role)).toEqual(expect.arrayContaining(["dashboard", "team"]));
+      expect(keys(role)).toEqual(expect.arrayContaining(["dashboard"]));
     }
     for (const role of ["JUNIOR_1", "SENIOR_2", "AUDIT_ADMINISTRATIVE", "ADMIN"] as Role[]) {
       expect(keys(role)).not.toContain("dashboard");
