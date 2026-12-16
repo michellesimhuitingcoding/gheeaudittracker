@@ -56,7 +56,7 @@ async function loggableJob(
   return { name: `${job.client.name} · FY ${job.year}` };
 }
 
-// The same assignment rule for a tax job; tax jobs have no timesheet lock yet.
+// The same assignment and lock rules for a tax job.
 async function loggableTaxJob(
   tx: Tx,
   actor: Actor,
@@ -76,6 +76,7 @@ async function loggableTaxJob(
   if (!assigned && !(includeAllFirm && canCoverFirmJobs(actor.role))) {
     return { error: "You can only log Work or Overtime to jobs you are assigned to." };
   }
+  if (job.timesheetLock !== "OPEN") return { error: LOCKED };
   return { name: `${job.client.name} · ${taxJobName(job)}` };
 }
 
@@ -173,6 +174,7 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
       return { ok: false, error: "You can only change your own timesheet entries." };
     }
     if (existing.job && existing.job.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
+    if (existing.taxJob && existing.taxJob.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
     const check = await checkEntry(tx, actor, entry, entryId);
     if ("ok" in check) return check;
 
@@ -224,6 +226,7 @@ export async function removeTimesheetEntry(actor: Actor, entryId: string): Promi
       return { ok: false, error: "You can only remove your own timesheet entries." };
     }
     if (existing.job && existing.job.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
+    if (existing.taxJob && existing.taxJob.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
 
     await tx.timesheetEntry.delete({ where: { id: entryId } });
     await recordAudit(tx, {
@@ -311,6 +314,75 @@ export async function advanceTimesheetLock(actor: Actor, jobId: string): Promise
       actorId: actor.id,
       entityType: "AuditJob",
       entityId: jobId,
+      changes,
+    });
+    return { ok: true, message: `Timesheet marked ${LOCK_LABELS[to]}.` };
+  }, serializable);
+}
+
+// The same Open → Reviewed → Billed lock for a tax job. Reviewing freezes its timecost.
+export async function advanceTaxTimesheetLock(actor: Actor, taxJobId: string): Promise<Result> {
+  return db.$transaction(async (tx) => {
+    const job = await tx.taxJob.findUnique({
+      where: { id: taxJobId },
+      select: { timesheetLock: true, client: { select: { managerId: true, partnerId: true } } },
+    });
+    if (!job) return { ok: false, error: "Tax job not found." };
+    const to = nextLock(job.timesheetLock);
+    if (!to) return { ok: false, error: "This job's timesheet is already billed." };
+    if (!canAdvanceLock(actor, job.client, to)) {
+      return {
+        ok: false,
+        error:
+          to === "REVIEWED"
+            ? "Only the client's Manager or Partner can mark the timesheet Reviewed."
+            : "Only the client's Manager or Partner, or an Admin, can mark the timesheet Billed.",
+      };
+    }
+
+    const now = new Date();
+    const changes: Record<string, unknown> = {
+      timesheetLock: { from: LOCK_LABELS[job.timesheetLock], to: LOCK_LABELS[to] },
+    };
+    if (to === "REVIEWED") {
+      const entries = await tx.timesheetEntry.findMany({
+        where: { taxJobId, category: { in: [...BILLABLE_CATEGORIES] } },
+        select: { hours: true, staff: { select: { hourlyRate: true } } },
+      });
+      const frozen = jobTimecost(
+        entries.map((row) => ({
+          hours: Number(row.hours),
+          rate: row.staff.hourlyRate === null ? null : Number(row.staff.hourlyRate),
+        })),
+        { hours: null, cost: null },
+      );
+      await tx.taxJob.update({
+        where: { id: taxJobId },
+        data: {
+          timesheetLock: to,
+          timesheetReviewedById: actor.id,
+          timesheetReviewedAt: now,
+          frozenHours: frozen.hours.toFixed(2),
+          frozenCost: frozen.cost.toFixed(2),
+          frozenUnratedHours: frozen.unratedHours.toFixed(2),
+        },
+      });
+      Object.assign(changes, {
+        frozenHours: frozen.hours.toFixed(2),
+        frozenCost: frozen.cost.toFixed(2),
+        frozenUnratedHours: frozen.unratedHours.toFixed(2),
+      });
+    } else {
+      await tx.taxJob.update({
+        where: { id: taxJobId },
+        data: { timesheetLock: to, timesheetBilledById: actor.id, timesheetBilledAt: now },
+      });
+    }
+    await recordAudit(tx, {
+      action: to === "REVIEWED" ? "TIMESHEET_REVIEWED" : "TIMESHEET_BILLED",
+      actorId: actor.id,
+      entityType: "TaxJob",
+      entityId: taxJobId,
       changes,
     });
     return { ok: true, message: `Timesheet marked ${LOCK_LABELS[to]}.` };

@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { EntityType, Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { setTaxJobBudget } from "@/lib/timecost/service";
+import { addTimesheetEntry, advanceTaxTimesheetLock } from "@/lib/timesheet/service";
 import {
   answerRevisionReminder,
   createTaxJob,
@@ -13,6 +15,7 @@ import {
   resetTaxDueDate,
   setRevisionDueDate,
   setFormEFields,
+  setTaxDocsReceived,
   setTaxDueDate,
   setTaxExtras,
 } from "@/lib/tax/service";
@@ -159,9 +162,15 @@ describe("tax jobs (database)", () => {
     expect(after.dueDateReason).toBeNull();
     expect(await db.auditLog.count({ where: { action: "TAX_DUE_DATE_CHANGED", entityId: job.id } })).toBe(2);
 
-    // A form the system cannot calculate starts blank and Admin sets it.
+    // CP204 is due 30 days before its basis period starts.
     await createTaxJob(senior, sdn.id, { form: "CP204", year: 2026 });
-    const cp = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204" } });
+    expect((await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204" } })).dueDate?.toISOString().slice(0, 10)).toBe(
+      "2025-12-02",
+    );
+
+    // A form the system cannot calculate starts blank and staff set it.
+    await createTaxJob(senior, sdn.id, { form: "CP204A", year: 2026, title: "" });
+    const cp = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204A" } });
     expect(cp.dueDate).toBeNull();
     expect(await resetTaxDueDate(admin, cp.id)).toMatchObject({ ok: false });
     expect(await setTaxDueDate(admin, cp.id, { dueDate: "2026-11-30", reason: "Firm rule" })).toMatchObject({ ok: true });
@@ -276,5 +285,74 @@ describe("CP204 revise reminders", () => {
     await db.taxRevisionReminder.deleteMany({ where: { taxJobId: job.id } });
     expect(await raiseRevisionReminders("2097-01-01")).toBeGreaterThanOrEqual(3);
     expect(await db.taxRevisionReminder.count({ where: { taxJobId: job.id } })).toBe(3);
+  });
+});
+
+describe("tax job notifications, documents received and timesheet lock", () => {
+  const notes = (taxJobId: string, kind: string) => db.notification.findMany({ where: { taxJobId, kind: kind as never } });
+
+  it("tells the client's PIC and assigned staff about a new tax job, not the person who made it", async () => {
+    const sdn = await client("SDN_BHD");
+    await createTaxJob(manager, sdn.id, { form: "FORM_C", year: 2026 });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
+    const told = (await notes(job.id, "JOB_ASSIGNED")).map((row) => row.recipientId).sort();
+    expect(told).toEqual([senior.id, junior.id].sort());
+  });
+
+  it("lets Admin mark documents received and tells the Manager", async () => {
+    const sdn = await client("SDN_BHD");
+    await createTaxJob(senior, sdn.id, { form: "FORM_C", year: 2026 });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
+    expect(await setTaxDocsReceived(junior, job.id, true)).toMatchObject({ ok: false });
+    expect(await setTaxDocsReceived(admin, job.id, true)).toMatchObject({ ok: true });
+    expect(await setTaxDocsReceived(admin, job.id, true)).toMatchObject({ ok: true, message: "Already marked received." });
+    const told = await notes(job.id, "DOCS_RECEIVED");
+    expect(told.map((row) => row.recipientId)).toEqual([manager.id]);
+    const saved = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
+    expect(saved.docsReceivedById).toBe(admin.id);
+    expect(await setTaxDocsReceived(admin, job.id, false)).toMatchObject({ ok: true });
+    expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).docsReceivedAt).toBeNull();
+    expect(await notes(job.id, "DOCS_RECEIVED")).toHaveLength(1); // taking the tick off tells no one
+  });
+
+  it("tells the Manager at Manager Review and the Partner at Partner Review, and closes the turn after", async () => {
+    const sdn = await client("SDN_BHD");
+    await createTaxJob(senior, sdn.id, { form: "FORM_C", year: 2026 });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
+    await move(senior, job.id, "DOCS_IN");
+    await move(senior, job.id, "PREPARING");
+    const review = await notes(job.id, "MANAGER_REVIEW");
+    expect(review.map((row) => [row.recipientId, row.closedAt === null])).toEqual([[manager.id, true]]);
+
+    await move(manager, job.id, "MANAGER_REVIEW", { reviewNote: "Computation checked" });
+    expect((await notes(job.id, "MANAGER_REVIEW"))[0].closedAt).not.toBeNull();
+    expect((await notes(job.id, "PARTNER_REVIEW")).map((row) => row.recipientId)).toEqual([partner.id]);
+  });
+
+  it("budgets, locks and freezes the timecost like an audit job", async () => {
+    const sdn = await client("SDN_BHD");
+    await createTaxJob(senior, sdn.id, { form: "FORM_C", year: 2026 });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
+    const log = (hours: string) =>
+      addTimesheetEntry(senior, { date: "2026-01-05", category: "WORK", jobId: "", taxJobId: job.id, hours, note: "Computation" });
+
+    expect(await setTaxJobBudget(junior, job.id, { budgetHours: "10", budgetCost: "1000" })).toMatchObject({ ok: false });
+    expect(await setTaxJobBudget(manager, job.id, { budgetHours: "10", budgetCost: "1000" })).toMatchObject({ ok: true });
+    expect(Number((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).budgetHours)).toBe(10);
+
+    expect(await log("2")).toMatchObject({ ok: true });
+    expect(await advanceTaxTimesheetLock(senior, job.id)).toMatchObject({ ok: false });
+    expect(await advanceTaxTimesheetLock(manager, job.id)).toMatchObject({ ok: true });
+    const reviewed = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
+    expect(reviewed).toMatchObject({ timesheetLock: "REVIEWED", timesheetReviewedById: manager.id });
+    expect(Number(reviewed.frozenHours)).toBe(2);
+
+    // Reviewed: nobody can add, change or remove time on it.
+    expect(await log("1")).toMatchObject({ ok: false });
+    expect(await db.timesheetEntry.count({ where: { taxJobId: job.id } })).toBe(1);
+
+    expect(await advanceTaxTimesheetLock(admin, job.id)).toMatchObject({ ok: true });
+    expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).timesheetLock).toBe("BILLED");
+    expect(await advanceTaxTimesheetLock(admin, job.id)).toMatchObject({ ok: false });
   });
 });

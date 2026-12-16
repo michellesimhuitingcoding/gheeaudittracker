@@ -17,6 +17,10 @@ type ClientTeam = {
 export const canCreateTaxJob = (viewer: Viewer, client: ClientTeam): boolean =>
   CLIENT_INTAKE_ROLES.includes(viewer.role) || canViewClient(viewer, client);
 
+// Marking a tax job's documents received: the same people who record documents received on audit jobs.
+export const DOCS_RECEIVED_ROLES: readonly Role[] = ["ADMIN", "AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"];
+export const canMarkTaxDocsReceived = (role: Role): boolean => DOCS_RECEIVED_ROLES.includes(role);
+
 // Form E fields on the client: the client's team, Admin and Master Admin, and any Manager.
 export const canSetFormEFields = (viewer: Viewer, client: ClientTeam): boolean =>
   viewer.role === "ADMIN" ||

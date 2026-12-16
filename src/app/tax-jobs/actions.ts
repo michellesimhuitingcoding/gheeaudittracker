@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/current-staff";
+import { setTaxJobBudget } from "@/lib/timecost/service";
+import { advanceTaxTimesheetLock } from "@/lib/timesheet/service";
 import type { FormState } from "@/lib/form-state";
 import {
   createTaxJobFormValues,
@@ -20,6 +22,7 @@ import {
   resetTaxDueDate,
   setFormEFields,
   setRevisionDueDate,
+  setTaxDocsReceived,
   setTaxDueDate,
   setTaxExtras,
 } from "@/lib/tax/service";
@@ -85,6 +88,35 @@ export async function answerRevisionAction(reminderId: string, _prev: FormState,
 export async function setRevisionDateAction(reminderId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   const result = await setRevisionDueDate(actor, reminderId, revisionDateFormValues(formData));
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function setTaxDocsReceivedAction(jobId: string, received: boolean): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await setTaxDocsReceived(actor, jobId, received);
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function advanceTaxTimesheetLockAction(jobId: string): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await advanceTaxTimesheetLock(actor, jobId);
+  if (result.ok) refresh();
+  return result;
+}
+
+const formText = (formData: FormData, name: string) => {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : undefined;
+};
+
+export async function setTaxJobBudgetAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await setTaxJobBudget(actor, jobId, {
+    budgetHours: formText(formData, "budgetHours"),
+    budgetCost: formText(formData, "budgetCost"),
+  });
   if (result.ok) refresh();
   return result;
 }

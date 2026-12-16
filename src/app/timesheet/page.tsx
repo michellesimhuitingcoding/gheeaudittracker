@@ -95,7 +95,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
       orderBy: { createdAt: "asc" },
       include: {
         job: { select: { year: true, timesheetLock: true, client: { select: { name: true } } } },
-        taxJob: { select: taxSelect },
+        taxJob: { select: { ...taxSelect, timesheetLock: true } },
       },
     }),
     // Partners log overtime only, so utilisation does not apply to them.
@@ -127,13 +127,13 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
       : [],
     isOwn
       ? db.taxJob.findMany({
-          where: { client: assignedClientWhere(viewer.id), stage: { not: "DONE" } },
+          where: { client: assignedClientWhere(viewer.id), stage: { not: "DONE" }, timesheetLock: "OPEN" },
           orderBy: [{ client: { name: "asc" } }, { periodEnd: "desc" }],
           select: taxSelect,
         })
       : [],
     canCover
-      ? db.taxJob.findMany({ where: { stage: { not: "DONE" } }, orderBy: [{ client: { name: "asc" } }, { periodEnd: "desc" }], select: taxSelect })
+      ? db.taxJob.findMany({ where: { stage: { not: "DONE" }, timesheetLock: "OPEN" }, orderBy: [{ client: { name: "asc" } }, { periodEnd: "desc" }], select: taxSelect })
       : [],
   ]);
   // One job box holds both kinds of job: audit jobs by id, tax jobs as "tax:<id>".
@@ -299,6 +299,8 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
                   <td>
                     {entry.job && entry.job.timesheetLock !== "OPEN" ? (
                       <span className="text-sm text-navy/60">Locked ({LOCK_LABELS[entry.job.timesheetLock]})</span>
+                    ) : entry.taxJob && entry.taxJob.timesheetLock !== "OPEN" ? (
+                      <span className="text-sm text-navy/60">Locked ({LOCK_LABELS[entry.taxJob.timesheetLock]})</span>
                     ) : (
                       <div className="flex flex-col gap-2">
                         <details>

@@ -46,6 +46,7 @@ export type PopupRow = {
   createdAt: Date;
   client: { name: string };
   job: { year: number } | null;
+  taxJob?: { id: string } | null;
 };
 
 // What the browser shows for a notification: a heading, the client and message, and a link
@@ -56,7 +57,7 @@ export function popupFor(row: PopupRow) {
     kind: row.kind,
     title: KIND_TITLES[row.kind],
     message: row.message.includes(row.client.name) ? row.message : `${row.client.name}: ${row.message}`,
-    href: drawerHref("/clients", {}, { clientId: row.clientId, year: row.job?.year }),
+    href: row.taxJob ? `/tax-jobs/${row.taxJob.id}` : drawerHref("/clients", {}, { clientId: row.clientId, year: row.job?.year }),
     createdAt: row.createdAt.toISOString(),
   };
 }

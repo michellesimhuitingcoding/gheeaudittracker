@@ -104,6 +104,10 @@ async function Notifications({ searchParams }: { searchParams: Promise<{ tab?: s
                     <Link href={`/jobs/${item.jobId}`} className="underline">
                       {item.message}
                     </Link>
+                  ) : item.taxJobId ? (
+                    <Link href={`/tax-jobs/${item.taxJobId}`} className="underline">
+                      {item.message}
+                    </Link>
                   ) : (
                     item.message
                   )}

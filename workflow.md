@@ -297,7 +297,7 @@ Due dates are worked out from the public ruling and shown with days left or over
 year end (end of that month); Form B and P 30 June after the year end; Form BE, M, TA, TC, TF and TP 30 April after the
 year end (30 June if there is business income, so edit it); Form E 30 April after the calendar year (firm's rule); Form EA
 end of February; CP58 31 March; Form Q 30 days after the date on the assessment notice, which is entered when the job is
-opened. CP204, CP204A, CP500, CP37, CP37A, CP37D, CP22, CP22A, CP21, Form N and other services start blank for staff to fill in. CP204, CP204A and CP500 are grouped as "Tax in advance". Any staff member can set or change a due date (a wrong calculation or a
+opened. CP204 is due 30 days before its basis period (the 12 months ending on the job's year end) starts. CP204A, CP500, CP37, CP37A, CP37D, CP22, CP22A, CP21, Form N and other services start blank for staff to fill in. CP204, CP204A and CP500 are grouped as "Tax in advance". Any staff member can set or change a due date (a wrong calculation or a
 government notice) and must give a reason; the calculated date stays on the job, the change is in the audit log, and
 "Reset to calculated date" puts it back. Form BE jobs also track the EA statement (not yet received, received from client,
 prepared by us) and, for clients with rental income, whether the rental income statement is prepared.
@@ -319,8 +319,19 @@ company with an E number but no staff must still file an empty (nil) return; a c
 companies file their own ("Client does it": no job); for the rest the job opens by itself, due 30 April, from 1 February to
 30 June for the calendar year just ended, by the daily job and as soon as the fields are saved in those months. A Manager,
 Partner or Admin can still press "Open Form E jobs" for a year to open or catch up by hand. The jobs we file are the ones to
-bill the client for; billing is still done outside the system. Tax jobs also appear under Tax Jobs in the timesheet job list, with the same own-portfolio rule as audit jobs. Not yet
-built: notifications for tax jobs, tax time in the job timecost, and timesheet locks on tax jobs.
+bill the client for; billing is still done outside the system. Tax jobs also appear under Tax Jobs in the timesheet job list, with the same own-portfolio rule as audit jobs.
+
+Tax job notifications, documents received, timecost and locks (built). Admin, Audit Admin Assistant and Audit Admin Manager
+(the same people who record documents received on audit jobs) can tick "Documents received" on a tax job, which tells the
+client's Manager (an Action Required item); taking the tick off tells no one. A new tax job tells the client's PIC and
+assigned staff (FYI, "New tax job ... - you are on this client's team"; tax jobs follow the client's team, there is no
+separate assignment). Moving a job to Manager Review tells the client's Manager and moving it to Partner Review tells the
+Partner and signing partners (Action Required); the turn closes when the job moves on. These use the same popup, bell and
+Notifications page as audit jobs and link to the tax job. Tax jobs have a budget (hours and cost, set by the client's Manager
+or Partner), a Budget vs actual table (Work and Overtime hours logged to the tax job, hours × the staff member's hourly rate,
+costs shown only to roles that may see rates) and the same timesheet lock as an audit job: Open, then Reviewed (the client's
+Manager or Partner; freezes the timecost at current rates), then Billed (they or Admin). Once Reviewed or Billed nobody can
+add, change or remove time on that tax job, and it leaves the timesheet job list.
 
 **Strike Off & Winding Up (built).** Strike Off & Winding Up is a menu page (/closures) for Secretarial, Secretarial Assistant,
 Partners, Managers (Assistant, Manager, Senior), Admin, Audit Admin Manager and Master Admin to view. Only Secretarial,

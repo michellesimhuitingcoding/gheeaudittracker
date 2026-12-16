@@ -237,6 +237,7 @@ function endOfMonthAfter(date: string, months: number): string {
 //  - Form BE, M, TA, TC, TF and TP: 30 April after the year end (30 June if there is business income: edit it).
 //  - Form E: 30 April after the calendar year (the firm's rule); Form EA: end of February; CP58: 31 March.
 //  - Form Q (appeal): 30 days after the date of the assessment notice.
+//  - CP204 (estimate of tax payable): 30 days before the basis period starts.
 export function calculateDueDate(form: TaxForm, periodEnd: string, noticeDate?: string | null): string | null {
   const year = Number(periodEnd.slice(0, 4));
   if (form === "FORM_C" || form === "FORM_PT") return endOfMonthAfter(periodEnd, 7);
@@ -245,6 +246,8 @@ export function calculateDueDate(form: TaxForm, periodEnd: string, noticeDate?: 
   if (form === "FORM_EA") return `${year + 1}-02-${pad(lastDay(year + 1, 2))}`;
   if (form === "CP58") return `${year + 1}-03-31`;
   if (form === "FORM_Q") return noticeDate ? addDays(noticeDate, 30) : null;
+  // CP204 is filed 30 days before the basis period (the 12 months ending on the year end) begins.
+  if (form === "CP204") return addDays(endOfMonthAfter(periodEnd, -12), -29);
   return null;
 }
 

@@ -23,9 +23,17 @@ import {
 import { isNilFormE, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { teamOf } from "@/lib/tax/service";
 import { canViewClient } from "@/lib/clients/permissions";
-import { StageMoveForm } from "../../jobs/job-forms";
+import { JobBudgetForm, StageMoveForm, TimesheetLockButton } from "../../jobs/job-forms";
+import { hasRole } from "@/lib/permissions";
+import { VIEW_HOURLY_RATES, canSetJobBudget } from "@/lib/timecost/permissions";
+import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/timecost";
+import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
+import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
 import { NotesSection } from "../../notes/notes-section";
 import {
+  advanceTaxTimesheetLockAction,
+  setTaxDocsReceivedAction,
+  setTaxJobBudgetAction,
   answerRevisionAction,
   moveTaxStageAction,
   resetTaxDueDateAction,
@@ -34,7 +42,7 @@ import {
   setTaxExtrasAction,
 } from "../actions";
 import { DueDateForm, RevisionAnswerForm, RevisionDateForm, TaxExtrasForm } from "../tax-forms";
-import { canAnswerRevision } from "@/lib/tax/permissions";
+import { canAnswerRevision, canMarkTaxDocsReceived } from "@/lib/tax/permissions";
 
 export const metadata: Metadata = { title: "Tax job" };
 
@@ -59,6 +67,9 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         },
       },
       dueDateEditedBy: { select: { name: true } },
+      docsReceivedBy: { select: { name: true } },
+      timesheetReviewedBy: { select: { name: true } },
+      timesheetBilledBy: { select: { name: true } },
       revisionReminders: { orderBy: { month: "asc" }, include: { answeredBy: { select: { name: true } } } },
       stageChanges: { orderBy: { at: "desc" }, include: { by: { select: { name: true } } } },
     },
@@ -78,6 +89,32 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
   const calculated = job.calculatedDueDate ? job.calculatedDueDate.toISOString().slice(0, 10) : null;
   const edited = Boolean(job.dueDateEditedAt);
   const formName = job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form];
+
+  const budget = {
+    hours: job.budgetHours === null ? null : Number(job.budgetHours),
+    cost: job.budgetCost === null ? null : Number(job.budgetCost),
+  };
+  // Rates are live until the timesheet is reviewed, which freezes the timecost.
+  const frozen = job.timesheetLock !== "OPEN" && job.frozenHours !== null && job.frozenCost !== null;
+  const timecost = frozen
+    ? compareToBudget(
+        { hours: Number(job.frozenHours), cost: Number(job.frozenCost), unratedHours: Number(job.frozenUnratedHours ?? 0) },
+        budget,
+      )
+    : jobTimecost(
+        (
+          await db.timesheetEntry.findMany({
+            where: { taxJobId: job.id, category: { in: [...BILLABLE_CATEGORIES] } },
+            select: { hours: true, staff: { select: { hourlyRate: true } } },
+          })
+        ).map((row) => ({
+          hours: Number(row.hours),
+          rate: row.staff.hourlyRate === null ? null : Number(row.staff.hourlyRate),
+        })),
+        budget,
+      );
+  const lockTo = nextLock(job.timesheetLock);
+  const showCost = hasRole(viewer.role, VIEW_HOURLY_RATES);
 
   return (
     <div className="flex flex-col gap-8">
@@ -209,6 +246,96 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         </Card>
       )}
 
+      <Card title="Documents received">
+        {job.docsReceivedAt ? (
+          <p className="text-sm text-navy">
+            Received {formatDate(job.docsReceivedAt)}
+            {job.docsReceivedBy && <span className="text-navy/70"> · marked by {job.docsReceivedBy.name}</span>}
+          </p>
+        ) : (
+          <p className="text-sm text-navy/70">Not marked received yet.</p>
+        )}
+        {canMarkTaxDocsReceived(viewer.role) && (
+          <TimesheetLockButton
+            action={setTaxDocsReceivedAction.bind(null, job.id, !job.docsReceivedAt)}
+            label={job.docsReceivedAt ? "Take the tick off" : "Mark documents received (tells the Manager)"}
+          />
+        )}
+      </Card>
+
+      <Card title="Timesheet lock">
+        <p className="text-sm text-navy">
+          Status: <strong>{LOCK_LABELS[job.timesheetLock]}</strong>
+          {job.timesheetLock === "OPEN" && <span className="text-navy/60"> · time can still be logged to this job</span>}
+        </p>
+        {job.timesheetReviewedBy && job.timesheetReviewedAt && (
+          <p className="text-sm text-navy/70">
+            Reviewed by {job.timesheetReviewedBy.name} at {formatDateTime(job.timesheetReviewedAt)}
+          </p>
+        )}
+        {job.timesheetBilledBy && job.timesheetBilledAt && (
+          <p className="text-sm text-navy/70">
+            Billed by {job.timesheetBilledBy.name} at {formatDateTime(job.timesheetBilledAt)}
+          </p>
+        )}
+        {lockTo && canAdvanceLock(viewer, job.client, lockTo) && (
+          <TimesheetLockButton
+            action={advanceTaxTimesheetLockAction.bind(null, job.id)}
+            label={lockTo === "REVIEWED" ? "Mark timesheet Reviewed (locks entries)" : "Mark timesheet Billed"}
+          />
+        )}
+      </Card>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Budget vs actual</h2>
+        <DataTable className="max-w-2xl">
+          <thead>
+            <tr>
+              <th />
+              <th>Budget</th>
+              <th>Actual</th>
+              <th>Variance</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="text-navy/70">Hours</td>
+              <td>{timecost.budgetHours ?? "—"}</td>
+              <td>{timecost.hours}</td>
+              <td>
+                <Variance value={timecost.hoursVariance} format={(hours) => `${hours} h`} />
+              </td>
+            </tr>
+            {showCost && (
+              <tr>
+                <td className="text-navy/70">Timecost</td>
+                <td>{timecost.budgetCost === null ? "—" : formatRinggit(timecost.budgetCost)}</td>
+                <td>{formatRinggit(timecost.cost)}</td>
+                <td>
+                  <Variance value={timecost.costVariance} format={formatRinggit} />
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </DataTable>
+        <p className="text-sm text-navy/70">
+          Actual is Work and Overtime logged to this tax job. Training/CPD is excluded.
+          {frozen && " Frozen when the timesheet was reviewed."}
+        </p>
+        {showCost && timecost.unratedHours > 0 && (
+          <p className="self-start rounded-md border border-gold/40 bg-gold/15 px-3 py-2 text-sm font-medium text-gold-ink">
+            {timecost.unratedHours} hours are from staff with no hourly rate and are not in the timecost.
+          </p>
+        )}
+        {canSetJobBudget(viewer, job.client) && (
+          <JobBudgetForm
+            action={setTaxJobBudgetAction.bind(null, job.id)}
+            budgetHours={job.budgetHours?.toString() ?? ""}
+            budgetCost={job.budgetCost?.toFixed(2) ?? ""}
+          />
+        )}
+      </section>
+
       <Card title="Move stage">
         {!canWork ? (
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
@@ -268,6 +395,13 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       </section>
     </div>
   );
+}
+
+function Variance({ value, format }: { value: number | null; format: (value: number) => string }) {
+  if (value === null) return <span className="text-navy/60">No budget</span>;
+  if (value > 0) return <StatusPill tone="alert">{format(value)} over</StatusPill>;
+  if (value < 0) return <StatusPill tone="cobalt">{format(-value)} under</StatusPill>;
+  return <StatusPill tone="cobalt">On budget</StatusPill>;
 }
 
 export default function TaxJobPage({ params }: PageProps<"/tax-jobs/[id]">) {

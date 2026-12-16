@@ -66,6 +66,9 @@ model Staff {
   closuresInitiated     ClosureCase[]          @relation("ClosureInitiatedBy")
   closuresUpdated       ClosureCase[]          @relation("ClosureUpdatedBy")
   closureUpdates        ClosureUpdate[]
+  taxDocsReceived       TaxJob[]               @relation("TaxDocsReceivedBy")
+  taxTimesheetsReviewed TaxJob[]               @relation("TaxTimesheetReviewedBy")
+  taxTimesheetsBilled   TaxJob[]               @relation("TaxTimesheetBilledBy")
   confirmedDeadlines    AuditJob[]             @relation("PreAuditDeadlineConfirmedBy")
   reviewedTimesheets    AuditJob[]             @relation("TimesheetReviewedBy")
   billedTimesheets      AuditJob[]             @relation("TimesheetBilledBy")
@@ -391,35 +394,53 @@ enum FormEService {
 
 // One tax return (or special tax service) for one client and one period end.
 model TaxJob {
-  id                  String       @id @default(cuid())
-  clientId            String
-  client              Client       @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  form                TaxForm
+  id                    String        @id @default(cuid())
+  clientId              String
+  client                Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  form                  TaxForm
   // Names a special tax service (form OTHER); empty for the standard returns.
-  title               String       @default("")
+  title                 String        @default("")
   // The company's accounting year end, or 31 December for individuals and Form E.
-  periodEnd           DateTime     @db.Date
+  periodEnd             DateTime      @db.Date
   // Date of the assessment notice, for appeals (Form Q and Form N).
-  noticeDate          DateTime?    @db.Date
-  stage               TaxStage     @default(DOCS_IN)
+  noticeDate            DateTime?     @db.Date
+  stage                 TaxStage      @default(DOCS_IN)
   // What the system worked out from the public ruling, and the date actually in use.
-  calculatedDueDate   DateTime?    @db.Date
-  dueDate             DateTime?    @db.Date
-  dueDateReason       String?
-  dueDateEditedById   String?
-  dueDateEditedBy     Staff?       @relation("TaxDueDateEditedBy", fields: [dueDateEditedById], references: [id], onDelete: Restrict)
-  dueDateEditedAt     DateTime?
+  calculatedDueDate     DateTime?     @db.Date
+  dueDate               DateTime?     @db.Date
+  dueDateReason         String?
+  dueDateEditedById     String?
+  dueDateEditedBy       Staff?        @relation("TaxDueDateEditedBy", fields: [dueDateEditedById], references: [id], onDelete: Restrict)
+  dueDateEditedAt       DateTime?
   // Form BE only: Form EA from the employer, and the optional rental income statement.
-  eaStatus            TaxEaStatus?
-  hasRentalIncome     Boolean      @default(false)
-  rentalStatementDone Boolean      @default(false)
-  createdById         String
-  createdBy           Staff        @relation("TaxJobCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt           DateTime     @default(now())
-  updatedAt           DateTime     @updatedAt
+  eaStatus              TaxEaStatus?
+  hasRentalIncome       Boolean       @default(false)
+  rentalStatementDone   Boolean       @default(false)
+  // Admin marks the client's documents received; the supervising Manager is told.
+  docsReceivedAt        DateTime?
+  docsReceivedById      String?
+  docsReceivedBy        Staff?        @relation("TaxDocsReceivedBy", fields: [docsReceivedById], references: [id], onDelete: Restrict)
+  // Budget, timesheet lock and frozen timecost work as on an audit job.
+  budgetHours           Decimal?      @db.Decimal(8, 2)
+  budgetCost            Decimal?      @db.Decimal(12, 2)
+  timesheetLock         TimesheetLock @default(OPEN)
+  timesheetReviewedById String?
+  timesheetReviewedBy   Staff?        @relation("TaxTimesheetReviewedBy", fields: [timesheetReviewedById], references: [id], onDelete: Restrict)
+  timesheetReviewedAt   DateTime?
+  timesheetBilledById   String?
+  timesheetBilledBy     Staff?        @relation("TaxTimesheetBilledBy", fields: [timesheetBilledById], references: [id], onDelete: Restrict)
+  timesheetBilledAt     DateTime?
+  frozenHours           Decimal?      @db.Decimal(8, 2)
+  frozenCost            Decimal?      @db.Decimal(12, 2)
+  frozenUnratedHours    Decimal?      @db.Decimal(8, 2)
+  createdById           String
+  createdBy             Staff         @relation("TaxJobCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
   stageChanges      TaxStageChange[]
   revisionReminders TaxRevisionReminder[]
+  notifications     Notification[]
   timesheetEntries  TimesheetEntry[]
 
   @@unique([clientId, form, periodEnd, title])
@@ -530,6 +551,8 @@ model Notification {
   client      Client           @relation(fields: [clientId], references: [id], onDelete: Restrict)
   jobId       String?
   job         AuditJob?        @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  taxJobId    String?
+  taxJob      TaxJob?          @relation(fields: [taxJobId], references: [id], onDelete: Restrict)
   kind        NotificationKind
   message     String
   createdAt   DateTime         @default(now())
@@ -541,6 +564,7 @@ model Notification {
   @@index([recipientId, closedAt])
   @@index([recipientId, shownAt])
   @@index([jobId, kind, closedAt])
+  @@index([taxJobId, kind, closedAt])
 }
 
 // Public holidays, excluded from available hours for utilisation.

@@ -128,7 +128,16 @@ export async function openNotifications(viewerId: string, tab: NotificationTab) 
     where: openFor(viewerId, tab),
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: 200,
-    select: { id: true, clientId: true, jobId: true, kind: true, message: true, createdAt: true, client: { select: { name: true } } },
+    select: {
+      id: true,
+      clientId: true,
+      jobId: true,
+      taxJobId: true,
+      kind: true,
+      message: true,
+      createdAt: true,
+      client: { select: { name: true } },
+    },
   });
   return groupByClient(rows.map(({ client, ...row }) => ({ ...row, clientName: client.name })));
 }
@@ -225,6 +234,7 @@ export async function unreadPopups(viewerId: string) {
       createdAt: true,
       client: { select: { name: true } },
       job: { select: { year: true } },
+      taxJob: { select: { id: true } },
     },
   });
   return rows.map(popupFor);

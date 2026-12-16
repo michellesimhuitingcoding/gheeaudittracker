@@ -49,7 +49,7 @@ describe("calculateDueDate", () => {
   });
 
   it("leaves the forms the firm must set blank", () => {
-    for (const form of ["CP204", "CP204A", "CP500", "CP37", "CP37A", "CP37D", "CP22", "CP22A", "CP21", "FORM_N", "OTHER"] as const) {
+    for (const form of ["CP204A", "CP500", "CP37", "CP37A", "CP37D", "CP22", "CP22A", "CP21", "FORM_N", "OTHER"] as const) {
       expect(calculateDueDate(form, "2026-12-31")).toBeNull();
     }
   });
@@ -142,6 +142,14 @@ describe("tax stages", () => {
     expect(checkTaxMove({ id: "p9", role: "PARTNER" }, "PARTNER_REVIEW", people, false)).toMatchObject({ ok: false });
     expect(checkTaxMove({ id: "a1", role: "ADMIN" }, "FILED", people, false)).toMatchObject({ ok: false });
     expect(checkTaxMove({ id: "s1", role: "SENIOR_1" }, "DONE", people, false)).toMatchObject({ ok: false });
+  });
+});
+
+describe("CP204 estimate due date", () => {
+  it("is 30 days before the basis period starts", () => {
+    expect(calculateDueDate("CP204", "2026-12-31")).toBe("2025-12-02");
+    expect(calculateDueDate("CP204", "2027-06-30")).toBe("2026-06-01");
+    expect(calculateDueDate("CP204", "2028-02-29")).toBe("2027-01-30");
   });
 });
 

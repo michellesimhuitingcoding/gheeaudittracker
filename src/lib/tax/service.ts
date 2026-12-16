@@ -19,7 +19,9 @@ import {
   revisionWindows,
   skipsPartnerReview,
 } from "@/lib/tax/forms";
-import { canAnswerRevision, canCreateTaxJob, canOpenFormEJobs, canSetFormEFields } from "@/lib/tax/permissions";
+import { notifyTaxDocsReceived, notifyTaxJobCreated, notifyTaxStageChange, type TaxJobRef } from "@/lib/notifications/tax";
+import { formatDate } from "@/lib/deadlines";
+import { canMarkTaxDocsReceived, canAnswerRevision, canCreateTaxJob, canOpenFormEJobs, canSetFormEFields } from "@/lib/tax/permissions";
 import {
   createTaxJobSchema,
   dueDateSchema,
@@ -93,6 +95,14 @@ async function ensureRevisionReminders(tx: Tx, job: { id: string; periodEnd: Dat
   return made.count;
 }
 
+const taxJobRef = (
+  job: { id: string; clientId: string; form: Parameters<typeof calculateDueDate>[0]; title: string; periodEnd: Date },
+): TaxJobRef => ({
+  id: job.id,
+  clientId: job.clientId,
+  name: `${job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form]} (year end ${formatDate(job.periodEnd)})`,
+});
+
 async function insertJob(
   tx: Tx,
   actor: { id: string },
@@ -147,7 +157,8 @@ export async function createTaxJob(actor: Actor, clientId: string, input: unknow
       if (!client.services.includes("TAX")) {
         return { ok: false, error: "This client does not have the Tax service." };
       }
-      await insertJob(tx, actor, client, form, year, title, noticeDate);
+      const made = await insertJob(tx, actor, client, form, year, title, noticeDate);
+      await notifyTaxJobCreated(tx, actor.id, { ...taxJobRef(made), name: `${client.name}, ${taxJobRef(made).name}` }, teamOf(client));
       return { ok: true, message: `${TAX_FORM_LABELS[form]} for ${year} created.` };
     });
   } catch (error) {
@@ -190,6 +201,7 @@ export async function moveTaxStage(actor: Actor, jobId: string, input: unknown):
       },
     });
     await tx.taxJob.update({ where: { id: jobId }, data: { stage: check.to } });
+    await notifyTaxStageChange(tx, actor.id, { ...taxJobRef(job), name: `${job.client.name}, ${taxJobRef(job).name}` }, team, check.to);
     await recordAudit(tx, {
       action: "TAX_STAGE_CHANGED",
       actorId: actor.id,
@@ -502,5 +514,37 @@ export async function setRevisionDueDate(actor: Actor, reminderId: string, input
       changes: { month: reminder.month, from: isoDate(reminder.dueOn), to: dueOn },
     });
     return { ok: true, message: "Saved." };
+  }, serializable);
+}
+
+// ---- Documents received ----
+
+// Admin (or an Audit Admin) ticks that the client's documents are in; the supervising Manager is told.
+// Taking the tick off is allowed too, in case it was ticked by mistake, and tells no one.
+export async function setTaxDocsReceived(actor: Actor, jobId: string, received: boolean): Promise<Result> {
+  if (!canMarkTaxDocsReceived(actor.role)) {
+    return { ok: false, error: "Only Admin or an Audit Admin can mark documents received." };
+  }
+  return db.$transaction(async (tx) => {
+    const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
+    if (!job) return { ok: false, error: "Tax job not found." };
+    if (received === Boolean(job.docsReceivedAt)) {
+      return { ok: true, message: received ? "Already marked received." : "Already not marked received." };
+    }
+    await tx.taxJob.update({
+      where: { id: jobId },
+      data: received ? { docsReceivedAt: new Date(), docsReceivedById: actor.id } : { docsReceivedAt: null, docsReceivedById: null },
+    });
+    if (received) {
+      await notifyTaxDocsReceived(tx, actor.id, { ...taxJobRef(job), name: `${job.client.name}, ${taxJobRef(job).name}` }, teamOf(job.client));
+    }
+    await recordAudit(tx, {
+      action: "TAX_DOCS_RECEIVED",
+      actorId: actor.id,
+      entityType: "TaxJob",
+      entityId: jobId,
+      changes: { received },
+    });
+    return { ok: true, message: received ? "Marked documents received. The Manager has been told." : "Marked not received." };
   }, serializable);
 }
