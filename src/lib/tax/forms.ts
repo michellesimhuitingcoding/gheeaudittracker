@@ -224,9 +224,9 @@ const lastDay = (year: number, month: number) => new Date(Date.UTC(year, month, 
 // The last day of the month `months` after the month of `date`.
 function endOfMonthAfter(date: string, months: number): string {
   const year = Number(date.slice(0, 4));
-  const month = Number(date.slice(5, 7)) - 1 + months;
-  const y = year + Math.floor(month / 12);
-  const m = (month % 12) + 1;
+  const total = year * 12 + (Number(date.slice(5, 7)) - 1) + months;
+  const y = Math.floor(total / 12);
+  const m = (total % 12) + 1;
   return `${y}-${pad(m)}-${pad(lastDay(y, m))}`;
 }
 
@@ -248,7 +248,7 @@ export function calculateDueDate(form: TaxForm, periodEnd: string, noticeDate?: 
   return null;
 }
 
-function addDays(date: string, days: number): string {
+export function addDays(date: string, days: number): string {
   const moved = new Date(`${date}T00:00:00Z`);
   moved.setUTCDate(moved.getUTCDate() + days);
   return moved.toISOString().slice(0, 10);
@@ -262,6 +262,21 @@ export function periodEndFor(form: TaxForm, year: number, client: { fyeDay: numb
   const day = Math.min(client.fyeDay, lastDay(year, client.fyeMonth));
   return `${year}-${pad(client.fyeMonth)}-${pad(day)}`;
 }
+
+// CP204: revising the estimate is allowed in the 6th, 9th and 11th month of the basis period (the
+// 12 months ending on the job's year end). The firm's target date to hear from the client is the end of
+// that month, and the reminder opens at the start of the month before it, to leave time to ask.
+export const REVISION_MONTHS = [6, 9, 11] as const;
+
+export function revisionWindows(periodEnd: string): { month: number; opensOn: string; dueOn: string }[] {
+  return REVISION_MONTHS.map((month) => ({
+    month,
+    dueOn: endOfMonthAfter(periodEnd, month - 12),
+    opensOn: addDays(endOfMonthAfter(periodEnd, month - 14), 1),
+  }));
+}
+
+export const ordinalMonth = (month: number) => `${month}th month`;
 
 // How far a due date is from today: negative once overdue.
 export function daysUntil(dueDate: string, today: string): number {

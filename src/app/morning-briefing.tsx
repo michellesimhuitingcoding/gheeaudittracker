@@ -23,9 +23,19 @@ export async function MorningBriefing({ viewer }: { viewer: { id: string; role: 
             <li key={line}>{line}</li>
           ))}
         </ul>
-        <Link href="/notifications" className="self-start rounded-md bg-cobalt px-4 py-1.5 font-semibold text-white hover:bg-navy">
-          Open notifications
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/notifications" className="rounded-md bg-cobalt px-4 py-1.5 font-semibold text-white hover:bg-navy">
+            Open notifications
+          </Link>
+          {briefing.revisions.count > 0 && (
+            <Link
+              href={briefing.revisions.jobId ? `/tax-jobs/${briefing.revisions.jobId}` : "/tax-jobs"}
+              className="rounded-md border border-cobalt px-4 py-1.5 font-semibold text-cobalt hover:bg-alabaster"
+            >
+              Open CP204 reminders
+            </Link>
+          )}
+        </div>
       </div>
     </section>
   );

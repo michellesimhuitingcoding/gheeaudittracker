@@ -1,6 +1,6 @@
 import { raiseNoUpdateAlerts } from "@/lib/notifications/service";
 import { deactivateLeavers } from "@/lib/resignation/service";
-import { openDueFormEJobs } from "@/lib/tax/service";
+import { openDueFormEJobs, raiseRevisionReminders } from "@/lib/tax/service";
 
 // Everything that happens once a day. Safe to run more than once: an open
 // alert is not raised again and an inactive leaver is left alone, and
@@ -9,5 +9,6 @@ export async function runDailyTasks() {
   const raised = await raiseNoUpdateAlerts();
   const deactivated = await deactivateLeavers();
   const formE = await openDueFormEJobs();
-  return { raised, deactivated, formE };
+  const revisions = await raiseRevisionReminders();
+  return { raised, deactivated, formE, revisions };
 }

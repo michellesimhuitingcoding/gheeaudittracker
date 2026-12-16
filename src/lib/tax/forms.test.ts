@@ -10,6 +10,7 @@ import {
   mainFormFor,
   nextTaxStage,
   periodEndFor,
+  revisionWindows,
   skipsPartnerReview,
 } from "@/lib/tax/forms";
 
@@ -141,5 +142,23 @@ describe("tax stages", () => {
     expect(checkTaxMove({ id: "p9", role: "PARTNER" }, "PARTNER_REVIEW", people, false)).toMatchObject({ ok: false });
     expect(checkTaxMove({ id: "a1", role: "ADMIN" }, "FILED", people, false)).toMatchObject({ ok: false });
     expect(checkTaxMove({ id: "s1", role: "SENIOR_1" }, "DONE", people, false)).toMatchObject({ ok: false });
+  });
+});
+
+describe("CP204 revision windows", () => {
+  it("falls in the 6th, 9th and 11th month of the basis period, with a month of notice", () => {
+    expect(revisionWindows("2026-12-31")).toEqual([
+      { month: 6, opensOn: "2026-05-01", dueOn: "2026-06-30" },
+      { month: 9, opensOn: "2026-08-01", dueOn: "2026-09-30" },
+      { month: 11, opensOn: "2026-10-01", dueOn: "2026-11-30" },
+    ]);
+  });
+
+  it("follows a year end that is not December", () => {
+    expect(revisionWindows("2026-06-30")).toEqual([
+      { month: 6, opensOn: "2025-11-01", dueOn: "2025-12-31" },
+      { month: 9, opensOn: "2026-02-01", dueOn: "2026-03-31" },
+      { month: 11, opensOn: "2026-04-01", dueOn: "2026-05-31" },
+    ]);
   });
 });

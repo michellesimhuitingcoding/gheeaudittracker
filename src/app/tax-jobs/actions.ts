@@ -7,15 +7,19 @@ import {
   createTaxJobFormValues,
   dueDateFormValues,
   formEFormValues,
+  revisionAnswerFormValues,
+  revisionDateFormValues,
   taxExtrasFormValues,
   taxStageFormValues,
 } from "@/lib/tax/schema";
 import {
+  answerRevisionReminder,
   createTaxJob,
   moveTaxStage,
   openFormEJobs,
   resetTaxDueDate,
   setFormEFields,
+  setRevisionDueDate,
   setTaxDueDate,
   setTaxExtras,
 } from "@/lib/tax/service";
@@ -67,6 +71,20 @@ export async function setFormEFieldsAction(clientId: string, _prev: FormState, f
 export async function openFormEJobsAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   const result = await openFormEJobs(actor, Number(formData.get("year")));
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function answerRevisionAction(reminderId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await answerRevisionReminder(actor, reminderId, revisionAnswerFormValues(formData));
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function setRevisionDateAction(reminderId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await setRevisionDueDate(actor, reminderId, revisionDateFormValues(formData));
   if (result.ok) refresh();
   return result;
 }

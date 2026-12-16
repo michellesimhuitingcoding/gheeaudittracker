@@ -232,3 +232,32 @@ export function OpenFormEForm({ action, defaultYear }: { action: Action; default
     </form>
   );
 }
+
+export function RevisionDateForm({ action, current }: { action: Action; current: string }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+  return (
+    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
+      <label className={labelClass}>
+        Answer wanted by
+        <input name="dueOn" type="date" required defaultValue={current} className={`${inputClass} w-44`} />
+      </label>
+      <button type="submit" disabled={pending} className={secondaryButtonClass}>
+        {pending ? "Saving…" : "Save date"}
+      </button>
+      <FieldError state={state} name="dueOn" />
+    </form>
+  );
+}
+
+export function RevisionAnswerForm({ action, answer, label }: { action: Action; answer: "REVISED" | "NO_CHANGE"; label: string }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-1">
+      <input type="hidden" name="answer" value={answer} />
+      <button type="submit" disabled={pending} className={answer === "REVISED" ? primaryButtonClass : secondaryButtonClass}>
+        {pending ? "Saving…" : label}
+      </button>
+      <FormMessage state={state} />
+    </form>
+  );
+}
