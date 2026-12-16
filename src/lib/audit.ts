@@ -30,6 +30,8 @@ export const AUDIT_ACTIONS = {
   TAX_DUE_DATE_CHANGED: "Changed tax due date",
   TAX_JOB_UPDATED: "Changed tax job details",
   FORM_E_FIELDS_CHANGED: "Changed Form E details",
+  CP204_REMINDER_ANSWERED: "Answered CP204 revise reminder",
+  CP204_REMINDER_DATE_CHANGED: "Changed CP204 reminder date",
   TIMESHEET_ENTRY_ADDED: "Logged time",
   TIMESHEET_ENTRY_UPDATED: "Changed logged time",
   TIMESHEET_ENTRY_REMOVED: "Removed logged time",

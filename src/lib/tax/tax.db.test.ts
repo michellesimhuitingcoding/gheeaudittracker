@@ -3,11 +3,15 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { EntityType, Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import {
+  answerRevisionReminder,
   createTaxJob,
   moveTaxStage,
   openDueFormEJobs,
   openFormEJobs,
+  openRevisionReminders,
+  raiseRevisionReminders,
   resetTaxDueDate,
+  setRevisionDueDate,
   setFormEFields,
   setTaxDueDate,
   setTaxExtras,
@@ -228,5 +232,49 @@ describe("tax jobs (database)", () => {
     expect(made.periodEnd.toISOString().slice(0, 10)).toBe("2026-12-31");
     expect(made.createdById).toBe(manager.id);
     expect(await openDueFormEJobs("2027-03-02")).toBe(0); // never twice
+  });
+});
+
+describe("CP204 revise reminders", () => {
+  it("opens three reminders, lets staff move the date and records the client's answer", async () => {
+    const sdn = await client("SDN_BHD");
+    await createTaxJob(senior, sdn.id, { form: "CP204", year: 2099 });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204" } });
+    const reminders = await db.taxRevisionReminder.findMany({ where: { taxJobId: job.id }, orderBy: { month: "asc" } });
+    expect(reminders.map((row) => row.month)).toEqual([6, 9, 11]);
+    expect(reminders[0].dueOn.toISOString().slice(0, 10)).toBe("2099-06-15");
+    expect(await raiseRevisionReminders("2098-01-01")).toBe(0); // nothing missing, nothing added
+
+    // Staff, audit admin and managers can act. Master Admin and Partner are not in that list.
+    expect(await setRevisionDueDate(master, reminders[0].id, { dueOn: "2099-06-10" })).toMatchObject({ ok: false });
+    expect(await setRevisionDueDate(senior, reminders[0].id, { dueOn: "not a date" })).toMatchObject({ ok: false });
+    expect(await setRevisionDueDate(senior, reminders[0].id, { dueOn: "2099-06-10" })).toMatchObject({ ok: true });
+    const moved = await db.taxRevisionReminder.findUniqueOrThrow({ where: { id: reminders[0].id } });
+    expect(moved.dueOn.toISOString().slice(0, 10)).toBe("2099-06-10");
+    expect(moved.calculatedDueOn.toISOString().slice(0, 10)).toBe("2099-06-15");
+
+    // It shows to the client's manager from the day it opens, until answered.
+    expect((await openRevisionReminders(manager, "2099-04-30")).filter((row) => row.taxJobId === job.id)).toHaveLength(0);
+    expect((await openRevisionReminders(manager, "2099-05-01")).filter((row) => row.taxJobId === job.id)).toHaveLength(1);
+
+    expect((await openRevisionReminders(manager, "2099-06-20")).filter((row) => row.taxJobId === job.id)).toHaveLength(1); // still open to month end
+    expect((await openRevisionReminders(manager, "2099-07-01")).filter((row) => row.taxJobId === job.id)).toHaveLength(0); // month passed
+    expect(await answerRevisionReminder(partner, reminders[0].id, { answer: "REVISED" })).toMatchObject({ ok: false });
+    expect(await answerRevisionReminder(manager, reminders[0].id, { answer: "REVISED" })).toMatchObject({ ok: true });
+    expect(await answerRevisionReminder(manager, reminders[0].id, { answer: "NO_CHANGE" })).toMatchObject({ ok: false });
+    expect(await db.taxJob.count({ where: { clientId: sdn.id, form: "CP204A", title: "6th month revision" } })).toBe(1);
+    expect((await openRevisionReminders(manager, "2099-05-01")).filter((row) => row.taxJobId === job.id)).toHaveLength(0);
+
+    expect(await answerRevisionReminder(senior, reminders[1].id, { answer: "NO_CHANGE" })).toMatchObject({ ok: true });
+    expect(await db.taxJob.count({ where: { clientId: sdn.id, form: "CP204A" } })).toBe(1);
+  });
+
+  it("adds reminders to a CP204 job that has none", async () => {
+    const sdn = await client("SDN_BHD");
+    await createTaxJob(senior, sdn.id, { form: "CP204", year: 2098 });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204" } });
+    await db.taxRevisionReminder.deleteMany({ where: { taxJobId: job.id } });
+    expect(await raiseRevisionReminders("2097-01-01")).toBeGreaterThanOrEqual(3);
+    expect(await db.taxRevisionReminder.count({ where: { taxJobId: job.id } })).toBe(3);
   });
 });

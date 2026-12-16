@@ -12,18 +12,24 @@ import {
   formEYearToOpen,
   checkTaxMove,
   needsTaxReviewNote,
+  addDays,
+  endOfMonthOf,
+  ordinalMonth,
   periodEndFor,
+  revisionWindows,
   skipsPartnerReview,
 } from "@/lib/tax/forms";
-import { canCreateTaxJob, canOpenFormEJobs, canSetFormEFields } from "@/lib/tax/permissions";
+import { canAnswerRevision, canCreateTaxJob, canOpenFormEJobs, canSetFormEFields } from "@/lib/tax/permissions";
 import {
   createTaxJobSchema,
   dueDateSchema,
   formESchema,
+  revisionAnswerSchema,
+  revisionDateSchema,
   taxExtrasSchema,
   taxStageChangeSchema,
 } from "@/lib/tax/schema";
-import { canViewClient } from "@/lib/clients/permissions";
+import { canViewClient, clientListFilter } from "@/lib/clients/permissions";
 import { todayInMyt } from "@/lib/format";
 
 type Actor = { id: string; role: Role };
@@ -72,6 +78,21 @@ function dueFields(form: Parameters<typeof calculateDueDate>[0], periodEnd: stri
   return { calculatedDueDate: calculated ? asDate(calculated) : null, dueDate: calculated ? asDate(calculated) : null };
 }
 
+// The three revise-or-not reminders of a CP204 job. Safe to run again: existing ones are kept.
+async function ensureRevisionReminders(tx: Tx, job: { id: string; periodEnd: Date }) {
+  const made = await tx.taxRevisionReminder.createMany({
+    data: revisionWindows(isoDate(job.periodEnd)).map((window) => ({
+      taxJobId: job.id,
+      month: window.month,
+      opensOn: asDate(window.opensOn),
+      calculatedDueOn: asDate(window.dueOn),
+      dueOn: asDate(window.dueOn),
+    })),
+    skipDuplicates: true,
+  });
+  return made.count;
+}
+
 async function insertJob(
   tx: Tx,
   actor: { id: string },
@@ -94,6 +115,7 @@ async function insertJob(
       ...dueFields(form, periodEnd, noticeDate),
     },
   });
+  if (form === "CP204") await ensureRevisionReminders(tx, job);
   await recordAudit(tx, {
     action: "TAX_JOB_CREATED",
     actorId: actor.id,
@@ -371,4 +393,112 @@ export async function openDueFormEJobs(today = todayInMyt()): Promise<number> {
   const year = formEYearToOpen(today);
   if (!year) return 0;
   return db.$transaction((tx) => createFormEJobs(tx, year, {}), serializable);
+}
+
+// ---- CP204: revise or not ----
+
+// Daily: gives every CP204 job that is still running its three reminders (jobs made before
+// reminders existed, for example). Returns how many were added.
+export async function raiseRevisionReminders(today = todayInMyt()): Promise<number> {
+  const jobs = await db.taxJob.findMany({
+    where: { form: "CP204", periodEnd: { gte: asDate(today) }, client: { status: "ACTIVE" } },
+    select: { id: true, periodEnd: true },
+  });
+  let added = 0;
+  for (const job of jobs) added += await db.$transaction((tx) => ensureRevisionReminders(tx, job));
+  return added;
+}
+
+// Open reminders on the viewer's own clients, from the day they open until answered or until the
+// LHDN revision month has passed.
+export async function openRevisionReminders(viewer: { id: string; role: Role }, today = todayInMyt()) {
+  const filter = clientListFilter(viewer, { mine: true });
+  if (!filter || Object.keys(filter).length === 0) return [];
+  const rows = await db.taxRevisionReminder.findMany({
+    where: {
+      status: "OPEN",
+      opensOn: { lte: asDate(today) },
+      calculatedDueOn: { gte: asDate(addDays(today, -31)) },
+      taxJob: { periodEnd: { gte: asDate(today) }, client: filter },
+    },
+    orderBy: { dueOn: "asc" },
+    select: {
+      id: true,
+      month: true,
+      dueOn: true,
+      calculatedDueOn: true,
+      taxJobId: true,
+      taxJob: { select: { client: { select: { name: true } } } },
+    },
+  });
+  // Still open until the end of the revision month.
+  return rows.filter((row) => endOfMonthOf(isoDate(row.calculatedDueOn)) >= today);
+}
+
+// Records the client's answer. "Revised" opens a CP204A job for that month.
+export async function answerRevisionReminder(actor: Actor, reminderId: string, input: unknown): Promise<Result> {
+  const parsed = revisionAnswerSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  const { answer } = parsed.data;
+  if (!canAnswerRevision(actor.role)) return { ok: false, error: "You cannot answer this reminder." };
+
+  return db.$transaction(async (tx) => {
+    const reminder = await tx.taxRevisionReminder.findUnique({
+      where: { id: reminderId },
+      include: { taxJob: { include: { client: { select: teamSelect } } } },
+    });
+    if (!reminder) return { ok: false, error: "Reminder not found." };
+    if (reminder.status !== "OPEN") return { ok: false, error: "This reminder has already been answered." };
+
+    await tx.taxRevisionReminder.update({
+      where: { id: reminderId },
+      data: { status: answer, answeredById: actor.id, answeredAt: new Date() },
+    });
+    let opened = false;
+    if (answer === "REVISED") {
+      const title = `${ordinalMonth(reminder.month)} revision`;
+      const have = await tx.taxJob.findFirst({
+        where: { clientId: reminder.taxJob.clientId, form: "CP204A", periodEnd: reminder.taxJob.periodEnd, title },
+        select: { id: true },
+      });
+      if (!have) {
+        await insertJob(tx, actor, reminder.taxJob.client, "CP204A", reminder.taxJob.periodEnd.getUTCFullYear(), title);
+        opened = true;
+      }
+    }
+    await recordAudit(tx, {
+      action: "CP204_REMINDER_ANSWERED",
+      actorId: actor.id,
+      entityType: "TaxJob",
+      entityId: reminder.taxJobId,
+      changes: { month: reminder.month, answer, openedCp204a: opened },
+    });
+    return { ok: true, message: answer === "REVISED" ? "Marked as revised." + (opened ? " A CP204A job was opened." : "") : "Marked as no change." };
+  }, serializable);
+}
+
+// The date the firm wants the client's answer by. Staff may move it; it never changes the LHDN window.
+export async function setRevisionDueDate(actor: Actor, reminderId: string, input: unknown): Promise<Result> {
+  const parsed = revisionDateSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  const { dueOn } = parsed.data;
+  if (!canAnswerRevision(actor.role)) return { ok: false, error: "You cannot change this date." };
+
+  return db.$transaction(async (tx) => {
+    const reminder = await tx.taxRevisionReminder.findUnique({ where: { id: reminderId } });
+    if (!reminder) return { ok: false, error: "Reminder not found." };
+    if (reminder.status !== "OPEN") return { ok: false, error: "This reminder has already been answered." };
+    // An earlier target date also brings the reminder forward, so it is seen a month ahead.
+    const earliest = addDays(dueOn, -30);
+    const opensOn = isoDate(reminder.opensOn) > earliest ? earliest : isoDate(reminder.opensOn);
+    await tx.taxRevisionReminder.update({ where: { id: reminderId }, data: { dueOn: asDate(dueOn), opensOn: asDate(opensOn) } });
+    await recordAudit(tx, {
+      action: "CP204_REMINDER_DATE_CHANGED",
+      actorId: actor.id,
+      entityType: "TaxJob",
+      entityId: reminder.taxJobId,
+      changes: { month: reminder.month, from: isoDate(reminder.dueOn), to: dueOn },
+    });
+    return { ok: true, message: "Saved." };
+  }, serializable);
 }

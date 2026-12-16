@@ -14,7 +14,9 @@ import {
   checkTaxMove,
   daysUntil,
   dueTone,
+  endOfMonthOf,
   needsTaxReviewNote,
+  ordinalMonth,
   skipsPartnerReview,
   stagesFor,
 } from "@/lib/tax/forms";
@@ -23,8 +25,16 @@ import { teamOf } from "@/lib/tax/service";
 import { canViewClient } from "@/lib/clients/permissions";
 import { StageMoveForm } from "../../jobs/job-forms";
 import { NotesSection } from "../../notes/notes-section";
-import { moveTaxStageAction, resetTaxDueDateAction, setTaxDueDateAction, setTaxExtrasAction } from "../actions";
-import { DueDateForm, TaxExtrasForm } from "../tax-forms";
+import {
+  answerRevisionAction,
+  moveTaxStageAction,
+  resetTaxDueDateAction,
+  setRevisionDateAction,
+  setTaxDueDateAction,
+  setTaxExtrasAction,
+} from "../actions";
+import { DueDateForm, RevisionAnswerForm, RevisionDateForm, TaxExtrasForm } from "../tax-forms";
+import { canAnswerRevision } from "@/lib/tax/permissions";
 
 export const metadata: Metadata = { title: "Tax job" };
 
@@ -49,6 +59,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         },
       },
       dueDateEditedBy: { select: { name: true } },
+      revisionReminders: { orderBy: { month: "asc" }, include: { answeredBy: { select: { name: true } } } },
       stageChanges: { orderBy: { at: "desc" }, include: { by: { select: { name: true } } } },
     },
   });
@@ -136,6 +147,52 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
           canReset={edited && Boolean(calculated)}
         />
       </Card>
+
+      {job.form === "CP204" && (
+        <Card title="Revise the estimate?">
+          <p className="mb-3 text-sm text-navy/70">
+            A CP204 estimate can be revised in the 6th, 9th and 11th month of the basis period. Ask the client before each one,
+            then record the answer. Set the date you want their answer by.
+          </p>
+          <ul className="flex flex-col gap-4">
+            {job.revisionReminders.map((reminder) => {
+              const dueOn = reminder.dueOn.toISOString().slice(0, 10);
+              const left = daysUntil(dueOn, today);
+              const passed = endOfMonthOf(reminder.calculatedDueOn.toISOString().slice(0, 10)) < today;
+              const notYet = reminder.opensOn.toISOString().slice(0, 10) > today;
+              return (
+                <li key={reminder.id} className="flex flex-col gap-2 border-b border-line pb-4 last:border-0 last:pb-0">
+                  <div className="flex flex-wrap items-center gap-3 text-sm text-navy">
+                    <strong>{ordinalMonth(reminder.month)}</strong>
+                    <span>answer wanted by {formatDate(reminder.dueOn)}</span>
+                    {reminder.status === "OPEN" && passed ? (
+                      <StatusPill tone="muted">Month passed</StatusPill>
+                    ) : reminder.status === "OPEN" && notYet ? (
+                      <StatusPill tone="muted">Opens {formatDate(reminder.opensOn)}</StatusPill>
+                    ) : reminder.status === "OPEN" ? (
+                      <StatusPill tone={dueTone(left)}>{left < 0 ? `${-left} days overdue` : `${left} days left`}</StatusPill>
+                    ) : (
+                      <StatusPill tone="cobalt">{reminder.status === "REVISED" ? "Revised" : "No change"}</StatusPill>
+                    )}
+                    {reminder.answeredBy && <span className="text-navy/70">by {reminder.answeredBy.name}</span>}
+                  </div>
+                  {reminder.status === "OPEN" && !passed && canAnswerRevision(viewer.role) && (
+                    <div className="flex flex-wrap items-end gap-4">
+                      <RevisionDateForm action={setRevisionDateAction.bind(null, reminder.id)} current={dueOn} />
+                      {!notYet && (
+                        <>
+                          <RevisionAnswerForm action={answerRevisionAction.bind(null, reminder.id)} answer="REVISED" label="Client will revise" />
+                          <RevisionAnswerForm action={answerRevisionAction.bind(null, reminder.id)} answer="NO_CHANGE" label="No change" />
+                        </>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
 
       {job.form === "FORM_BE" && (
         <Card title="Form EA and rental income">

@@ -1,6 +1,6 @@
 import type { Role } from "@/generated/prisma/enums";
 import { CLIENT_INTAKE_ROLES, canViewClient } from "@/lib/clients/permissions";
-import { isManagerRole } from "@/lib/roles";
+import { MANAGER_ROLES, OPERATIONAL_ROLES, isManagerRole } from "@/lib/roles";
 import { isAssignedToClient } from "@/lib/timesheet/permissions";
 
 type Viewer = { id: string; role: Role };
@@ -27,3 +27,13 @@ export const canSetFormEFields = (viewer: Viewer, client: ClientTeam): boolean =
 // Opening the year's Form E jobs for every client we file for.
 export const canOpenFormEJobs = (role: Role): boolean =>
   role === "ADMIN" || role === "MASTER_ADMIN" || role === "PARTNER" || isManagerRole(role);
+
+// Setting the date of a CP204 revise-or-not reminder and recording the client's answer: staff,
+// the two audit admin roles and the managers.
+export const REVISION_ROLES: readonly Role[] = [
+  ...OPERATIONAL_ROLES,
+  ...MANAGER_ROLES,
+  "AUDIT_ADMIN_ASSISTANT",
+  "AUDIT_ADMIN_MANAGER",
+];
+export const canAnswerRevision = (role: Role): boolean => REVISION_ROLES.includes(role);

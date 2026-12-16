@@ -92,6 +92,21 @@ export const formESchema = z.object({
     .transform((value) => (value ? value : null)),
 });
 
+export const revisionAnswerSchema = z.object({
+  answer: z.enum(["REVISED", "NO_CHANGE"], { error: "Choose an answer." }),
+});
+
+export const revisionDateSchema = z.object({
+  dueOn: z
+    .string({ error: "Choose a date." })
+    .refine((value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), {
+      error: "Choose a date.",
+    }),
+});
+
+export const revisionAnswerFormValues = (formData: FormData) => ({ answer: text(formData, "answer") });
+export const revisionDateFormValues = (formData: FormData) => ({ dueOn: text(formData, "dueOn") });
+
 export const taxStageFormValues = (formData: FormData) => ({
   fromStage: text(formData, "fromStage"),
   progressNote: text(formData, "progressNote"),

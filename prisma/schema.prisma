@@ -62,6 +62,7 @@ model Staff {
   createdTaxJobs        TaxJob[]               @relation("TaxJobCreatedBy")
   editedTaxDueDates     TaxJob[]               @relation("TaxDueDateEditedBy")
   taxStageChanges       TaxStageChange[]
+  taxRevisionAnswers    TaxRevisionReminder[]  @relation("TaxRevisionAnsweredBy")
   confirmedDeadlines    AuditJob[]             @relation("PreAuditDeadlineConfirmedBy")
   reviewedTimesheets    AuditJob[]             @relation("TimesheetReviewedBy")
   billedTimesheets      AuditJob[]             @relation("TimesheetBilledBy")
@@ -413,8 +414,9 @@ model TaxJob {
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
 
-  stageChanges     TaxStageChange[]
-  timesheetEntries TimesheetEntry[]
+  stageChanges      TaxStageChange[]
+  revisionReminders TaxRevisionReminder[]
+  timesheetEntries  TimesheetEntry[]
 
   @@unique([clientId, form, periodEnd, title])
   @@index([stage])
@@ -576,4 +578,30 @@ model LeaveEntry {
 
   @@unique([staffId, date])
   @@index([date])
+}
+
+enum TaxReminderStatus {
+  OPEN
+  REVISED
+  NO_CHANGE
+}
+
+// CP204: ask the client in the 6th, 9th and 11th month of the basis period whether to revise.
+// dueOn is the date the firm wants the answer by; staff may move it.
+model TaxRevisionReminder {
+  id              String            @id @default(cuid())
+  taxJobId        String
+  taxJob          TaxJob            @relation(fields: [taxJobId], references: [id], onDelete: Restrict)
+  month           Int
+  opensOn         DateTime          @db.Date
+  calculatedDueOn DateTime          @db.Date
+  dueOn           DateTime          @db.Date
+  status          TaxReminderStatus @default(OPEN)
+  answeredById    String?
+  answeredBy      Staff?            @relation("TaxRevisionAnsweredBy", fields: [answeredById], references: [id], onDelete: Restrict)
+  answeredAt      DateTime?
+  createdAt       DateTime          @default(now())
+
+  @@unique([taxJobId, month])
+  @@index([status, opensOn])
 }

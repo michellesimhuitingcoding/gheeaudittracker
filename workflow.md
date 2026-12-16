@@ -302,6 +302,16 @@ government notice) and must give a reason; the calculated date stays on the job,
 "Reset to calculated date" puts it back. Form BE jobs also track the EA statement (not yet received, received from client,
 prepared by us) and, for clients with rental income, whether the rental income statement is prepared.
 
+CP204 revise reminders. A CP204 estimate is revised (with a CP204A) in the 6th, 9th and 11th month of the basis period (the 12
+months ending on the job's year end). Each CP204 job gets three reminders, "Revise the estimate?" on the job page. Each shows the
+date the firm wants the client's answer by (default: the 15th of that month, the instalment date, because a revision received after the 15th only applies from the next instalment), and opens a month before it. Staff (Junior,
+Senior, Audit Administrative), Audit Admin Assistant, Audit Admin Manager and the managers can move that date and record the
+answer: "Client will revise" opens a CP204A job named "6th month revision" (or 9th, 11th); "No change" just closes it. A
+reminder stays open until answered, and drops away once its month has ended. The client's manager, senior, assigned staff
+and the client's own Partner see open reminders in the Morning Briefing ("N CP204 revise reminders need the client's answer")
+with a link to the job. The daily job adds the reminders to any CP204 job that lacks them. Instalments are not tracked.
+Reminders are not in the notification inbox, only the Morning Briefing and the job page.
+
 Form E opens by itself. Each client has "Has employees" (Yes, No, Not checked), an "E number" and "Form E service"
 (Ours, Client does it), which the client's team, any Manager, Admin and Master Admin can set; they replace the old "Prepare
 Form EA" tick (clients that had it ticked became Has employees = Yes, Ours). A company that has staff must file Form E; a

@@ -5,12 +5,15 @@ import { clientListFilter } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
 import { todayDate } from "@/lib/deadlines";
 import { openCounts } from "@/lib/notifications/service";
+import { openRevisionReminders } from "@/lib/tax/service";
 
 export type Briefing = {
   action: number;
   fyi: number;
   // On the viewer's own clients; null for roles with no own list.
   jobs: { open: number; stuck: number } | null;
+  // CP204 revise-or-not reminders still waiting for the client's answer. jobId is set when there is one.
+  revisions: { count: number; jobId: string | null };
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -28,6 +31,11 @@ export function briefingLines(briefing: Briefing): string[] {
       briefing.jobs.stuck > 0
         ? `${plural(briefing.jobs.open, "open job")} on your clients, ${briefing.jobs.stuck} stuck over ${STUCK_AFTER_DAYS} days.`
         : `${plural(briefing.jobs.open, "open job")} on your clients, none stuck.`,
+    );
+  }
+  if (briefing.revisions.count > 0) {
+    lines.push(
+      `${plural(briefing.revisions.count, "CP204 revise reminder")} ${briefing.revisions.count === 1 ? "needs" : "need"} the client's answer.`,
     );
   }
   return lines;
@@ -50,7 +58,9 @@ export async function briefingFor(viewer: { id: string; role: Role }, now = new 
     const days = rows.map((row) => daysSince(row.stageChanges[0]?.at ?? row.createdAt, now));
     jobs = { open: rows.length, stuck: days.filter((value) => value > STUCK_AFTER_DAYS).length };
   }
-  return { action: counts.ACTION_REQUIRED, fyi: counts.FYI, jobs };
+  const reminders = await openRevisionReminders(viewer, today.toISOString().slice(0, 10));
+  const revisions = { count: reminders.length, jobId: reminders.length === 1 ? reminders[0].taxJobId : null };
+  return { action: counts.ACTION_REQUIRED, fyi: counts.FYI, jobs, revisions };
 }
 
 export async function dismissBriefing(viewerId: string, now = new Date()) {
