@@ -1,5 +1,6 @@
 import type { Role } from "@/generated/prisma/enums";
 import { STUCK_AFTER_DAYS } from "@/lib/jobs/board";
+import { openAuditJobWhere } from "@/lib/jobs/stages";
 import { daysSince } from "@/lib/checkin/activity";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
@@ -52,7 +53,7 @@ export async function briefingFor(viewer: { id: string; role: Role }, now = new 
   let jobs: Briefing["jobs"] = null;
   if (filter && Object.keys(filter).length > 0) {
     const rows = await db.auditJob.findMany({
-      where: { client: filter, OR: [{ stage: null }, { stage: { not: "FINALISATION" } }] },
+      where: { client: filter, ...openAuditJobWhere },
       select: { createdAt: true, stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } } },
     });
     const days = rows.map((row) => daysSince(row.stageChanges[0]?.at ?? row.createdAt, now));

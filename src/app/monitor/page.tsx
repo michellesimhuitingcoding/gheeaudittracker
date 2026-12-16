@@ -14,6 +14,7 @@ import { formatDate } from "@/lib/deadlines";
 import { todayInMyt } from "@/lib/format";
 import { drawerHref } from "@/lib/jobs/drawer";
 import { isAuditable } from "@/lib/jobs/service";
+import { openAuditJobWhere } from "@/lib/jobs/stages";
 import { stageLabel } from "@/lib/jobs/stages";
 import {
   FLAG_LABELS,
@@ -69,7 +70,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       assignedStaff: { select: { staffId: true } },
       signingPartners: { select: { partnerId: true } },
       auditJobs: {
-        where: { OR: [{ stage: null }, { stage: { not: "FINALISATION" } }] },
+        where: openAuditJobWhere,
         orderBy: { year: "desc" },
         take: 1,
         select: {

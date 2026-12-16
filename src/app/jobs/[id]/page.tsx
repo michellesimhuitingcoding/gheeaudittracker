@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
 import { PageShell } from "@/components/page-shell";
 import { Card, DataTable, StatusPill } from "@/components/ui";
-import { canCheckIn, lastActivity } from "@/lib/checkin/activity";
+import { canCheckIn, daysSince, lastActivity } from "@/lib/checkin/activity";
 import { canViewClient } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -13,7 +13,8 @@ import { formatDate, isoDate } from "@/lib/deadlines";
 import { formatDateTime, todayInMyt } from "@/lib/format";
 import { canConfirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { stageTone } from "@/lib/status-tones";
-import { STAGES, STAGE_LABELS, checkStageMove, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
+import { canRecordDespatch } from "@/lib/jobs/despatch";
+import { ADMIN_STEP_STAGES, STAGES, STAGE_LABELS, checkStageMove, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
 import { hasRole } from "@/lib/permissions";
 import { VIEW_HOURLY_RATES, canSetJobBudget } from "@/lib/timecost/permissions";
 import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/timecost";
@@ -22,6 +23,8 @@ import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
 import {
   advanceTimesheetLockAction,
   checkInAction,
+  completeAdminStepAction,
+  recordDespatchAction,
   confirmPreAuditDeadlineAction,
   moveAuditStageAction,
   setJobBudgetAction,
@@ -29,7 +32,7 @@ import {
 import { NotesSection } from "../../notes/notes-section";
 import { quickUpdateAction } from "../../quick-update/actions";
 import { QuickUpdateForm } from "../../quick-update/quick-update-form";
-import { CheckInButton, JobBudgetForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
+import { AdminStepButton, CheckInButton, DespatchForm, JobBudgetForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
 
 export const metadata: Metadata = { title: "Audit job" };
 
@@ -41,6 +44,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
     include: {
       client: { include: { signingPartners: true, assignedStaff: true } },
       preAuditDeadlineConfirmedBy: { select: { name: true } },
+      despatchedBy: { select: { name: true } },
       timesheetReviewedBy: { select: { name: true } },
       timesheetBilledBy: { select: { name: true } },
       stageChanges: { orderBy: { at: "desc" }, include: { by: { select: { name: true } } } },
@@ -127,6 +131,28 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           ))}
         </ol>
       </section>
+
+      {job.stage === "DESPATCH" && (
+        <Card title="Client sign and despatch">
+          {job.despatchedAt ? (
+            <p className="text-sm text-navy">
+              Despatched on {formatDate(job.despatchedAt)}
+              {job.despatchedBy && <span className="text-navy/60"> · recorded by {job.despatchedBy.name}</span>}. This audit is complete.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-navy">
+                Waiting for the person in charge to confirm the signed report was despatched
+                {" "}
+                ({daysSince(last?.at ?? job.createdAt)} {daysSince(last?.at ?? job.createdAt) === 1 ? "day" : "days"} so far).
+              </p>
+              {canWork && canRecordDespatch(viewer.role) && (
+                <DespatchForm action={recordDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+              )}
+            </>
+          )}
+        </Card>
+      )}
 
       <Card
         title={
@@ -252,6 +278,11 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
             Only the client’s team can move this job’s stage.
           </p>
+        ) : move.ok && job.stage && ADMIN_STEP_STAGES.includes(job.stage) ? (
+          <AdminStepButton
+            action={completeAdminStepAction.bind(null, job.id, job.stage)}
+            label={job.stage === "PRINTING" ? "Printing done" : "Bill raised"}
+          />
         ) : move.ok ? (
           <StageMoveForm
             action={moveAuditStageAction.bind(null, job.id)}

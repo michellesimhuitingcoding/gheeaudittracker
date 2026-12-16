@@ -25,7 +25,7 @@ export function paymentTone(status: PaymentStatus): Tone {
 // everything in between is work in progress or review.
 export function stageTone(stage: AuditStage | null): Tone {
   if (stage === null) return "muted";
-  return stage === "FINALISATION" ? "cobalt" : "gold";
+  return stage === "FINALISATION" || stage === "DESPATCH" ? "cobalt" : "gold";
 }
 
 const ACTIVITY_TONES: Record<ActivityBadge, Tone> = { green: "cobalt", yellow: "gold", red: "alert" };

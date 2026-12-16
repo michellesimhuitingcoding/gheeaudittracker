@@ -235,3 +235,40 @@ export function JobBudgetForm({
     </form>
   );
 }
+
+// One click to finish a printing or billing step. No hours and no long note: Admin only confirms.
+export function AdminStepButton({ action, label }: { action: Action; label: string }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-2">
+      <button
+        type="submit"
+        disabled={pending}
+        className="self-start rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-50"
+      >
+        {pending ? "Saving…" : label}
+      </button>
+      <FormMessage state={state} />
+    </form>
+  );
+}
+
+// The person in charge confirms the signed report went out, and when.
+export function DespatchForm({ action, today }: { action: Action; today: string }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+
+  return (
+    <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-3">
+      <label className={labelClass}>
+        Date despatched
+        <input name="date" type="date" required defaultValue={today} max={today} className={`${inputClass} !w-48`} />
+        <FieldError state={state} name="date" />
+      </label>
+      <button type="submit" disabled={pending} className={`${primaryButtonClass} self-start`}>
+        {pending ? "Saving…" : "Mark as despatched"}
+      </button>
+      <FormMessage state={state} />
+    </form>
+  );
+}

@@ -76,6 +76,7 @@ model Staff {
   timesheetEntries      TimesheetEntry[]
   jobCheckIns           JobCheckIn[]
   taxCheckIns           TaxJobCheckIn[]
+  despatchedAuditJobs   AuditJob[]             @relation("AuditJobDespatchedBy")
   notifications         Notification[]
   internalNotes         InternalNote[]
   leaveEntries          LeaveEntry[]
@@ -285,6 +286,9 @@ enum AuditStage {
   CLEAR_REVIEW
   FINAL_REVIEW
   FINALISATION
+  PRINTING
+  BILL
+  DESPATCH
 }
 
 // WORKFLOW.md §10: Open → Reviewed → Billed (billing lock).
@@ -324,6 +328,10 @@ model AuditJob {
   frozenHours                   Decimal?      @db.Decimal(8, 2)
   frozenCost                    Decimal?      @db.Decimal(12, 2)
   frozenUnratedHours            Decimal?      @db.Decimal(8, 2)
+  // The person in charge confirms the signed report went out to the client.
+  despatchedAt                  DateTime?     @db.Date
+  despatchedById                String?
+  despatchedBy                  Staff?        @relation("AuditJobDespatchedBy", fields: [despatchedById], references: [id], onDelete: SetNull)
   createdAt                     DateTime      @default(now())
   updatedAt                     DateTime      @updatedAt
 
@@ -553,6 +561,7 @@ enum NotificationKind {
   NO_UPDATE_MANAGER
   NO_UPDATE_PARTNER
   NO_UPDATE_STAFF
+  DESPATCH_CHECK
   STAGE_CHANGED
   DOCS_RECEIVED
   JOB_ASSIGNED

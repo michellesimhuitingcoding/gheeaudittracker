@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { AuditStage, NotificationKind } from "@/generated/prisma/enums";
 import { MANAGER_ALERT_DAYS, PARTNER_ALERT_DAYS, daysSince, lastActivity } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
-import { stageLabel } from "@/lib/jobs/stages";
+import { ADMIN_STEP_ROLES, stageLabel, stageWorker } from "@/lib/jobs/stages";
 import { availability } from "@/lib/away/status";
 import { ROLE_LABELS } from "@/lib/roles";
 import {
@@ -58,7 +58,12 @@ export async function notifyStageChange(
   await close(tx, job.id, TURN_KINDS);
   await closeNoUpdateAlerts(tx, job.id);
 
-  const turn = turnRecipients(to, people).filter((id) => id !== actorId);
+  // Printing and billing are Admin's: everyone in an Admin role who is active hears it is their turn.
+  const admins =
+    stageWorker(to) === "ADMIN"
+      ? (await tx.staff.findMany({ where: { active: true, role: { in: [...ADMIN_STEP_ROLES] } }, select: { id: true } })).map((row) => row.id)
+      : [];
+  const turn = [...turnRecipients(to, people), ...admins].filter((id) => id !== actorId);
   await notify(tx, job, turnKind(to), turn, `${jobName(job)} is at ${stageLabel(to)} — your turn.`);
 
   const manager = people.managerId && people.managerId !== actorId && !turn.includes(people.managerId) ? [people.managerId] : [];
@@ -87,6 +92,8 @@ export async function raiseNoUpdateAlerts(now = new Date()): Promise<number> {
         select: { kind: true },
       },
     },
+    // A report waiting for the despatch to be confirmed has its own single warning.
+    where: { OR: [{ stage: null }, { stage: { not: "DESPATCH" } }] },
   });
 
   let raised = 0;

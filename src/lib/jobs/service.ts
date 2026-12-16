@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
-import type { Role } from "@/generated/prisma/enums";
+import type { AuditStage, Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { CLIENT_INTAKE_ROLES, canViewClient } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
@@ -97,8 +97,26 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
 export async function moveAuditStage(actor: Actor, jobId: string, input: unknown): Promise<Result> {
   const parsed = stageChangeSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const change = parsed.data;
+  return applyStageMove(actor, jobId, parsed.data);
+}
 
+// Admin finishes printing or billing with one click: no hours, no long note. The move itself is
+// the same one, so the stage rules, the history and the notifications all apply.
+const ADMIN_STEP_TEXT: Partial<Record<AuditStage, { note: string; next: string }>> = {
+  PRINTING: { note: "Printing done.", next: "Raise the bill." },
+  BILL: { note: "Bill raised.", next: "Client signs and the report is despatched." },
+};
+
+export async function completeAdminStep(actor: Actor, jobId: string, fromStage: unknown): Promise<Result> {
+  const stage = typeof fromStage === "string" && fromStage in ADMIN_STEP_TEXT ? (fromStage as AuditStage) : null;
+  if (!stage) return { ok: false, error: "This stage is not a printing or billing step." };
+  const text = ADMIN_STEP_TEXT[stage]!;
+  return applyStageMove(actor, jobId, { fromStage: stage, progressNote: text.note, hours: 0, nextAction: text.next, reviewNote: null });
+}
+
+type StageChange = z.infer<typeof stageChangeSchema>;
+
+async function applyStageMove(actor: Actor, jobId: string, change: StageChange): Promise<Result> {
   return db.$transaction(
     async (tx) => {
       const job = await tx.auditJob.findUnique({

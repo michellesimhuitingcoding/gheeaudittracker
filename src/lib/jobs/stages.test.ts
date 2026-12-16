@@ -7,10 +7,13 @@ const as = (role: Role, id = "me") => ({ id, role });
 const canMove = (role: Role, from: AuditStage | null, id = "me") => checkStageMove(as(role, id), from, people).ok;
 
 describe("nextStage", () => {
-  it("walks the 9 stages in order and stops at the end", () => {
+  it("walks the 12 stages in order and stops at the end", () => {
     expect(nextStage(null)).toBe("DOCUMENTS_RECEIVED");
     expect(nextStage("IN_PROGRESS")).toBe("MANAGER_REVIEW");
-    expect(nextStage("FINALISATION")).toBeNull();
+    expect(nextStage("FINALISATION")).toBe("PRINTING");
+    expect(nextStage("PRINTING")).toBe("BILL");
+    expect(nextStage("BILL")).toBe("DESPATCH");
+    expect(nextStage("DESPATCH")).toBeNull();
   });
 });
 
@@ -53,9 +56,27 @@ describe("checkStageMove", () => {
       ok: false,
       reason: "Only the client's Manager can move this job on from 5. Manager review.",
     });
-    expect(checkStageMove(as("MANAGER", "mgr"), "FINALISATION", people)).toEqual({
+    expect(checkStageMove(as("MANAGER", "mgr"), "DESPATCH", people)).toEqual({
       ok: false,
       reason: "This audit is at the last stage.",
+    });
+  });
+
+  it("sends a finalised report for printing, then Admin prints and bills", () => {
+    expect(canMove("MANAGER", "FINALISATION", "mgr")).toBe(true);
+    expect(canMove("MANAGER", "FINALISATION", "other")).toBe(false);
+    expect(canMove("SENIOR_1", "FINALISATION")).toBe(false);
+    for (const role of ["ADMIN", "AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"] as Role[]) {
+      expect(canMove(role, "PRINTING")).toBe(true);
+      expect(canMove(role, "BILL")).toBe(true);
+    }
+    for (const role of ["SENIOR_1", "MANAGER", "PARTNER", "AUDIT_ADMINISTRATIVE"] as Role[]) {
+      expect(canMove(role, "PRINTING")).toBe(false);
+      expect(canMove(role, "BILL")).toBe(false);
+    }
+    expect(checkStageMove(as("SENIOR_1"), "PRINTING", people)).toEqual({
+      ok: false,
+      reason: "Only Admin can move this job on from 10. Send for printing.",
     });
   });
 

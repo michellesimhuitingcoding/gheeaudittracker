@@ -71,6 +71,26 @@ describe("tax flags", () => {
   });
 });
 
+describe("closing steps", () => {
+  it("counts printing, billing and despatch as closing, and goes amber (not red) while a despatch waits a month", () => {
+    expect(assessAudit({ stage: "PRINTING", daysInStage: 2, preAuditDeadline: null }, today)).toMatchObject({ flag: "green", closing: true });
+    expect(assessAudit({ stage: "BILL", daysInStage: 16, preAuditDeadline: null }, today)).toMatchObject({ flag: "red", closing: true, stuck: true });
+    expect(assessAudit({ stage: "DESPATCH", daysInStage: 20, preAuditDeadline: null }, today)).toMatchObject({ flag: "green", closing: true });
+    expect(assessAudit({ stage: "DESPATCH", daysInStage: 45, preAuditDeadline: null }, today)).toMatchObject({
+      flag: "amber",
+      stuck: false,
+      reasons: ["Despatch not confirmed for 45 days"],
+    });
+    expect(assessAudit({ stage: "FINALISATION", daysInStage: 1, preAuditDeadline: null }, today).closing).toBe(false);
+  });
+
+  it("says Admin is who printing and billing wait on", () => {
+    expect(auditWaiting("PRINTING", people)).toEqual({ who: "Admin", ids: [] });
+    expect(auditWaiting("DESPATCH", people)).toEqual({ who: "Staff", ids: ["s"] });
+    expect(matchesMonitorFilter("closing", { overdue: false, due30: false, stuck: false, closing: true, waitingOnMe: false })).toBe(true);
+  });
+});
+
 describe("who it is waiting on", () => {
   it("follows the stage", () => {
     expect(auditWaiting("MANAGER_REVIEW", people)).toEqual({ who: "Manager", ids: ["m"] });
@@ -94,7 +114,7 @@ describe("filters and order", () => {
   it("parses the filter and matches the tiles", () => {
     expect(parseMonitorFilter("nonsense")).toBe("all");
     expect(parseMonitorFilter("stuck")).toBe("stuck");
-    const row = { overdue: true, due30: false, stuck: false, waitingOnMe: true };
+    const row = { overdue: true, due30: false, stuck: false, closing: false, waitingOnMe: true };
     expect(matchesMonitorFilter("overdue", row)).toBe(true);
     expect(matchesMonitorFilter("stuck", row)).toBe(false);
     expect(matchesMonitorFilter("waiting", row)).toBe(true);

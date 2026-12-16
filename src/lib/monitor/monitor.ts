@@ -1,6 +1,7 @@
 import type { AuditStage, Role, TaxForm, TaxStage } from "@/generated/prisma/enums";
 import { STUCK_AFTER_DAYS } from "@/lib/jobs/board";
-import { stageLabel, stageWorker } from "@/lib/jobs/stages";
+import { CLOSING_STAGES, stageLabel, stageWorker } from "@/lib/jobs/stages";
+import { DESPATCH_WARNING_DAYS } from "@/lib/jobs/despatch";
 import { MANAGER_ROLES } from "@/lib/roles";
 import { TAX_STAGE_LABELS, daysUntil } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
@@ -28,13 +29,30 @@ const BEFORE_FIELDWORK: readonly (AuditStage | null)[] = [null, "DOCUMENTS_RECEI
 const worse = (a: Flag, b: Flag): Flag => (FLAG_RANK[a] >= FLAG_RANK[b] ? a : b);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-export type Assessment = { flag: Flag; reasons: string[]; overdue: boolean; due30: boolean; stuck: boolean };
+export type Assessment = {
+  flag: Flag;
+  reasons: string[];
+  overdue: boolean;
+  due30: boolean;
+  stuck: boolean;
+  // The audit is in its closing steps: printing, billing, or waiting for the despatch to be confirmed.
+  closing: boolean;
+};
 
-const GREEN: Assessment = { flag: "green", reasons: [], overdue: false, due30: false, stuck: false };
+const fresh = (): Assessment => ({ flag: "green", reasons: [], overdue: false, due30: false, stuck: false, closing: false });
 
 export function assessAudit(item: AuditItem | null, today: string): Assessment {
-  if (!item) return GREEN;
-  const out: Assessment = { flag: "green", reasons: [], overdue: false, due30: false, stuck: false };
+  if (!item) return fresh();
+  const out: Assessment = fresh();
+  if (item.stage && CLOSING_STAGES.includes(item.stage)) out.closing = true;
+  if (item.stage === "DESPATCH") {
+    // Waiting for the person in charge to confirm the despatch: amber after a month, never red.
+    if (item.daysInStage >= DESPATCH_WARNING_DAYS) {
+      out.flag = "amber";
+      out.reasons.push(`Despatch not confirmed for ${plural(item.daysInStage, "day")}`);
+    }
+    return out;
+  }
   if (item.preAuditDeadline && BEFORE_FIELDWORK.includes(item.stage)) {
     const days = daysUntil(item.preAuditDeadline, today);
     if (days < 0) {
@@ -56,7 +74,7 @@ export function assessAudit(item: AuditItem | null, today: string): Assessment {
 
 // Open tax jobs only; a job that is already Filed is not chased.
 export function assessTax(items: readonly TaxItem[], today: string): Assessment {
-  const out: Assessment = { flag: "green", reasons: [], overdue: false, due30: false, stuck: false };
+  const out: Assessment = fresh();
   for (const item of items) {
     if (item.stage === "FILED" || item.stage === "DONE" || !item.dueDate) continue;
     const days = daysUntil(item.dueDate, today);
@@ -87,6 +105,7 @@ export function assess(audit: AuditItem | null, tax: readonly TaxItem[], today: 
     overdue: a.overdue || t.overdue,
     due30: a.due30 || t.due30,
     stuck: a.stuck || t.stuck,
+    closing: a.closing,
   };
 }
 
@@ -98,7 +117,7 @@ type People = {
   assignedStaffIds: string[];
 };
 
-export type Waiting = "Staff" | "Manager" | "Partner" | "Client";
+export type Waiting = "Staff" | "Manager" | "Partner" | "Client" | "Admin";
 
 const staffOf = (people: People) => (people.seniorId ? [people.seniorId] : people.assignedStaffIds);
 
@@ -108,6 +127,7 @@ export function auditWaiting(stage: AuditStage | null, people: People): { who: W
   if (worker === "PARTNER") {
     return { who: "Partner", ids: [people.partnerId, ...people.signingPartnerIds].filter((id): id is string => Boolean(id)) };
   }
+  if (worker === "ADMIN") return { who: "Admin", ids: [] };
   return { who: "Staff", ids: staffOf(people) };
 }
 
@@ -137,7 +157,7 @@ export function waitingOnPerson(personId: string, audit: AuditItem | null, tax: 
   return tax.some((item) => item.stage !== "DONE" && taxWaiting(item.stage, people).ids.includes(personId));
 }
 
-export const MONITOR_FILTERS = ["all", "overdue", "due30", "stuck", "waiting"] as const;
+export const MONITOR_FILTERS = ["all", "overdue", "due30", "stuck", "waiting", "closing"] as const;
 export type MonitorFilter = (typeof MONITOR_FILTERS)[number];
 
 export const MONITOR_FILTER_LABELS: Record<MonitorFilter, string> = {
@@ -146,19 +166,21 @@ export const MONITOR_FILTER_LABELS: Record<MonitorFilter, string> = {
   due30: "Tax due in 30 days",
   stuck: "Audit stuck",
   waiting: "Waiting on me",
+  closing: "Printing, billing, despatch",
 };
 
 export function parseMonitorFilter(value: string | undefined): MonitorFilter {
   return (MONITOR_FILTERS as readonly string[]).includes(value ?? "") ? (value as MonitorFilter) : "all";
 }
 
-type Matchable = Pick<Assessment, "overdue" | "due30" | "stuck"> & { waitingOnMe: boolean };
+type Matchable = Pick<Assessment, "overdue" | "due30" | "stuck" | "closing"> & { waitingOnMe: boolean };
 
 export function matchesMonitorFilter(filter: MonitorFilter, row: Matchable): boolean {
   if (filter === "overdue") return row.overdue;
   if (filter === "due30") return row.due30;
   if (filter === "stuck") return row.stuck;
   if (filter === "waiting") return row.waitingOnMe;
+  if (filter === "closing") return row.closing;
   return true;
 }
 

@@ -6,7 +6,8 @@ import { requireStaff } from "@/lib/current-staff";
 import type { FormState } from "@/lib/form-state";
 import { confirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { stageChangeFormValues } from "@/lib/jobs/schema";
-import { createAuditJob, moveAuditStage } from "@/lib/jobs/service";
+import { recordDespatch } from "@/lib/jobs/despatch";
+import { completeAdminStep, createAuditJob, moveAuditStage } from "@/lib/jobs/service";
 import { formText } from "@/lib/timecost/schema";
 import { setJobBudget } from "@/lib/timecost/service";
 import { advanceTimesheetLock } from "@/lib/timesheet/service";
@@ -69,5 +70,20 @@ export async function advanceTimesheetLockAction(jobId: string): Promise<FormSta
     revalidatePath(`/jobs/${jobId}`);
     revalidatePath("/timesheet");
   }
+  return result;
+}
+
+export async function completeAdminStepAction(jobId: string, fromStage: string): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await completeAdminStep(actor, jobId, fromStage);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function recordDespatchAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const date = formData.get("date");
+  const result = await recordDespatch(actor, jobId, { date: typeof date === "string" ? date : undefined });
+  if (result.ok) revalidatePath("/", "layout");
   return result;
 }

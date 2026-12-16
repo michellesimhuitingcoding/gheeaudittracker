@@ -262,7 +262,7 @@ export async function updateClient(actor: Actor, id: string, input: unknown): Pr
       const keepsAudit = isAuditable({ entityType: data.entityType, services: data.services });
       if (hadAudit && !keepsAudit) {
         const open = await tx.auditJob.count({
-          where: { clientId: id, OR: [{ stage: null }, { stage: { not: "FINALISATION" } }] },
+          where: { clientId: id, OR: [{ stage: null }, { stage: { notIn: ["FINALISATION", "PRINTING", "BILL", "DESPATCH"] } }] },
         });
         if (open > 0) {
           const message = ["Finalise the open audit job first, then turn audit off."];

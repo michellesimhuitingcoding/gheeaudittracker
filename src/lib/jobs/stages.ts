@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { AuditStage, type Role } from "@/generated/prisma/enums";
 import { MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
 
@@ -13,6 +14,20 @@ export const STAGE_LABELS: Record<AuditStage, string> = {
   CLEAR_REVIEW: "7. Clear review",
   FINAL_REVIEW: "8. Final review",
   FINALISATION: "9. Finalisation",
+  PRINTING: "10. Send for printing",
+  BILL: "11. Bill",
+  DESPATCH: "12. Client sign and despatch",
+};
+
+// The last three stages are closing steps. Printing and billing are done by Admin; at the last
+// stage the person in charge records that the signed report went out to the client.
+export const CLOSING_STAGES: readonly AuditStage[] = ["PRINTING", "BILL", "DESPATCH"];
+export const ADMIN_STEP_STAGES: readonly AuditStage[] = ["PRINTING", "BILL"];
+export const ADMIN_STEP_ROLES: readonly Role[] = ["ADMIN", "AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"];
+
+// A job is finished once its report has been despatched. Anything earlier is open work.
+export const openAuditJobWhere: Prisma.AuditJobWhereInput = {
+  OR: [{ stage: null }, { stage: { not: "DESPATCH" } }, { despatchedAt: null }],
 };
 
 export function stageLabel(stage: AuditStage | null): string {
@@ -39,7 +54,10 @@ const MOVES_FROM: Record<AuditStage | "START", { roles: readonly Role[]; label: 
   PARTNER_REVIEW: { roles: ["PARTNER"], label: "the client's Partner or a signing partner" },
   CLEAR_REVIEW: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
   FINAL_REVIEW: { roles: MANAGER_ROLES, label: "the client's Manager" },
-  FINALISATION: { roles: [], label: "nobody (last stage)" },
+  FINALISATION: { roles: MANAGER_ROLES, label: "the client's Manager" },
+  PRINTING: { roles: ADMIN_STEP_ROLES, label: "Admin" },
+  BILL: { roles: ADMIN_STEP_ROLES, label: "Admin" },
+  DESPATCH: { roles: [], label: "nobody (the person in charge records the despatch)" },
 };
 
 // WORKFLOW.md §7: completing a review stage needs a review note.
@@ -61,7 +79,7 @@ export function checkStageMove(viewer: Viewer, current: AuditStage | null, peopl
   const rule = MOVES_FROM[current ?? "START"];
   const reason = `Only ${rule.label} can move this job on from ${stageLabel(current)}.`;
   if (!rule.roles.includes(viewer.role)) return { ok: false, reason };
-  if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW") {
+  if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW" || current === "FINALISATION") {
     if (people.managerId !== viewer.id) return { ok: false, reason };
   }
   if (current === "PARTNER_REVIEW") {
@@ -70,11 +88,13 @@ export function checkStageMove(viewer: Viewer, current: AuditStage | null, peopl
   return { ok: true, to };
 }
 
-export type StageWorker = "STAFF" | "MANAGER" | "PARTNER";
+export type StageWorker = "STAFF" | "MANAGER" | "PARTNER" | "ADMIN";
 
 // Who must act while a job sits at `current` (null = not started).
 export function stageWorker(current: AuditStage | null): StageWorker | null {
-  if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW") return "MANAGER";
+  if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW" || current === "FINALISATION") return "MANAGER";
   if (current === "PARTNER_REVIEW") return "PARTNER";
+  if (current === "PRINTING" || current === "BILL") return "ADMIN";
+  if (current === "DESPATCH") return "STAFF"; // the person in charge confirms the despatch
   return MOVES_FROM[current ?? "START"].roles.includes("SENIOR_1") ? "STAFF" : null;
 }
