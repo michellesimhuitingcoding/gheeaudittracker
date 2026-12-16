@@ -154,8 +154,11 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      {isAuditable(client) && (
+      {(isAuditable(client) || client.auditJobs.length > 0) && (
         <Card title="Audit jobs">
+          {!isAuditable(client) && (
+            <p className="mb-2 text-sm text-navy/70">Audit is turned off for this client. Past audit jobs are kept here for reference.</p>
+          )}
           {client.auditJobs.length === 0 && <p className="text-sm text-navy/70">No audit jobs yet.</p>}
           <ul className="flex flex-col divide-y divide-line text-sm">
             {client.auditJobs.map((job) => (
@@ -172,7 +175,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
               </li>
             ))}
           </ul>
-          {canCreateAuditJob(viewer, client) && (
+          {isAuditable(client) && canCreateAuditJob(viewer, client) && (
             <CreateJobForm
               action={createAuditJobAction.bind(null, client.id)}
               defaultYear={new Date().getFullYear()}

@@ -287,3 +287,28 @@ describe("bulk assign (database)", () => {
     expect(await bulkAssignClients(admin, { clientIds: [], seniorId: null })).toMatchObject({ ok: false });
   });
 });
+
+describe("turning audit off", () => {
+  it("waits for the open audit job to be finalised, then lets audit be switched off and on", async () => {
+    const { id, input } = await newClient({ services: ["AUDIT", "TAX"] });
+    const job = await db.auditJob.create({ data: { clientId: id, year: 2026, createdById: manager.id } });
+
+    // An open audit job blocks turning Audit off, or changing the entity type.
+    expect(await updateClient(admin, id, { ...input, services: ["TAX"] })).toMatchObject({
+      ok: false,
+      fieldErrors: { services: ["Finalise the open audit job first, then turn audit off."] },
+    });
+    expect(await updateClient(admin, id, { ...input, entityType: "PLT" })).toMatchObject({
+      ok: false,
+      fieldErrors: { entityType: ["Finalise the open audit job first, then turn audit off."] },
+    });
+    // Other changes are fine, and so is keeping Audit ticked.
+    expect(await updateClient(admin, id, { ...input, dormant: false, services: ["AUDIT"] })).toMatchObject({ ok: true });
+
+    await db.auditJob.update({ where: { id: job.id }, data: { stage: "FINALISATION" } });
+    expect(await updateClient(admin, id, { ...input, services: ["TAX"] })).toMatchObject({ ok: true });
+    expect((await db.client.findUniqueOrThrow({ where: { id } })).services).toEqual(["TAX"]);
+    expect(await db.auditJob.count({ where: { clientId: id } })).toBe(1); // history is kept
+    expect(await updateClient(admin, id, { ...input, services: ["AUDIT", "TAX"] })).toMatchObject({ ok: true });
+  });
+});

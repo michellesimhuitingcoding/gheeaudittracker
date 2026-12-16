@@ -363,6 +363,11 @@ within 30 days or an audit has had no stage move for 8 to 14 days; otherwise On 
 Filter tiles (All, Overdue, Tax due in 30 days, Audit stuck, Waiting on me) show counts, and a "Person in charge" filter
 narrows the list. Managers see their own clients; Partners start with theirs and can show the whole firm; Admin and Master
 Admin see all. Dormant and inactive clients are left out.
+Turning audit off. Whether a client has audit is a choice: only a Sdn Bhd with the Audit service has audit. A Sdn Bhd that no
+longer needs an audit has Audit unticked in its Services (it needs at least one other service, such as Tax) and then shows as tax
+only everywhere. This is blocked while the client still has an audit job that is not at Finalisation ("Finalise the open audit
+job first, then turn audit off"), and the same applies to changing a Sdn Bhd to another entity type. Past audit jobs stay on the
+client page for reference, and Audit can be ticked again later.
 ## 18. Collections (10 total)
 portfolios, jobs (includes progress), timesheet, staff, settings, billing, payments, auditlog, queries
 
