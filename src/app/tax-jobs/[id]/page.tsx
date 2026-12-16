@@ -30,6 +30,8 @@ import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/time
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
 import { NotesSection } from "../../notes/notes-section";
+import { quickUpdateAction } from "../../quick-update/actions";
+import { QuickUpdateForm } from "../../quick-update/quick-update-form";
 import {
   advanceTaxTimesheetLockAction,
   setTaxDocsReceivedAction,
@@ -159,6 +161,12 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         </ol>
         {skip && <p className="text-xs text-navy/60">This job has no Partner Review: Manager Review goes straight to Client OK.</p>}
       </section>
+
+      {canWork && (
+        <Card title="Quick update">
+          <QuickUpdateForm action={quickUpdateAction.bind(null, "tax", job.id)} />
+        </Card>
+      )}
 
       <Card title="Due date">
         {due && job.dueDate ? (

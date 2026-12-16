@@ -27,6 +27,8 @@ import {
   setJobBudgetAction,
 } from "../actions";
 import { NotesSection } from "../../notes/notes-section";
+import { quickUpdateAction } from "../../quick-update/actions";
+import { QuickUpdateForm } from "../../quick-update/quick-update-form";
 import { CheckInButton, JobBudgetForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
 
 export const metadata: Metadata = { title: "Audit job" };
@@ -146,6 +148,12 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             : "No one has checked in today."}
         </p>
       </Card>
+
+      {canWork && (
+        <Card title="Quick update">
+          <QuickUpdateForm action={quickUpdateAction.bind(null, "audit", job.id)} checkInNote={canCheckIn(viewer.role)} />
+        </Card>
+      )}
 
       <Card title="Pre-audit deadline">
         {job.preAuditDeadline ? (
