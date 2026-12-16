@@ -30,6 +30,9 @@ import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/time
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
 import { NotesSection } from "../../notes/notes-section";
+import { recentWorkText } from "@/lib/checkin/recent";
+import { quickUpdateAction } from "../../quick-update/actions";
+import { QuickUpdateForm } from "../../quick-update/quick-update-form";
 import {
   advanceTaxTimesheetLockAction,
   setTaxDocsReceivedAction,
@@ -66,6 +69,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
           senior: { select: { name: true } },
         },
       },
+      checkIns: { orderBy: { date: "desc" }, take: 20, include: { staff: { select: { name: true } } } },
       dueDateEditedBy: { select: { name: true } },
       docsReceivedBy: { select: { name: true } },
       timesheetReviewedBy: { select: { name: true } },
@@ -159,6 +163,15 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         </ol>
         {skip && <p className="text-xs text-navy/60">This job has no Partner Review: Manager Review goes straight to Client OK.</p>}
       </section>
+
+      {canWork && (
+        <Card title="Quick update">
+          <p className="mb-3 text-sm text-navy/70">
+            {recentWorkText(job.checkIns.map((row) => ({ name: row.staff.name, date: row.date })))}
+          </p>
+          <QuickUpdateForm action={quickUpdateAction.bind(null, "tax", job.id)} checkInNote />
+        </Card>
+      )}
 
       <Card title="Due date">
         {due && job.dueDate ? (

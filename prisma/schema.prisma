@@ -75,6 +75,7 @@ model Staff {
   auditStageChanges     AuditStageChange[]
   timesheetEntries      TimesheetEntry[]
   jobCheckIns           JobCheckIn[]
+  taxCheckIns           TaxJobCheckIn[]
   notifications         Notification[]
   internalNotes         InternalNote[]
   leaveEntries          LeaveEntry[]
@@ -442,6 +443,7 @@ model TaxJob {
   revisionReminders TaxRevisionReminder[]
   notifications     Notification[]
   timesheetEntries  TimesheetEntry[]
+  checkIns          TaxJobCheckIn[]
 
   @@unique([clientId, form, periodEnd, title])
   @@index([stage])
@@ -517,6 +519,21 @@ model TimesheetEntry {
 }
 
 // WORKFLOW.md §8: "I'm working on this today" — one per person per job per day (MYT).
+// Who worked on a tax job on which day. Made automatically when someone saves a quick update,
+// logs hours to the job or moves its stage.
+model TaxJobCheckIn {
+  id        String   @id @default(cuid())
+  taxJobId  String
+  taxJob    TaxJob   @relation(fields: [taxJobId], references: [id], onDelete: Restrict)
+  staffId   String
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  date      DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  @@unique([taxJobId, staffId, date])
+  @@index([taxJobId, createdAt])
+}
+
 model JobCheckIn {
   id        String   @id @default(cuid())
   jobId     String
@@ -535,6 +552,7 @@ enum NotificationKind {
   YOUR_TURN
   NO_UPDATE_MANAGER
   NO_UPDATE_PARTNER
+  NO_UPDATE_STAFF
   STAGE_CHANGED
   DOCS_RECEIVED
   JOB_ASSIGNED

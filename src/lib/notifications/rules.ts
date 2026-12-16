@@ -11,7 +11,7 @@ export const TAB_LABELS: Record<NotificationTab, string> = {
 };
 
 export const KINDS_BY_TAB: Record<NotificationTab, NotificationKind[]> = {
-  ACTION_REQUIRED: ["YOUR_TURN", "NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER", "DOCS_RECEIVED", "MANAGER_REVIEW", "PARTNER_REVIEW"],
+  ACTION_REQUIRED: ["YOUR_TURN", "NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER", "NO_UPDATE_STAFF", "DOCS_RECEIVED", "MANAGER_REVIEW", "PARTNER_REVIEW"],
   FYI: ["STAGE_CHANGED", "JOB_ASSIGNED", "AWAY_CONFLICT"],
 };
 
@@ -20,6 +20,7 @@ export const KIND_TITLES: Record<NotificationKind, string> = {
   YOUR_TURN: "Your turn",
   NO_UPDATE_MANAGER: "No update",
   NO_UPDATE_PARTNER: "No update",
+  NO_UPDATE_STAFF: "No activity",
   STAGE_CHANGED: "Stage changed",
   DOCS_RECEIVED: "Documents received",
   JOB_ASSIGNED: "New assignment",
