@@ -79,14 +79,18 @@ describe("printing, billing and despatch (database)", () => {
     await db.auditStageChange.create({
       data: { jobId: lateJob.id, fromStage: "BILL", toStage: "DESPATCH", byId: admin.id, at: new Date(Date.now() - 31 * DAY), progressNote: "Bill raised.", hours: 0, nextAction: "Despatch" },
     });
-    expect(await raiseDespatchChecks()).toBe(1);
+    // The database is shared with other tests, so look only at this job's warnings.
+    const warnings = (id: string) => db.notification.count({ where: { jobId: id, kind: "DESPATCH_CHECK" } });
+    await raiseDespatchChecks();
+    expect(await warnings(lateJob.id)).toBe(1);
     const warning = await db.notification.findFirstOrThrow({ where: { jobId: lateJob.id, kind: "DESPATCH_CHECK" } });
     expect(warning.recipientId).toBe(senior.id);
     expect(warning.message).toBe("FY 2025 report was sent to the client 31 days ago. Has it been despatched? Please record it.");
     // Never again for the same job, even if the first warning is closed.
     await db.notification.updateMany({ where: { id: warning.id }, data: { closedAt: new Date() } });
-    expect(await raiseDespatchChecks()).toBe(0);
-    expect(await raiseDespatchChecks(new Date(Date.now() + 60 * DAY))).toBe(0);
+    await raiseDespatchChecks();
+    await raiseDespatchChecks(new Date(Date.now() + 60 * DAY));
+    expect(await warnings(lateJob.id)).toBe(1);
     // The ordinary no-update alerts leave jobs waiting at the despatch stage alone.
     await raiseNoUpdateAlerts(new Date(Date.now() + 60 * DAY));
     expect(await db.notification.count({ where: { jobId: lateJob.id, kind: { in: ["NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER"] } } })).toBe(0);
@@ -99,6 +103,7 @@ describe("printing, billing and despatch (database)", () => {
     await db.auditStageChange.create({
       data: { jobId: freshJob.id, fromStage: "BILL", toStage: "DESPATCH", byId: admin.id, at: new Date(Date.now() - 10 * DAY), progressNote: "Bill raised.", hours: 0, nextAction: "Despatch" },
     });
-    expect(await raiseDespatchChecks()).toBe(0);
+    await raiseDespatchChecks();
+    expect(await db.notification.count({ where: { jobId: freshJob.id, kind: "DESPATCH_CHECK" } })).toBe(0);
   });
 });
