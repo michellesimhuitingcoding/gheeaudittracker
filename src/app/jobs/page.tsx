@@ -132,20 +132,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-4 text-sm">
-        <nav aria-label="View" className="flex items-center gap-1">
-          <span className="rounded-md bg-cobalt px-3 py-1.5 text-white" aria-current="page">
-            Board
-          </span>
-          <Link href="/calendar" className="rounded-md border border-line bg-white px-3 py-1.5 text-navy">
-            Calendar
-          </Link>
-          <Link href="/clients" className="rounded-md border border-line bg-white px-3 py-1.5 text-navy">
-            Master Listing
-          </Link>
-        </nav>
-        <span className="text-navy/70">Open a job to move its stage.</span>
-      </div>
+      <p className="text-sm text-navy/70">Open a job to move its stage.</p>
 
       {views.length > 1 && (
         <nav aria-label="Queue" className="flex flex-wrap items-center gap-1 text-sm">

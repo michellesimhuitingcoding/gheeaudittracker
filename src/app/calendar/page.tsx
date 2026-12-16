@@ -15,6 +15,7 @@ import {
 import { clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
+import { TAX_FORM_LABELS, openTaxJobWhere } from "@/lib/tax/forms";
 import { formCApplies, formCDuesBetween, isoDate, todayDate } from "@/lib/deadlines";
 
 export const metadata: Metadata = { title: "Calendar" };
@@ -25,6 +26,7 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const EVENT_STYLES: Record<CalendarEvent["kind"], string> = {
   FORM_C: "border-navy bg-navy text-gold",
   PRE_AUDIT: "border-cobalt/30 bg-cobalt/10 text-cobalt",
+  TAX_DUE: "border-gold bg-gold/15 text-gold-ink",
 };
 
 async function Calendar({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -37,7 +39,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
   const month = parseMonth(Array.isArray(raw) ? raw[0] : raw, today);
   const { from, to } = monthRange(month);
 
-  const [clients, jobs] = await Promise.all([
+  const [clients, jobs, taxJobs] = await Promise.all([
     db.client.findMany({
       where: { AND: [visible, { status: "ACTIVE", entityType: { in: ["SDN_BHD", "PLT"] } }] },
       select: { id: true, name: true, entityType: true, fyeDay: true, fyeMonth: true },
@@ -46,19 +48,34 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
       where: { client: visible, preAuditDeadline: { gte: from, lte: to } },
       select: { id: true, year: true, preAuditDeadline: true, client: { select: { name: true } } },
     }),
+    // Tax jobs that are not finished, by their due date (the date the team set, if it was changed).
+    db.taxJob.findMany({
+      where: { AND: [{ client: visible }, openTaxJobWhere, { dueDate: { gte: from, lte: to } }] },
+      select: { id: true, form: true, title: true, dueDate: true, clientId: true, client: { select: { name: true } } },
+    }),
   ]);
+  // A client's Form C job already shows its own due date, so the statutory date is not shown twice.
+  const formCJobDays = new Set(taxJobs.filter((job) => job.form === "FORM_C").map((job) => `${job.clientId}|${isoDate(job.dueDate!)}`));
 
   const events: CalendarEvent[] = [
     ...clients
       .filter((client) => formCApplies(client.entityType))
       .flatMap((client) =>
-        formCDuesBetween(client.fyeDay, client.fyeMonth, from, to).map((date) => ({
+        formCDuesBetween(client.fyeDay, client.fyeMonth, from, to)
+          .filter((date) => !formCJobDays.has(`${client.id}|${isoDate(date)}`))
+          .map((date) => ({
           date,
           kind: "FORM_C" as const,
           label: `Form C · ${client.name}`,
           href: `/clients/${client.id}`,
         })),
       ),
+    ...taxJobs.map((job) => ({
+      date: job.dueDate!,
+      kind: "TAX_DUE" as const,
+      label: `${job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form]} · ${job.client.name}`,
+      href: `/tax-jobs/${job.id}`,
+    })),
     ...jobs.map((job) => ({
       date: job.preAuditDeadline!,
       kind: "PRE_AUDIT" as const,
@@ -83,6 +100,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
           Today
         </Link>
         <div className="ml-auto flex gap-3 text-xs">
+          <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${EVENT_STYLES.TAX_DUE}`}>Tax job due</span>
           <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${EVENT_STYLES.FORM_C}`}>Form C due (statutory)</span>
           <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${EVENT_STYLES.PRE_AUDIT}`}>Pre-audit deadline</span>
         </div>

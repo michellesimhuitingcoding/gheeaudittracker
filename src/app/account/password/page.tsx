@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { LogoutButton } from "@/components/logout-button";
+import { PageShell } from "@/components/page-shell";
+import { Card } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
 import { AuthCard } from "../../login/auth-card";
 import { ChangePasswordForm } from "./change-password-form";
@@ -12,29 +13,35 @@ export const metadata: Metadata = { title: "Change password" };
 async function ChangePassword() {
   const staff = await requireStaff(undefined, { passwordChange: true });
 
+  // On a temporary password the person can open only this page, so it keeps the plain card with Log out.
+  if (staff.mustChangePassword) {
+    return (
+      <AuthCard title="Change password">
+        <div className="flex flex-col gap-4">
+          <ChangePasswordForm temporary />
+          <div className="flex justify-end">
+            <LogoutButton />
+          </div>
+        </div>
+      </AuthCard>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-4">
-      <ChangePasswordForm temporary={staff.mustChangePassword} />
-      <div className="flex items-center justify-between">
-        {staff.mustChangePassword ? (
-          <span />
-        ) : (
-          <Link href="/" className="text-sm text-navy/70 underline">
-            Back
-          </Link>
-        )}
-        <LogoutButton />
+    <PageShell title="Change password">
+      <div className="max-w-md">
+        <Card title="Change password">
+          <ChangePasswordForm temporary={false} />
+        </Card>
       </div>
-    </div>
+    </PageShell>
   );
 }
 
 export default function ChangePasswordPage() {
   return (
-    <AuthCard title="Change password">
-      <Suspense fallback={null}>
-        <ChangePassword />
-      </Suspense>
-    </AuthCard>
+    <Suspense fallback={null}>
+      <ChangePassword />
+    </Suspense>
   );
 }

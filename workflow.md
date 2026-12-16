@@ -437,7 +437,7 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
 - Team Overview
 - Manager Dashboard
 - Notification bell
-- Jobs Board (Board/Calendar/Master Listing)
+- Jobs Board
 - Daily timesheet
 - Check-in button
 - Timesheet lock
@@ -472,3 +472,8 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
 **Grouped sidebar.** The menu has Home on top, then four headings: Clients (Master Listing, Strike off & winding up), Work (Jobs, Calendar,
 Active Portfolio, Timesheet, Notifications), Monitor (Portfolio monitor, Dashboard, Team Overview) and Admin (Staff, Rates & holidays,
 Auditors, Audit log, Change password). A person sees only the links their role allows, and a heading appears only above a link they can see.
+
+**Nothing repeated or empty.** The Jobs page no longer carries its own Calendar and Master Listing buttons (they are in the sidebar), Home no
+longer has a welcome card (only the morning briefing), and Change password opens inside the normal page layout with no Back link (only a
+person on a temporary password sees the plain card with Log out). The Calendar shows every open tax job on its due date (the date the team
+set, if it was changed), the pre-audit deadlines, and the statutory Form C date only where there is no Form C job for it yet.
