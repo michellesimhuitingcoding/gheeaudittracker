@@ -60,6 +60,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
           select: {
             id: true,
             name: true,
+            closureCase: { select: { type: true, stage: true } },
             ownerId: true,
             managerId: true,
             partnerId: true,
@@ -117,6 +118,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
       clientId: job.client.id,
       href: drawerHref("/jobs", { ...raw, view }, { clientId: job.client.id, year: job.year }),
       name: job.client.name,
+      closure: job.client.closureCase,
       year: job.year,
       people: `${job.client.senior?.name ?? "No PIC"} / ${job.client.manager?.name ?? "No Manager"}`,
       days: job.daysInStage,

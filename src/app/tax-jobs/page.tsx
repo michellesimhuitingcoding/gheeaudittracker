@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ClosureBadge } from "@/components/closure-badge";
 import { PageShell } from "@/components/page-shell";
 import { Card, DataTable, StatusPill } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
@@ -36,7 +37,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
   // Everyone who handles jobs can read every tax job; only the client's team moves it.
   const all = await db.taxJob.findMany({
     include: {
-      client: { select: { id: true, name: true, entityType: true, manager: { select: { name: true } }, senior: { select: { name: true } } } },
+      client: { select: { id: true, name: true, entityType: true, closureCase: { select: { type: true, stage: true } }, manager: { select: { name: true } }, senior: { select: { name: true } } } },
     },
   });
   const open = all.filter((job) => showDone || job.stage !== "DONE");
@@ -90,7 +91,8 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
                 <td>
                   <Link href={`/tax-jobs/${job.id}`} className="font-medium text-navy underline hover:text-cobalt">
                     {job.client.name}
-                  </Link>
+                  </Link>{" "}
+                  <ClosureBadge closure={job.client.closureCase} />
                 </td>
                 <td>{job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form]}</td>
                 <td>{formatDate(job.periodEnd)}</td>

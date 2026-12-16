@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { BulkAssignBar, type PersonChoice } from "@/app/clients/bulk-assign-bar";
+import { ClosureBadge } from "@/components/closure-badge";
 import { StatusPill, secondaryButtonClass, type Tone } from "@/components/ui";
+import type { ClosureStage, ClosureType } from "@/generated/prisma/enums";
 
 export type BoardCard = {
   id: string;
@@ -11,6 +13,7 @@ export type BoardCard = {
   // Opens the progress drawer on this page.
   href: string;
   name: string;
+  closure: { type: ClosureType; stage: ClosureStage } | null;
   year: number;
   people: string;
   days: number;
@@ -85,7 +88,9 @@ export function BoardColumns({
                 const body = (
                   <>
                     <span className="flex items-start justify-between gap-2">
-                      <span className="font-medium text-navy">{card.name}</span>
+                      <span className="font-medium text-navy">
+                        {card.name} <ClosureBadge closure={card.closure} />
+                      </span>
                       <span className="shrink-0 rounded border border-line bg-white px-1.5 text-xs text-navy/70">FY {card.year}</span>
                     </span>
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-navy/70">

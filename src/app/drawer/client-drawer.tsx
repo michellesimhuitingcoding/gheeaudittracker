@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { StageMoveForm } from "@/app/jobs/job-forms";
 import { moveAuditStageAction } from "@/app/jobs/actions";
+import { ClosureBadge } from "@/components/closure-badge";
 import { StatusPill } from "@/components/ui";
 import { daysSince } from "@/lib/checkin/activity";
 import { CLIENT_STATUS_LABELS, ENTITY_TYPE_LABELS, PAYMENT_STATUS_LABELS, SERVICE_LABELS, formatFye } from "@/lib/clients/options";
@@ -55,6 +56,7 @@ export async function ClientDrawer({
       partner: { select: { name: true } },
       senior: { select: { name: true } },
       auditFirm: { select: { name: true } },
+      closureCase: { select: { type: true, stage: true } },
       assignedStaff: { select: { staffId: true, staff: { select: { name: true, role: true } } } },
       signingPartners: { select: { partnerId: true, partner: { select: { name: true } } } },
       auditJobs: {
@@ -79,6 +81,11 @@ export async function ClientDrawer({
             <p className="text-xs font-bold uppercase tracking-wider text-gold">Client Progress &amp; Details</p>
             <h2 className="truncate text-lg font-semibold">{title}</h2>
             {subtitle && <p className="text-xs text-white/70">{subtitle}</p>}
+            {client?.closureCase && (
+              <div className="pt-1">
+                <ClosureBadge closure={client.closureCase} />
+              </div>
+            )}
           </div>
           <Link href={closeHref} aria-label="Close" className="rounded px-2 text-2xl leading-none text-white hover:text-gold">
             ×

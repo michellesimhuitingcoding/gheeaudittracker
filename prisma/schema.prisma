@@ -63,6 +63,9 @@ model Staff {
   editedTaxDueDates     TaxJob[]               @relation("TaxDueDateEditedBy")
   taxStageChanges       TaxStageChange[]
   taxRevisionAnswers    TaxRevisionReminder[]  @relation("TaxRevisionAnsweredBy")
+  closuresInitiated     ClosureCase[]          @relation("ClosureInitiatedBy")
+  closuresUpdated       ClosureCase[]          @relation("ClosureUpdatedBy")
+  closureUpdates        ClosureUpdate[]
   confirmedDeadlines    AuditJob[]             @relation("PreAuditDeadlineConfirmedBy")
   reviewedTimesheets    AuditJob[]             @relation("TimesheetReviewedBy")
   billedTimesheets      AuditJob[]             @relation("TimesheetBilledBy")
@@ -207,6 +210,7 @@ model Client {
   externalAuditors ExternalAuditor[]
   auditJobs        AuditJob[]
   taxJobs          TaxJob[]
+  closureCase      ClosureCase?
   notifications    Notification[]
   internalNotes    InternalNote[]
 
@@ -604,4 +608,56 @@ model TaxRevisionReminder {
 
   @@unique([taxJobId, month])
   @@index([status, opensOn])
+}
+
+enum ClosureType {
+  STRIKE_OFF
+  WINDING_UP
+}
+
+enum ClosureStage {
+  RESOLUTION_CESSATION
+  FINAL_ACCOUNTS_TAX_CLEARANCE
+  SSM_LODGEMENT_OR_LIQUIDATOR
+  GAZETTE_OR_ASSET_REALISATION
+  DISSOLVED_STRUCK_OFF
+}
+
+// A client being struck off (Section 550, Companies Act 2016) or wound up. One case per client.
+model ClosureCase {
+  id               String          @id @default(cuid())
+  clientId         String          @unique
+  client           Client          @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  type             ClosureType
+  stage            ClosureStage    @default(RESOLUTION_CESSATION)
+  applicationDate  DateTime        @db.Date
+  cessationDate    DateTime?       @db.Date
+  ssmReference     String?
+  lhdnClearanceRef String?
+  gazetteDate      DateTime?       @db.Date
+  liquidatorName   String?
+  notes            String?
+  initiatedById    String
+  initiatedBy      Staff           @relation("ClosureInitiatedBy", fields: [initiatedById], references: [id], onDelete: Restrict)
+  updatedById      String
+  updatedBy        Staff           @relation("ClosureUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  updates          ClosureUpdate[]
+
+  @@index([stage])
+}
+
+model ClosureUpdate {
+  id        String        @id @default(cuid())
+  caseId    String
+  case      ClosureCase   @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  byId      String
+  by        Staff         @relation(fields: [byId], references: [id], onDelete: Restrict)
+  at        DateTime      @default(now())
+  fromStage ClosureStage?
+  toStage   ClosureStage
+  summary   String
+
+  @@index([caseId, at])
 }

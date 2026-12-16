@@ -4,12 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { BulkAssignBar, type PersonChoice } from "@/app/clients/bulk-assign-bar";
+import { ClosureBadge } from "@/components/closure-badge";
 import { StatusPill, type Tone } from "@/components/ui";
+import type { ClosureStage, ClosureType } from "@/generated/prisma/enums";
 
 export type ClientRow = {
   id: string;
   name: string;
   startsLetter: string | null;
+  // Strike off or winding up, if the client has a case.
+  closure: { type: ClosureType; stage: ClosureStage } | null;
   // Opens the progress drawer over the list.
   drawerHref: string;
   entity: string;
@@ -106,7 +110,8 @@ export function ClientTable({
                 <td>
                   <Link href={row.drawerHref} className="font-medium underline">
                     {row.name}
-                  </Link>
+                  </Link>{" "}
+                  <ClosureBadge closure={row.closure} />
                 </td>
                 <td className="whitespace-nowrap">{row.entity}</td>
                 <td className="whitespace-nowrap">{row.regNo ?? "—"}</td>

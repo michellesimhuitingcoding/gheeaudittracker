@@ -10,6 +10,8 @@ import { formatDateTime } from "@/lib/format";
 import { STAGES, stageLabel } from "@/lib/jobs/stages";
 import { myProgress } from "@/lib/progress/service";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
+import { ClosureBadge } from "@/components/closure-badge";
+import { closureBadges } from "@/lib/closures/service";
 import { drawerHref } from "@/lib/jobs/drawer";
 import { isLeadershipRole } from "@/lib/roles";
 import { stageTone } from "@/lib/status-tones";
@@ -23,6 +25,7 @@ async function Progress({ raw }: { raw: Record<string, string | string[] | undef
 
   const now = new Date();
   const { jobs, summary } = await myProgress(viewer, now);
+  const badges = await closureBadges(jobs.map((job) => job.clientId));
 
   return (
     <div className="flex flex-col gap-6">
@@ -62,7 +65,8 @@ async function Progress({ raw }: { raw: Record<string, string | string[] | undef
               <td>
                 <Link href={drawerHref("/progress", raw, { clientId: job.clientId, year: job.year })} className="underline">
                   {job.clientName}
-                </Link>
+                </Link>{" "}
+                <ClosureBadge closure={badges.get(job.clientId)} />
               </td>
               <td>
                 <Link href={drawerHref("/progress", raw, { clientId: job.clientId, year: job.year })} className="underline">

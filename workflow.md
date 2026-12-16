@@ -59,7 +59,7 @@ theirs; Partners, Admin and Secretarial start on all.
 
 **The clients list** is one table, A to Z by name, with an A to Z jump bar. Service tabs (All, Audit, Tax, Bookkeeping,
 Secretarial) filter by service, so a client with two services shows under both. A second row sets the status: Active (the
-default), Dormant, Inactive or All statuses. Strike Off / Winding Up joins that row once closures exist. Other filters are
+default), Dormant, Inactive or All statuses. Strike Off and Winding Up (the clients that have a closure case) are on that row too. Other filters are
 Entity, Manager, Partner and Payment, plus search by name, reg. no. or TIN. Each row shows the audit
 stage with "Updated Xd ago by Name". People who may edit a client can tick
 rows and set the PIC (Senior) in bulk; only Admin, Master Admin, Audit Admin Manager and Partners can also set the Manager.
@@ -321,6 +321,21 @@ companies file their own ("Client does it": no job); for the rest the job opens 
 Partner or Admin can still press "Open Form E jobs" for a year to open or catch up by hand. The jobs we file are the ones to
 bill the client for; billing is still done outside the system. Tax jobs also appear under Tax Jobs in the timesheet job list, with the same own-portfolio rule as audit jobs. Not yet
 built: notifications for tax jobs, tax time in the job timecost, and timesheet locks on tax jobs.
+
+**Strike Off & Winding Up (built).** Strike Off & Winding Up is a menu page (/closures) for Secretarial, Secretarial Assistant,
+Partners, Managers (Assistant, Manager, Senior), Admin, Audit Admin Manager and Master Admin to view. Only Secretarial,
+Partners, Managers and Admin open a case, change its details or move its stage (Secretarial Assistant, Audit Admin Manager
+and Master Admin view only). A client has at most one case, of type Strike off (Section 550, Companies Act 2016) or Winding
+up (members' voluntary, creditors' or court; say which in the notes). The case moves one stage at a time through five
+stages with a different name on each track: 1 Directors' and members' resolution, cessation of business; 2 Final accounts
+and LHDN tax clearance; 3 SSM Section 550 application lodged (Strike off) / Liquidator appointed and lodged (Winding up);
+4 Gazette notice period (Strike off) / Asset realisation and final meeting (Winding up); 5 Struck off (Strike off) /
+Dissolved (Winding up). Fields: application date, cessation date, SSM reference (MyCoID, Section 550 submission or
+lodgement), LHDN clearance reference (tax clearance letter, CP21, CP22B or e-SPC), gazette date, liquidator (winding up only)
+and notes. Every stage move and detail change is kept in the case history and the audit log. A STRIKE OFF or WINDING UP badge
+(STRUCK OFF or DISSOLVED once finished) shows beside the client's name on the Master Listing, Jobs board, Tax jobs, My Progress
+and the Client Progress & Details drawer. While a client has a case (running or finished) the system no longer opens its Form E
+jobs or CP204 revise reminders on its own; staff can still open a tax job by hand for the final returns.
 
 ## 18. Collections (10 total)
 portfolios, jobs (includes progress), timesheet, staff, settings, billing, payments, auditlog, queries
