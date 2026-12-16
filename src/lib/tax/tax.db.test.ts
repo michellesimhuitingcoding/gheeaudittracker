@@ -242,7 +242,7 @@ describe("CP204 revise reminders", () => {
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204" } });
     const reminders = await db.taxRevisionReminder.findMany({ where: { taxJobId: job.id }, orderBy: { month: "asc" } });
     expect(reminders.map((row) => row.month)).toEqual([6, 9, 11]);
-    expect(reminders[0].dueOn.toISOString().slice(0, 10)).toBe("2099-06-30");
+    expect(reminders[0].dueOn.toISOString().slice(0, 10)).toBe("2099-06-15");
     expect(await raiseRevisionReminders("2098-01-01")).toBe(0); // nothing missing, nothing added
 
     // Staff, audit admin and managers can act. Master Admin and Partner are not in that list.
@@ -251,12 +251,13 @@ describe("CP204 revise reminders", () => {
     expect(await setRevisionDueDate(senior, reminders[0].id, { dueOn: "2099-06-10" })).toMatchObject({ ok: true });
     const moved = await db.taxRevisionReminder.findUniqueOrThrow({ where: { id: reminders[0].id } });
     expect(moved.dueOn.toISOString().slice(0, 10)).toBe("2099-06-10");
-    expect(moved.calculatedDueOn.toISOString().slice(0, 10)).toBe("2099-06-30");
+    expect(moved.calculatedDueOn.toISOString().slice(0, 10)).toBe("2099-06-15");
 
     // It shows to the client's manager from the day it opens, until answered.
     expect((await openRevisionReminders(manager, "2099-04-30")).filter((row) => row.taxJobId === job.id)).toHaveLength(0);
     expect((await openRevisionReminders(manager, "2099-05-01")).filter((row) => row.taxJobId === job.id)).toHaveLength(1);
 
+    expect((await openRevisionReminders(manager, "2099-06-20")).filter((row) => row.taxJobId === job.id)).toHaveLength(1); // still open to month end
     expect((await openRevisionReminders(manager, "2099-07-01")).filter((row) => row.taxJobId === job.id)).toHaveLength(0); // month passed
     expect(await answerRevisionReminder(partner, reminders[0].id, { answer: "REVISED" })).toMatchObject({ ok: false });
     expect(await answerRevisionReminder(manager, reminders[0].id, { answer: "REVISED" })).toMatchObject({ ok: true });

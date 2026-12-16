@@ -304,10 +304,10 @@ prepared by us) and, for clients with rental income, whether the rental income s
 
 CP204 revise reminders. A CP204 estimate is revised (with a CP204A) in the 6th, 9th and 11th month of the basis period (the 12
 months ending on the job's year end). Each CP204 job gets three reminders, "Revise the estimate?" on the job page. Each shows the
-date the firm wants the client's answer by (default: the end of that month), and opens a month before it. Staff (Junior,
+date the firm wants the client's answer by (default: the 15th of that month, the instalment date, because a revision received after the 15th only applies from the next instalment), and opens a month before it. Staff (Junior,
 Senior, Audit Administrative), Audit Admin Assistant, Audit Admin Manager and the managers can move that date and record the
 answer: "Client will revise" opens a CP204A job named "6th month revision" (or 9th, 11th); "No change" just closes it. A
-reminder stays open until answered, and drops away once its month has passed. The client's manager, senior, assigned staff
+reminder stays open until answered, and drops away once its month has ended. The client's manager, senior, assigned staff
 and the client's own Partner see open reminders in the Morning Briefing ("N CP204 revise reminders need the client's answer")
 with a link to the job. The daily job adds the reminders to any CP204 job that lacks them. Instalments are not tracked.
 Reminders are not in the notification inbox, only the Morning Briefing and the job page.

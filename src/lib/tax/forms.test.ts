@@ -146,19 +146,19 @@ describe("tax stages", () => {
 });
 
 describe("CP204 revision windows", () => {
-  it("falls in the 6th, 9th and 11th month of the basis period, with a month of notice", () => {
+  it("falls in the 6th, 9th and 11th month of the basis period, due the 15th, with a month of notice", () => {
     expect(revisionWindows("2026-12-31")).toEqual([
-      { month: 6, opensOn: "2026-05-01", dueOn: "2026-06-30" },
-      { month: 9, opensOn: "2026-08-01", dueOn: "2026-09-30" },
-      { month: 11, opensOn: "2026-10-01", dueOn: "2026-11-30" },
+      { month: 6, opensOn: "2026-05-01", dueOn: "2026-06-15" },
+      { month: 9, opensOn: "2026-08-01", dueOn: "2026-09-15" },
+      { month: 11, opensOn: "2026-10-01", dueOn: "2026-11-15" },
     ]);
   });
 
   it("follows a year end that is not December", () => {
     expect(revisionWindows("2026-06-30")).toEqual([
-      { month: 6, opensOn: "2025-11-01", dueOn: "2025-12-31" },
-      { month: 9, opensOn: "2026-02-01", dueOn: "2026-03-31" },
-      { month: 11, opensOn: "2026-04-01", dueOn: "2026-05-31" },
+      { month: 6, opensOn: "2025-11-01", dueOn: "2025-12-15" },
+      { month: 9, opensOn: "2026-02-01", dueOn: "2026-03-15" },
+      { month: 11, opensOn: "2026-04-01", dueOn: "2026-05-15" },
     ]);
   });
 });

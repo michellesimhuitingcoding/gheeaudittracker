@@ -14,6 +14,7 @@ import {
   checkTaxMove,
   daysUntil,
   dueTone,
+  endOfMonthOf,
   needsTaxReviewNote,
   ordinalMonth,
   skipsPartnerReview,
@@ -157,7 +158,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             {job.revisionReminders.map((reminder) => {
               const dueOn = reminder.dueOn.toISOString().slice(0, 10);
               const left = daysUntil(dueOn, today);
-              const passed = reminder.calculatedDueOn.toISOString().slice(0, 10) < today;
+              const passed = endOfMonthOf(reminder.calculatedDueOn.toISOString().slice(0, 10)) < today;
               const notYet = reminder.opensOn.toISOString().slice(0, 10) > today;
               return (
                 <li key={reminder.id} className="flex flex-col gap-2 border-b border-line pb-4 last:border-0 last:pb-0">

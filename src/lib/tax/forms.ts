@@ -264,17 +264,21 @@ export function periodEndFor(form: TaxForm, year: number, client: { fyeDay: numb
 }
 
 // CP204: revising the estimate is allowed in the 6th, 9th and 11th month of the basis period (the
-// 12 months ending on the job's year end). The firm's target date to hear from the client is the end of
-// that month, and the reminder opens at the start of the month before it, to leave time to ask.
+// 12 months ending on the job's year end). Instalments fall due on the 15th, and a revision received after
+// the 15th only applies from the next instalment, so the firm's target date to hear from the client is the
+// 15th of that month. The reminder opens at the start of the month before it, to leave time to ask.
 export const REVISION_MONTHS = [6, 9, 11] as const;
 
 export function revisionWindows(periodEnd: string): { month: number; opensOn: string; dueOn: string }[] {
   return REVISION_MONTHS.map((month) => ({
     month,
-    dueOn: endOfMonthAfter(periodEnd, month - 12),
+    dueOn: `${endOfMonthAfter(periodEnd, month - 12).slice(0, 8)}15`,
     opensOn: addDays(endOfMonthAfter(periodEnd, month - 14), 1),
   }));
 }
+
+// The last day of the month a date falls in: a revision can still be filed until then.
+export const endOfMonthOf = (date: string) => endOfMonthAfter(date, 0);
 
 export const ordinalMonth = (month: number) => `${month}th month`;
 

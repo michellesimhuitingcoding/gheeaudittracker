@@ -13,6 +13,7 @@ import {
   checkTaxMove,
   needsTaxReviewNote,
   addDays,
+  endOfMonthOf,
   ordinalMonth,
   periodEndFor,
   revisionWindows,
@@ -413,16 +414,25 @@ export async function raiseRevisionReminders(today = todayInMyt()): Promise<numb
 export async function openRevisionReminders(viewer: { id: string; role: Role }, today = todayInMyt()) {
   const filter = clientListFilter(viewer, { mine: true });
   if (!filter || Object.keys(filter).length === 0) return [];
-  return db.taxRevisionReminder.findMany({
+  const rows = await db.taxRevisionReminder.findMany({
     where: {
       status: "OPEN",
       opensOn: { lte: asDate(today) },
-      calculatedDueOn: { gte: asDate(today) },
+      calculatedDueOn: { gte: asDate(addDays(today, -31)) },
       taxJob: { periodEnd: { gte: asDate(today) }, client: filter },
     },
     orderBy: { dueOn: "asc" },
-    select: { id: true, month: true, dueOn: true, taxJobId: true, taxJob: { select: { client: { select: { name: true } } } } },
+    select: {
+      id: true,
+      month: true,
+      dueOn: true,
+      calculatedDueOn: true,
+      taxJobId: true,
+      taxJob: { select: { client: { select: { name: true } } } },
+    },
   });
+  // Still open until the end of the revision month.
+  return rows.filter((row) => endOfMonthOf(isoDate(row.calculatedDueOn)) >= today);
 }
 
 // Records the client's answer. "Revised" opens a CP204A job for that month.
