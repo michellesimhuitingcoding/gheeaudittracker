@@ -78,6 +78,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
           stage: true,
           createdAt: true,
           preAuditDeadline: true,
+          preAuditDelegatedAt: true,
           stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
         },
       },
@@ -99,7 +100,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const all = clients.map((client) => {
     const job = isAuditable(client) ? client.auditJobs[0] : undefined;
     const audit: AuditItem | null = job
-      ? { stage: job.stage, daysInStage: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now), preAuditDeadline: iso(job.preAuditDeadline) }
+      ? { stage: job.stage, daysInStage: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now), preAuditDeadline: iso(job.preAuditDeadline), delegated: job.preAuditDelegatedAt !== null }
       : null;
     const tax: TaxItem[] = client.taxJobs.map((row) => {
       const last = lastActivity([row.createdAt, row.checkIns[0]?.createdAt, row.stageChanges[0]?.at]) ?? row.createdAt;

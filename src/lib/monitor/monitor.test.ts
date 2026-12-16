@@ -84,6 +84,11 @@ describe("closing steps", () => {
     expect(assessAudit({ stage: "FINALISATION", daysInStage: 1, preAuditDeadline: null }, today).closing).toBe(false);
   });
 
+  it("waits on the Partner at pre-audit, and on the Manager once the Partner hands the job over", () => {
+    expect(auditWaiting("PRE_AUDIT", people)).toEqual({ who: "Partner", ids: ["p", "sp"] });
+    expect(auditWaiting("PRE_AUDIT", people, true)).toEqual({ who: "Manager", ids: ["m"] });
+  });
+
   it("says Audit Admin is who printing waits on, and Admin billing", () => {
     expect(auditWaiting("PRINTING", people)).toEqual({ who: "Audit Admin", ids: [] });
     expect(auditWaiting("BILL", people)).toEqual({ who: "Admin", ids: [] });

@@ -156,7 +156,11 @@ async function applyStageMove(
       if (change.fromStage !== job.stage) {
         return { ok: false, error: "Someone else has moved this job. Refresh to see the latest stage." };
       }
-      const check = checkStageMove(actor, job.stage, { ...job.client, signingPartnerIds });
+      const check = checkStageMove(actor, job.stage, {
+        ...job.client,
+        signingPartnerIds,
+        preAuditDelegated: job.preAuditDelegatedAt !== null,
+      });
       if (!check.ok) return { ok: false, error: check.reason };
       if (needsReviewNote(job.stage) && !change.reviewNote) {
         return { ok: false, fieldErrors: { reviewNote: ["A review note is required to complete a review stage."] } };

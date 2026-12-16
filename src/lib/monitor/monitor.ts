@@ -19,7 +19,13 @@ export const AMBER_QUIET_DAYS = 8; // an audit with no stage move for this long 
 export const RED_TAX_DAYS = 14; // a tax form due within this many days is red
 export const AMBER_TAX_DAYS = 30; // and within this many is amber
 
-export type AuditItem = { stage: AuditStage | null; daysInStage: number; preAuditDeadline: string | null };
+export type AuditItem = {
+  stage: AuditStage | null;
+  daysInStage: number;
+  preAuditDeadline: string | null;
+  // The Partner has handed this job's pre-audit approval to the Manager.
+  delegated?: boolean;
+};
 // quietDays is set when the job has had no activity for long enough to flag (see taxQuietDays).
 export type TaxItem = { form: TaxForm; title: string; stage: TaxStage; dueDate: string | null; quietDays?: number | null };
 
@@ -117,14 +123,14 @@ type People = {
   assignedStaffIds: string[];
 };
 
-export type Waiting = "Staff" | "Manager" | "Partner" | "Partner or Manager" | "Client" | "Admin" | "Audit Admin";
+export type Waiting = "Staff" | "Manager" | "Partner" | "Client" | "Admin" | "Audit Admin";
 
 const staffOf = (people: People) => (people.seniorId ? [people.seniorId] : people.assignedStaffIds);
 
-export function auditWaiting(stage: AuditStage | null, people: People): { who: Waiting; ids: string[] } {
+export function auditWaiting(stage: AuditStage | null, people: People, delegated = false): { who: Waiting; ids: string[] } {
   const worker = stageWorker(stage);
-  if (stage === "PRE_AUDIT") {
-    return { who: "Partner or Manager", ids: [people.partnerId, ...people.signingPartnerIds, people.managerId].filter((id): id is string => Boolean(id)) };
+  if (stage === "PRE_AUDIT" && delegated) {
+    return { who: "Manager", ids: people.managerId ? [people.managerId] : [] };
   }
   if (worker === "MANAGER") return { who: "Manager", ids: people.managerId ? [people.managerId] : [] };
   if (worker === "PARTNER") {
@@ -145,7 +151,7 @@ export function taxWaiting(stage: TaxStage, people: People): { who: Waiting; ids
 
 export function waitingText(audit: AuditItem | null, tax: readonly TaxItem[], people: People): string {
   const parts: string[] = [];
-  if (audit) parts.push(`Audit: ${auditWaiting(audit.stage, people).who}`);
+  if (audit) parts.push(`Audit: ${auditWaiting(audit.stage, people, audit.delegated).who}`);
   const open = tax.filter((item) => item.stage !== "DONE");
   if (open.length > 0) {
     const first = [...open].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"))[0];
@@ -156,7 +162,7 @@ export function waitingText(audit: AuditItem | null, tax: readonly TaxItem[], pe
 
 // Is the viewer the person whose turn it is on any of the client's open work?
 export function waitingOnPerson(personId: string, audit: AuditItem | null, tax: readonly TaxItem[], people: People): boolean {
-  if (audit && auditWaiting(audit.stage, people).ids.includes(personId)) return true;
+  if (audit && auditWaiting(audit.stage, people, audit.delegated).ids.includes(personId)) return true;
   return tax.some((item) => item.stage !== "DONE" && taxWaiting(item.stage, people).ids.includes(personId));
 }
 

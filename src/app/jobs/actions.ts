@@ -7,6 +7,7 @@ import type { FormState } from "@/lib/form-state";
 import { confirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { stageChangeFormValues } from "@/lib/jobs/schema";
 import { recordDespatch } from "@/lib/jobs/despatch";
+import { delegatePreAudit } from "@/lib/jobs/preaudit-delegation";
 import { completeAdminStep, createAuditJob, moveAuditStage } from "@/lib/jobs/service";
 import { formText } from "@/lib/timecost/schema";
 import { setJobBudget } from "@/lib/timecost/service";
@@ -90,6 +91,13 @@ export async function recordDespatchAction(jobId: string, _prev: FormState, form
   const actor = await requireStaff();
   const date = formData.get("date");
   const result = await recordDespatch(actor, jobId, { date: typeof date === "string" ? date : undefined });
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function delegatePreAuditAction(jobId: string): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await delegatePreAudit(actor, jobId);
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

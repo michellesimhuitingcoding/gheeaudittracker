@@ -35,7 +35,7 @@ Form E job (employer return): Receive payroll → Prepare Form E → Manager rev
 
 ## 3. Audit Track (Sdn Bhd only) — 11 stages
 1. Documents received (Audit Admin updates)
-2. Pre-audit (staff do the work; the Partner or a signing partner approves it, or the client's Manager approves in their place; the Partner confirms the deadline)
+2. Pre-audit (staff do the work; the Partner or a signing partner signs it off, and may hand a job to the client's Manager; the Partner confirms the deadline)
 3. Ready
 4. In Progress
 5. Manager Review (review note required)
@@ -398,12 +398,15 @@ despatched. That completes the audit. A report with no confirmed despatch shows 
 page, and after one month the person in charge gets one "Despatch not confirmed" warning. It is raised once per job, the
 Manager is not copied, and it is never repeated. The Portfolio monitor has a "Printing, billing, despatch" filter and shows
 Watch (amber) after a month with no confirmed despatch. Audit jobs that were at the old Finalisation stage before these steps existed were marked completed when this was added (moved to the last stage, with the date of their last stage move as the despatch date); their history is kept. A job counts as open work until its despatch is recorded.
-Pre-audit approval is a choice (built). The pre-audit is not moved on by staff. The Partner is asked first: the Partner and
-signing partners get the "your turn" notice, and the client's Manager is only informed. The Partner views it and approves,
-which moves the job to Ready. When the Partner would rather not look, the client's own Manager approves instead, and the
-Partner is told as information only ("pre-audit was approved by the Manager"). The history shows who approved. Another
-Manager, or staff, cannot approve. After Partner review the staff clear the review points (Clear review), then send the job
-to Final review; the Manager completes that and the team is told to send the report for printing.
+Pre-audit sign-off, with room to hand over (built). By default the Partner (or a signing partner) signs off the pre-audit,
+which moves the job to Ready; staff and Managers cannot. The Partner and signing partners get the "your turn" notice, and
+the client's Manager is only informed. When the Partner would rather not look at one particular job, the Pre-audit sign-off
+card on the job has a button, "Let the Manager approve this one". That hands only that job to the client's own Manager, who
+is told it is their turn and can then approve it. The history shows who approved, and the Partner is told as information
+only that the Manager approved. Another Manager, or staff, still cannot approve. After Partner review the staff clear the
+review points (Clear review), then send the job to Final review; the Manager completes that and the team is told to send
+the report for printing.
+
 ## 18. Collections (10 total)
 portfolios, jobs (includes progress), timesheet, staff, settings, billing, payments, auditlog, queries
 

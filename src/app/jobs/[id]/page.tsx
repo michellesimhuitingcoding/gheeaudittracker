@@ -24,6 +24,7 @@ import {
   advanceTimesheetLockAction,
   checkInAction,
   completeAdminStepAction,
+  delegatePreAuditAction,
   recordDespatchAction,
   confirmPreAuditDeadlineAction,
   moveAuditStageAction,
@@ -44,6 +45,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
     include: {
       client: { include: { signingPartners: true, assignedStaff: true } },
       preAuditDeadlineConfirmedBy: { select: { name: true } },
+      preAuditDelegatedBy: { select: { name: true } },
       despatchedBy: { select: { name: true } },
       timesheetReviewedBy: { select: { name: true } },
       timesheetBilledBy: { select: { name: true } },
@@ -57,7 +59,11 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   // Everyone can read a job. Only the client's team can check in, move the stage or add notes.
   const canWork = canViewClient(viewer, { ...job.client, assignedStaffIds });
 
-  const move = checkStageMove(viewer, job.stage, { ...job.client, signingPartnerIds });
+  const move = checkStageMove(viewer, job.stage, {
+    ...job.client,
+    signingPartnerIds,
+    preAuditDelegated: job.preAuditDelegatedAt !== null,
+  });
   const currentIndex = job.stage ? STAGES.indexOf(job.stage) : -1;
   const last = job.stageChanges[0];
   const todaysCheckIns = await db.jobCheckIn.findMany({
@@ -272,6 +278,30 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           />
         )}
       </section>
+
+      {job.stage === "PRE_AUDIT" && (
+        <Card title="Pre-audit sign-off">
+          {job.preAuditDelegatedAt ? (
+            <p className="text-sm text-navy">
+              The Partner has handed this approval to the Manager
+              {job.preAuditDelegatedBy && <span className="text-navy/60"> · by {job.preAuditDelegatedBy.name}</span>}. The Manager can now
+              approve it.
+            </p>
+          ) : (
+            <p className="text-sm text-navy">
+              The Partner signs off the pre-audit. When the Partner would rather not look at this one, they can hand the approval to the
+              Manager.
+            </p>
+          )}
+          {!job.preAuditDelegatedAt &&
+            canConfirmPreAuditDeadline(viewer, { partnerId: job.client.partnerId, signingPartnerIds }) && (
+              <TimesheetLockButton
+                action={delegatePreAuditAction.bind(null, job.id)}
+                label="Let the Manager approve this one"
+              />
+            )}
+        </Card>
+      )}
 
       {(job.printedAt || job.billedAt) && (
         <Card title="Printing and billing">

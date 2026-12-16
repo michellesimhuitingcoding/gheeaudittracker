@@ -55,7 +55,7 @@ const AUDIT_ADMIN: readonly Role[] = ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANA
 const MOVES_FROM: Record<AuditStage | "START", { roles: readonly Role[]; label: string }> = {
   START: { roles: [...AUDIT_ADMIN, ...OPERATIONAL_ROLES], label: "Audit Admin, Junior or Senior" },
   DOCUMENTS_RECEIVED: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
-  PRE_AUDIT: { roles: ["PARTNER", ...MANAGER_ROLES], label: "the client's Partner, a signing partner or the client's Manager (approval)" },
+  PRE_AUDIT: { roles: ["PARTNER", ...MANAGER_ROLES], label: "the client's Partner or a signing partner (sign-off)" },
   READY: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
   IN_PROGRESS: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
   MANAGER_REVIEW: { roles: MANAGER_ROLES, label: "the client's Manager" },
@@ -74,7 +74,13 @@ export function needsReviewNote(current: AuditStage | null): boolean {
 }
 
 type Viewer = { id: string; role: Role };
-type JobPeople = { managerId: string | null; partnerId: string | null; signingPartnerIds: string[] };
+type JobPeople = {
+  managerId: string | null;
+  partnerId: string | null;
+  signingPartnerIds: string[];
+  // The Partner has handed this job's pre-audit approval to the Manager.
+  preAuditDelegated?: boolean;
+};
 
 export type MoveCheck = { ok: true; to: AuditStage } | { ok: false; reason: string };
 
@@ -87,7 +93,14 @@ export function checkStageMove(viewer: Viewer, current: AuditStage | null, peopl
   const rule = MOVES_FROM[current ?? "START"];
   const reason = `Only ${rule.label} can move this job on from ${stageLabel(current)}.`;
   if (!rule.roles.includes(viewer.role)) return { ok: false, reason };
-  if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW" || (current === "PRE_AUDIT" && MANAGER_ROLES.includes(viewer.role))) {
+  // The Manager may sign off the pre-audit only when the Partner has handed that job over.
+  if (current === "PRE_AUDIT" && MANAGER_ROLES.includes(viewer.role)) {
+    if (people.managerId !== viewer.id) return { ok: false, reason };
+    if (!people.preAuditDelegated) {
+      return { ok: false, reason: "The Partner signs off the pre-audit. The Partner can hand it to the Manager for this job." };
+    }
+  }
+  if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW") {
     if (people.managerId !== viewer.id) return { ok: false, reason };
   }
   // The pre-audit is approved by the Partner or, when the Partner prefers not to look, the client's Manager.

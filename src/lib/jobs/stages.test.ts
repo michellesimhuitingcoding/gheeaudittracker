@@ -37,12 +37,19 @@ describe("checkStageMove", () => {
     }
   });
 
-  it("lets the Partner, a signing partner or the client's Manager approve the pre-audit, not staff", () => {
+  it("has the Partner or a signing partner sign off the pre-audit; the Manager only after the Partner hands it over", () => {
     expect(canMove("PARTNER", "PRE_AUDIT", "ptr")).toBe(true);
     expect(canMove("PARTNER", "PRE_AUDIT", "sp")).toBe(true);
     expect(canMove("PARTNER", "PRE_AUDIT", "other")).toBe(false);
-    expect(canMove("MANAGER", "PRE_AUDIT", "mgr")).toBe(true);
-    expect(canMove("MANAGER", "PRE_AUDIT", "other")).toBe(false);
+    // The client's Manager cannot, until the Partner hands this job over.
+    expect(canMove("MANAGER", "PRE_AUDIT", "mgr")).toBe(false);
+    expect(checkStageMove(as("MANAGER", "mgr"), "PRE_AUDIT", people)).toEqual({
+      ok: false,
+      reason: "The Partner signs off the pre-audit. The Partner can hand it to the Manager for this job.",
+    });
+    const handedOver = { ...people, preAuditDelegated: true };
+    expect(checkStageMove(as("MANAGER", "mgr"), "PRE_AUDIT", handedOver)).toEqual({ ok: true, to: "READY" });
+    expect(checkStageMove(as("MANAGER", "other"), "PRE_AUDIT", handedOver).ok).toBe(false);
     for (const role of ["JUNIOR_1", "SENIOR_1", "AUDIT_ADMIN_ASSISTANT", "ADMIN"] as Role[]) expect(canMove(role, "PRE_AUDIT")).toBe(false);
   });
 

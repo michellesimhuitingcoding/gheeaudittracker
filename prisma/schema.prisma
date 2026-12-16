@@ -77,6 +77,7 @@ model Staff {
   jobCheckIns           JobCheckIn[]
   taxCheckIns           TaxJobCheckIn[]
   despatchedAuditJobs   AuditJob[]             @relation("AuditJobDespatchedBy")
+  delegatedPreAudits    AuditJob[]             @relation("AuditJobPreAuditDelegatedBy")
   notifications         Notification[]
   internalNotes         InternalNote[]
   leaveEntries          LeaveEntry[]
@@ -331,6 +332,10 @@ model AuditJob {
   // The dates Audit Admin printed the report and Admin raised the bill.
   printedAt                     DateTime?     @db.Date
   billedAt                      DateTime?     @db.Date
+  // The Partner signs off the pre-audit; they can hand this one job to the client's Manager.
+  preAuditDelegatedAt           DateTime?
+  preAuditDelegatedById         String?
+  preAuditDelegatedBy           Staff?        @relation("AuditJobPreAuditDelegatedBy", fields: [preAuditDelegatedById], references: [id], onDelete: SetNull)
   // The person in charge confirms the signed report went out to the client.
   despatchedAt                  DateTime?     @db.Date
   despatchedById                String?
