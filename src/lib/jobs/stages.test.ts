@@ -66,17 +66,23 @@ describe("checkStageMove", () => {
     expect(canMove("MANAGER", "FINALISATION", "mgr")).toBe(true);
     expect(canMove("MANAGER", "FINALISATION", "other")).toBe(false);
     expect(canMove("SENIOR_1", "FINALISATION")).toBe(false);
-    for (const role of ["ADMIN", "AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"] as Role[]) {
+    for (const role of ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"] as Role[]) {
       expect(canMove(role, "PRINTING")).toBe(true);
-      expect(canMove(role, "BILL")).toBe(true);
+      expect(canMove(role, "BILL")).toBe(false);
     }
+    expect(canMove("ADMIN", "BILL")).toBe(true);
+    expect(canMove("ADMIN", "PRINTING")).toBe(false);
     for (const role of ["SENIOR_1", "MANAGER", "PARTNER", "AUDIT_ADMINISTRATIVE"] as Role[]) {
       expect(canMove(role, "PRINTING")).toBe(false);
       expect(canMove(role, "BILL")).toBe(false);
     }
     expect(checkStageMove(as("SENIOR_1"), "PRINTING", people)).toEqual({
       ok: false,
-      reason: "Only Admin can move this job on from 10. Send for printing.",
+      reason: "Only Audit Admin can move this job on from 10. Send for printing.",
+    });
+    expect(checkStageMove(as("SENIOR_1"), "BILL", people)).toEqual({
+      ok: false,
+      reason: "Only Admin can move this job on from 11. Bill.",
     });
   });
 

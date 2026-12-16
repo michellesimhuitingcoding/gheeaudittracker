@@ -273,6 +273,15 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         )}
       </section>
 
+      {(job.printedAt || job.billedAt) && (
+        <Card title="Printing and billing">
+          <ul className="flex flex-col gap-1 text-sm text-navy">
+            {job.printedAt && <li>Printed on {formatDate(job.printedAt)}</li>}
+            {job.billedAt && <li>Billed on {formatDate(job.billedAt)}</li>}
+          </ul>
+        </Card>
+      )}
+
       <Card title="Move stage">
         {!canWork ? (
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
@@ -282,6 +291,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           <AdminStepButton
             action={completeAdminStepAction.bind(null, job.id, job.stage)}
             label={job.stage === "PRINTING" ? "Printing done" : "Bill raised"}
+            dateLabel={job.stage === "PRINTING" ? "Date printed" : "Date billed"}
+            today={todayInMyt()}
           />
         ) : move.ok ? (
           <StageMoveForm

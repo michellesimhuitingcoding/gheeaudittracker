@@ -328,6 +328,9 @@ model AuditJob {
   frozenHours                   Decimal?      @db.Decimal(8, 2)
   frozenCost                    Decimal?      @db.Decimal(12, 2)
   frozenUnratedHours            Decimal?      @db.Decimal(8, 2)
+  // The dates Audit Admin printed the report and Admin raised the bill.
+  printedAt                     DateTime?     @db.Date
+  billedAt                      DateTime?     @db.Date
   // The person in charge confirms the signed report went out to the client.
   despatchedAt                  DateTime?     @db.Date
   despatchedById                String?

@@ -19,11 +19,16 @@ export const STAGE_LABELS: Record<AuditStage, string> = {
   DESPATCH: "12. Client sign and despatch",
 };
 
-// The last three stages are closing steps. Printing and billing are done by Admin; at the last
-// stage the person in charge records that the signed report went out to the client.
+// The last three stages are closing steps. Audit Admin prints the report and Admin raises the bill;
+// at the last stage the person in charge records that the signed report went out to the client.
 export const CLOSING_STAGES: readonly AuditStage[] = ["PRINTING", "BILL", "DESPATCH"];
 export const ADMIN_STEP_STAGES: readonly AuditStage[] = ["PRINTING", "BILL"];
-export const ADMIN_STEP_ROLES: readonly Role[] = ["ADMIN", "AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"];
+export const PRINTING_ROLES: readonly Role[] = ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"];
+export const BILLING_ROLES: readonly Role[] = ["ADMIN"];
+
+// Who does the closing step at `stage` (empty for every other stage).
+export const adminRolesFor = (stage: AuditStage | null): readonly Role[] =>
+  stage === "PRINTING" ? PRINTING_ROLES : stage === "BILL" ? BILLING_ROLES : [];
 
 // A job is finished once its report has been despatched. Anything earlier is open work.
 export const openAuditJobWhere: Prisma.AuditJobWhereInput = {
@@ -55,8 +60,8 @@ const MOVES_FROM: Record<AuditStage | "START", { roles: readonly Role[]; label: 
   CLEAR_REVIEW: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
   FINAL_REVIEW: { roles: MANAGER_ROLES, label: "the client's Manager" },
   FINALISATION: { roles: MANAGER_ROLES, label: "the client's Manager" },
-  PRINTING: { roles: ADMIN_STEP_ROLES, label: "Admin" },
-  BILL: { roles: ADMIN_STEP_ROLES, label: "Admin" },
+  PRINTING: { roles: PRINTING_ROLES, label: "Audit Admin" },
+  BILL: { roles: BILLING_ROLES, label: "Admin" },
   DESPATCH: { roles: [], label: "nobody (the person in charge records the despatch)" },
 };
 

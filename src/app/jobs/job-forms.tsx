@@ -236,17 +236,29 @@ export function JobBudgetForm({
   );
 }
 
-// One click to finish a printing or billing step. No hours and no long note: Admin only confirms.
-export function AdminStepButton({ action, label }: { action: Action; label: string }) {
+// Finishing a printing or billing step: pick the date it was done and press one button. No hours
+// and no long note.
+export function AdminStepButton({
+  action,
+  label,
+  dateLabel,
+  today,
+}: {
+  action: Action;
+  label: string;
+  dateLabel: string;
+  today: string;
+}) {
   const [state, onSubmit, pending] = useFormAction(action);
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-2">
-      <button
-        type="submit"
-        disabled={pending}
-        className="self-start rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-50"
-      >
+    <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-3">
+      <label className={labelClass}>
+        {dateLabel}
+        <input name="date" type="date" required defaultValue={today} max={today} className={`${inputClass} !w-48`} />
+        <FieldError state={state} name="date" />
+      </label>
+      <button type="submit" disabled={pending} className={`${primaryButtonClass} self-start`}>
         {pending ? "Saving…" : label}
       </button>
       <FormMessage state={state} />

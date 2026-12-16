@@ -43,8 +43,8 @@ Form E job (employer return): Receive payroll → Prepare Form E → Manager rev
 7. Clear Review
 8. Final Review
 9. Finalisation (the client's Manager moves it on to printing)
-10. Send for printing (Admin marks printing done)
-11. Bill (Admin marks the bill raised; the invoice itself is made outside this system)
+10. Send for printing (Audit Admin marks printing done, with the date)
+11. Bill (Admin marks the bill raised, with the date; the invoice itself is made outside this system)
 12. Client sign and despatch (the last stage; the person in charge records the despatch)
 → XBRL generated (flag) → passed to secretarial
 
@@ -389,9 +389,10 @@ there is no PIC). If it is still quiet 7 days later the Manager is told once. No
 activity closes the warnings, and jobs at Docs In or Client OK (waiting on the client) are never chased. The Portfolio monitor
 shows such a job as Watch with the reason "no activity for N days".
 Printing, billing and despatch (built, audit jobs). After Finalisation an audit report goes through three closing stages. The
-client's Manager moves a finalised job to Send for printing. Admin (Admin, Audit Admin Assistant or Audit Admin Manager) then
-presses "Printing done", which moves it to Bill, and "Bill raised", which moves it to Client sign and despatch. Each is one
-click with no hours and no long note; the history records it, and every Admin is told when it is their turn. The bill is
+client's Manager moves a finalised job to Send for printing. Audit Admin (Assistant or Manager) then
+presses "Printing done", which moves it to Bill, and Admin presses "Bill raised", which moves it to Client sign and despatch.
+Each asks for the date it was done (today by default, never in the future), with no hours and no long note. The dates are kept
+on the job ("Printed on", "Billed on"), the history records them, and the people whose turn it is are told. The bill is
 raised before the report goes out, and the report is despatched together with the bill. The office boy does not log in, so at
 the last stage the person in charge of the client (a Junior, Senior, Manager or Partner on it) records the date it was
 despatched. That completes the audit. A report with no confirmed despatch shows "Waiting for despatch confirmation" on the job

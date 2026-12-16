@@ -73,9 +73,15 @@ export async function advanceTimesheetLockAction(jobId: string): Promise<FormSta
   return result;
 }
 
-export async function completeAdminStepAction(jobId: string, fromStage: string): Promise<FormState> {
+export async function completeAdminStepAction(
+  jobId: string,
+  fromStage: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
   const actor = await requireStaff();
-  const result = await completeAdminStep(actor, jobId, fromStage);
+  const date = formData.get("date");
+  const result = await completeAdminStep(actor, jobId, fromStage, typeof date === "string" ? date : undefined);
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

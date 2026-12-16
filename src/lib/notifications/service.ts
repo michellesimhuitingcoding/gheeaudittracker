@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { AuditStage, NotificationKind } from "@/generated/prisma/enums";
 import { MANAGER_ALERT_DAYS, PARTNER_ALERT_DAYS, daysSince, lastActivity } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
-import { ADMIN_STEP_ROLES, stageLabel, stageWorker } from "@/lib/jobs/stages";
+import { adminRolesFor, stageLabel, stageWorker } from "@/lib/jobs/stages";
 import { availability } from "@/lib/away/status";
 import { ROLE_LABELS } from "@/lib/roles";
 import {
@@ -58,10 +58,10 @@ export async function notifyStageChange(
   await close(tx, job.id, TURN_KINDS);
   await closeNoUpdateAlerts(tx, job.id);
 
-  // Printing and billing are Admin's: everyone in an Admin role who is active hears it is their turn.
+  // Printing is Audit Admin's and billing is Admin's: the active people in that role hear it is their turn.
   const admins =
     stageWorker(to) === "ADMIN"
-      ? (await tx.staff.findMany({ where: { active: true, role: { in: [...ADMIN_STEP_ROLES] } }, select: { id: true } })).map((row) => row.id)
+      ? (await tx.staff.findMany({ where: { active: true, role: { in: [...adminRolesFor(to)] } }, select: { id: true } })).map((row) => row.id)
       : [];
   const turn = [...turnRecipients(to, people), ...admins].filter((id) => id !== actorId);
   await notify(tx, job, turnKind(to), turn, `${jobName(job)} is at ${stageLabel(to)} — your turn.`);

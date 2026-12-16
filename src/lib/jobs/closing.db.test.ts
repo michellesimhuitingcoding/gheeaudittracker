@@ -9,7 +9,7 @@ import { raiseNoUpdateAlerts } from "@/lib/notifications/service";
 type Person = { id: string; role: Role };
 const tag = () => randomUUID().slice(0, 8);
 const DAY = 86_400_000;
-let manager: Person, partner: Person, senior: Person, admin: Person, outsider: Person;
+let manager: Person, partner: Person, senior: Person, admin: Person, outsider: Person, billing: Person;
 let clientId: string, jobId: string;
 
 async function staff(role: Role, name: string): Promise<Person> {
@@ -26,7 +26,8 @@ beforeAll(async () => {
   manager = await staff("MANAGER", "Close Manager");
   partner = await staff("PARTNER", "Close Partner");
   senior = await staff("SENIOR_1", "Close Senior");
-  admin = await staff("AUDIT_ADMIN_ASSISTANT", "Close Admin");
+  admin = await staff("AUDIT_ADMIN_ASSISTANT", "Close Audit Admin");
+  billing = await staff("ADMIN", "Close Admin");
   outsider = await staff("SENIOR_1", "Close Outsider");
   const client = await db.client.create({
     data: {
@@ -44,18 +45,28 @@ describe("printing, billing and despatch (database)", () => {
     expect(await moveAuditStage(senior, jobId, note())).toMatchObject({ ok: false });
     expect(await moveAuditStage(manager, jobId, note())).toMatchObject({ ok: true });
     expect((await db.auditJob.findUniqueOrThrow({ where: { id: jobId } })).stage).toBe("PRINTING");
-    // Admin is told it is their turn.
+    // Audit Admin is told it is their turn; Admin is not, yet.
     expect(await db.notification.count({ where: { jobId, recipientId: admin.id, kind: "YOUR_TURN", closedAt: null } })).toBe(1);
+    expect(await db.notification.count({ where: { jobId, recipientId: billing.id } })).toBe(0);
 
-    // Only Admin finishes printing and billing, with one click and no hours.
-    expect(await completeAdminStep(senior, jobId, "PRINTING")).toMatchObject({ ok: false });
-    expect(await completeAdminStep(admin, jobId, "BILL")).toMatchObject({ ok: false, error: expect.stringContaining("Someone else") });
-    expect(await completeAdminStep(admin, jobId, "PRINTING")).toMatchObject({ ok: true });
-    expect(await completeAdminStep(admin, jobId, "FINALISATION")).toMatchObject({ ok: false });
-    expect(await completeAdminStep(admin, jobId, "BILL")).toMatchObject({ ok: true });
+    // Audit Admin prints and Admin bills, each with a date and no hours.
+    const printed = "2026-12-10";
+    const billed = "2026-12-12";
+    expect(await completeAdminStep(senior, jobId, "PRINTING", printed)).toMatchObject({ ok: false });
+    expect(await completeAdminStep(billing, jobId, "PRINTING", printed)).toMatchObject({ ok: false });
+    expect(await completeAdminStep(admin, jobId, "PRINTING", "2999-01-01")).toMatchObject({ ok: false, fieldErrors: { date: expect.any(Array) } });
+    expect(await completeAdminStep(admin, jobId, "PRINTING", "")).toMatchObject({ ok: false, fieldErrors: { date: expect.any(Array) } });
+    expect(await completeAdminStep(admin, jobId, "BILL", billed)).toMatchObject({ ok: false, error: expect.stringContaining("Someone else") });
+    expect(await completeAdminStep(admin, jobId, "PRINTING", printed)).toMatchObject({ ok: true });
+    expect(await db.notification.count({ where: { jobId, recipientId: billing.id, kind: "YOUR_TURN", closedAt: null } })).toBe(1);
+    expect(await completeAdminStep(admin, jobId, "FINALISATION", billed)).toMatchObject({ ok: false });
+    expect(await completeAdminStep(admin, jobId, "BILL", billed)).toMatchObject({ ok: false });
+    expect(await completeAdminStep(billing, jobId, "BILL", billed)).toMatchObject({ ok: true });
     expect((await db.auditJob.findUniqueOrThrow({ where: { id: jobId } })).stage).toBe("DESPATCH");
     const history = await db.auditStageChange.findMany({ where: { jobId, toStage: { in: ["BILL", "DESPATCH"] } }, orderBy: { at: "asc" } });
-    expect(history.map((row) => [row.progressNote, Number(row.hours)])).toEqual([["Printing done.", 0], ["Bill raised.", 0]]);
+    expect(history.map((row) => [row.progressNote, Number(row.hours)])).toEqual([["Printing done on 10 Dec 2026.", 0], ["Bill raised on 12 Dec 2026.", 0]]);
+    const dated = await db.auditJob.findUniqueOrThrow({ where: { id: jobId } });
+    expect([dated.printedAt?.toISOString().slice(0, 10), dated.billedAt?.toISOString().slice(0, 10)]).toEqual([printed, billed]);
     // The person in charge hears it is theirs to confirm.
     expect(await db.notification.count({ where: { jobId, recipientId: senior.id, kind: "YOUR_TURN", closedAt: null, message: { contains: "Client sign and despatch" } } })).toBe(1);
   });
