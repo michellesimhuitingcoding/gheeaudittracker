@@ -27,7 +27,7 @@ describe("turnRecipients", () => {
     expect(turnRecipients("PRINTING", people)).toEqual([]);
     expect(turnRecipients("BILL", people)).toEqual([]);
     // At the last stage the person in charge confirms the despatch.
-    expect(turnRecipients("DESPATCH", people)).toEqual(["snr"]);
+    expect(turnRecipients("DESPATCH", people)).toEqual([]); // complete: nobody's turn
   });
 
   it("falls back to assigned Juniors/Seniors when there is no Senior", () => {

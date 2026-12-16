@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
 import { PageShell } from "@/components/page-shell";
 import { Card, DataTable, StatusPill } from "@/components/ui";
-import { canCheckIn, daysSince, lastActivity } from "@/lib/checkin/activity";
+import { canCheckIn, lastActivity } from "@/lib/checkin/activity";
 import { canViewClient } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -14,7 +14,22 @@ import { formatDateTime, todayInMyt } from "@/lib/format";
 import { canConfirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { stageTone } from "@/lib/status-tones";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
-import { CLOSING_STEPS, CLOSING_STEP_LABELS, STAGES, STAGE_LABELS, checkStageMove, closingStepDone, closingStepsFor, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
+import { canRecordSecretarial } from "@/lib/jobs/secretarial";
+import {
+  CLOSING_STEPS,
+  CLOSING_STEP_LABELS,
+  SECRETARIAL_STAGES,
+  SECRETARIAL_STEPS,
+  SECRETARIAL_STEP_LABELS,
+  STAGES,
+  STAGE_LABELS,
+  checkStageMove,
+  closingStepDone,
+  closingStepsFor,
+  needsReviewNote,
+  secretarialStepDone,
+  stageLabel,
+} from "@/lib/jobs/stages";
 import { hasRole } from "@/lib/permissions";
 import { VIEW_HOURLY_RATES, canSetJobBudget } from "@/lib/timecost/permissions";
 import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/timecost";
@@ -24,6 +39,7 @@ import {
   advanceTimesheetLockAction,
   checkInAction,
   completeAdminStepAction,
+  completeSecretarialStepAction,
   delegatePreAuditAction,
   recordDespatchAction,
   confirmPreAuditDeadlineAction,
@@ -47,6 +63,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       preAuditDeadlineConfirmedBy: { select: { name: true } },
       preAuditDelegatedBy: { select: { name: true } },
       despatchedBy: { select: { name: true } },
+      reportAcknowledgedBy: { select: { name: true } },
+      mbrsSubmittedBy: { select: { name: true } },
       timesheetReviewedBy: { select: { name: true } },
       timesheetBilledBy: { select: { name: true } },
       stageChanges: { orderBy: { at: "desc" }, include: { by: { select: { name: true } } } },
@@ -138,20 +156,55 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </ol>
       </section>
 
+      {job.stage && SECRETARIAL_STAGES.includes(job.stage) && (
+        <Card title="Secretarial">
+          <p className="mb-3 text-sm text-navy/70">
+            Secretarial acknowledges the report and submits the MBRS, normally after printing and with the XBRL the auditor generated.
+            Neither holds up the audit.
+          </p>
+          <ul className="flex flex-col gap-4">
+            {SECRETARIAL_STEPS.map((step) => {
+              const text = SECRETARIAL_STEP_LABELS[step];
+              const on = step === "ACKNOWLEDGE" ? job.reportAcknowledgedAt : job.mbrsSubmittedAt;
+              const by = step === "ACKNOWLEDGE" ? job.reportAcknowledgedBy : job.mbrsSubmittedBy;
+              return (
+                <li key={step} className="flex flex-col gap-2">
+                  <span className="text-sm font-medium text-navy">
+                    {text.title}:{" "}
+                    {on ? (
+                      <span className="font-normal">
+                        {text.done} on {formatDate(on)}
+                        {by && <span className="text-navy/60"> · recorded by {by.name}</span>}
+                      </span>
+                    ) : (
+                      <span className="font-normal text-navy/70">not done yet</span>
+                    )}
+                  </span>
+                  {!secretarialStepDone(step, job) && canWork && canRecordSecretarial(viewer.role) && (
+                    <AdminStepButton
+                      action={completeSecretarialStepAction.bind(null, job.id, step)}
+                      label={text.button}
+                      dateLabel={text.dateLabel}
+                      today={todayInMyt()}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
+
       {job.stage === "DESPATCH" && (
-        <Card title="Client sign and despatch">
+        <Card title="Despatch">
           {job.despatchedAt ? (
             <p className="text-sm text-navy">
               Despatched on {formatDate(job.despatchedAt)}
-              {job.despatchedBy && <span className="text-navy/60"> · recorded by {job.despatchedBy.name}</span>}. This audit is complete.
+              {job.despatchedBy && <span className="text-navy/60"> · recorded by {job.despatchedBy.name}</span>}.
             </p>
           ) : (
             <>
-              <p className="text-sm text-navy">
-                Waiting for the person in charge to confirm the signed report was despatched
-                {" "}
-                ({daysSince(last?.at ?? job.createdAt)} {daysSince(last?.at ?? job.createdAt) === 1 ? "day" : "days"} so far).
-              </p>
+              <p className="text-sm text-navy">This audit is complete. The person in charge may note the date the signed report went out.</p>
               {canWork && canRecordDespatch(viewer.role) && (
                 <DespatchForm action={recordDespatchAction.bind(null, job.id)} today={todayInMyt()} />
               )}
@@ -306,7 +359,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       {job.stage === "PRINTING" ? (
         <Card title="Printing and billing">
           <p className="mb-3 text-sm text-navy/70">
-            Audit Admin prints the report and Admin raises the bill, in either order. The job moves to despatch when both are done.
+            Audit Admin prints the report and Admin raises the bill, in either order. The audit is complete when both are done.
           </p>
           <ul className="flex flex-col gap-4">
             {CLOSING_STEPS.map((step) => {

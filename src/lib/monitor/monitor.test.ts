@@ -71,15 +71,11 @@ describe("tax flags", () => {
 });
 
 describe("closing steps", () => {
-  it("counts printing, billing and despatch as closing, and goes amber (not red) while a despatch waits a month", () => {
+  it("counts printing and billing as closing, and leaves a complete audit alone", () => {
     expect(assessAudit({ stage: "PRINTING", daysInStage: 2, preAuditDeadline: null }, today)).toMatchObject({ flag: "green", closing: true });
     expect(assessAudit({ stage: "BILL", daysInStage: 16, preAuditDeadline: null }, today)).toMatchObject({ flag: "red", closing: true, stuck: true });
-    expect(assessAudit({ stage: "DESPATCH", daysInStage: 20, preAuditDeadline: null }, today)).toMatchObject({ flag: "green", closing: true });
-    expect(assessAudit({ stage: "DESPATCH", daysInStage: 45, preAuditDeadline: null }, today)).toMatchObject({
-      flag: "amber",
-      stuck: false,
-      reasons: ["Despatch not confirmed for 45 days"],
-    });
+    expect(assessAudit({ stage: "DESPATCH", daysInStage: 20, preAuditDeadline: null }, today)).toMatchObject({ flag: "green", closing: false });
+    expect(assessAudit({ stage: "DESPATCH", daysInStage: 200, preAuditDeadline: null }, today)).toMatchObject({ flag: "green", stuck: false, reasons: [] });
     expect(assessAudit({ stage: "FINALISATION", daysInStage: 1, preAuditDeadline: null }, today).closing).toBe(false);
   });
 

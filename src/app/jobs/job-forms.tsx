@@ -238,14 +238,14 @@ export function AdminStepButton({
   );
 }
 
-// The person in charge confirms the signed report went out, and when.
+// The person in charge may note when the signed report went out. Nothing waits for it.
 export function DespatchForm({ action, today }: { action: Action; today: string }) {
   const [state, onSubmit, pending] = useFormAction(action);
 
   return (
     <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-3">
       <label className={labelClass}>
-        Date despatched
+        Date despatched (optional)
         <input name="date" type="date" required defaultValue={today} max={today} className={`${inputClass} !w-48`} />
         <FieldError state={state} name="date" />
       </label>

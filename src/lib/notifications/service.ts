@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { AuditStage, NotificationKind, Role } from "@/generated/prisma/enums";
 import { MANAGER_ALERT_DAYS, PARTNER_ALERT_DAYS, daysSince, lastActivity } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
-import { BILLING_ROLES, PRINTING_ROLES, stageLabel } from "@/lib/jobs/stages";
+import { BILLING_ROLES, PRINTING_ROLES, SECRETARIAL_ROLES, stageLabel } from "@/lib/jobs/stages";
 import { availability } from "@/lib/away/status";
 import { ROLE_LABELS } from "@/lib/roles";
 import {
@@ -35,6 +35,33 @@ function close(tx: Tx, jobId: string, kinds: NotificationKind[], now = new Date(
   });
 }
 
+// Secretarial's own turn notices are closed only by Secretarial recording their dates, not by a stage move.
+function closeTurns(tx: Tx, jobId: string, now = new Date()) {
+  return tx.notification.updateMany({
+    where: { jobId, kind: { in: TURN_KINDS }, closedAt: null, recipient: { role: { notIn: [...SECRETARIAL_ROLES] } } },
+    data: { closedAt: now },
+  });
+}
+
+// Printing is done: the active Secretarial staff are told to acknowledge the report and submit the MBRS.
+// Skipped when they have already recorded both.
+export async function notifySecretarial(
+  tx: Tx,
+  actorId: string,
+  job: Job,
+  dates: { reportAcknowledgedAt: Date | null; mbrsSubmittedAt: Date | null },
+) {
+  if (dates.reportAcknowledgedAt && dates.mbrsSubmittedAt) return;
+  const staff = await tx.staff.findMany({ where: { active: true, role: { in: [...SECRETARIAL_ROLES] } }, select: { id: true } });
+  await notify(
+    tx,
+    job,
+    "YOUR_TURN",
+    staff.map((row) => row.id).filter((id) => id !== actorId),
+    `${jobName(job)} has been printed — please acknowledge the report and submit the MBRS with the XBRL.`,
+  );
+}
+
 // One closing step is done (printing by Audit Admin, billing by Admin): that role's open turn notices are
 // closed, and the other role's stay open.
 export function closeClosingTurns(tx: Tx, jobId: string, roles: readonly Role[], now = new Date()) {
@@ -64,7 +91,7 @@ export async function notifyStageChange(
   from: AuditStage | null,
   to: AuditStage,
 ) {
-  await close(tx, job.id, TURN_KINDS);
+  await closeTurns(tx, job.id);
   await closeNoUpdateAlerts(tx, job.id);
 
   // Printing is Audit Admin's and billing is Admin's, at the same time: the active people in each role hear it is their turn.
@@ -83,7 +110,7 @@ export async function notifyStageChange(
     await notify(tx, job, "YOUR_TURN", billers.filter((id) => id !== actorId), `${jobName(job)} is ready for billing — your turn.`);
   }
   const turn = to === "PRINTING" ? [...printers, ...billers].filter((id) => id !== actorId) : turnRecipients(to, people).filter((id) => id !== actorId);
-  if (to !== "PRINTING") await notify(tx, job, turnKind(to), turn, `${jobName(job)} is at ${stageLabel(to)} — your turn.`);
+  if (to !== "PRINTING" && to !== "DESPATCH") await notify(tx, job, turnKind(to), turn, `${jobName(job)} is at ${stageLabel(to)} — your turn.`);
 
   // The Manager approved the pre-audit in the Partner's place: the Partner hears it, as information only.
   if (from === "PRE_AUDIT" && people.managerId === actorId) {
@@ -116,7 +143,7 @@ export async function raiseNoUpdateAlerts(now = new Date()): Promise<number> {
         select: { kind: true },
       },
     },
-    // A report waiting for the despatch to be confirmed has its own single warning.
+    // A complete audit is not chased.
     where: { OR: [{ stage: null }, { stage: { not: "DESPATCH" } }] },
   });
 

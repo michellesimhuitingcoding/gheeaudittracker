@@ -11,7 +11,7 @@ import { createJobSchema, stageChangeSchema } from "@/lib/jobs/schema";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, checkStageMove, closingStepDone, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
 import type { JobPeople } from "@/lib/notifications/rules";
 import { recordWork } from "@/lib/checkin/auto";
-import { closeClosingTurns, notifyJobCreated, notifyStageChange } from "@/lib/notifications/service";
+import { closeClosingTurns, notifyJobCreated, notifySecretarial, notifyStageChange } from "@/lib/notifications/service";
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
@@ -103,7 +103,7 @@ export async function moveAuditStage(actor: Actor, jobId: string, input: unknown
 }
 
 // Audit Admin finishes the printing and Admin the billing, each with one click and a date, in either
-// order. When both are done the job moves to despatch. No hours and no long note.
+// order. When both are done the job is complete. No hours and no long note.
 const STEP_NOTES: Record<ClosingStep, string> = { PRINTING: "Printing done", BILL: "Bill raised" };
 
 const stepDateSchema = z
@@ -142,7 +142,7 @@ export async function completeAdminStep(actor: Actor, jobId: string, step: unkno
       const to = finished ? "DESPATCH" : "PRINTING";
       const progressNote = `${STEP_NOTES[which]} on ${formatDate(on)}.`;
       const nextAction = finished
-        ? "Client signs and the report is despatched."
+        ? "The audit is complete."
         : which === "PRINTING"
           ? "Raise the bill."
           : "Print the report.";
@@ -167,7 +167,9 @@ export async function completeAdminStep(actor: Actor, jobId: string, step: unkno
       } else {
         await closeClosingTurns(tx, jobId, CLOSING_STEP_ROLES[which]);
       }
-      return { ok: true, message: finished ? "Moved to despatch." : `${label.done} recorded. Waiting for the ${which === "PRINTING" ? "billing" : "printing"}.` };
+      // The report is printed: Secretarial takes it on to the MBRS, with the XBRL the auditor generated.
+      if (which === "PRINTING") await notifySecretarial(tx, actor.id, ref, job);
+      return { ok: true, message: finished ? "Printing and billing are done. This audit is complete." : `${label.done} recorded. Waiting for the ${which === "PRINTING" ? "billing" : "printing"}.` };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );
