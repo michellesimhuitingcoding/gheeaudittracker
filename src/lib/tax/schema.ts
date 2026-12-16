@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionalHours, optionalText } from "@/lib/stage-fields";
 import { FormEService, HasEmployees, TaxEaStatus, TaxForm, TaxStage } from "@/generated/prisma/enums";
 
 const note = (label: string) =>
@@ -46,15 +47,9 @@ export const createTaxJobSchema = z
 
 export const taxStageChangeSchema = z.object({
   fromStage: z.enum(TaxStage, { error: "Refresh the page and try again." }),
-  progressNote: note("Progress note"),
-  hours: z.coerce
-    .number({ error: "Enter the hours spent." })
-    .gt(0, { error: "Hours must be more than 0." })
-    .max(999.99, { error: "Hours must be under 1,000." })
-    .refine((hours) => Math.abs(hours * 100 - Math.round(hours * 100)) < 1e-6, {
-      error: "Use at most 2 decimal places.",
-    }),
-  nextAction: note("Next action"),
+  progressNote: optionalText("Progress note"),
+  hours: optionalHours,
+  nextAction: optionalText("Next action"),
   reviewNote: z
     .string()
     .trim()

@@ -10,7 +10,7 @@ function errors(input: unknown) {
 }
 
 describe("stage change gate", () => {
-  it("accepts the three required fields", () => {
+  it("keeps the note, hours and next action when they are given", () => {
     expect(stageChangeSchema.parse(valid)).toEqual({
       fromStage: null,
       progressNote: "Docs in",
@@ -20,16 +20,12 @@ describe("stage change gate", () => {
     });
   });
 
-  it("blocks if any of the three fields is empty", () => {
-    expect(Object.keys(errors({ fromStage: "", progressNote: " ", hours: "", nextAction: "" })).sort()).toEqual([
-      "hours",
-      "nextAction",
-      "progressNote",
-    ]);
+  it("lets the note, hours and next action stay empty", () => {
+    expect(errors({ fromStage: "", progressNote: " ", hours: "", nextAction: "" })).toEqual({});
   });
 
-  it("rejects zero, negative or over-precise hours", () => {
-    expect(errors({ ...valid, hours: "0" }).hours).toBeDefined();
+  it("rejects negative or over-precise hours", () => {
+    expect(errors({ ...valid, hours: "0" })).toEqual({});
     expect(errors({ ...valid, hours: "-2" }).hours).toBeDefined();
     expect(errors({ ...valid, hours: "1.234" }).hours).toEqual(["Use at most 2 decimal places."]);
     expect(errors({ ...valid, hours: "0.1" })).toEqual({});

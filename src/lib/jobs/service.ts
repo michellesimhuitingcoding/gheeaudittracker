@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
-import type { Role } from "@/generated/prisma/enums";
+import type { AuditStage, Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
+import { formatDate } from "@/lib/deadlines";
+import { todayInMyt } from "@/lib/format";
 import { CLIENT_INTAKE_ROLES, canViewClient } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
@@ -97,8 +99,45 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
 export async function moveAuditStage(actor: Actor, jobId: string, input: unknown): Promise<Result> {
   const parsed = stageChangeSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const change = parsed.data;
+  return applyStageMove(actor, jobId, parsed.data);
+}
 
+// Admin finishes printing or billing with one click: no hours, no long note. The move itself is
+// the same one, so the stage rules, the history and the notifications all apply.
+const ADMIN_STEP_TEXT: Partial<Record<AuditStage, { note: string; next: string; column: "printedAt" | "billedAt" }>> = {
+  PRINTING: { note: "Printing done", next: "Raise the bill.", column: "printedAt" },
+  BILL: { note: "Bill raised", next: "Client signs and the report is despatched.", column: "billedAt" },
+};
+
+const stepDateSchema = z
+  .string({ error: "Choose the date." })
+  .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Choose the date." })
+  .refine((value) => value <= todayInMyt(), { error: "The date cannot be in the future." });
+
+// `date` is the day the printing was done or the bill was raised (YYYY-MM-DD), kept on the job.
+export async function completeAdminStep(actor: Actor, jobId: string, fromStage: unknown, date: unknown): Promise<Result> {
+  const stage = typeof fromStage === "string" && fromStage in ADMIN_STEP_TEXT ? (fromStage as AuditStage) : null;
+  if (!stage) return { ok: false, error: "This stage is not a printing or billing step." };
+  const parsedDate = stepDateSchema.safeParse(date);
+  if (!parsedDate.success) return { ok: false, fieldErrors: { date: [parsedDate.error.issues[0].message] } };
+  const text = ADMIN_STEP_TEXT[stage]!;
+  const on = parsedDate.data;
+  return applyStageMove(
+    actor,
+    jobId,
+    { fromStage: stage, progressNote: `${text.note} on ${formatDate(new Date(`${on}T00:00:00Z`))}.`, hours: 0, nextAction: text.next, reviewNote: null },
+    { [text.column]: new Date(`${on}T00:00:00Z`) },
+  );
+}
+
+type StageChange = z.infer<typeof stageChangeSchema>;
+
+async function applyStageMove(
+  actor: Actor,
+  jobId: string,
+  change: StageChange,
+  extra: Prisma.AuditJobUpdateInput = {},
+): Promise<Result> {
   return db.$transaction(
     async (tx) => {
       const job = await tx.auditJob.findUnique({
@@ -117,25 +156,31 @@ export async function moveAuditStage(actor: Actor, jobId: string, input: unknown
       if (change.fromStage !== job.stage) {
         return { ok: false, error: "Someone else has moved this job. Refresh to see the latest stage." };
       }
-      const check = checkStageMove(actor, job.stage, { ...job.client, signingPartnerIds });
+      const check = checkStageMove(actor, job.stage, {
+        ...job.client,
+        signingPartnerIds,
+        preAuditDelegated: job.preAuditDelegatedAt !== null,
+      });
       if (!check.ok) return { ok: false, error: check.reason };
       if (needsReviewNote(job.stage) && !change.reviewNote) {
         return { ok: false, fieldErrors: { reviewNote: ["A review note is required to complete a review stage."] } };
       }
 
+      const progressNote = change.progressNote ?? `Moved to ${stageLabel(check.to)}.`;
+      const nextAction = change.nextAction ?? `Continue at ${stageLabel(check.to)}`;
       await tx.auditStageChange.create({
         data: {
           jobId,
           fromStage: job.stage,
           toStage: check.to,
           byId: actor.id,
-          progressNote: change.progressNote,
+          progressNote,
           hours: change.hours,
-          nextAction: change.nextAction,
+          nextAction,
           reviewNote: change.reviewNote,
         },
       });
-      await tx.auditJob.update({ where: { id: jobId }, data: { stage: check.to } });
+      await tx.auditJob.update({ where: { id: jobId }, data: { stage: check.to, ...extra } });
       await recordAudit(tx, {
         action: "AUDIT_STAGE_CHANGED",
         actorId: actor.id,
@@ -144,8 +189,8 @@ export async function moveAuditStage(actor: Actor, jobId: string, input: unknown
         changes: {
           stage: { from: stageLabel(job.stage), to: stageLabel(check.to) },
           hours: change.hours,
-          progressNote: change.progressNote,
-          nextAction: change.nextAction,
+          progressNote,
+          nextAction,
           ...(change.reviewNote ? { reviewNote: change.reviewNote } : {}),
         },
       });

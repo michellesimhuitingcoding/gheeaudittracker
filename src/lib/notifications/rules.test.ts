@@ -18,9 +18,16 @@ describe("turnRecipients", () => {
     expect(turnRecipients("IN_PROGRESS", people)).toEqual(["snr"]);
     expect(turnRecipients("MANAGER_REVIEW", people)).toEqual(["mgr"]);
     expect(turnRecipients("PARTNER_REVIEW", people)).toEqual(["ptr", "sp"]);
+    // The Partner is asked to approve the pre-audit first; the Manager is only informed (and may approve instead).
+    expect(turnRecipients("PRE_AUDIT", people)).toEqual(["ptr", "sp"]);
     expect(turnRecipients("CLEAR_REVIEW", people)).toEqual(["snr"]);
     expect(turnRecipients("FINAL_REVIEW", people)).toEqual(["mgr"]);
     expect(turnRecipients("FINALISATION", people)).toEqual([]);
+    // Printing and billing are Admin's; the people on the client are not told (Admin is added when the move is saved).
+    expect(turnRecipients("PRINTING", people)).toEqual([]);
+    expect(turnRecipients("BILL", people)).toEqual([]);
+    // At the last stage the person in charge confirms the despatch.
+    expect(turnRecipients("DESPATCH", people)).toEqual(["snr"]);
   });
 
   it("falls back to assigned Juniors/Seniors when there is no Senior", () => {

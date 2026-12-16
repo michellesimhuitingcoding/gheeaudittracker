@@ -10,7 +10,7 @@ import { daysSince } from "@/lib/checkin/activity";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { daysInStageTone } from "@/lib/jobs/board";
-import { stageLabel } from "@/lib/jobs/stages";
+import { openAuditJobWhere, stageLabel } from "@/lib/jobs/stages";
 import { stageTone } from "@/lib/status-tones";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
 import { drawerHref } from "@/lib/jobs/drawer";
@@ -51,7 +51,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
       select: { id: true, name: true, role: true, unavailableFrom: true, unavailableTo: true, unavailableReason: true },
     }),
     db.auditJob.findMany({
-      where: showFinalised ? {} : { OR: [{ stage: null }, { stage: { not: "FINALISATION" } }] },
+      where: showFinalised ? {} : openAuditJobWhere,
       select: {
         id: true,
         year: true,

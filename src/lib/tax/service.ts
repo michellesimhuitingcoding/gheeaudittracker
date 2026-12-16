@@ -189,15 +189,17 @@ export async function moveTaxStage(actor: Actor, jobId: string, input: unknown):
       return { ok: false, fieldErrors: { reviewNote: ["A review note is required to complete a review stage."] } };
     }
 
+    const progressNote = change.progressNote ?? `Moved to ${TAX_STAGE_LABELS[check.to]}.`;
+    const nextAction = change.nextAction ?? `Continue at ${TAX_STAGE_LABELS[check.to]}`;
     await tx.taxStageChange.create({
       data: {
         jobId,
         fromStage: job.stage,
         toStage: check.to,
         byId: actor.id,
-        progressNote: change.progressNote,
+        progressNote,
         hours: change.hours,
-        nextAction: change.nextAction,
+        nextAction,
         reviewNote: change.reviewNote,
       },
     });
@@ -212,8 +214,8 @@ export async function moveTaxStage(actor: Actor, jobId: string, input: unknown):
       changes: {
         stage: { from: TAX_STAGE_LABELS[job.stage], to: TAX_STAGE_LABELS[check.to] },
         hours: change.hours,
-        progressNote: change.progressNote,
-        nextAction: change.nextAction,
+        progressNote,
+        nextAction,
         ...(change.reviewNote ? { reviewNote: change.reviewNote } : {}),
       },
     });

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { delegatePreAudit } from "@/lib/jobs/preaudit-delegation";
 import { createAuditJob, moveAuditStage } from "@/lib/jobs/service";
 
 type Person = { id: string; role: Role };
@@ -73,7 +74,30 @@ describe("audit jobs (database)", () => {
 
     expect(await moveAuditStage(auditAdmin, job.id, gate(""))).toMatchObject({ ok: true });
     expect(await moveAuditStage(outsider, job.id, gate("DOCUMENTS_RECEIVED"))).toMatchObject({ ok: false });
-    for (const from of ["DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY", "IN_PROGRESS"]) {
+    expect(await moveAuditStage(senior, job.id, gate("DOCUMENTS_RECEIVED"))).toMatchObject({ ok: true });
+    // The Partner signs off the pre-audit. Staff and Managers cannot, unless the Partner hands it over.
+    expect(await moveAuditStage(senior, job.id, gate("PRE_AUDIT"))).toMatchObject({ ok: false });
+    expect(await moveAuditStage(manager, job.id, gate("PRE_AUDIT"))).toMatchObject({ ok: false });
+    expect(await moveAuditStage(otherManager, job.id, gate("PRE_AUDIT"))).toMatchObject({ ok: false });
+    expect(await moveAuditStage(partner, job.id, gate("PRE_AUDIT"))).toMatchObject({ ok: true });
+
+    // When the Partner would rather not look at one job, they hand it to the client's Manager, who approves it.
+    await createAuditJob(admin, clientId, { year: 2023 });
+    const second = await db.auditJob.findFirstOrThrow({ where: { clientId, year: 2023 } });
+    await db.auditJob.update({ where: { id: second.id }, data: { stage: "PRE_AUDIT" } });
+    expect(await delegatePreAudit(manager, second.id)).toMatchObject({ ok: false });
+    expect(await delegatePreAudit(senior, second.id)).toMatchObject({ ok: false });
+    expect(await moveAuditStage(manager, second.id, gate("PRE_AUDIT"))).toMatchObject({ ok: false });
+    expect(await delegatePreAudit(partner, second.id)).toMatchObject({ ok: true, message: "The Manager can now approve this pre-audit." });
+    expect(await delegatePreAudit(partner, second.id)).toMatchObject({ ok: false, error: "The approval is already with the Manager." });
+    expect(await db.notification.count({ where: { jobId: second.id, recipientId: manager.id, kind: "YOUR_TURN", message: { contains: "asked you to approve" } } })).toBe(1);
+    expect(await moveAuditStage(otherManager, second.id, gate("PRE_AUDIT"))).toMatchObject({ ok: false });
+    expect(await moveAuditStage(manager, second.id, gate("PRE_AUDIT"))).toMatchObject({ ok: true });
+    expect((await db.auditJob.findUniqueOrThrow({ where: { id: second.id } })).stage).toBe("READY");
+    expect(
+      await db.notification.count({ where: { jobId: second.id, recipientId: partner.id, kind: "STAGE_CHANGED", message: { contains: "approved by the Manager" } } }),
+    ).toBe(1);
+    for (const from of ["READY", "IN_PROGRESS"]) {
       expect(await moveAuditStage(senior, job.id, gate(from))).toMatchObject({ ok: true });
     }
     expect(await moveAuditStage(senior, job.id, gate("MANAGER_REVIEW", { reviewNote: "x" }))).toMatchObject({
@@ -139,5 +163,24 @@ describe("pre-audit deadline (database)", () => {
       orderBy: [{ at: "desc" }, { id: "desc" }],
     });
     expect(entry.changes).toEqual({ preAuditDeadline: { from: "2027-03-31", to: "2027-04-15" } });
+  });
+});
+
+describe("quick stage moves (database)", () => {
+  it("moves with no note, hours or next action and writes plain defaults", async () => {
+    const senior = await db.staff.create({
+      data: { staffId: `QM-${randomUUID().slice(0, 8)}`, name: "Quick Mover", email: `qm-${randomUUID().slice(0, 8)}@example.com`, role: "SENIOR_1", passwordHash: "x" },
+    });
+    const manager = await db.staff.create({
+      data: { staffId: `QN-${randomUUID().slice(0, 8)}`, name: "Quick Boss", email: `qn-${randomUUID().slice(0, 8)}@example.com`, role: "MANAGER", passwordHash: "x" },
+    });
+    const client = await db.client.create({
+      data: { name: `Quick Move Co ${randomUUID().slice(0, 8)}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, services: ["AUDIT"] },
+    });
+    const job = await db.auditJob.create({ data: { clientId: client.id, year: 2026, stage: "IN_PROGRESS", createdById: manager.id } });
+    expect(await moveAuditStage({ id: senior.id, role: senior.role }, job.id, { fromStage: "IN_PROGRESS" })).toMatchObject({ ok: true });
+    const change = await db.auditStageChange.findFirstOrThrow({ where: { jobId: job.id } });
+    expect(change).toMatchObject({ progressNote: "Moved to 5. Manager review.", nextAction: "Continue at 5. Manager review" });
+    expect(Number(change.hours)).toBe(0);
   });
 });

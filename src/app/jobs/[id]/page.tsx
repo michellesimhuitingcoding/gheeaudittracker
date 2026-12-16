@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
 import { PageShell } from "@/components/page-shell";
 import { Card, DataTable, StatusPill } from "@/components/ui";
-import { canCheckIn, lastActivity } from "@/lib/checkin/activity";
+import { canCheckIn, daysSince, lastActivity } from "@/lib/checkin/activity";
 import { canViewClient } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -13,7 +13,8 @@ import { formatDate, isoDate } from "@/lib/deadlines";
 import { formatDateTime, todayInMyt } from "@/lib/format";
 import { canConfirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { stageTone } from "@/lib/status-tones";
-import { STAGES, STAGE_LABELS, checkStageMove, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
+import { canRecordDespatch } from "@/lib/jobs/despatch";
+import { ADMIN_STEP_STAGES, STAGES, STAGE_LABELS, checkStageMove, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
 import { hasRole } from "@/lib/permissions";
 import { VIEW_HOURLY_RATES, canSetJobBudget } from "@/lib/timecost/permissions";
 import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/timecost";
@@ -22,6 +23,9 @@ import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
 import {
   advanceTimesheetLockAction,
   checkInAction,
+  completeAdminStepAction,
+  delegatePreAuditAction,
+  recordDespatchAction,
   confirmPreAuditDeadlineAction,
   moveAuditStageAction,
   setJobBudgetAction,
@@ -29,7 +33,7 @@ import {
 import { NotesSection } from "../../notes/notes-section";
 import { quickUpdateAction } from "../../quick-update/actions";
 import { QuickUpdateForm } from "../../quick-update/quick-update-form";
-import { CheckInButton, JobBudgetForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
+import { AdminStepButton, CheckInButton, DespatchForm, JobBudgetForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
 
 export const metadata: Metadata = { title: "Audit job" };
 
@@ -41,6 +45,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
     include: {
       client: { include: { signingPartners: true, assignedStaff: true } },
       preAuditDeadlineConfirmedBy: { select: { name: true } },
+      preAuditDelegatedBy: { select: { name: true } },
+      despatchedBy: { select: { name: true } },
       timesheetReviewedBy: { select: { name: true } },
       timesheetBilledBy: { select: { name: true } },
       stageChanges: { orderBy: { at: "desc" }, include: { by: { select: { name: true } } } },
@@ -53,7 +59,11 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   // Everyone can read a job. Only the client's team can check in, move the stage or add notes.
   const canWork = canViewClient(viewer, { ...job.client, assignedStaffIds });
 
-  const move = checkStageMove(viewer, job.stage, { ...job.client, signingPartnerIds });
+  const move = checkStageMove(viewer, job.stage, {
+    ...job.client,
+    signingPartnerIds,
+    preAuditDelegated: job.preAuditDelegatedAt !== null,
+  });
   const currentIndex = job.stage ? STAGES.indexOf(job.stage) : -1;
   const last = job.stageChanges[0];
   const todaysCheckIns = await db.jobCheckIn.findMany({
@@ -127,6 +137,28 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           ))}
         </ol>
       </section>
+
+      {job.stage === "DESPATCH" && (
+        <Card title="Client sign and despatch">
+          {job.despatchedAt ? (
+            <p className="text-sm text-navy">
+              Despatched on {formatDate(job.despatchedAt)}
+              {job.despatchedBy && <span className="text-navy/60"> · recorded by {job.despatchedBy.name}</span>}. This audit is complete.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-navy">
+                Waiting for the person in charge to confirm the signed report was despatched
+                {" "}
+                ({daysSince(last?.at ?? job.createdAt)} {daysSince(last?.at ?? job.createdAt) === 1 ? "day" : "days"} so far).
+              </p>
+              {canWork && canRecordDespatch(viewer.role) && (
+                <DespatchForm action={recordDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+              )}
+            </>
+          )}
+        </Card>
+      )}
 
       <Card
         title={
@@ -247,11 +279,51 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         )}
       </section>
 
+      {job.stage === "PRE_AUDIT" && (
+        <Card title="Pre-audit sign-off">
+          {job.preAuditDelegatedAt ? (
+            <p className="text-sm text-navy">
+              The Partner has handed this approval to the Manager
+              {job.preAuditDelegatedBy && <span className="text-navy/60"> · by {job.preAuditDelegatedBy.name}</span>}. The Manager can now
+              approve it.
+            </p>
+          ) : (
+            <p className="text-sm text-navy">
+              The Partner signs off the pre-audit. When the Partner would rather not look at this one, they can hand the approval to the
+              Manager.
+            </p>
+          )}
+          {!job.preAuditDelegatedAt &&
+            canConfirmPreAuditDeadline(viewer, { partnerId: job.client.partnerId, signingPartnerIds }) && (
+              <TimesheetLockButton
+                action={delegatePreAuditAction.bind(null, job.id)}
+                label="Let the Manager approve this one"
+              />
+            )}
+        </Card>
+      )}
+
+      {(job.printedAt || job.billedAt) && (
+        <Card title="Printing and billing">
+          <ul className="flex flex-col gap-1 text-sm text-navy">
+            {job.printedAt && <li>Printed on {formatDate(job.printedAt)}</li>}
+            {job.billedAt && <li>Billed on {formatDate(job.billedAt)}</li>}
+          </ul>
+        </Card>
+      )}
+
       <Card title="Move stage">
         {!canWork ? (
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
             Only the client’s team can move this job’s stage.
           </p>
+        ) : move.ok && job.stage && ADMIN_STEP_STAGES.includes(job.stage) ? (
+          <AdminStepButton
+            action={completeAdminStepAction.bind(null, job.id, job.stage)}
+            label={job.stage === "PRINTING" ? "Printing done" : "Bill raised"}
+            dateLabel={job.stage === "PRINTING" ? "Date printed" : "Date billed"}
+            today={todayInMyt()}
+          />
         ) : move.ok ? (
           <StageMoveForm
             action={moveAuditStageAction.bind(null, job.id)}
@@ -288,7 +360,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
                 <td>
                   {stageLabel(change.fromStage)} → {stageLabel(change.toStage)}
                 </td>
-                <td>{change.hours.toString()}</td>
+                <td>{Number(change.hours) > 0 ? change.hours.toString() : "—"}</td>
                 <td className="whitespace-pre-wrap">{change.progressNote}</td>
                 <td>{change.nextAction}</td>
                 <td className="whitespace-pre-wrap">{change.reviewNote ?? "—"}</td>

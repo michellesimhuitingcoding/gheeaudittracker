@@ -1,3 +1,4 @@
+import { raiseDespatchChecks } from "@/lib/jobs/despatch";
 import { raiseNoUpdateAlerts } from "@/lib/notifications/service";
 import { raiseTaxQuietAlerts } from "@/lib/notifications/tax-quiet";
 import { deactivateLeavers } from "@/lib/resignation/service";
@@ -7,7 +8,7 @@ import { openDueFormEJobs, raiseRevisionReminders } from "@/lib/tax/service";
 // alert is not raised again and an inactive leaver is left alone, and
 // a client's Form E job is opened only once.
 export async function runDailyTasks() {
-  const raised = (await raiseNoUpdateAlerts()) + (await raiseTaxQuietAlerts());
+  const raised = (await raiseNoUpdateAlerts()) + (await raiseTaxQuietAlerts()) + (await raiseDespatchChecks());
   const deactivated = await deactivateLeavers();
   const formE = await openDueFormEJobs();
   const revisions = await raiseRevisionReminders();

@@ -55,7 +55,7 @@ async function Dashboard({ raw }: { raw: Record<string, string | string[] | unde
           <StatCard
             label="Waiting on you"
             value={progress.waitingOnYou}
-            context={firm ? "At stage 6" : "At stages 5, 8 or 9"}
+            context={firm ? "At stages 2 or 6" : "At stages 2, 5 or 8"}
             href="/progress"
             accent="gold"
           />

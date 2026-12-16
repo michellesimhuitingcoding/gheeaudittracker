@@ -199,7 +199,11 @@ export async function ClientDrawer({
       const lastChange = job.stageChanges[0];
       const stageSince = lastChange?.at ?? job.createdAt;
       const days = daysSince(stageSince, now);
-      const move = checkStageMove(viewer, job.stage, { ...client, signingPartnerIds: client.signingPartners.map((row) => row.partnerId) });
+      const move = checkStageMove(viewer, job.stage, {
+        ...client,
+        signingPartnerIds: client.signingPartners.map((row) => row.partnerId),
+        preAuditDelegated: job.preAuditDelegatedAt !== null,
+      });
       const currentIndex = job.stage ? STAGES.indexOf(job.stage) : -1;
       progress = (
         <div className="flex flex-col gap-5 p-5">

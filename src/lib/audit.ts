@@ -24,6 +24,8 @@ export const AUDIT_ACTIONS = {
   AUDIT_FIRM_SHOWN: "Restored audit firm",
   AUDIT_JOB_CREATED: "Created audit job",
   AUDIT_STAGE_CHANGED: "Moved audit stage",
+  AUDIT_JOB_DESPATCHED: "Recorded audit report despatch",
+  PRE_AUDIT_DELEGATED: "Handed pre-audit approval to the Manager",
   PRE_AUDIT_DEADLINE_CONFIRMED: "Confirmed pre-audit deadline",
   TAX_JOB_CREATED: "Created tax job",
   TAX_STAGE_CHANGED: "Moved tax stage",

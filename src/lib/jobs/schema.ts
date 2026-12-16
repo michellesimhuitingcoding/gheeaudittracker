@@ -1,12 +1,6 @@
 import { z } from "zod";
 import { AuditStage } from "@/generated/prisma/enums";
-
-const note = (label: string) =>
-  z
-    .string({ error: `${label} is required.` })
-    .trim()
-    .min(1, { error: `${label} is required.` })
-    .max(2000, { error: `${label} is too long.` });
+import { optionalHours, optionalText } from "@/lib/stage-fields";
 
 // WORKFLOW.md §7 stage change gate.
 export const stageChangeSchema = z.object({
@@ -15,15 +9,9 @@ export const stageChangeSchema = z.object({
     .enum(AuditStage)
     .or(z.literal(""))
     .transform((value) => (value ? value : null)),
-  progressNote: note("Progress note"),
-  hours: z.coerce
-    .number({ error: "Enter the hours spent." })
-    .gt(0, { error: "Hours must be more than 0." })
-    .max(999.99, { error: "Hours must be under 1,000." })
-    .refine((hours) => Math.abs(hours * 100 - Math.round(hours * 100)) < 1e-6, {
-      error: "Use at most 2 decimal places.",
-    }),
-  nextAction: note("Next action"),
+  progressNote: optionalText("Progress note"),
+  hours: optionalHours,
+  nextAction: optionalText("Next action"),
   reviewNote: z
     .string()
     .trim()
