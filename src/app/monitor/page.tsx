@@ -79,6 +79,8 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
           createdAt: true,
           preAuditDeadline: true,
           preAuditDelegatedAt: true,
+          printedAt: true,
+          billedAt: true,
           stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
         },
       },
@@ -90,6 +92,8 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
           stage: true,
           dueDate: true,
           createdAt: true,
+          printedAt: true,
+          billedAt: true,
           checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
           stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
         },
@@ -100,7 +104,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const all = clients.map((client) => {
     const job = isAuditable(client) ? client.auditJobs[0] : undefined;
     const audit: AuditItem | null = job
-      ? { stage: job.stage, daysInStage: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now), preAuditDeadline: iso(job.preAuditDeadline), delegated: job.preAuditDelegatedAt !== null }
+      ? { stage: job.stage, daysInStage: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now), preAuditDeadline: iso(job.preAuditDeadline), delegated: job.preAuditDelegatedAt !== null, printed: job.printedAt !== null, billed: job.billedAt !== null }
       : null;
     const tax: TaxItem[] = client.taxJobs.map((row) => {
       const last = lastActivity([row.createdAt, row.checkIns[0]?.createdAt, row.stageChanges[0]?.at]) ?? row.createdAt;
@@ -109,6 +113,8 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
         title: row.title,
         stage: row.stage,
         dueDate: iso(row.dueDate),
+        printed: row.printedAt !== null,
+        billed: row.billedAt !== null,
         quietDays: taxQuietDays({ stage: row.stage, dueDate: iso(row.dueDate) }, todayInMyt(last), today),
       };
     });

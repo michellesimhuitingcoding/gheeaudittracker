@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
-import type { AuditStage, Role } from "@/generated/prisma/enums";
+import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { formatDate } from "@/lib/deadlines";
 import { todayInMyt } from "@/lib/format";
@@ -8,10 +8,10 @@ import { CLIENT_INTAKE_ROLES, canViewClient } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { createJobSchema, stageChangeSchema } from "@/lib/jobs/schema";
-import { checkStageMove, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
+import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, checkStageMove, closingStepDone, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
 import type { JobPeople } from "@/lib/notifications/rules";
 import { recordWork } from "@/lib/checkin/auto";
-import { notifyJobCreated, notifyStageChange } from "@/lib/notifications/service";
+import { closeClosingTurns, notifyJobCreated, notifyStageChange } from "@/lib/notifications/service";
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
@@ -102,12 +102,9 @@ export async function moveAuditStage(actor: Actor, jobId: string, input: unknown
   return applyStageMove(actor, jobId, parsed.data);
 }
 
-// Admin finishes printing or billing with one click: no hours, no long note. The move itself is
-// the same one, so the stage rules, the history and the notifications all apply.
-const ADMIN_STEP_TEXT: Partial<Record<AuditStage, { note: string; next: string; column: "printedAt" | "billedAt" }>> = {
-  PRINTING: { note: "Printing done", next: "Raise the bill.", column: "printedAt" },
-  BILL: { note: "Bill raised", next: "Client signs and the report is despatched.", column: "billedAt" },
-};
+// Audit Admin finishes the printing and Admin the billing, each with one click and a date, in either
+// order. When both are done the job moves to despatch. No hours and no long note.
+const STEP_NOTES: Record<ClosingStep, string> = { PRINTING: "Printing done", BILL: "Bill raised" };
 
 const stepDateSchema = z
   .string({ error: "Choose the date." })
@@ -115,29 +112,70 @@ const stepDateSchema = z
   .refine((value) => value <= todayInMyt(), { error: "The date cannot be in the future." });
 
 // `date` is the day the printing was done or the bill was raised (YYYY-MM-DD), kept on the job.
-export async function completeAdminStep(actor: Actor, jobId: string, fromStage: unknown, date: unknown): Promise<Result> {
-  const stage = typeof fromStage === "string" && fromStage in ADMIN_STEP_TEXT ? (fromStage as AuditStage) : null;
-  if (!stage) return { ok: false, error: "This stage is not a printing or billing step." };
+export async function completeAdminStep(actor: Actor, jobId: string, step: unknown, date: unknown): Promise<Result> {
+  const which = CLOSING_STEPS.find((candidate) => candidate === step);
+  if (!which) return { ok: false, error: "This is not a printing or billing step." };
   const parsedDate = stepDateSchema.safeParse(date);
   if (!parsedDate.success) return { ok: false, fieldErrors: { date: [parsedDate.error.issues[0].message] } };
-  const text = ADMIN_STEP_TEXT[stage]!;
-  const on = parsedDate.data;
-  return applyStageMove(
-    actor,
-    jobId,
-    { fromStage: stage, progressNote: `${text.note} on ${formatDate(new Date(`${on}T00:00:00Z`))}.`, hours: 0, nextAction: text.next, reviewNote: null },
-    { [text.column]: new Date(`${on}T00:00:00Z`) },
+  const on = new Date(`${parsedDate.data}T00:00:00Z`);
+
+  return db.$transaction(
+    async (tx) => {
+      const job = await tx.auditJob.findUnique({
+        where: { id: jobId },
+        include: { client: { include: { signingPartners: true, assignedStaff: { include: { staff: { select: { role: true } } } } } } },
+      });
+      if (!job) return { ok: false, error: "Audit job not found." };
+      const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
+      if (!canViewClient(actor, { ...job.client, assignedStaffIds })) {
+        return { ok: false, error: "You do not have permission to update this job." };
+      }
+      if (job.stage !== "PRINTING") return { ok: false, error: "This job is not at printing and billing." };
+      const label = CLOSING_STEP_LABELS[which];
+      if (!CLOSING_STEP_ROLES[which].includes(actor.role)) {
+        return { ok: false, error: `Only ${which === "PRINTING" ? "Audit Admin" : "Admin"} can record the ${label.title.toLowerCase()}.` };
+      }
+      if (closingStepDone(which, job)) return { ok: false, error: `The ${label.title.toLowerCase()} is already recorded.` };
+
+      const dates = { printedAt: which === "PRINTING" ? on : job.printedAt, billedAt: which === "BILL" ? on : job.billedAt };
+      const finished = dates.printedAt !== null && dates.billedAt !== null;
+      const to = finished ? "DESPATCH" : "PRINTING";
+      const progressNote = `${STEP_NOTES[which]} on ${formatDate(on)}.`;
+      const nextAction = finished
+        ? "Client signs and the report is despatched."
+        : which === "PRINTING"
+          ? "Raise the bill."
+          : "Print the report.";
+      await tx.auditStageChange.create({
+        data: { jobId, fromStage: "PRINTING", toStage: to, byId: actor.id, progressNote, hours: 0, nextAction },
+      });
+      await tx.auditJob.update({
+        where: { id: jobId },
+        data: { ...(which === "PRINTING" ? { printedAt: on } : { billedAt: on }), ...(finished ? { stage: "DESPATCH" } : {}) },
+      });
+      await recordAudit(tx, {
+        action: "AUDIT_STAGE_CHANGED",
+        actorId: actor.id,
+        entityType: "AuditJob",
+        entityId: jobId,
+        changes: { stage: { from: stageLabel("PRINTING"), to: stageLabel(to) }, hours: 0, progressNote, nextAction },
+      });
+      await recordWork(tx, actor, { auditJobId: jobId });
+      const ref = { id: jobId, year: job.year, clientId: job.clientId, clientName: job.client.name };
+      if (finished) {
+        await notifyStageChange(tx, actor.id, ref, jobPeople(job.client), "PRINTING", "DESPATCH");
+      } else {
+        await closeClosingTurns(tx, jobId, CLOSING_STEP_ROLES[which]);
+      }
+      return { ok: true, message: finished ? "Moved to despatch." : `${label.done} recorded. Waiting for the ${which === "PRINTING" ? "billing" : "printing"}.` };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );
 }
 
 type StageChange = z.infer<typeof stageChangeSchema>;
 
-async function applyStageMove(
-  actor: Actor,
-  jobId: string,
-  change: StageChange,
-  extra: Prisma.AuditJobUpdateInput = {},
-): Promise<Result> {
+async function applyStageMove(actor: Actor, jobId: string, change: StageChange): Promise<Result> {
   return db.$transaction(
     async (tx) => {
       const job = await tx.auditJob.findUnique({
@@ -180,7 +218,7 @@ async function applyStageMove(
           reviewNote: change.reviewNote,
         },
       });
-      await tx.auditJob.update({ where: { id: jobId }, data: { stage: check.to, ...extra } });
+      await tx.auditJob.update({ where: { id: jobId }, data: { stage: check.to } });
       await recordAudit(tx, {
         action: "AUDIT_STAGE_CHANGED",
         actorId: actor.id,

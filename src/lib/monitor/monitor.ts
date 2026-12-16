@@ -20,6 +20,9 @@ export const RED_TAX_DAYS = 14; // a tax form due within this many days is red
 export const AMBER_TAX_DAYS = 30; // and within this many is amber
 
 export type AuditItem = {
+  // At Printing and billing: which of the two are already done.
+  printed?: boolean;
+  billed?: boolean;
   stage: AuditStage | null;
   daysInStage: number;
   preAuditDeadline: string | null;
@@ -27,7 +30,15 @@ export type AuditItem = {
   delegated?: boolean;
 };
 // quietDays is set when the job has had no activity for long enough to flag (see taxQuietDays).
-export type TaxItem = { form: TaxForm; title: string; stage: TaxStage; dueDate: string | null; quietDays?: number | null };
+export type TaxItem = {
+  form: TaxForm;
+  title: string;
+  stage: TaxStage;
+  dueDate: string | null;
+  quietDays?: number | null;
+  printed?: boolean;
+  billed?: boolean;
+};
 
 // Stages before work starts, where a pre-audit deadline still matters.
 const BEFORE_FIELDWORK: readonly (AuditStage | null)[] = [null, "DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY"];
@@ -125,11 +136,20 @@ type People = {
   assignedStaffIds: string[];
 };
 
-export type Waiting = "Staff" | "Manager" | "Partner" | "Client" | "Admin" | "Audit Admin";
+export type Waiting = "Staff" | "Manager" | "Partner" | "Client" | "Admin" | "Audit Admin" | "Audit Admin and Admin";
 
 const staffOf = (people: People) => (people.seniorId ? [people.seniorId] : people.assignedStaffIds);
 
-export function auditWaiting(stage: AuditStage | null, people: People, delegated = false): { who: Waiting; ids: string[] } {
+// Which of printing and billing are still to do at Printing and billing (both, if not known).
+type ClosingDone = { printed: boolean; billed: boolean };
+function closingWaiting(done: ClosingDone | undefined): { who: Waiting; ids: string[] } {
+  const printing = !done?.printed;
+  const billing = !done?.billed;
+  return { who: printing && billing ? "Audit Admin and Admin" : printing ? "Audit Admin" : "Admin", ids: [] };
+}
+
+export function auditWaiting(stage: AuditStage | null, people: People, delegated = false, closing?: ClosingDone): { who: Waiting; ids: string[] } {
+  if (stage === "PRINTING") return closingWaiting(closing);
   const worker = stageWorker(stage);
   if (stage === "PRE_AUDIT" && delegated) {
     return { who: "Manager", ids: people.managerId ? [people.managerId] : [] };
@@ -138,16 +158,16 @@ export function auditWaiting(stage: AuditStage | null, people: People, delegated
   if (worker === "PARTNER") {
     return { who: "Partner", ids: [people.partnerId, ...people.signingPartnerIds].filter((id): id is string => Boolean(id)) };
   }
-  if (worker === "ADMIN") return { who: stage === "PRINTING" ? "Audit Admin" : "Admin", ids: [] };
+  if (worker === "ADMIN") return { who: "Admin", ids: [] };
   return { who: "Staff", ids: staffOf(people) };
 }
 
-export function taxWaiting(stage: TaxStage, people: People): { who: Waiting; ids: string[] } {
+export function taxWaiting(stage: TaxStage, people: People, closing?: ClosingDone): { who: Waiting; ids: string[] } {
   if (stage === "MANAGER_REVIEW") return { who: "Manager", ids: people.managerId ? [people.managerId] : [] };
   if (stage === "PARTNER_REVIEW") {
     return { who: "Partner", ids: [people.partnerId, ...people.signingPartnerIds].filter((id): id is string => Boolean(id)) };
   }
-  if (stage === "PRINTING") return { who: "Audit Admin", ids: [] };
+  if (stage === "PRINTING") return closingWaiting(closing);
   if (stage === "BILL") return { who: "Admin", ids: [] };
   if (stage === "CLIENT_OK") return { who: "Client", ids: [] };
   return { who: "Staff", ids: staffOf(people) };
@@ -155,11 +175,11 @@ export function taxWaiting(stage: TaxStage, people: People): { who: Waiting; ids
 
 export function waitingText(audit: AuditItem | null, tax: readonly TaxItem[], people: People): string {
   const parts: string[] = [];
-  if (audit) parts.push(`Audit: ${auditWaiting(audit.stage, people, audit.delegated).who}`);
+  if (audit) parts.push(`Audit: ${auditWaiting(audit.stage, people, audit.delegated, { printed: audit.printed ?? false, billed: audit.billed ?? false }).who}`);
   const open = tax.filter((item) => item.stage !== "DONE");
   if (open.length > 0) {
     const first = [...open].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"))[0];
-    parts.push(`Tax: ${taxWaiting(first.stage, people).who} (${TAX_STAGE_LABELS[first.stage]})`);
+    parts.push(`Tax: ${taxWaiting(first.stage, people, { printed: first.printed ?? false, billed: first.billed ?? false }).who} (${TAX_STAGE_LABELS[first.stage]})`);
   }
   return parts.join(" · ") || "—";
 }

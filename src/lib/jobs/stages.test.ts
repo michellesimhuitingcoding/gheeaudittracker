@@ -7,13 +7,13 @@ const as = (role: Role, id = "me") => ({ id, role });
 const canMove = (role: Role, from: AuditStage | null, id = "me") => checkStageMove(as(role, id), from, people).ok;
 
 describe("nextStage", () => {
-  it("walks the 11 stages in order and stops at the end", () => {
+  it("walks the 10 stages in order and stops at the end", () => {
     expect(nextStage(null)).toBe("DOCUMENTS_RECEIVED");
     expect(nextStage("IN_PROGRESS")).toBe("MANAGER_REVIEW");
     expect(nextStage("FINAL_REVIEW")).toBe("PRINTING");
     expect(nextStage("FINALISATION")).toBeNull(); // an old stage nothing moves into
-    expect(nextStage("PRINTING")).toBe("BILL");
-    expect(nextStage("BILL")).toBe("DESPATCH");
+    expect(nextStage("PRINTING")).toBe("DESPATCH");
+    expect(nextStage("BILL")).toBeNull(); // an old stage nothing moves into
     expect(nextStage("DESPATCH")).toBeNull();
   });
 });
@@ -80,24 +80,13 @@ describe("checkStageMove", () => {
     });
   });
 
-  it("sends a reviewed report for printing, then Audit Admin prints and Admin bills", () => {
-    for (const role of ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"] as Role[]) {
-      expect(canMove(role, "PRINTING")).toBe(true);
-      expect(canMove(role, "BILL")).toBe(false);
-    }
-    expect(canMove("ADMIN", "BILL")).toBe(true);
-    expect(canMove("ADMIN", "PRINTING")).toBe(false);
-    for (const role of ["SENIOR_1", "MANAGER", "PARTNER", "AUDIT_ADMINISTRATIVE"] as Role[]) {
+  it("has no manual move at Printing and billing: Audit Admin and Admin finish their own steps", () => {
+    for (const role of ["AUDIT_ADMIN_ASSISTANT", "ADMIN", "SENIOR_1", "MANAGER", "PARTNER"] as Role[]) {
       expect(canMove(role, "PRINTING")).toBe(false);
-      expect(canMove(role, "BILL")).toBe(false);
     }
-    expect(checkStageMove(as("SENIOR_1"), "PRINTING", people)).toEqual({
+    expect(checkStageMove(as("ADMIN"), "PRINTING", people)).toEqual({
       ok: false,
-      reason: "Only Audit Admin can move this job on from 9. Send for printing.",
-    });
-    expect(checkStageMove(as("SENIOR_1"), "BILL", people)).toEqual({
-      ok: false,
-      reason: "Only Admin can move this job on from 10. Bill.",
+      reason: "Audit Admin finishes the printing and Admin the billing. The job moves on when both are done.",
     });
   });
 

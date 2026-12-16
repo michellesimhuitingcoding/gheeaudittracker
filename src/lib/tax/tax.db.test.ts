@@ -361,7 +361,7 @@ describe("tax job notifications, documents received and timesheet lock", () => {
 });
 
 describe("Enterprise closing steps (database)", () => {
-  it("runs filed → printing → bill → despatch, each by the right person, with dates and one warning", async () => {
+  it("runs filed → printing and billing (either order) → despatch, each by the right person, with dates", async () => {
     const auditAdmin = await staff("AUDIT_ADMIN_ASSISTANT", "Tax Audit Admin");
     const biller = await staff("ADMIN", "Tax Biller");
     const ent = await client("ENTERPRISE");
@@ -373,15 +373,21 @@ describe("Enterprise closing steps (database)", () => {
     expect(await move(outsider, job.id, "FILED")).toMatchObject({ ok: false });
     expect(await move(senior, job.id, "FILED")).toMatchObject({ ok: true });
     expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage).toBe("PRINTING");
-    expect(await db.notification.count({ where: { taxJobId: job.id, recipientId: auditAdmin.id, kind: "YOUR_TURN", closedAt: null } })).toBe(1);
+    // Audit Admin and Admin are both told at once.
+    const open = (recipientId: string) => db.notification.count({ where: { taxJobId: job.id, recipientId, kind: "YOUR_TURN", closedAt: null } });
+    expect(await open(auditAdmin.id)).toBe(1);
+    expect(await open(biller.id)).toBe(1);
 
-    // Audit Admin prints, Admin bills, each with a date.
+    // Each does their own step with a date, in either order. Billing first this time.
+    expect(await completeTaxAdminStep(auditAdmin, job.id, "BILL", "2026-12-12")).toMatchObject({ ok: false });
     expect(await completeTaxAdminStep(biller, job.id, "PRINTING", "2026-12-10")).toMatchObject({ ok: false });
-    expect(await completeTaxAdminStep(auditAdmin, job.id, "PRINTING", "2999-01-01")).toMatchObject({ ok: false, fieldErrors: { date: expect.any(Array) } });
-    expect(await completeTaxAdminStep(auditAdmin, job.id, "PRINTING", "2026-12-10")).toMatchObject({ ok: true });
-    expect(await db.notification.count({ where: { taxJobId: job.id, recipientId: biller.id, kind: "YOUR_TURN", closedAt: null } })).toBe(1);
-    expect(await completeTaxAdminStep(auditAdmin, job.id, "BILL", "2026-12-11")).toMatchObject({ ok: false });
+    expect(await completeTaxAdminStep(biller, job.id, "BILL", "2999-01-01")).toMatchObject({ ok: false, fieldErrors: { date: expect.any(Array) } });
     expect(await completeTaxAdminStep(biller, job.id, "BILL", "2026-12-12")).toMatchObject({ ok: true });
+    expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage).toBe("PRINTING");
+    expect(await open(biller.id)).toBe(0);
+    expect(await open(auditAdmin.id)).toBe(1);
+    expect(await completeTaxAdminStep(biller, job.id, "BILL", "2026-12-13")).toMatchObject({ ok: false, error: "The billing is already recorded." });
+    expect(await completeTaxAdminStep(auditAdmin, job.id, "PRINTING", "2026-12-10")).toMatchObject({ ok: true });
     const billed = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
     expect(billed.stage).toBe("DESPATCH");
     expect([billed.printedAt?.toISOString().slice(0, 10), billed.billedAt?.toISOString().slice(0, 10)]).toEqual(["2026-12-10", "2026-12-12"]);
