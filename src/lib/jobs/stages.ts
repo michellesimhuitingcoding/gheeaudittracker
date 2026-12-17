@@ -48,14 +48,14 @@ export const pendingClosingSteps = (job: ClosingDates): ClosingStep[] => CLOSING
 export const closingStepsFor = (role: Role, job: ClosingDates): ClosingStep[] =>
   pendingClosingSteps(job).filter((step) => CLOSING_STEP_ROLES[step].includes(role));
 
-// Secretarial records two dates on the job: the report acknowledged, and the MBRS submitted. Normally this
+// Secretarial records two dates on the job: the auditor's report and XBRL copy acknowledged, and the MBRS submitted. Normally this
 // follows printing, with the XBRL the auditor generated. The dates can be recorded from Printing and billing
 // onwards; Secretarial is told when printing is done.
 export const SECRETARIAL_ROLES: readonly Role[] = ["SECRETARIAL", "SECRETARIAL_ASSISTANT"];
 export type SecretarialStep = "ACKNOWLEDGE" | "MBRS";
 export const SECRETARIAL_STEPS: readonly SecretarialStep[] = ["ACKNOWLEDGE", "MBRS"];
 export const SECRETARIAL_STEP_LABELS: Record<SecretarialStep, { title: string; button: string; dateLabel: string; done: string; todo: string }> = {
-  ACKNOWLEDGE: { title: "Report acknowledged", button: "Report acknowledged", dateLabel: "Date acknowledged", done: "Acknowledged", todo: "Acknowledge the report" },
+  ACKNOWLEDGE: { title: "Report and XBRL acknowledged", button: "Report and XBRL acknowledged", dateLabel: "Date acknowledged", done: "Acknowledged", todo: "Acknowledge the report and XBRL" },
   MBRS: { title: "MBRS", button: "MBRS submitted", dateLabel: "Date submitted", done: "Submitted", todo: "Submit the MBRS" },
 };
 type SecretarialDates = { reportAcknowledgedAt: Date | null; mbrsSubmittedAt: Date | null };

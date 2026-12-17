@@ -131,7 +131,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
         href: `/jobs/${job.id}`,
         clientName: job.client.name,
         what: `Audit FY ${job.year}`,
-        stage: pendingSecretarialSteps(job).map((step) => SECRETARIAL_STEP_LABELS[step].todo).join(" and "),
+        stage: pendingSecretarialSteps(job).map((step) => SECRETARIAL_STEP_LABELS[step].todo).join("; "),
         days: daysSince(job.printedAt!, now),
       });
     }

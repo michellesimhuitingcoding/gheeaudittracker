@@ -43,7 +43,7 @@ function closeTurns(tx: Tx, jobId: string, now = new Date()) {
   });
 }
 
-// Printing is done: the active Secretarial staff are told to acknowledge the report and submit the MBRS.
+// Printing is done: the active Secretarial staff are told to acknowledge the report and XBRL, and submit the MBRS.
 // Skipped when they have already recorded both.
 export async function notifySecretarial(
   tx: Tx,
@@ -58,7 +58,7 @@ export async function notifySecretarial(
     job,
     "YOUR_TURN",
     staff.map((row) => row.id).filter((id) => id !== actorId),
-    `${jobName(job)} has been printed — please acknowledge the report and submit the MBRS with the XBRL.`,
+    `${jobName(job)} has been printed — the auditor's report and XBRL are ready. Please acknowledge both and submit the MBRS.`,
   );
 }
 

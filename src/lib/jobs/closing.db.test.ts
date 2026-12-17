@@ -112,7 +112,7 @@ describe("printing, billing, MBRS and completion (database)", () => {
     expect(await completeSecretarialStep(secretary, jobId, "MBRS", "")).toMatchObject({ ok: false, fieldErrors: { date: expect.any(Array) } });
     expect(await completeSecretarialStep(secretaryAssistant, jobId, "ACKNOWLEDGE", "2026-12-11")).toMatchObject({ ok: true });
     expect(await open(secretary.id)).toBe(1); // still waiting on the MBRS
-    expect(await completeSecretarialStep(secretary, jobId, "ACKNOWLEDGE", "2026-12-12")).toMatchObject({ ok: false, error: "Report acknowledged is already recorded." });
+    expect(await completeSecretarialStep(secretary, jobId, "ACKNOWLEDGE", "2026-12-12")).toMatchObject({ ok: false, error: "Report and XBRL acknowledged is already recorded." });
     expect(await completeSecretarialStep(secretary, jobId, "MBRS", "2026-12-13")).toMatchObject({ ok: true });
     expect(await open(secretary.id)).toBe(0);
     expect(await open(secretaryAssistant.id)).toBe(0);

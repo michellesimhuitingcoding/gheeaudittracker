@@ -78,7 +78,7 @@ describe("waitingOnMe (Home page list)", () => {
     await db.auditJob.create({ data: { clientId: co.id, year: 2025, stage: "DESPATCH", printedAt: printed, billedAt: printed, reportAcknowledgedAt: printed, mbrsSubmittedAt: printed, createdById: manager.id } });
     const list = (await mine(secretary)).filter((item) => item.clientName.startsWith("Wait Sec")).map((item) => [item.what, item.stage]).sort();
     expect(list).toEqual([
-      ["Audit FY 2023", "Acknowledge the report and Submit the MBRS"],
+      ["Audit FY 2023", "Acknowledge the report and XBRL; Submit the MBRS"],
       ["Audit FY 2024", "Submit the MBRS"],
     ]);
     // Others never get these.

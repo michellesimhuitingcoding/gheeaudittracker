@@ -159,7 +159,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       {job.stage && SECRETARIAL_STAGES.includes(job.stage) && (
         <Card title="Secretarial">
           <p className="mb-3 text-sm text-navy/70">
-            Secretarial acknowledges the report and submits the MBRS, normally after printing and with the XBRL the auditor generated.
+            The auditor provides the report and XBRL. Secretarial acknowledges both and submits the MBRS, normally after printing.
             Neither holds up the audit.
           </p>
           <ul className="flex flex-col gap-4">
