@@ -24,6 +24,8 @@ export type ClientListSearch = {
   payment?: PaymentStatus;
   managerId?: string;
   partnerId?: string;
+  // Clients this person is in charge of or assists on.
+  picId?: string;
   // Which clients to list. Left out, the page picks a default for the viewer's role.
   show?: Show;
 };
@@ -55,6 +57,7 @@ export function parseClientListSearch(raw: RawSearch): ClientListSearch {
     payment: oneOf(PaymentStatus, first(raw.payment)),
     managerId: id(raw.managerId),
     partnerId: id(raw.partnerId),
+    picId: id(raw.picId),
     show: oneOf({ all: "all", mine: "mine", unassigned: "unassigned" } as const, first(raw.show)),
   };
 }
@@ -93,6 +96,7 @@ export function clientListWhere(
   if (search.payment) and.push({ paymentStatus: search.payment });
   if (search.managerId) and.push({ managerId: search.managerId });
   if (search.partnerId) and.push({ partnerId: search.partnerId });
+  if (search.picId) and.push({ OR: [{ seniorId: search.picId }, { assignedStaff: { some: { staffId: search.picId } } }] });
   return { AND: and };
 }
 

@@ -29,6 +29,7 @@ import {
   formatFye,
 } from "@/lib/clients/options";
 import { canChangeClientLeads, canCreateClient, canEditClient, clientListFilter } from "@/lib/clients/permissions";
+import { PICKER_GROUPS } from "@/lib/clients/staff-picker";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { isAuditable } from "@/lib/jobs/service";
@@ -55,6 +56,7 @@ function pageHref(search: ClientListSearch, show: Show, changes: Partial<Record<
     payment: search.payment,
     managerId: search.managerId,
     partnerId: search.partnerId,
+    picId: search.picId,
     show,
     ...changes,
   };
@@ -127,7 +129,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   const show: Show = requested === "mine" && !hasOwnList ? "all" : requested;
   const visible = (show === "mine" && clientListFilter(viewer, { mine: true })) || {};
 
-  const [clients, unassignedCount, managers, partners, seniors] = await Promise.all([
+  const [clients, unassignedCount, managers, partners, seniors, handlers] = await Promise.all([
     db.client.findMany({
       where: clientListWhere(visible, { ...search, show }, { includeTin: true }),
       select: {
@@ -174,6 +176,11 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
     db.staff.findMany({ where: { role: "PARTNER", active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.staff.findMany({
       where: { role: { in: [...SENIOR_ROLES] }, active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
+    db.staff.findMany({
+      where: { role: { in: PICKER_GROUPS.map((group) => group.role) }, active: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -291,6 +298,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         />
         <Select name="managerId" label="Manager" value={search.managerId} options={personOptions(managers)} />
         <Select name="partnerId" label="Partner" value={search.partnerId} options={personOptions(partners)} />
+        <Select name="picId" label="PIC / assisting" value={search.picId} options={personOptions(handlers)} />
         <Select
           name="payment"
           label="Payment"
