@@ -79,6 +79,11 @@ model Staff {
   despatchedAuditJobs   AuditJob[]             @relation("AuditJobDespatchedBy")
   acknowledgedAuditJobs AuditJob[]             @relation("AuditJobReportAcknowledgedBy")
   mbrsAuditJobs         AuditJob[]             @relation("AuditJobMbrsSubmittedBy")
+  receivedDocuments     AuditDocument[]        @relation("AuditDocumentReceivedBy")
+  removedDocuments      AuditDocument[]        @relation("AuditDocumentRemovedBy")
+  raisedQueries         AuditQuery[]           @relation("AuditQueryRaisedBy")
+  answeredQueries       AuditQuery[]           @relation("AuditQueryAnsweredBy")
+  closedQueries         AuditQuery[]           @relation("AuditQueryClosedBy")
   despatchedTaxJobs     TaxJob[]               @relation("TaxJobDespatchedBy")
   delegatedPreAudits    AuditJob[]             @relation("AuditJobPreAuditDelegatedBy")
   notifications         Notification[]
@@ -350,6 +355,8 @@ model AuditJob {
   mbrsSubmittedAt               DateTime?     @db.Date
   mbrsSubmittedById             String?
   mbrsSubmittedBy               Staff?        @relation("AuditJobMbrsSubmittedBy", fields: [mbrsSubmittedById], references: [id], onDelete: SetNull)
+  documents                     AuditDocument[]
+  queries                       AuditQuery[]
   createdAt                     DateTime      @default(now())
   updatedAt                     DateTime      @updatedAt
 
@@ -503,6 +510,44 @@ model TaxStageChange {
 }
 
 // WORKFLOW.md §7 stage change gate: note + hours + next action (+ review note at 5, 6).
+// The documents received for an audit. A wrong entry is marked removed, never deleted.
+model AuditDocument {
+  id           String    @id @default(cuid())
+  jobId        String
+  job          AuditJob  @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  name         String
+  receivedOn   DateTime  @db.Date
+  isAccounts   Boolean   @default(false)
+  receivedById String
+  receivedBy   Staff     @relation("AuditDocumentReceivedBy", fields: [receivedById], references: [id], onDelete: Restrict)
+  createdAt    DateTime  @default(now())
+  removedAt    DateTime?
+  removedById  String?
+  removedBy    Staff?    @relation("AuditDocumentRemovedBy", fields: [removedById], references: [id], onDelete: SetNull)
+
+  @@index([jobId])
+}
+
+// A Partner's question on an audit job, the team's answer, and the closing.
+model AuditQuery {
+  id           String    @id @default(cuid())
+  jobId        String
+  job          AuditJob  @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  question     String
+  raisedById   String
+  raisedBy     Staff     @relation("AuditQueryRaisedBy", fields: [raisedById], references: [id], onDelete: Restrict)
+  raisedAt     DateTime  @default(now())
+  answer       String?
+  answeredById String?
+  answeredBy   Staff?    @relation("AuditQueryAnsweredBy", fields: [answeredById], references: [id], onDelete: SetNull)
+  answeredAt   DateTime?
+  closedById   String?
+  closedBy     Staff?    @relation("AuditQueryClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+  closedAt     DateTime?
+
+  @@index([jobId])
+}
+
 model AuditStageChange {
   id           String      @id @default(cuid())
   jobId        String
@@ -598,6 +643,8 @@ enum NotificationKind {
   DEADLINE_WEEK
   DEADLINE_DAY
   DEADLINE_OVERDUE
+  PARTNER_QUERY
+  QUERY_ANSWERED
 }
 
 model Notification {

@@ -160,6 +160,8 @@ staff record.
 - Multiple entries per client
 - Flag: accountReceived (soft gate for Pre-audit)
 
+**Built.** Each audit job page has a "Documents received" card. Admin, Audit Admin Assistant and Audit Admin Manager, and the client's person in charge and assigned Juniors and Seniors, add one line per document (name, date received, and whether it is the accounts); the person adding it is recorded as the receiver. A wrong line is removed from the list but kept in the database and the audit log. Everyone who can open the job can read the list. Until the accounts are recorded, a job at Documents received or Pre-audit says "The accounts have not been received yet." It is a warning only and blocks nothing.
+
 ## 7. Stage Change Gate
 Moving a stage is quick. The progress note, hours and next action are all optional: when they are left empty the history
 records "Moved to [stage]" and "Continue at [stage]" with no hours, and time is logged through the Quick update or the
@@ -219,6 +221,8 @@ Retention: 7 years (MIA minimum is 6)
 - 7 days no update → Manager
 - 21 days no update → Partner
 - Weekly Monday report → Partner (configurable)
+**Partner queries (built).** During Partner review the client's Partner or a signing partner can raise queries on the audit job. The person in charge (or the assigned Juniors and Seniors) and the Manager are told. The client's team answers; the Partner who raised it is told. The Partner or a signing partner closes it, at any stage. Queries show on the job page with who and when. An open query is shown as a warning and does not block any stage move.
+
 **Deadline reminders (built).** Once a day the app checks every tax job not yet filed that has a due date, and every audit with a pre-audit deadline where fieldwork has not started. It reminds at 7 days, at 1 day (or on the day) and when overdue, as an Action Required item with a popup. The person in charge is told (or the assigned Juniors and Seniors when there is none); the client's Manager is also told at 1 day and overdue, or when nobody is on the client. Each reminder is sent once for a date, a more urgent one replaces the earlier one, and changing the date starts again. It closes when the return is filed, fieldwork starts, or the date changes.
 
 **Popups, bell and morning briefing (built).** The bell badge and the popups follow the server live: the browser asks every
