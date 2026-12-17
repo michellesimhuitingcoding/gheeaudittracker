@@ -4,6 +4,8 @@ import { recordAudit } from "@/lib/audit";
 import { canCheckIn, daysSince } from "@/lib/checkin/activity";
 import { canViewClient } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
+import type { Settings } from "@/lib/settings/schema";
+import { getSettings } from "@/lib/settings/service";
 import type { FormState } from "@/lib/form-state";
 import { todayInMyt } from "@/lib/format";
 
@@ -101,7 +103,9 @@ export async function recordTaxDespatch(actor: Actor, taxJobId: string, input: u
 }
 
 // The same one-time warning for a tax report that has sat at despatch for a month.
-export async function raiseTaxDespatchChecks(now = new Date()): Promise<number> {
+export async function raiseTaxDespatchChecks(now = new Date(), settings?: Settings): Promise<number> {
+  const { despatchDays } = settings ?? (await getSettings());
+  if (!despatchDays) return 0;
   const jobs = await db.taxJob.findMany({
     where: { stage: "DESPATCH", despatchedAt: null, client: { closureCase: { is: null } } },
     select: {
@@ -120,7 +124,7 @@ export async function raiseTaxDespatchChecks(now = new Date()): Promise<number> 
   for (const job of jobs) {
     if (job.notifications.length > 0) continue;
     const days = daysSince(job.stageChanges[0]?.at ?? job.createdAt, now);
-    if (days < DESPATCH_WARNING_DAYS) continue;
+    if (days < despatchDays) continue;
     const staff = job.client.seniorId ? [job.client.seniorId] : job.client.assignedStaff.map((row) => row.staffId);
     const recipients = staff.length > 0 ? staff : job.client.managerId ? [job.client.managerId] : [];
     for (const recipientId of recipients) {

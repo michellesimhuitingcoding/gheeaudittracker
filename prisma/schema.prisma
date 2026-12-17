@@ -87,6 +87,7 @@ model Staff {
   xbrlAuditJobs         AuditJob[]             @relation("AuditJobXbrlBy")
   archivedAuditJobs     AuditJob[]             @relation("AuditJobArchivedBy")
   mitrsTaxJobs          TaxJob[]               @relation("TaxJobMitrsBy")
+  settingsChanges       FirmSettings[]
   despatchedTaxJobs     TaxJob[]               @relation("TaxJobDespatchedBy")
   delegatedPreAudits    AuditJob[]             @relation("AuditJobPreAuditDelegatedBy")
   notifications         Notification[]
@@ -685,6 +686,15 @@ model Notification {
 }
 
 // Public holidays, excluded from available hours for utilisation.
+// The Master Admin's notification and backup settings: one row, with the defaults when there is none.
+model FirmSettings {
+  id          String   @id @default("firm")
+  values      Json
+  updatedById String
+  updatedBy   Staff    @relation(fields: [updatedById], references: [id], onDelete: Restrict)
+  updatedAt   DateTime @updatedAt
+}
+
 model PublicHoliday {
   id   String   @id @default(cuid())
   date DateTime @unique @db.Date

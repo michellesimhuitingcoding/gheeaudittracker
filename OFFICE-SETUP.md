@@ -31,8 +31,41 @@ While the app is running it does these by itself, when it starts and once each d
 
 - deactivates staff whose last day has passed, so they can no longer log in
 - raises an alert for a job with no update for 7 days (Manager) or 21 days (Partner)
+- backs up the database (see below)
 
 There is nothing to set up in Windows.
+
+## Backups
+
+While the app is running it saves a copy of the whole database once a day into
+`$HOME\gheeaudittracker\backups` and keeps the newest 30. The Master Admin can see them,
+or make one straight away, on the **Backup** page.
+
+**A backup on the same disk is lost if that disk fails.** Either copy the newest file to a
+USB drive every week, or make the app write to another drive: add a line such as
+`BACKUP_DIR=E:\ghee-backups` to the `.env` file and restart the app. The files hold client
+details and password records, so keep them somewhere only you can open.
+
+If the Backup page says no backup could be made, the app could not find PostgreSQL's
+`pg_dump`. Add its full path to `.env`, for example
+`PG_DUMP_PATH=C:\Program Files\PostgreSQL\18\bin\pg_dump.exe`, and restart.
+
+### Restoring a backup
+
+This loads a backup into a **new** database, so the current one is left as it is. Change
+`18` to your PostgreSQL version and the file name to the backup you want:
+
+```
+cd $HOME\gheeaudittracker
+& "C:\Program Files\PostgreSQL\18\bin\createdb.exe" -U postgres ghee_restored
+& "C:\Program Files\PostgreSQL\18\bin\pg_restore.exe" -U postgres -d ghee_restored --no-owner backups\ghee-2026-12-17-090000.dump
+```
+
+Then stop the app, open `.env`, change the database name at the end of `DATABASE_URL` to
+`ghee_restored`, and run `npm start`. To go back, change the name again. If the database
+user in `DATABASE_URL` is not `postgres`, ask for help before starting the app.
+
+For a Windows server, see `SERVER-SETUP.md`.
 
 ## Logging in
 

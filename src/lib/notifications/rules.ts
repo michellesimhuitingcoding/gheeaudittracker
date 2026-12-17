@@ -2,6 +2,7 @@ import type { AuditStage, NotificationKind, Role, TaxStage } from "@/generated/p
 import { drawerHref } from "@/lib/jobs/drawer";
 import { stageWorker } from "@/lib/jobs/stages";
 import { isOperationalRole } from "@/lib/roles";
+import { DEFAULT_SETTINGS } from "@/lib/settings/schema";
 
 export type NotificationTab = "ACTION_REQUIRED" | "FYI";
 
@@ -42,10 +43,13 @@ export const TAX_UNFILED_STAGES: TaxStage[] = ["DOCS_IN", "PREPARING", "MANAGER_
 export const PRE_FIELDWORK_STAGES: AuditStage[] = ["DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY"];
 
 // Which reminder is due with this many days left, if any.
-export function deadlineLevel(daysLeft: number): NotificationKind | null {
-  if (daysLeft < 0) return "DEADLINE_OVERDUE";
-  if (daysLeft <= 1) return "DEADLINE_DAY";
-  return daysLeft <= 7 ? "DEADLINE_WEEK" : null;
+export function deadlineLevel(
+  daysLeft: number,
+  settings: { deadlineFirstDays: number; deadlineUrgentDays: number; overdueNotice: boolean } = DEFAULT_SETTINGS,
+): NotificationKind | null {
+  if (daysLeft < 0) return settings.overdueNotice ? "DEADLINE_OVERDUE" : null;
+  if (settings.deadlineUrgentDays && daysLeft <= settings.deadlineUrgentDays) return "DEADLINE_DAY";
+  return settings.deadlineFirstDays && daysLeft <= settings.deadlineFirstDays ? "DEADLINE_WEEK" : null;
 }
 
 // Manager and Partner review have their own kinds; every other turn is "your turn".
