@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import { recordWork } from "@/lib/checkin/auto";
 import { db } from "@/lib/db";
+import { todayInMyt } from "@/lib/format";
 import { raiseTaxQuietAlerts } from "@/lib/notifications/tax-quiet";
 
 type Person = { id: string; role: Role };
@@ -31,7 +32,8 @@ beforeAll(async () => {
     },
   });
   clientId = client.id;
-  const soon = new Date(Date.now() + 30 * DAY);
+  // 30 days on from today in Malaysia, whatever the hour.
+  const soon = new Date(Date.parse(`${todayInMyt()}T00:00:00Z`) + 30 * DAY);
   jobId = (
     await db.taxJob.create({
       data: {

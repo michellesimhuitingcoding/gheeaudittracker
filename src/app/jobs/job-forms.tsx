@@ -367,3 +367,23 @@ export function SubmittedDateForm({ action, current, today }: { action: Action; 
     </details>
   );
 }
+
+export function TaxPaidForm({ action, current, today }: { action: Action; current: string; today: string }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
+      <label className={labelClass}>
+        Tax paid on
+        <input name="date" type="date" defaultValue={current} max={today} className={`${inputClass} !w-48`} />
+      </label>
+      <button type="submit" disabled={pending} className={primaryButtonClass}>
+        {pending ? "Saving…" : "Save"}
+      </button>
+      <div className="w-full">
+        <FieldError state={state} name="date" />
+        <FormMessage state={state} />
+      </div>
+    </form>
+  );
+}

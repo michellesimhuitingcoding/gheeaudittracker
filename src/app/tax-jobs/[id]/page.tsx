@@ -18,10 +18,10 @@ import {
   skipsPartnerReview,
   stagesFor,
 } from "@/lib/tax/forms";
-import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, TAX_FORM_NAMES } from "@/lib/tax/forms";
+import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, recordsTaxPaid, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { teamOf } from "@/lib/tax/service";
 import { canViewClient } from "@/lib/clients/permissions";
-import { AdminStepButton, DespatchForm, JobBudgetForm, MitrsForm, StageMoveForm, SubmittedDateForm } from "../../jobs/job-forms";
+import { AdminStepButton, DespatchForm, JobBudgetForm, MitrsForm, StageMoveForm, SubmittedDateForm, TaxPaidForm } from "../../jobs/job-forms";
 import { daysSince } from "@/lib/checkin/activity";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, closingStepsFor } from "@/lib/jobs/stages";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
@@ -50,6 +50,7 @@ import {
   setTaxDueDateAction,
   setTaxExtrasAction,
   setSubmittedDateAction,
+  setTaxPaidDateAction,
 } from "../actions";
 import { DueDateForm, NoChangeForm, RevisedForm, TaxExtrasForm } from "../tax-forms";
 import { canRecordDocuments } from "@/lib/jobs/documents";
@@ -218,6 +219,12 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             )}
           </div>
         )}
+        {recordsTaxPaid(job.form) &&
+          (canRecordDocuments(viewer, job.client) ? (
+            <TaxPaidForm action={setTaxPaidDateAction.bind(null, job.id)} current={job.taxPaidOn ? job.taxPaidOn.toISOString().slice(0, 10) : ""} today={today} />
+          ) : (
+            <p className="text-sm text-navy">{job.taxPaidOn ? `Tax paid on ${formatDate(job.taxPaidOn)}` : "Tax payment not recorded."}</p>
+          ))}
         <details id="due-date" className="scroll-mt-20 text-sm text-navy">
           <summary className="cursor-pointer underline">Change reminder date</summary>
           <div className="pt-2">

@@ -19,6 +19,7 @@ import {
   setFormEFields,
   setTaxDocsReceived,
   setSubmittedDate,
+  setTaxPaidDate,
   setTaxDueDate,
   setTaxExtras,
   completeTaxAdminStep,
@@ -450,6 +451,11 @@ describe("submitting a tax form (database)", () => {
     const logged = await db.timesheetEntry.findFirstOrThrow({ where: { taxJobId: job.id } });
     expect(logged).toMatchObject({ staffId: senior.id, category: "WORK", note: "Form C submitted." });
     expect(Number(logged.hours)).toBe(1.5);
+
+    expect(await setTaxPaidDate(outsider, job.id, "2026-01-07")).toMatchObject({ ok: false });
+    expect(await setTaxPaidDate(senior, job.id, "2099-01-07")).toMatchObject({ ok: false });
+    expect(await setTaxPaidDate(senior, job.id, "2026-01-07")).toMatchObject({ ok: true });
+    expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).taxPaidOn?.toISOString().slice(0, 10)).toBe("2026-01-07");
 
     expect(await setSubmittedDate(senior, job.id, "2026-01-06")).toMatchObject({ ok: false });
     expect(await setSubmittedDate(manager, job.id, "2026-01-06")).toMatchObject({ ok: true });

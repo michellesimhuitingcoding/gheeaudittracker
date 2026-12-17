@@ -169,6 +169,11 @@ const FORM_C_LABELS: Partial<Record<TaxStage, string>> = {
 export const taxStageName = (stage: TaxStage, form: TaxForm, entityType: EntityType): string =>
   (form === "FORM_C" ? FORM_C_LABELS[stage] : undefined) ?? taxStageLabelFor(stage, hasClosingSteps(form, entityType));
 
+// Forms that can leave the client with tax to pay. Employer and notification forms do not, and CP204
+// is paid by monthly instalments, which are not tracked.
+const NOTHING_TO_PAY: readonly TaxForm[] = ["FORM_E", "FORM_EA", "CP58", "CP22", "CP22A", "CP21", "CP204", "CP204A"];
+export const recordsTaxPaid = (form: TaxForm): boolean => !NOTHING_TO_PAY.includes(form);
+
 export const isTaxJobFinished = (job: { stage: TaxStage; despatchedAt: Date | null }): boolean =>
   job.stage === "DONE" || (job.stage === "DESPATCH" && job.despatchedAt !== null);
 

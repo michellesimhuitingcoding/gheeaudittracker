@@ -11,6 +11,7 @@ import {
   TAX_FORM_LABELS,
   TAX_STAGE_LABELS,
   taxStageName,
+  recordsTaxPaid,
   calculateDueDate,
   formEApplies,
   formEYearToOpen,
@@ -719,5 +720,31 @@ export async function setSubmittedDate(actor: Actor, jobId: string, date: unknow
       changes: { submittedOn: { from: job.submittedOn ? isoDate(job.submittedOn) : null, to: parsed } },
     });
     return { ok: true, message: "Submission date saved." };
+  }, serializable);
+}
+
+// The day the client paid the tax, recorded by the people who record its documents. An empty date clears it.
+export async function setTaxPaidDate(actor: Actor, jobId: string, date: unknown): Promise<Result> {
+  const value = typeof date === "string" ? date : "";
+  if (value && !(/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && value <= todayInMyt())) {
+    return { ok: false, fieldErrors: { date: ["Enter the date it was paid, not in the future."] } };
+  }
+
+  return db.$transaction(async (tx) => {
+    const job = await tx.taxJob.findUnique({ where: { id: jobId }, select: { form: true, taxPaidOn: true, client: { select: teamSelect } } });
+    if (!job) return { ok: false, error: "Tax job not found." };
+    if (!canRecordDocuments(actor, job.client)) {
+      return { ok: false, error: "Only the client's Manager, person in charge, assigned staff and Admin roles record the payment date." };
+    }
+    if (!recordsTaxPaid(job.form)) return { ok: false, error: "There is no tax payment to record on this form." };
+    await tx.taxJob.update({ where: { id: jobId }, data: { taxPaidOn: value ? asDate(value) : null } });
+    await recordAudit(tx, {
+      action: "TAX_PAID_DATE_SET",
+      actorId: actor.id,
+      entityType: "TaxJob",
+      entityId: jobId,
+      changes: { taxPaidOn: { from: job.taxPaidOn ? isoDate(job.taxPaidOn) : null, to: value || null } },
+    });
+    return { ok: true, message: value ? "Tax paid date saved." : "Tax paid date cleared." };
   }, serializable);
 }

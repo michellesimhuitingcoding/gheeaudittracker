@@ -26,6 +26,7 @@ import {
   setFormEFields,
   setTaxDocsReceived,
   setSubmittedDate,
+  setTaxPaidDate,
   setTaxDueDate,
   setTaxExtras,
 } from "@/lib/tax/service";
@@ -156,6 +157,13 @@ export async function removeTaxDocumentAction(documentId: string): Promise<FormS
 export async function setSubmittedDateAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   const result = await setSubmittedDate(actor, jobId, formData.get("date"));
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function setTaxPaidDateAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await setTaxPaidDate(actor, jobId, formData.get("date"));
   if (result.ok) refresh();
   return result;
 }
