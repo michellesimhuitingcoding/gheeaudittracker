@@ -31,7 +31,7 @@ function RailMark() {
   const [hasLogo, setHasLogo] = useState(true);
   return (
     <div className="flex h-10 w-10 items-center justify-center rounded-md bg-white text-navy">
-      {hasLogo && <LogoImage className="h-8 w-8 object-contain" onStatus={(status) => setHasLogo(status !== "missing")} />}
+      {hasLogo && <LogoImage className="h-auto w-9 object-contain" onStatus={(status) => setHasLogo(status !== "missing")} />}
       {!hasLogo && <span className="text-sm font-bold tracking-wider">GS</span>}
     </div>
   );

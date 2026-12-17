@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BrandLogo } from "@/components/brand-logo";
+import { BrandLogo, FirmLogoBanner } from "@/components/brand-logo";
 
 // Thin diagonal lines and a few rings, drawn in cobalt over the navy panel.
 function PanelPattern() {
@@ -22,7 +22,8 @@ function PanelPattern() {
 // brand panel (stacked on top on phones) beside the white form panel.
 export function AuthCard({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="flex flex-1 items-center justify-center bg-alabaster px-4 py-10">
+    <main className="flex flex-1 flex-col items-center justify-center gap-4 bg-alabaster px-4 py-10">
+      <FirmLogoBanner />
       <div className="grid w-full max-w-4xl overflow-hidden rounded-2xl border border-line bg-white shadow-xl shadow-navy/10 md:min-h-[520px] md:grid-cols-[5fr_6fr]">
         <div className="relative flex items-center justify-center overflow-hidden bg-navy px-8 py-12 md:justify-start md:px-12">
           <PanelPattern />
