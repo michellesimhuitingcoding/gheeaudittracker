@@ -253,7 +253,9 @@ Retention: 7 years (MIA minimum is 6)
 
 **Budget and one bill (built).** Budget & billing is in the sidebar under Monitor, for Managers, Partners and Admin, and shows one chosen company at a time (Admin sees only the bill). For each year it shows the audit job and the tax services with budget, actual from timesheets, over or under, billed and profit or loss, and the entries behind the actual figure. The budget is set there, job by job. The Manager sends Admin one bill made of an audit amount and a tax services amount; only Admin marks it billed, once. Job pages keep the timesheet and its lock only.
 
-**Client side panel (built).** Its top has Open jobs (for the client's Manager) or Edit client (for other editors), plus links to existing jobs. It has no Documents received button and no link at the foot of the Client tab.
+**Open jobs page (built).** In the sidebar under Work, for Managers. It lists their companies' jobs not yet opened, grouped by year end: the audit and yearly returns from six months before the year end (the Master Admin changes this in Settings), CP204 from 60 days before it is due. Plan ahead, then Open now once the year has ended, then Overdue (audit: SSM lodgement date; returns: their due date). The menu shows how many are Open now or Overdue. Opening is no longer on the company page.
+
+**Client side panel (built).** Its top has Open jobs (for the client's Manager) or Edit client (for other editors). It has no Documents received button and no link at the foot of the Client tab.
 
 **Settings (built).** The Master Admin's Settings page sets the days for the first and urgent deadline reminders, whether and how often overdue ones repeat, whether the Partner is copied, the no-update, quiet tax job and despatch warnings (0 switches one off), popups and chime, no reminders on weekends and public holidays, and the daily backup. The starting values are the ones described in this file; the check-in badge colours do not change. Notices that someone must act on (your turn, reviews, Partner queries, XBRL waiting) cannot be switched off. Changes are written to the audit log and apply from the next daily check.
 

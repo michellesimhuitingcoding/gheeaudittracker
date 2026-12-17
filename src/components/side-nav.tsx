@@ -66,6 +66,9 @@ function NavLinks({ items, collapsed, onNavigate }: { items: NavItem[]; collapse
             {active && <span className="absolute inset-y-1.5 left-0 w-1 rounded-r bg-gold" aria-hidden />}
             <NavIcon name={item.key} className="h-5 w-5 shrink-0" />
             {!collapsed && <span className="truncate">{item.label}</span>}
+            {item.count !== undefined && (
+              <span className={`rounded-full bg-red-700 px-1.5 text-xs font-bold text-white ${collapsed ? "absolute right-1 top-0" : "ml-auto"}`}>{item.count}</span>
+            )}
           </Link>
           </Fragment>
         );

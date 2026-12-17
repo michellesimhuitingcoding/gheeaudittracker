@@ -5,10 +5,10 @@ import { FormMessage } from "@/components/form-message";
 import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
 import type { FormState } from "@/lib/form-state";
-import { TeamFields, type TeamChoice } from "../../jobs/team-fields";
+import { TeamFields, type TeamChoice } from "../jobs/team-fields";
 
 type Option = { value: string; label: string };
-type Tax = { ticks: Option[]; groups: { label: string; options: Option[] }[]; ideas: readonly string[] };
+type Tax = { ticks: (Option & { ticked?: boolean })[]; groups: { label: string; options: Option[] }[]; ideas: readonly string[] };
 type Count = Option & { needed: boolean };
 
 const rowClass = "flex flex-wrap items-end gap-5";
@@ -62,7 +62,7 @@ export function OpenJobsForm({
           <span className={headClass}>Tax</span>
           {tax.ticks.map((form) => (
             <label key={form.value} className="flex items-center gap-2 py-2">
-              <input type="checkbox" name="forms" value={form.value} />
+              <input type="checkbox" name="forms" value={form.value} defaultChecked={form.ticked} />
               {form.label}
             </label>
           ))}

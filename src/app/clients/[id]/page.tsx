@@ -27,23 +27,18 @@ import { CountsCard, SsmCard } from "./client-batch";
 import { auditFirmOptions } from "@/lib/audit-firms/service";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { requireStaff } from "@/lib/current-staff";
-import { COUNTS } from "@/lib/counts/kinds";
 import { db } from "@/lib/db";
-import type { TaxForm } from "@/generated/prisma/enums";
 import { formatDate } from "@/lib/deadlines";
 import { formatDateTime } from "@/lib/format";
 import { stageLabel } from "@/lib/jobs/stages";
-import { canCreateAuditJob, isAuditable } from "@/lib/jobs/service";
+import { isAuditable } from "@/lib/jobs/service";
 import { stageTone } from "@/lib/status-tones";
 import { setFormEFieldsAction } from "../../tax-jobs/actions";
 import { FormEFieldsForm } from "../../tax-jobs/tax-forms";
-import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, mainFormFor, needsMitrs, taxStageName } from "@/lib/tax/forms";
+import { TAX_FORM_LABELS, needsMitrs, taxStageName } from "@/lib/tax/forms";
 import { isManagerRole } from "@/lib/roles";
-import { canCreateTaxJob } from "@/lib/tax/permissions";
 import { canAskRemark, canWriteRemark } from "@/lib/remarks/service";
 import { RemarkBlock, remarkInclude } from "../../remarks/remark-block";
-import { openJobsAction } from "../actions";
-import { OpenJobsForm } from "./open-jobs";
 import {
   addExternalAuditorAction,
   removeExternalAuditorAction,
@@ -99,7 +94,6 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   if (!client) notFound();
   const assignedStaffIds = client.assignedStaff.map((row) => row.staffId);
   // Everyone sees every client in full, read-only. Only the client's team works on its jobs.
-  const team = { ...client, assignedStaffIds };
 
   const lastChange = await db.auditLog.findFirst({
     where: { entityType: "Client", entityId: client.id },
@@ -108,18 +102,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   });
   const signingPartnerIds = client.signingPartners.map((row) => row.partnerId);
   const editable = canEditClient(viewer, client);
-  const canOpenAudit = isAuditable(client) && canCreateAuditJob(viewer, client);
-  const canOpenTax = client.services.includes("TAX") && canCreateTaxJob(viewer, { ...team, signingPartnerIds });
-  const people = editable || canOpenAudit || canOpenTax ? await clientPeopleOptions({ ...client, signingPartnerIds, assignedStaffIds }) : null;
-  const choice = people ? { seniors: people.seniors, assignable: people.assignable, seniorId: client.seniorId, assignedStaffIds } : undefined;
-  const thisYear = new Date().getFullYear();
-  const formCByItself = isAuditable(client);
-  const mainForm = mainFormFor(client.entityType);
-  // The forms opened with most years' work are ticked; every other one is in the list beside them.
-  const advance: TaxForm = client.entityType === "SDN_BHD" || client.entityType === "PLT" ? "CP204" : "CP500";
-  const ticks: TaxForm[] = [...(formCByItself ? [] : [mainForm]), advance, "FORM_E"];
-  const formLabel = (form: TaxForm) => (form === "OTHER" ? TAX_FORM_LABELS[form] : `${TAX_FORM_LABELS[form]} — ${TAX_FORM_NAMES[form]}`);
-
+  const people = editable ? await clientPeopleOptions({ ...client, signingPartnerIds, assignedStaffIds }) : null;
   return (
     <div className="flex max-w-5xl flex-col gap-6">
       <ClientTabs
@@ -162,41 +145,10 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
         }
         tabs={[
           { key: "jobs", label: "Jobs", content: <div className="flex flex-col gap-6">
-      {(canOpenAudit || canOpenTax) && (
-        <div id="open-jobs" className="scroll-mt-20">
-          <Card title="Open jobs">
-            <OpenJobsForm
-              action={openJobsAction.bind(null, client.id)}
-              year={thisYear}
-              audit={canOpenAudit ? { ticked: !client.auditJobs.some((job) => job.year === thisYear) } : undefined}
-              tax={
-                canOpenTax
-                  ? {
-                      ticks: ticks.map((form) => ({ value: form, label: TAX_FORM_LABELS[form] })),
-                      groups: TAX_FORM_GROUPS.map((group) => ({
-                        label: group.label,
-                        options: group.forms.filter((form) => !ticks.includes(form)).map((form) => ({ value: form, label: formLabel(form) })),
-                      })).filter((group) => group.options.length > 0),
-                      ideas: OTHER_SERVICE_IDEAS,
-                    }
-                  : undefined
-              }
-              counts={
-                canOpenAudit && client.services.includes("AUDIT")
-                  ? COUNTS.map((count) => ({ value: count.kind, label: count.label, needed: client[count.flag] }))
-                  : undefined
-              }
-              team={choice}
-            />
-            {canOpenTax && formCByItself && <p className="text-sm text-navy/70">Form C opens by itself once the audit is finalised.</p>}
-            {!client.services.includes("TAX") && <p className="text-sm text-navy/70">To open tax jobs, tick the Tax service under Client details.</p>}
-          </Card>
-        </div>
-      )}
       {!isAuditable(client) && client.auditJobs.length === 0 && !client.services.includes("TAX") && (
         <p className="text-sm text-navy/70">This client has no audit or tax service.</p>
       )}
-      {!(canOpenAudit || canOpenTax) && <CountsCard client={client} editable={editable} />}
+      <CountsCard client={client} editable={editable} />
       <div id="remarks" className="scroll-mt-20">
         <Card title="Remark">
           <RemarkBlock

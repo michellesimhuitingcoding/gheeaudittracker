@@ -7,6 +7,7 @@ const PATHS: Record<NavKey | "logout", string[]> = {
   workload: ["M4 6h16", "M4 12h16", "M4 18h16", "M7 4v4M13 10v4M10 16v4"],
   monitor: ["M3 12h4l3-7 4 14 3-7h4"],
   billing: ["M6 3h12v18l-3-2-3 2-3-2-3 2V3z", "M9 8h6M9 12h6"],
+  openJobs: ["M12 5v14M5 12h14", "M4 4h16v16H4z"],
   closures: ["M5 21V5l8-2v18", "M13 7h6v14h-6", "M9 11h.01M9 15h.01"],
   calendar: ["M4 6h16v14H4z", "M4 10h16", "M8 3v4M16 3v4"],
   dashboard: ["M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"],

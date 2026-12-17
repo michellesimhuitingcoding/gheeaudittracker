@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { jobsToOpen, urgentCount, type ToOpenClient } from "@/lib/jobs/to-open";
+import { DEFAULT_SSM_RULES } from "@/lib/ssm/dates";
+
+const rules = { ...DEFAULT_SSM_RULES, openJobsMonthsAhead: 6 };
+const client: ToOpenClient = {
+  id: "a",
+  name: "Alpha",
+  entityType: "SDN_BHD",
+  services: ["AUDIT", "TAX"],
+  fyeDay: 31,
+  fyeMonth: 12,
+  auditJobs: [{ year: 2025 }],
+  taxJobs: [],
+};
+const find = (rows: ReturnType<typeof jobsToOpen>, label: string) => rows.find((row) => row.label === label);
+
+describe("jobs to open", () => {
+  it("lists the audit ahead of the year end, then as open now, then overdue", () => {
+    expect(find(jobsToOpen([client], "2026-06-01", rules), "Audit FY 2026")).toBeUndefined();
+    expect(find(jobsToOpen([client], "2026-07-01", rules), "Audit FY 2026")).toMatchObject({ status: "plan", due: "2027-07-30" });
+    expect(find(jobsToOpen([client], "2027-01-01", rules), "Audit FY 2026")).toMatchObject({ status: "now" });
+    expect(find(jobsToOpen([client], "2027-08-01", rules), "Audit FY 2026")).toMatchObject({ status: "overdue" });
+  });
+
+  it("follows the number of months in Settings", () => {
+    expect(find(jobsToOpen([client], "2026-07-01", { ...rules, openJobsMonthsAhead: 3 }), "Audit FY 2026")).toBeUndefined();
+  });
+
+  it("leaves out jobs already opened, and Form C after an audit", () => {
+    const rows = jobsToOpen([{ ...client, auditJobs: [{ year: 2025 }, { year: 2026 }] }], "2027-01-01", rules);
+    expect(find(rows, "Audit FY 2026")).toBeUndefined();
+    expect(find(rows, "Form C 2026")).toBeUndefined();
+  });
+
+  it("lists the main return of a company with no audit, and CP204 by its own date", () => {
+    const rows = jobsToOpen([{ ...client, entityType: "PLT", services: ["TAX"] }], "2026-12-18", rules);
+    expect(find(rows, "Form PT 2026")).toMatchObject({ status: "plan", due: "2027-07-31" });
+    expect(find(rows, "CP204 2027")).toMatchObject({ status: "overdue", due: "2026-12-02" });
+    expect(urgentCount(rows)).toBeGreaterThan(0);
+  });
+});

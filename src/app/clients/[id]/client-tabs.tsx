@@ -1,20 +1,13 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
-const JOB_ANCHORS = ["#open-jobs"];
-const ANCHOR_TABS: Record<string, string> = { "#open-jobs": "jobs", "#remarks": "jobs", "#people": "details" };
+const ANCHOR_TABS: Record<string, string> = { "#remarks": "jobs", "#people": "details" };
 
 // The client page in parts. Every part stays on the page and is only hidden, so half-typed
 // changes are still there after looking at another tab.
 export function ClientTabs({ above, tabs }: { above: ReactNode; tabs: { key: string; label: string; content: ReactNode }[] }) {
   const [active, setActive] = useState(tabs[0].key);
-
-  // "Open audit job" and "Open tax job" point into the Jobs tab.
-  const followAnchor = (event: MouseEvent<HTMLDivElement>) => {
-    const link = (event.target as HTMLElement).closest("a");
-    if (link && JOB_ANCHORS.includes(link.hash) && link.pathname === window.location.pathname) setActive("jobs");
-  };
 
   // A link from elsewhere straight to a card opens its tab, then lands on it.
   useEffect(() => {
@@ -29,7 +22,7 @@ export function ClientTabs({ above, tabs }: { above: ReactNode; tabs: { key: str
   }, []);
 
   return (
-    <div className="flex flex-col gap-6" onClickCapture={followAnchor}>
+    <div className="flex flex-col gap-6">
       {above}
       <div role="tablist" aria-label="Client" className="flex flex-wrap gap-2 text-sm">
         {tabs.map((tab) => (
