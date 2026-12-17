@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { BILLING_ROLES, PRINTING_ROLES, SECRETARIAL_ROLES, stageLabel } from "@/lib/jobs/stages";
 import { availability } from "@/lib/away/status";
 import { ROLE_LABELS } from "@/lib/roles";
-import {
+import { DEADLINE_KINDS,
   type JobPeople,
   KINDS_BY_TAB,
   type NotificationTab,
@@ -93,6 +93,8 @@ export async function notifyStageChange(
 ) {
   await closeTurns(tx, job.id);
   await closeNoUpdateAlerts(tx, job.id);
+  // Fieldwork has started, so the pre-audit deadline has been met.
+  if (to === "IN_PROGRESS") await close(tx, job.id, DEADLINE_KINDS);
 
   // Printing is Audit Admin's and billing is Admin's, at the same time: the active people in each role hear it is their turn.
   const activeIn = async (roles: readonly Role[]) =>

@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { NotificationKind, Role, TaxStage } from "@/generated/prisma/enums";
 import { BILLING_ROLES, PRINTING_ROLES } from "@/lib/jobs/stages";
-import { TURN_KINDS } from "@/lib/notifications/rules";
+import { DEADLINE_KINDS, TURN_KINDS } from "@/lib/notifications/rules";
 import { TAX_STAGE_LABELS } from "@/lib/tax/forms";
 
 type Tx = Prisma.TransactionClient;
@@ -58,6 +58,10 @@ export function closeTaxClosingTurns(tx: Tx, taxJobId: string, roles: readonly R
 // Moving to Manager Review is the Manager's turn; moving to Partner Review is the Partner's.
 export async function notifyTaxStageChange(tx: Tx, actorId: string, job: TaxJobRef, people: TaxPeople, to: TaxStage) {
   await closeTaxTurns(tx, job.id);
+  // Filed: the due date has been met.
+  if (to === "FILED") {
+    await tx.notification.updateMany({ where: { taxJobId: job.id, kind: { in: DEADLINE_KINDS }, closedAt: null }, data: { closedAt: new Date() } });
+  }
   // The closing steps: Audit Admin prints, Admin bills, and the person in charge confirms the despatch.
   if (to === "PRINTING") {
     const activeIn = async (roles: readonly Role[]) =>

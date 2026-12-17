@@ -595,6 +595,9 @@ enum NotificationKind {
   MANAGER_REVIEW
   PARTNER_REVIEW
   AWAY_CONFLICT
+  DEADLINE_WEEK
+  DEADLINE_DAY
+  DEADLINE_OVERDUE
 }
 
 model Notification {

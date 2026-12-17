@@ -219,6 +219,8 @@ Retention: 7 years (MIA minimum is 6)
 - 7 days no update → Manager
 - 21 days no update → Partner
 - Weekly Monday report → Partner (configurable)
+**Deadline reminders (built).** Once a day the app checks every tax job not yet filed that has a due date, and every audit with a pre-audit deadline where fieldwork has not started. It reminds at 7 days, at 1 day (or on the day) and when overdue, as an Action Required item with a popup. The person in charge is told (or the assigned Juniors and Seniors when there is none); the client's Manager is also told at 1 day and overdue, or when nobody is on the client. Each reminder is sent once for a date, a more urgent one replaces the earlier one, and changing the date starts again. It closes when the return is filed, fieldwork starts, or the date changes.
+
 **Popups, bell and morning briefing (built).** The bell badge and the popups follow the server live: the browser asks every
 8 seconds. A new notification shows once as a popup at the bottom right (white card, gold bar, navy heading, cobalt Open
 button, close ×), with a two-tone chime, and the tab title flashes while it waits. The chime plays only after the page has
