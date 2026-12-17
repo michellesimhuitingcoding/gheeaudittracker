@@ -481,6 +481,13 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
   row; a tax job shows its stage under Next tax due.
 - Holidays are set on the Calendar ("Set holidays") by the Admin roles and Managers.
 
+**Calendar (2026-12-17).** An overview of what is due and by when, with no client names, the same for everyone. Each date is
+listed once with the year end it is for: statutory audit (6 months after the year end, Sdn Bhd with Audit), tax returns (the job's
+own due date where a job exists), CP204 submission (30 days before the basis period) and revision (15th of the 6th, 9th and 11th
+month), SSM financial statements (30 days after the 6 months) and annual return (30 days after the incorporation anniversary),
+firm deadlines (added on the Calendar by Admin roles and Managers), the overtime claim closing date, holidays and who is away.
+Pre-audit deadlines are not on the Calendar. Per-client SSM extensions are not built yet.
+
 **Grouped sidebar.** The menu has Home on top, then four headings: Clients (Master Listing, Strike off & winding up), Work (Jobs, Calendar,
 Job Allocation Listing, Timesheet), Monitor (Portfolio monitor) and Admin (Staff, Rates & holidays,
 Auditors, Audit log, Change password). A person sees only the links their role allows, and a heading appears only above a link they can see.

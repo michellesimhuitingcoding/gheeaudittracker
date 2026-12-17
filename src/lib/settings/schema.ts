@@ -12,6 +12,7 @@ export const NUMBER_SETTINGS = {
   quietDays: { label: "Quiet tax job: warn the person in charge after (days)", initial: 14, max: 60 },
   quietManagerExtraDays: { label: "Quiet tax job: then tell the Manager after (days more)", initial: 7, max: 60 },
   despatchDays: { label: "Tax report not despatched: warn after (days)", initial: 30, max: 365 },
+  otSubmissionDay: { label: "Overtime claims close on this day of each month, for the month before", initial: 6, max: 28 },
 } as const;
 
 export const FLAG_SETTINGS = {

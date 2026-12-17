@@ -32,12 +32,12 @@ describe("calendar months", () => {
 });
 
 describe("eventsByDay", () => {
-  it("groups by day with Form C before pre-audit", () => {
+  it("groups by day in a fixed order", () => {
     const day = utcDate(2026, 7, 31);
     const grouped = eventsByDay([
-      { date: day, kind: "PRE_AUDIT", label: "B", href: "/b" },
-      { date: day, kind: "FORM_C", label: "A", href: "/a" },
+      { date: day, kind: "TAX", label: "B" },
+      { date: day, kind: "AUDIT", label: "A" },
     ]);
-    expect(grouped.get("2026-07-31")?.map((event) => event.kind)).toEqual(["FORM_C", "PRE_AUDIT"]);
+    expect(grouped.get("2026-07-31")?.map((event) => event.kind)).toEqual(["AUDIT", "TAX"]);
   });
 });

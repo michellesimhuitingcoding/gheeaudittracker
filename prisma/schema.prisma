@@ -90,6 +90,7 @@ model Staff {
   archivedAuditJobs     AuditJob[]             @relation("AuditJobArchivedBy")
   mitrsTaxJobs          TaxJob[]               @relation("TaxJobMitrsBy")
   settingsChanges       FirmSettings[]
+  firmDeadlines         FirmDeadline[]
   despatchedTaxJobs     TaxJob[]               @relation("TaxJobDespatchedBy")
   delegatedPreAudits    AuditJob[]             @relation("AuditJobPreAuditDelegatedBy")
   notifications         Notification[]
@@ -703,6 +704,18 @@ model FirmSettings {
   updatedById String
   updatedBy   Staff    @relation(fields: [updatedById], references: [id], onDelete: Restrict)
   updatedAt   DateTime @updatedAt
+}
+
+// A deadline the firm sets for itself, shown on the Calendar.
+model FirmDeadline {
+  id          String   @id @default(cuid())
+  date        DateTime @db.Date
+  title       String
+  createdById String
+  createdBy   Staff    @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now())
+
+  @@index([date])
 }
 
 model PublicHoliday {
