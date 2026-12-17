@@ -14,6 +14,7 @@ import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingSte
 import type { JobPeople } from "@/lib/notifications/rules";
 import { recordWork } from "@/lib/checkin/auto";
 import { openFormCForAudit } from "@/lib/tax/service";
+import { logTimeWithMove } from "@/lib/timesheet/service";
 import { closeClosingTurns, notifyJobCreated, notifySecretarial, notifyXbrlWaiting, notifyStageChange } from "@/lib/notifications/service";
 
 type Actor = { id: string; role: Role };
@@ -227,6 +228,8 @@ async function applyStageMove(actor: Actor, jobId: string, change: StageChange):
       }
 
       const progressNote = change.progressNote ?? `Moved to ${stageLabel(check.to)}.`;
+      const time = await logTimeWithMove(tx, actor, { jobId }, todayInMyt(), change.hours, progressNote);
+      if (time.error) return { ok: false, fieldErrors: { hours: [time.error] } };
       const nextAction = change.nextAction ?? `Continue at ${stageLabel(check.to)}`;
       await tx.auditStageChange.create({
         data: {
@@ -263,7 +266,9 @@ async function applyStageMove(actor: Actor, jobId: string, change: StageChange):
         job.stage,
         check.to,
       );
-      return { ok: true, message: `Moved to ${stageLabel(check.to)}.` };
+      // Final review and finalisation is done: the tax work for the year starts.
+      const openedFormC = check.to === "PRINTING" && (await openFormCForAudit(tx, actor.id, job.clientId, job.year));
+      return { ok: true, message: `Moved to ${stageLabel(check.to)}.${openedFormC ? " The Form C job has been opened." : ""}${time.warning}` };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );

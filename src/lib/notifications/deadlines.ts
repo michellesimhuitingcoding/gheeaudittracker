@@ -6,7 +6,7 @@ import { DEADLINE_KINDS, PRE_FIELDWORK_STAGES, TAX_UNFILED_STAGES, deadlineLevel
 import { isOperationalRole } from "@/lib/roles";
 import type { Settings } from "@/lib/settings/schema";
 import { getSettings } from "@/lib/settings/service";
-import { TAX_FORM_LABELS, daysUntil } from "@/lib/tax/forms";
+import { TAX_FORM_LABELS, daysUntil, mitrsDueDate } from "@/lib/tax/forms";
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -46,7 +46,7 @@ export async function raiseDeadlineReminders(now = new Date(), settings?: Settin
   const rules = settings ?? (await getSettings());
   const today = todayInMyt(now);
   const sent = { where: { kind: { in: DEADLINE_KINDS } }, select: { kind: true, message: true, createdAt: true } } as const;
-  const [taxJobs, auditJobs] = await Promise.all([
+  const [taxJobs, auditJobs, mitrsJobs] = await Promise.all([
     db.taxJob.findMany({
       where: { stage: { in: TAX_UNFILED_STAGES }, dueDate: { not: null } },
       select: { id: true, form: true, title: true, dueDate: true, clientId: true, client: { select: clientSelect }, notifications: sent },
@@ -54,6 +54,11 @@ export async function raiseDeadlineReminders(now = new Date(), settings?: Settin
     db.auditJob.findMany({
       where: { OR: [{ stage: null }, { stage: { in: PRE_FIELDWORK_STAGES } }], preAuditDeadline: { not: null } },
       select: { id: true, year: true, preAuditDeadline: true, clientId: true, client: { select: clientSelect }, notifications: sent },
+    }),
+    // Returns that are in, with the MITRS submission still to make.
+    db.taxJob.findMany({
+      where: { stage: "FILED", form: { in: ["FORM_C", "FORM_PT"] }, mitrsUploadedAt: null, dueDate: { not: null } },
+      select: { id: true, form: true, dueDate: true, dueDateEditedAt: true, clientId: true, client: { select: clientSelect }, notifications: sent },
     }),
   ]);
   const pending: Pending[] = [
@@ -63,6 +68,14 @@ export async function raiseDeadlineReminders(now = new Date(), settings?: Settin
       client: job.client,
       what: job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form],
       due: job.dueDate!,
+      sent: job.notifications,
+    })),
+    ...mitrsJobs.map((job) => ({
+      target: { taxJobId: job.id },
+      clientId: job.clientId,
+      client: job.client,
+      what: `MITRS for ${TAX_FORM_LABELS[job.form]}`,
+      due: new Date(`${mitrsDueDate(iso(job.dueDate!), job.dueDateEditedAt !== null)}T00:00:00Z`),
       sent: job.notifications,
     })),
     ...auditJobs.map((job) => ({

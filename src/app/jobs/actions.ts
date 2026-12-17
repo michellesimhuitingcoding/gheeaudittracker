@@ -17,7 +17,7 @@ import { completeAdminStep, createAuditJob, moveAuditStage } from "@/lib/jobs/se
 import { formText } from "@/lib/timecost/schema";
 import { setJobBudget } from "@/lib/timecost/service";
 import { assignJobTeam } from "@/lib/jobs/team";
-import { markTimeBilled, sendTimeForBilling } from "@/lib/timesheet/billing";
+import { markTimeBilled, sendBillFigure, setTimeLock, type BillingTarget } from "@/lib/timesheet/billing";
 import { advanceTimesheetLock } from "@/lib/timesheet/service";
 
 export async function createAuditJobAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -131,7 +131,7 @@ export async function archiveAuditAction(jobId: string): Promise<FormState> {
 
 export async function recordMitrsAction(taxJobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  const result = await recordMitrs(actor, taxJobId, formText(formData, "date"));
+  const result = await recordMitrs(actor, taxJobId, formText(formData, "date"), Number(formData.get("hours") ?? 0) || 0, String(formData.get("note") ?? ""));
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }
@@ -191,14 +191,7 @@ export async function checkInTaxAction(taxJobId: string): Promise<FormState> {
 
 export async function assignJobTeamAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  const result = await assignJobTeam(actor, jobId, teamFormValues(formData).team);
-  if (result.ok) revalidatePath("/", "layout");
-  return result;
-}
-
-export async function sendTimeForBillingAction(jobId: string): Promise<FormState> {
-  const actor = await requireStaff();
-  const result = await sendTimeForBilling(actor, jobId);
+  const result = await assignJobTeam(actor, { jobId }, teamFormValues(formData).team);
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }
@@ -206,6 +199,27 @@ export async function sendTimeForBillingAction(jobId: string): Promise<FormState
 export async function markTimeBilledAction(billingId: string): Promise<FormState> {
   const actor = await requireStaff();
   const result = await markTimeBilled(actor, billingId);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function assignTaxJobTeamAction(taxJobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await assignJobTeam(actor, { taxJobId }, teamFormValues(formData).team);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function setTimeLockAction(target: BillingTarget, locked: boolean): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await setTimeLock(actor, target, locked);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function sendBillFigureAction(target: BillingTarget, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await sendBillFigure(actor, target, formData.get("amount"));
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

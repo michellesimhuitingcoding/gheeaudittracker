@@ -1,3 +1,5 @@
+import { logTimeWithMove } from "@/lib/timesheet/service";
+import { TAX_FORM_LABELS, needsMitrs } from "@/lib/tax/forms";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role, TaxStage } from "@/generated/prisma/enums";
@@ -61,17 +63,19 @@ export async function recordXbrl(actor: Actor, jobId: string, date: unknown): Pr
   }, serializable);
 }
 
-export async function recordMitrs(actor: Actor, taxJobId: string, date: unknown): Promise<Result> {
+export async function recordMitrs(actor: Actor, taxJobId: string, date: unknown, hours = 0, note = ""): Promise<Result> {
   const parsed = dateSchema.safeParse(date);
   if (!parsed.success) return { ok: false, fieldErrors: { date: [parsed.error.issues[0].message] } };
   const on = new Date(`${parsed.data}T00:00:00Z`);
 
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: taxJobId }, include: { client: { select: teamSelect } } });
-    if (!job || job.form !== "FORM_C") return { ok: false, error: "Form C job not found." };
+    if (!job || !needsMitrs(job.form)) return { ok: false, error: "MITRS applies to Form C and Form PT jobs only." };
     if (!canRecordMitrs(actor, job.client)) return { ok: false, error: "Only the person in charge or assigned staff record MITRS." };
-    if (!MITRS_STAGES.includes(job.stage)) return { ok: false, error: "File the Form C first." };
+    if (!MITRS_STAGES.includes(job.stage)) return { ok: false, error: `File the ${TAX_FORM_LABELS[job.form]} first.` };
     if (job.mitrsUploadedAt) return { ok: false, error: "MITRS is already recorded." };
+    const time = await logTimeWithMove(tx, actor, { taxJobId }, parsed.data, hours, note.trim().slice(0, 2000) || "MITRS submitted.");
+    if (time.error) return { ok: false, fieldErrors: { hours: [time.error] } };
     await tx.taxJob.update({ where: { id: taxJobId }, data: { mitrsUploadedAt: on, mitrsUploadedById: actor.id, stage: "DONE" } });
     // It is the last step: the job moves from Filed to Done with it.
     if (job.stage === "FILED") {
@@ -81,10 +85,10 @@ export async function recordMitrs(actor: Actor, taxJobId: string, date: unknown)
       await recordWork(tx, actor, { taxJobId });
       // Closes any open turn notice; a move to Done tells nobody.
       const people = { managerId: job.client.managerId, partnerId: null, seniorId: job.client.seniorId, signingPartnerIds: [], assignedStaffIds: [] };
-      await notifyTaxStageChange(tx, actor.id, { id: taxJobId, clientId: job.clientId, name: "Form C" }, people, "DONE");
+      await notifyTaxStageChange(tx, actor.id, { id: taxJobId, clientId: job.clientId, name: TAX_FORM_LABELS[job.form] }, people, "DONE");
     }
     await recordAudit(tx, { action: "TAX_MITRS_UPLOADED", actorId: actor.id, entityType: "TaxJob", entityId: taxJobId, changes: { submittedOn: parsed.data } });
-    return { ok: true, message: `MITRS submitted on ${formatDate(on)}.` };
+    return { ok: true, message: `MITRS submitted on ${formatDate(on)}.${time.warning}` };
   }, serializable);
 }
 

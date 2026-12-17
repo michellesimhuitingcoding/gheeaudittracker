@@ -156,7 +156,7 @@ export function auditWaiting(stage: AuditStage | null, people: People, delegated
 }
 
 export function taxWaiting(stage: TaxStage, people: People, closing?: ClosingDone): { who: Waiting; ids: string[] } {
-  if (stage === "MANAGER_REVIEW") return { who: "Manager", ids: people.managerId ? [people.managerId] : [] };
+  if (stage === "MANAGER_REVIEW" || stage === "FINALISATION") return { who: "Manager", ids: people.managerId ? [people.managerId] : [] };
   if (stage === "PARTNER_REVIEW") {
     return { who: "Partner", ids: [people.partnerId, ...people.signingPartnerIds].filter((id): id is string => Boolean(id)) };
   }

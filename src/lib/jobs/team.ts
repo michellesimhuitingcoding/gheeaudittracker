@@ -9,19 +9,21 @@ import { notifyAssignedTeam } from "@/lib/notifications/service";
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
 
-// The client's Manager changes who handles the work from the job page. It is saved on the client.
-export async function assignJobTeam(actor: Actor, jobId: string, input: unknown): Promise<Result> {
+const withTeam = { include: { client: { include: { assignedStaff: { select: { staffId: true } } } } } } as const;
+
+// The client's Manager changes who handles the work from an audit or tax job page. It is saved on the client.
+export async function assignJobTeam(actor: Actor, target: { jobId: string } | { taxJobId: string }, input: unknown): Promise<Result> {
   const parsed = teamSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Choose who handles the job." };
   const team = parsed.data;
 
   return db.$transaction(
     async (tx) => {
-      const job = await tx.auditJob.findUnique({
-        where: { id: jobId },
-        include: { client: { include: { assignedStaff: { select: { staffId: true } } } } },
-      });
-      if (!job) return { ok: false, error: "Audit job not found." };
+      const job =
+        "jobId" in target
+          ? await tx.auditJob.findUnique({ where: { id: target.jobId }, ...withTeam })
+          : await tx.taxJob.findUnique({ where: { id: target.taxJobId }, ...withTeam });
+      if (!job) return { ok: false, error: "Job not found." };
       if (!canCreateAuditJob(actor, job.client)) return { ok: false, error: "Only the client's Manager can assign staff to this job." };
       const problem = await teamProblem(tx, team, job.client);
       if (problem) return { ok: false, error: problem };

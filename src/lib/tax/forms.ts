@@ -127,6 +127,7 @@ export const TAX_STAGE_LABELS: Record<TaxStage, string> = {
   PREPARING: "Preparing",
   MANAGER_REVIEW: "Manager Review",
   PARTNER_REVIEW: "Partner Review",
+  FINALISATION: "Finalisation",
   CLIENT_OK: "Client OK",
   FILED: "Filed",
   PRINTING: "Printing and billing",
@@ -153,6 +154,37 @@ export const taxStageLabelFor = (stage: TaxStage, closing: boolean): string =>
       : closing && stage === "FILED"
         ? "Submitted to LHDN"
         : TAX_STAGE_LABELS[stage];
+
+// A company's Form C and a PLT's Form PT are each followed by a MITRS submission, which finishes the job.
+export const needsMitrs = (form: TaxForm): boolean => form === "FORM_C" || form === "FORM_PT";
+
+export const MITRS_DAYS = 30;
+
+// MITRS is due 30 days after the return's due date, counting the e-filing grace of one calendar month
+// (to the month end). A date staff changed (an approved extension) is taken as the final date. YYYY-MM-DD.
+export const mitrsDueDate = (returnDue: string, changed = false): string => {
+  const last = changed ? returnDue : endOfMonthAfter(returnDue, 1);
+  return new Date(Date.parse(`${last}T00:00:00Z`) + MITRS_DAYS * 86_400_000).toISOString().slice(0, 10);
+};
+
+// A Form C follows the audit: drafting, the two reviews, finalisation, client signature, submission
+// and then MITRS.
+const FORM_C_LABELS: Partial<Record<TaxStage, string>> = {
+  PREPARING: "Drafting",
+  MANAGER_REVIEW: "Manager review",
+  PARTNER_REVIEW: "Partner review",
+  CLIENT_OK: "Client signature",
+  FILED: "Submission",
+  DONE: "MITRS",
+};
+
+export const taxStageName = (stage: TaxStage, form: TaxForm, entityType: EntityType): string =>
+  (form === "FORM_C" ? FORM_C_LABELS[stage] : form === "FORM_PT" && stage === "DONE" ? "MITRS" : undefined) ?? taxStageLabelFor(stage, hasClosingSteps(form, entityType));
+
+// Forms that can leave the client with tax to pay. Employer and notification forms do not, and CP204
+// is paid by monthly instalments, which are not tracked.
+const NOTHING_TO_PAY: readonly TaxForm[] = ["FORM_E", "FORM_EA", "CP58", "CP22", "CP22A", "CP21", "CP204", "CP204A"];
+export const recordsTaxPaid = (form: TaxForm): boolean => !NOTHING_TO_PAY.includes(form);
 
 export const isTaxJobFinished = (job: { stage: TaxStage; despatchedAt: Date | null }): boolean =>
   job.stage === "DONE" || (job.stage === "DESPATCH" && job.despatchedAt !== null);
@@ -189,20 +221,23 @@ export function skipsPartnerReview(form: TaxForm, entityType: EntityType): boole
   return entityType === "ENTERPRISE" || entityType === "INDIVIDUAL" || NO_PARTNER_REVIEW.includes(form);
 }
 
-export function nextTaxStage(current: TaxStage, skipPartner: boolean, closing = false): TaxStage | null {
+export function nextTaxStage(current: TaxStage, skipPartner: boolean, closing = false, formC = false): TaxStage | null {
   if (current === "FILED") return closing ? "PRINTING" : "DONE";
-  if (current === "DESPATCH" || current === "BILL") return null;
-  const index = TAX_STAGES.indexOf(current);
-  const next = TAX_STAGES[index + 1];
-  if (!next) return null;
-  return next === "PARTNER_REVIEW" && skipPartner ? "CLIENT_OK" : next;
+  if (current === "DESPATCH" || current === "BILL" || current === "DONE") return null;
+  if (current === "PRINTING") return "DESPATCH";
+  const stages = stagesFor(skipPartner, closing, formC);
+  const index = stages.indexOf(current);
+  // A stage that is no longer a step of this job carries on from the step after it.
+  if (index < 0) return current === "PARTNER_REVIEW" ? (formC ? "FINALISATION" : "CLIENT_OK") : stages[0];
+  return stages[index + 1] ?? null;
 }
 
 // The stages shown for one job (Partner Review left out when it is skipped).
-export const stagesFor = (skipPartner: boolean, closing = false): TaxStage[] =>
+export const stagesFor = (skipPartner: boolean, closing = false, formC = false): TaxStage[] =>
   TAX_STAGES.filter(
     (stage) =>
       !(skipPartner && stage === "PARTNER_REVIEW") &&
+      !(formC ? stage === "DOCS_IN" : stage === "FINALISATION") &&
       !(closing ? stage === "DONE" : CLOSING_TAX_STAGES.includes(stage)),
   );
 
@@ -213,6 +248,7 @@ const MOVES_FROM: Record<TaxStage, { roles: readonly Role[]; label: string }> = 
   PREPARING: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
   MANAGER_REVIEW: { roles: MANAGER_ROLES, label: "the client's Manager" },
   PARTNER_REVIEW: { roles: ["PARTNER"], label: "the client's Partner or a signing partner" },
+  FINALISATION: { roles: MANAGER_ROLES, label: "the client's Manager" },
   CLIENT_OK: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
   FILED: { roles: OPERATIONAL_ROLES, label: STAFF_LABEL },
   PRINTING: { roles: [...PRINTING_ROLES, ...BILLING_ROLES], label: "Audit Admin and Admin" },
@@ -241,12 +277,14 @@ export function checkTaxMove(
   people: People,
   skipPartner: boolean,
   closing = false,
-  endsWithMitrs = false,
+  formC = false,
+  // True for the forms finished by recording MITRS rather than by moving on.
+  mitrs = formC,
 ): TaxMoveCheck {
-  const to = nextTaxStage(current, skipPartner, closing);
+  const to = nextTaxStage(current, skipPartner, closing, formC);
   if (!to) return { ok: false, reason: "This tax job is done." };
-  // A Form C is finished by recording the MITRS submission, not by moving it on.
-  if (endsWithMitrs && current === "FILED") {
+  // Form C and Form PT are finished by recording the MITRS submission, not by moving them on.
+  if (mitrs && current === "FILED") {
     return { ok: false, reason: "Record the MITRS submission date to finish this job." };
   }
   // Printing and billing are finished one by one (Audit Admin, Admin); the job moves on by itself.
@@ -255,9 +293,9 @@ export function checkTaxMove(
   }
 
   const rule = MOVES_FROM[current];
-  const reason = `Only ${rule.label} can move this job on from ${TAX_STAGE_LABELS[current]}.`;
+  const reason = `Only ${rule.label} can move this job on from ${(formC ? FORM_C_LABELS[current] : undefined) ?? TAX_STAGE_LABELS[current]}.`;
   if (!rule.roles.includes(viewer.role)) return { ok: false, reason };
-  if (current === "MANAGER_REVIEW" && people.managerId !== viewer.id) return { ok: false, reason };
+  if ((current === "MANAGER_REVIEW" || current === "FINALISATION") && people.managerId !== viewer.id) return { ok: false, reason };
   if (current === "PARTNER_REVIEW" && people.partnerId !== viewer.id && !people.signingPartnerIds.includes(viewer.id)) {
     return { ok: false, reason };
   }

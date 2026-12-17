@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
 import { PageShell } from "@/components/page-shell";
-import { Card, StatusPill, secondaryButtonClass } from "@/components/ui";
+import { Card, DataTable, StatusPill, secondaryButtonClass } from "@/components/ui";
 import { lastActivity } from "@/lib/checkin/activity";
 import {
   CLIENT_STATUS_LABELS,
@@ -26,6 +26,7 @@ import { auditFirmOptions } from "@/lib/audit-firms/service";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
+import { formatDate } from "@/lib/deadlines";
 import { formatDateTime } from "@/lib/format";
 import { stageLabel } from "@/lib/jobs/stages";
 import { canCreateAuditJob, isAuditable } from "@/lib/jobs/service";
@@ -33,7 +34,7 @@ import { stageTone } from "@/lib/status-tones";
 import { createAuditJobAction } from "../../jobs/actions";
 import { createTaxJobAction, setFormEFieldsAction } from "../../tax-jobs/actions";
 import { CreateTaxJobForm, FormEFieldsForm } from "../../tax-jobs/tax-forms";
-import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, TAX_STAGE_LABELS, mainFormFor } from "@/lib/tax/forms";
+import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, mainFormFor, needsMitrs, taxStageName } from "@/lib/tax/forms";
 import { OpenJobButtons, openJobLinks } from "@/components/open-job-buttons";
 import { canRecordDocuments } from "@/lib/jobs/documents";
 import { isManagerRole } from "@/lib/roles";
@@ -80,7 +81,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       assignedStaff: { include: { staff: { select: { name: true } } } },
       externalAuditors: { orderBy: { createdAt: "asc" } },
       ...remarkInclude,
-      taxJobs: { orderBy: [{ periodEnd: "desc" }, { form: "asc" }], select: { id: true, form: true, title: true, periodEnd: true, stage: true, dueDate: true } },
+      taxJobs: { orderBy: [{ periodEnd: "desc" }, { form: "asc" }], select: { id: true, form: true, title: true, periodEnd: true, stage: true, dueDate: true, submittedOn: true, taxPaidOn: true, mitrsUploadedAt: true } },
       auditJobs: {
         orderBy: { year: "desc" },
         select: {
@@ -191,21 +192,60 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       {client.services.includes("TAX") && (
-        <div id="tax-jobs">
+        <div id="tax-jobs" className="lg:col-span-2">
         <Card title="Tax jobs">
           {client.taxJobs.length === 0 && <p className="text-sm text-navy/70">No tax jobs yet.</p>}
-          <ul className="flex flex-col divide-y divide-line text-sm">
-            {client.taxJobs.map((job) => (
-              <li key={job.id} className="flex flex-wrap items-center gap-2 py-2">
-                <Link href={`/tax-jobs/${job.id}`} className="font-medium text-navy underline">
-                  {job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form]} · {job.periodEnd.getUTCFullYear()}
-                </Link>
-                <StatusPill tone={job.stage === "DONE" ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
-                  {TAX_STAGE_LABELS[job.stage]}
-                </StatusPill>
-              </li>
-            ))}
-          </ul>
+          {client.taxJobs.length > 0 && (
+            <DataTable>
+              <thead>
+                <tr>
+                  <th>Year</th>
+                  <th>Form</th>
+                  <th>Stage</th>
+                  <th>Submitted</th>
+                  <th>Tax paid</th>
+                </tr>
+              </thead>
+              <tbody>
+                {client.taxJobs.map((job) => (
+                  <Fragment key={job.id}>
+                  <tr>
+                    <td>{job.periodEnd.getUTCFullYear()}</td>
+                    <td>
+                      <Link href={`/tax-jobs/${job.id}`} className="font-medium text-navy underline">
+                        {job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form]}
+                      </Link>
+                    </td>
+                    <td>
+                      <StatusPill tone={job.stage === "DONE" ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
+                        {/* MITRS has its own line below, so a finished job reads Done. */}
+                        {job.stage === "DONE" ? "Done" : taxStageName(job.stage, job.form, client.entityType)}
+                      </StatusPill>
+                    </td>
+                    <td className="whitespace-nowrap">{job.submittedOn ? formatDate(job.submittedOn) : "—"}</td>
+                    <td className="whitespace-nowrap">{job.taxPaidOn ? formatDate(job.taxPaidOn) : "—"}</td>
+                  </tr>
+                  {/* MITRS is its own submission, listed once the form it follows is in. */}
+                  {needsMitrs(job.form) && (job.stage === "FILED" || job.stage === "DONE") && (
+                    <tr>
+                      <td>{job.periodEnd.getUTCFullYear()}</td>
+                      <td>
+                        <Link href={`/tax-jobs/${job.id}#action`} className="font-medium text-navy underline">
+                          MITRS
+                        </Link>
+                      </td>
+                      <td>
+                        <StatusPill tone={job.mitrsUploadedAt ? "cobalt" : "gold"}>{job.mitrsUploadedAt ? "Done" : "Not yet submitted"}</StatusPill>
+                      </td>
+                      <td className="whitespace-nowrap">{job.mitrsUploadedAt ? formatDate(job.mitrsUploadedAt) : "—"}</td>
+                      <td>—</td>
+                    </tr>
+                  )}
+                  </Fragment>
+                ))}
+              </tbody>
+            </DataTable>
+          )}
           {canCreateTaxJob(viewer, { ...team, signingPartnerIds }) && (
             <CreateTaxJobForm
               action={createTaxJobAction.bind(null, client.id)}

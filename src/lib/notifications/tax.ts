@@ -43,6 +43,11 @@ export async function notifyTaxJobCreated(tx: Tx, actorId: string, job: TaxJobRe
 }
 
 // Admin has the client's documents: the supervising Manager is told.
+export async function notifyTaxNote(tx: Tx, actorId: string, job: TaxJobRef, people: TaxPeople, author: string, body: string) {
+  const text = body.length > 120 ? `${body.slice(0, 117)}…` : body;
+  await notifyTax(tx, job, "NOTE_ADDED", others([people.managerId, people.seniorId, ...people.assignedStaffIds], actorId), `${job.name} note from ${author}: ${text}`);
+}
+
 export async function notifyTaxDocsReceived(tx: Tx, actorId: string, job: TaxJobRef, people: TaxPeople) {
   await notifyTax(tx, job, "DOCS_RECEIVED", others([people.managerId], actorId), `Documents received for ${job.name}.`);
 }
@@ -56,10 +61,34 @@ export function closeTaxClosingTurns(tx: Tx, taxJobId: string, roles: readonly R
 }
 
 // Moving to Manager Review is the Manager's turn; moving to Partner Review is the Partner's.
-export async function notifyTaxStageChange(tx: Tx, actorId: string, job: TaxJobRef, people: TaxPeople, to: TaxStage) {
+export async function notifyTaxStageChange(
+  tx: Tx,
+  actorId: string,
+  job: TaxJobRef,
+  people: TaxPeople,
+  to: TaxStage,
+  stage: { name: string; formC: boolean } = { name: TAX_STAGE_LABELS[to], formC: false },
+) {
   await closeTaxTurns(tx, job.id);
-  // Filed: the due date has been met.
-  if (to === "FILED") {
+  // Those whose turn it now is get an action below; the Manager and the rest of the team hear of the move.
+  const staffIds = [people.seniorId, ...people.assignedStaffIds];
+  const acting =
+    to === "MANAGER_REVIEW" || to === "FINALISATION"
+      ? [people.managerId]
+      : to === "PARTNER_REVIEW"
+        ? [people.partnerId, ...people.signingPartnerIds]
+        : to === "CLIENT_OK" && stage.formC
+          ? staffIds
+          : [];
+  await notifyTax(tx, job, "STAGE_CHANGED", others([people.managerId, ...staffIds], actorId).filter((id) => !acting.includes(id)), `${job.name} moved to ${stage.name}.`);
+  if (to === "FINALISATION") {
+    await notifyTax(tx, job, "YOUR_TURN", others([people.managerId], actorId), `${job.name} is at Finalisation - your turn.`);
+  }
+  if (to === "CLIENT_OK" && stage.formC) {
+    await notifyTax(tx, job, "YOUR_TURN", others(staffIds, actorId), `${job.name} is ready for the client's signature - your turn.`);
+  }
+  // Filed: the return's due date has been met. Done: so has the MITRS date.
+  if (to === "FILED" || to === "DONE") {
     await tx.notification.updateMany({ where: { taxJobId: job.id, kind: { in: DEADLINE_KINDS }, closedAt: null }, data: { closedAt: new Date() } });
   }
   // The closing steps: Audit Admin prints, Admin bills, and the person in charge confirms the despatch.

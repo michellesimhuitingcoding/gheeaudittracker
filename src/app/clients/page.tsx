@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { hasClosingSteps, openTaxJobWhere, taxStageLabelFor } from "@/lib/tax/forms";
+import { openTaxJobWhere, taxStageName } from "@/lib/tax/forms";
 import type { EntityType, TaxForm, TaxStage } from "@/generated/prisma/enums";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -114,7 +114,7 @@ function taxCell(
   const next = nextTaxDue(jobs, today);
   if (!next) return null;
   const { job, ...cell } = next;
-  return { ...cell, stage: taxStageLabelFor(job.stage, hasClosingSteps(job.form, entityType)) };
+  return { ...cell, stage: taxStageName(job.stage, job.form, entityType) };
 }
 
 async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }) {

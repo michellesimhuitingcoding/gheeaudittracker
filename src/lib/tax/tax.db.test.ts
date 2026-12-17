@@ -18,6 +18,8 @@ import {
   setRevisionDueDate,
   setFormEFields,
   setTaxDocsReceived,
+  setSubmittedDate,
+  setTaxPaidDate,
   setTaxDueDate,
   setTaxExtras,
   completeTaxAdminStep,
@@ -58,6 +60,8 @@ const move = (actor: Person, jobId: string, fromStage: string, extra: Record<str
     fromStage,
     progressNote: "Done",
     hours: "1",
+    // Only the submission move reads this.
+    submittedOn: "2026-01-05",
     nextAction: "Next",
     ...extra,
   });
@@ -79,7 +83,7 @@ describe("tax jobs (database)", () => {
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
     expect(job.periodEnd.toISOString().slice(0, 10)).toBe("2026-06-30");
     expect(job.dueDate?.toISOString().slice(0, 10)).toBe("2027-01-31");
-    expect(job.stage).toBe("DOCS_IN");
+    expect(job.stage).toBe("PREPARING");
 
     expect(await createTaxJob(manager, sdn.id, { form: "FORM_C", year: "2026" })).toMatchObject({ ok: false });
     expect(await createTaxJob(outsider, sdn.id, { form: "CP204", year: "2026" })).toMatchObject({ ok: false });
@@ -124,18 +128,27 @@ describe("tax jobs (database)", () => {
     await createTaxJob(manager, sdn.id, { form: "FORM_C", year: 2026 });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
 
-    expect(await move(outsider, job.id, "DOCS_IN")).toMatchObject({ ok: false });
-    expect(await move(manager, job.id, "DOCS_IN")).toMatchObject({ ok: false });
-    expect(await move(junior, job.id, "DOCS_IN")).toMatchObject({ ok: true });
-    expect(await move(junior, job.id, "DOCS_IN")).toMatchObject({ ok: false }); // stale
+    expect(await move(outsider, job.id, "PREPARING")).toMatchObject({ ok: false });
+    expect(await move(manager, job.id, "PREPARING")).toMatchObject({ ok: false });
     expect(await move(senior, job.id, "PREPARING")).toMatchObject({ ok: true });
     expect(await move(manager, job.id, "MANAGER_REVIEW")).toMatchObject({ ok: false }); // review note
     expect(await move(manager, job.id, "MANAGER_REVIEW", { reviewNote: "Checked" })).toMatchObject({ ok: true });
     expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage).toBe("PARTNER_REVIEW");
     expect(await move(manager, job.id, "PARTNER_REVIEW", { reviewNote: "x" })).toMatchObject({ ok: false });
     expect(await move(partner, job.id, "PARTNER_REVIEW", { reviewNote: "Signed off" })).toMatchObject({ ok: true });
+    expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage).toBe("FINALISATION");
+    expect(await move(junior, job.id, "PREPARING")).toMatchObject({ ok: false }); // stale
+    expect(await move(junior, job.id, "FINALISATION")).toMatchObject({ ok: false });
+    expect(await move(manager, job.id, "FINALISATION")).toMatchObject({ ok: true });
     expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage).toBe("CLIENT_OK");
     expect(await db.taxStageChange.count({ where: { jobId: job.id } })).toBe(4);
+
+    // While the year's audit is not past final review, its Form C cannot be opened by hand.
+    const audited = await client("SDN_BHD");
+    const audit = await db.auditJob.create({ data: { clientId: audited.id, year: 2026, stage: "FINAL_REVIEW", createdById: manager.id } });
+    expect(await createTaxJob(manager, audited.id, { form: "FORM_C", year: 2026 })).toMatchObject({ ok: false });
+    await db.auditJob.update({ where: { id: audit.id }, data: { stage: "PRINTING" } });
+    expect(await createTaxJob(manager, audited.id, { form: "FORM_C", year: 2026 })).toMatchObject({ ok: true });
 
     const ent = await client("ENTERPRISE");
     await createTaxJob(manager, ent.id, { form: "FORM_B", year: 2026 });
@@ -272,7 +285,11 @@ describe("CP204 revise reminders", () => {
     expect((await openRevisionReminders(manager, "2099-06-20")).filter((row) => row.taxJobId === job.id)).toHaveLength(1); // still open to month end
     expect((await openRevisionReminders(manager, "2099-07-01")).filter((row) => row.taxJobId === job.id)).toHaveLength(0); // month passed
     expect(await answerRevisionReminder(partner, reminders[0].id, { answer: "REVISED" })).toMatchObject({ ok: false });
-    expect(await answerRevisionReminder(manager, reminders[0].id, { answer: "REVISED" })).toMatchObject({ ok: true });
+    expect(await answerRevisionReminder(manager, reminders[0].id, { answer: "REVISED" })).toMatchObject({ ok: false }); // needs the date
+    expect(await answerRevisionReminder(manager, reminders[0].id, { answer: "REVISED", submittedOn: "2026-01-05", hours: "2" })).toMatchObject({ ok: true });
+    const revision = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204A" } });
+    expect(revision.stage).toBe("DONE");
+    expect(revision.submittedOn?.toISOString().slice(0, 10)).toBe("2026-01-05");
     expect(await answerRevisionReminder(manager, reminders[0].id, { answer: "NO_CHANGE" })).toMatchObject({ ok: false });
     expect(await db.taxJob.count({ where: { clientId: sdn.id, form: "CP204A", title: "6th month revision" } })).toBe(1);
     expect((await openRevisionReminders(manager, "2099-05-01")).filter((row) => row.taxJobId === job.id)).toHaveLength(0);
@@ -417,5 +434,31 @@ describe("Enterprise closing steps (database)", () => {
     expect(await warnings()).toBe(1);
     await raiseTaxDespatchChecks(new Date(Date.now() + 60 * 86_400_000));
     expect(await warnings()).toBe(1);
+  });
+});
+
+describe("submitting a tax form (database)", () => {
+  it("records the date and puts the hours on the timesheet", async () => {
+    const sdn = await client("SDN_BHD");
+    await createTaxJob(manager, sdn.id, { form: "FORM_C", year: 2026 });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
+    await db.taxJob.update({ where: { id: job.id }, data: { stage: "CLIENT_OK" } });
+
+    expect(await move(senior, job.id, "CLIENT_OK", { submittedOn: "" })).toMatchObject({ ok: false, fieldErrors: { submittedOn: expect.anything() } });
+    expect(await move(senior, job.id, "CLIENT_OK", { submittedOn: "2026-01-05", hours: "1.5", progressNote: undefined })).toMatchObject({ ok: true });
+    const after = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
+    expect(after.submittedOn?.toISOString().slice(0, 10)).toBe("2026-01-05");
+    const logged = await db.timesheetEntry.findFirstOrThrow({ where: { taxJobId: job.id } });
+    expect(logged).toMatchObject({ staffId: senior.id, category: "WORK", note: "Form C submitted." });
+    expect(Number(logged.hours)).toBe(1.5);
+
+    expect(await setTaxPaidDate(outsider, job.id, "2026-01-07")).toMatchObject({ ok: false });
+    expect(await setTaxPaidDate(senior, job.id, "2099-01-07")).toMatchObject({ ok: false });
+    expect(await setTaxPaidDate(senior, job.id, "2026-01-07")).toMatchObject({ ok: true });
+    expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).taxPaidOn?.toISOString().slice(0, 10)).toBe("2026-01-07");
+
+    expect(await setSubmittedDate(senior, job.id, "2026-01-06")).toMatchObject({ ok: false });
+    expect(await setSubmittedDate(manager, job.id, "2026-01-06")).toMatchObject({ ok: true });
+    expect(await db.timesheetEntry.count({ where: { taxJobId: job.id } })).toBe(1);
   });
 });

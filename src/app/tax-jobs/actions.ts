@@ -13,7 +13,6 @@ import {
   dueDateFormValues,
   formEFormValues,
   revisionAnswerFormValues,
-  revisionDateFormValues,
   taxExtrasFormValues,
   taxStageFormValues,
 } from "@/lib/tax/schema";
@@ -25,8 +24,9 @@ import {
   openFormEJobs,
   resetTaxDueDate,
   setFormEFields,
-  setRevisionDueDate,
   setTaxDocsReceived,
+  setSubmittedDate,
+  setTaxPaidDate,
   setTaxDueDate,
   setTaxExtras,
 } from "@/lib/tax/service";
@@ -85,13 +85,6 @@ export async function openFormEJobsAction(_prev: FormState, formData: FormData):
 export async function answerRevisionAction(reminderId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   const result = await answerRevisionReminder(actor, reminderId, revisionAnswerFormValues(formData));
-  if (result.ok) refresh();
-  return result;
-}
-
-export async function setRevisionDateAction(reminderId: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requireStaff();
-  const result = await setRevisionDueDate(actor, reminderId, revisionDateFormValues(formData));
   if (result.ok) refresh();
   return result;
 }
@@ -157,6 +150,20 @@ export async function addTaxDocumentAction(jobId: string, _prev: FormState, form
 export async function removeTaxDocumentAction(documentId: string): Promise<FormState> {
   const actor = await requireStaff();
   const result = await removeTaxDocument(actor, documentId);
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function setSubmittedDateAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await setSubmittedDate(actor, jobId, formData.get("date"));
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function setTaxPaidDateAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await setTaxPaidDate(actor, jobId, formData.get("date"));
   if (result.ok) refresh();
   return result;
 }

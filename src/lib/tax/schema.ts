@@ -47,6 +47,8 @@ export const createTaxJobSchema = z
 
 export const taxStageChangeSchema = z.object({
   fromStage: z.enum(TaxStage, { error: "Refresh the page and try again." }),
+  // Asked for when the move is the submission of the form.
+  submittedOn: z.string().optional(),
   progressNote: optionalText("Progress note"),
   hours: optionalHours,
   nextAction: optionalText("Next action"),
@@ -89,6 +91,9 @@ export const formESchema = z.object({
 
 export const revisionAnswerSchema = z.object({
   answer: z.enum(["REVISED", "NO_CHANGE"], { error: "Choose an answer." }),
+  // A revision is recorded with the day it was submitted, and any time spent on it.
+  submittedOn: z.string().optional(),
+  hours: z.string().optional(),
 });
 
 export const revisionDateSchema = z.object({
@@ -99,7 +104,11 @@ export const revisionDateSchema = z.object({
     }),
 });
 
-export const revisionAnswerFormValues = (formData: FormData) => ({ answer: text(formData, "answer") });
+export const revisionAnswerFormValues = (formData: FormData) => ({
+  answer: text(formData, "answer"),
+  submittedOn: text(formData, "submittedOn"),
+  hours: text(formData, "hours"),
+});
 export const revisionDateFormValues = (formData: FormData) => ({ dueOn: text(formData, "dueOn") });
 
 export const taxStageFormValues = (formData: FormData) => ({
@@ -108,6 +117,7 @@ export const taxStageFormValues = (formData: FormData) => ({
   hours: text(formData, "hours"),
   nextAction: text(formData, "nextAction"),
   reviewNote: text(formData, "reviewNote"),
+  submittedOn: text(formData, "submittedOn"),
 });
 
 export const createTaxJobFormValues = (formData: FormData) => ({

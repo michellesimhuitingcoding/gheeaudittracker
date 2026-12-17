@@ -15,9 +15,7 @@ import {
   TAX_FILTERS,
   TAX_FILTER_LABELS,
   TAX_FORM_LABELS,
-  TAX_STAGE_LABELS,
-  daysUntil,
-  dueTone,
+  taxStageName,
   inTaxFilter,
   parseTaxFilter,
 } from "@/lib/tax/forms";
@@ -80,16 +78,16 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
             <th>Client</th>
             <th>Form</th>
             <th>Year end</th>
-            <th>Due date</th>
             <th>Stage</th>
+            <th>Submitted</th>
+            <th>MITRS</th>
+            <th>Tax paid</th>
             <th>Manager</th>
             <th>PIC</th>
           </tr>
         </thead>
         <tbody>
           {jobs.map((job) => {
-            const due = job.dueDate ? job.dueDate.toISOString().slice(0, 10) : null;
-            const days = due ? daysUntil(due, today) : null;
             return (
               <tr key={job.id}>
                 <td>
@@ -101,23 +99,13 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
                 <td>{job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form]}</td>
                 <td>{formatDate(job.periodEnd)}</td>
                 <td>
-                  {due && job.dueDate ? (
-                    <span className="flex flex-wrap items-center gap-2">
-                      {formatDate(job.dueDate)}
-                      {!isTaxJobFinished(job) && days !== null && (
-                        <StatusPill tone={dueTone(days)}>{days < 0 ? `${-days}d overdue` : `${days}d left`}</StatusPill>
-                      )}
-                      {job.dueDateEditedAt && <span className="text-xs text-navy/60">edited</span>}
-                    </span>
-                  ) : (
-                    <span className="text-navy/60">Not set</span>
-                  )}
-                </td>
-                <td>
                   <StatusPill tone={isTaxJobFinished(job) ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
-                    {TAX_STAGE_LABELS[job.stage]}
+                    {taxStageName(job.stage, job.form, job.client.entityType)}
                   </StatusPill>
                 </td>
+                <td className="whitespace-nowrap">{job.submittedOn ? formatDate(job.submittedOn) : "—"}</td>
+                <td className="whitespace-nowrap">{job.mitrsUploadedAt ? formatDate(job.mitrsUploadedAt) : "—"}</td>
+                <td className="whitespace-nowrap">{job.taxPaidOn ? formatDate(job.taxPaidOn) : "—"}</td>
                 <td>{job.client.manager?.name ?? "—"}</td>
                 <td>{job.client.senior?.name ?? "—"}</td>
               </tr>
@@ -125,7 +113,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
           })}
           {jobs.length === 0 && (
             <tr>
-              <td colSpan={7} className="text-navy/70">
+              <td colSpan={9} className="text-navy/70">
                 No tax jobs here. Open one from a client&rsquo;s page.
               </td>
             </tr>

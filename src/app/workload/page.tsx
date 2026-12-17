@@ -17,7 +17,7 @@ import type { Role } from "@/generated/prisma/enums";
 import { openAuditJobWhere, stageLabel } from "@/lib/jobs/stages";
 import { stageTone } from "@/lib/status-tones";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
-import { hasClosingSteps, openTaxJobWhere, taxStageLabelFor } from "@/lib/tax/forms";
+import { openTaxJobWhere, taxStageName } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
 import { drawerHref } from "@/lib/jobs/drawer";
 import { MANAGER_ROLES, ROLE_LABELS, isLeadershipRole } from "@/lib/roles";
@@ -160,7 +160,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
       daysInStage: daysSince(row.stageChanges[0]?.at ?? row.createdAt, now),
       tax: {
         name: `${taxFormName(row)} ${row.periodEnd.getUTCFullYear()}`,
-        stage: taxStageLabelFor(row.stage, hasClosingSteps(row.form, row.client.entityType)),
+        stage: taxStageName(row.stage, row.form, row.client.entityType),
       },
     })),
   ];

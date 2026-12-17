@@ -95,8 +95,8 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
       where: { staffId: subject.id, date: new Date(`${date}T00:00:00Z`) },
       orderBy: { createdAt: "asc" },
       include: {
-        job: { select: { year: true, timesheetLock: true, client: { select: { name: true } }, timeBillings: { orderBy: { upTo: "desc" }, take: 1, select: { upTo: true } } } },
-        taxJob: { select: { ...taxSelect, timesheetLock: true } },
+        job: { select: { year: true, timesheetLock: true, timeLockedTo: true, client: { select: { name: true } } } },
+        taxJob: { select: { ...taxSelect, timesheetLock: true, timeLockedTo: true } },
       },
     }),
     // Partners log overtime only, so utilisation does not apply to them.
@@ -302,8 +302,8 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
                   <td>
                     {entry.job && entry.job.timesheetLock !== "OPEN" ? (
                       <span className="text-sm text-navy/60">Locked ({LOCK_LABELS[entry.job.timesheetLock]})</span>
-                    ) : entry.job?.timeBillings[0] && entry.date <= entry.job.timeBillings[0].upTo ? (
-                      <span className="text-sm text-navy/60">Locked for billing</span>
+                    ) : (entry.job ?? entry.taxJob)?.timeLockedTo && entry.date <= (entry.job ?? entry.taxJob)!.timeLockedTo! ? (
+                      <span className="text-sm text-navy/60">Locked by the Manager</span>
                     ) : entry.taxJob && entry.taxJob.timesheetLock !== "OPEN" ? (
                       <span className="text-sm text-navy/60">Locked ({LOCK_LABELS[entry.taxJob.timesheetLock]})</span>
                     ) : (

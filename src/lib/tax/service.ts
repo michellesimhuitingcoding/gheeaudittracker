@@ -4,9 +4,14 @@ import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
+import { logTimeWithMove } from "@/lib/timesheet/service";
+import { SUBMITTED_STAGES, canSetSubmittedDate } from "@/lib/tax/permissions";
 import {
   TAX_FORM_LABELS,
   TAX_STAGE_LABELS,
+  taxStageName,
+  recordsTaxPaid,
+  needsMitrs,
   calculateDueDate,
   formEApplies,
   formEYearToOpen,
@@ -126,6 +131,8 @@ async function insertJob(
       periodEnd: asDate(periodEnd),
       noticeDate: noticeDate ? asDate(noticeDate) : null,
       createdById: actor.id,
+      // A Form C has no documents step: it starts at drafting.
+      ...(form === "FORM_C" && { stage: "PREPARING" as const }),
       eaStatus: form === "FORM_BE" ? "NOT_YET" : null,
       ...dueFields(form, periodEnd, noticeDate),
     },
@@ -161,6 +168,12 @@ export async function createTaxJob(actor: Actor, clientId: string, input: unknow
       }
       if (!client.services.includes("TAX")) {
         return { ok: false, error: "This client does not have the Tax service." };
+      }
+      if (form === "FORM_C") {
+        const audit = await tx.auditJob.findUnique({ where: { clientId_year: { clientId, year } }, select: { stage: true } });
+        if (audit && audit.stage !== "PRINTING" && audit.stage !== "DESPATCH") {
+          return { ok: false, error: "The Form C job opens by itself when the audit's final review and finalisation is done." };
+        }
       }
       const team = teamSchema.safeParse((input as { team?: unknown }).team);
       if (team.success) {
@@ -252,14 +265,23 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
     }
     const team = teamOf(job.client);
     const skip = skipsPartnerReview(job.form, job.client.entityType);
-    const check = checkTaxMove(actor, job.stage, team, skip, hasClosingSteps(job.form, job.client.entityType), job.form === "FORM_C");
+    const check = checkTaxMove(actor, job.stage, team, skip, hasClosingSteps(job.form, job.client.entityType), job.form === "FORM_C", needsMitrs(job.form));
     if (!check.ok) return { ok: false, error: check.reason };
     if (needsTaxReviewNote(job.stage) && !change.reviewNote) {
       return { ok: false, fieldErrors: { reviewNote: ["A review note is required to complete a review stage."] } };
     }
 
-    const progressNote = change.progressNote ?? `Moved to ${TAX_STAGE_LABELS[check.to]}.`;
-    const nextAction = change.nextAction ?? `Continue at ${TAX_STAGE_LABELS[check.to]}`;
+    const stageName = (stage: typeof check.to) => taxStageName(stage, job.form, job.client.entityType);
+    // Submitting records the day, so it can be tallied with the form. MITRS is a later submission, recorded on its own.
+    const submitting = check.to === "FILED";
+    const today = todayInMyt();
+    const valid = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && value <= today;
+    const submittedOn = submitting ? (change.submittedOn ?? "") : "";
+    if (submitting && !valid(submittedOn)) return { ok: false, fieldErrors: { submittedOn: ["Enter the date it was submitted, not in the future."] } };
+    const progressNote = change.progressNote ?? (submitting ? `${TAX_FORM_LABELS[job.form]} submitted.` : `Moved to ${stageName(check.to)}.`);
+    const time = await logTimeWithMove(tx, actor, { taxJobId: jobId }, submittedOn || today, change.hours, progressNote);
+    if (time.error) return { ok: false, fieldErrors: { hours: [time.error] } };
+    const nextAction = change.nextAction ?? `Continue at ${stageName(check.to)}`;
     await tx.taxStageChange.create({
       data: {
         jobId,
@@ -272,23 +294,31 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
         reviewNote: change.reviewNote,
       },
     });
-    await tx.taxJob.update({ where: { id: jobId }, data: { stage: check.to } });
+    await tx.taxJob.update({
+      where: { id: jobId },
+      data: { stage: check.to, ...(submitting && { submittedOn: asDate(submittedOn), submittedById: actor.id }) },
+    });
     await recordWork(tx, actor, { taxJobId: jobId });
-    await notifyTaxStageChange(tx, actor.id, { ...taxJobRef(job), name: `${job.client.name}, ${taxJobRef(job).name}` }, team, check.to);
+    await notifyTaxStageChange(tx, actor.id, { ...taxJobRef(job), name: `${job.client.name}, ${taxJobRef(job).name}` }, team, check.to, {
+      name: stageName(check.to),
+      formC: job.form === "FORM_C",
+    });
     await recordAudit(tx, {
       action: "TAX_STAGE_CHANGED",
       actorId: actor.id,
       entityType: "TaxJob",
       entityId: jobId,
       changes: {
-        stage: { from: TAX_STAGE_LABELS[job.stage], to: TAX_STAGE_LABELS[check.to] },
+        stage: { from: stageName(job.stage), to: stageName(check.to) },
         hours: change.hours,
         progressNote,
         nextAction,
         ...(change.reviewNote ? { reviewNote: change.reviewNote } : {}),
+        ...(submittedOn ? { submittedOn } : {}),
       },
     });
-    return { ok: true, message: `Moved to ${TAX_STAGE_LABELS[check.to]}.` };
+    const done = submitting ? `Submission recorded for ${formatDate(asDate(submittedOn))}.` : `Moved to ${stageName(check.to)}.`;
+    return { ok: true, message: `${done}${time.warning}` };
   }, serializable);
 }
 
@@ -536,47 +566,65 @@ export async function openRevisionReminders(viewer: { id: string; role: Role }, 
   return rows.filter((row) => endOfMonthOf(isoDate(row.calculatedDueOn)) >= today);
 }
 
-// Records the client's answer. "Revised" opens a CP204A job for that month.
+// Records what happened in a revision month: no change, or revised and the day it was submitted. A revision
+// is kept as a submitted CP204A job, so it is listed with the other submissions.
 export async function answerRevisionReminder(actor: Actor, reminderId: string, input: unknown): Promise<Result> {
   const parsed = revisionAnswerSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { answer } = parsed.data;
   if (!canAnswerRevision(actor.role)) return { ok: false, error: "You cannot answer this reminder." };
+  const revised = answer === "REVISED";
+  const submittedOn = revised ? (parsed.data.submittedOn ?? "") : "";
+  if (revised && !(/^\d{4}-\d{2}-\d{2}$/.test(submittedOn) && !Number.isNaN(Date.parse(submittedOn)) && submittedOn <= todayInMyt())) {
+    return { ok: false, fieldErrors: { submittedOn: ["Enter the date it was submitted, not in the future."] } };
+  }
+  const hours = revised ? Number(parsed.data.hours || 0) : 0;
+  if (!Number.isFinite(hours) || hours < 0 || hours > 24) return { ok: false, fieldErrors: { hours: ["Enter the hours spent."] } };
 
-  return db.$transaction(async (tx) => {
+  return db.$transaction(async (tx): Promise<Result> => {
     const reminder = await tx.taxRevisionReminder.findUnique({
       where: { id: reminderId },
       include: { taxJob: { include: { client: { select: teamSelect } } } },
     });
     if (!reminder) return { ok: false, error: "Reminder not found." };
-    if (reminder.status !== "OPEN") return { ok: false, error: "This reminder has already been answered." };
+    // One marked revised before dates were kept can still have its date typed in.
+    const undated = reminder.status === "REVISED" && !reminder.submittedOn && revised;
+    if (reminder.status !== "OPEN" && !undated) return { ok: false, error: "This reminder has already been answered." };
 
-    await tx.taxRevisionReminder.update({
-      where: { id: reminderId },
-      data: { status: answer, answeredById: actor.id, answeredAt: new Date() },
-    });
-    let opened = false;
-    if (answer === "REVISED") {
+    let warning = "";
+    if (revised) {
       const title = `${ordinalMonth(reminder.month)} revision`;
       const have = await tx.taxJob.findFirst({
         where: { clientId: reminder.taxJob.clientId, form: "CP204A", periodEnd: reminder.taxJob.periodEnd, title },
         select: { id: true },
       });
-      if (!have) {
-        await insertJob(tx, actor, reminder.taxJob.client, "CP204A", reminder.taxJob.periodEnd.getUTCFullYear(), title);
-        opened = true;
-      }
+      const revision =
+        have ?? (await insertJob(tx, actor, reminder.taxJob.client, "CP204A", reminder.taxJob.periodEnd.getUTCFullYear(), title));
+      const time = await logTimeWithMove(tx, actor, { taxJobId: revision.id }, submittedOn, hours, "CP204 revision submitted.");
+      // Thrown, so the job just opened is not kept without its date.
+      if (time.error) throw new RefusedTime(time.error);
+      warning = time.warning;
+      await tx.taxJob.update({ where: { id: revision.id }, data: { stage: "DONE", submittedOn: asDate(submittedOn), submittedById: actor.id } });
     }
+    await tx.taxRevisionReminder.update({
+      where: { id: reminderId },
+      data: { status: answer, answeredById: actor.id, answeredAt: new Date(), ...(revised && { submittedOn: asDate(submittedOn) }) },
+    });
     await recordAudit(tx, {
       action: "CP204_REMINDER_ANSWERED",
       actorId: actor.id,
       entityType: "TaxJob",
       entityId: reminder.taxJobId,
-      changes: { month: reminder.month, answer, openedCp204a: opened },
+      changes: { month: reminder.month, answer, ...(revised && { submittedOn }) },
     });
-    return { ok: true, message: answer === "REVISED" ? "Marked as revised." + (opened ? " A CP204A job was opened." : "") : "Marked as no change." };
-  }, serializable);
+    return { ok: true, message: revised ? `Revision recorded for ${formatDate(asDate(submittedOn))}.${warning}` : "Marked as no change." };
+  }, serializable).catch((error: unknown): Result => {
+    if (error instanceof RefusedTime) return { ok: false, fieldErrors: { hours: [error.message] } };
+    throw error;
+  });
 }
+
+class RefusedTime extends Error {}
 
 // The date the firm wants the client's answer by. Staff may move it; it never changes the LHDN window.
 export async function setRevisionDueDate(actor: Actor, reminderId: string, input: unknown): Promise<Result> {
@@ -633,5 +681,57 @@ export async function setTaxDocsReceived(actor: Actor, jobId: string, received: 
       changes: { received },
     });
     return { ok: true, message: received ? "Marked documents received. The Manager has been told." : "Marked not received." };
+  }, serializable);
+}
+
+// The Manager or Audit Admin corrects a submission date, or types in one recorded by hand before.
+// It records the date only: no time is logged.
+export async function setSubmittedDate(actor: Actor, jobId: string, date: unknown): Promise<Result> {
+  const parsed = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) && date <= todayInMyt() ? date : null;
+  if (!parsed) return { ok: false, fieldErrors: { date: ["Enter the date it was submitted, not in the future."] } };
+
+  return db.$transaction(async (tx) => {
+    const job = await tx.taxJob.findUnique({
+      where: { id: jobId },
+      select: { stage: true, submittedOn: true, client: { select: { managerId: true } } },
+    });
+    if (!job) return { ok: false, error: "Tax job not found." };
+    if (!canSetSubmittedDate(actor, job.client)) return { ok: false, error: "Only the client's Manager or Audit Admin can change the submission date." };
+    if (!SUBMITTED_STAGES.includes(job.stage)) return { ok: false, error: "This form has not been submitted yet." };
+    await tx.taxJob.update({ where: { id: jobId }, data: { submittedOn: asDate(parsed), submittedById: actor.id } });
+    await recordAudit(tx, {
+      action: "TAX_SUBMISSION_DATE_SET",
+      actorId: actor.id,
+      entityType: "TaxJob",
+      entityId: jobId,
+      changes: { submittedOn: { from: job.submittedOn ? isoDate(job.submittedOn) : null, to: parsed } },
+    });
+    return { ok: true, message: "Submission date saved." };
+  }, serializable);
+}
+
+// The day the client paid the tax, recorded by the people who record its documents. An empty date clears it.
+export async function setTaxPaidDate(actor: Actor, jobId: string, date: unknown): Promise<Result> {
+  const value = typeof date === "string" ? date : "";
+  if (value && !(/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && value <= todayInMyt())) {
+    return { ok: false, fieldErrors: { date: ["Enter the date it was paid, not in the future."] } };
+  }
+
+  return db.$transaction(async (tx) => {
+    const job = await tx.taxJob.findUnique({ where: { id: jobId }, select: { form: true, taxPaidOn: true, client: { select: teamSelect } } });
+    if (!job) return { ok: false, error: "Tax job not found." };
+    if (!canRecordDocuments(actor, job.client)) {
+      return { ok: false, error: "Only the client's Manager, person in charge, assigned staff and Admin roles record the payment date." };
+    }
+    if (!recordsTaxPaid(job.form)) return { ok: false, error: "There is no tax payment to record on this form." };
+    await tx.taxJob.update({ where: { id: jobId }, data: { taxPaidOn: value ? asDate(value) : null } });
+    await recordAudit(tx, {
+      action: "TAX_PAID_DATE_SET",
+      actorId: actor.id,
+      entityType: "TaxJob",
+      entityId: jobId,
+      changes: { taxPaidOn: { from: job.taxPaidOn ? isoDate(job.taxPaidOn) : null, to: value || null } },
+    });
+    return { ok: true, message: value ? "Tax paid date saved." : "Tax paid date cleared." };
   }, serializable);
 }

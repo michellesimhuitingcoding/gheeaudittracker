@@ -8,14 +8,16 @@ import { addInternalNote } from "@/lib/notes/service";
 export async function addInternalNoteAction(
   clientId: string,
   jobId: string | null,
+  taxJobId: string | null,
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
   const actor = await requireStaff();
-  const result = await addInternalNote(actor, { clientId, jobId }, { body: formData.get("body") ?? undefined });
+  const result = await addInternalNote(actor, { clientId, jobId, taxJobId }, { body: formData.get("body") ?? undefined });
   if (result.ok) {
     revalidatePath(`/clients/${clientId}`);
     if (jobId) revalidatePath(`/jobs/${jobId}`);
+    if (taxJobId) revalidatePath(`/tax-jobs/${taxJobId}`);
   }
   return result;
 }
