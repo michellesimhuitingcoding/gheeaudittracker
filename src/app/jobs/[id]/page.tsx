@@ -65,8 +65,8 @@ import { AddDocumentForm, RemoveDocumentButton } from "../document-forms";
 import { CloseQueryButton, QueryTextForm } from "../query-forms";
 import { ArchiveButton, DatedForm } from "../completion-forms";
 import { NotesSection } from "../../notes/notes-section";
-import { quickUpdateAction } from "../../quick-update/actions";
-import { QuickUpdateForm } from "../../quick-update/quick-update-form";
+import { timesheetCategories } from "@/lib/timesheet/permissions";
+import { CountsCard, ExtensionRequests } from "./job-batch";
 import { AdminStepButton, CheckInButton, DespatchForm, JobBudgetForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
 
 export const metadata: Metadata = { title: "Audit job" };
@@ -167,6 +167,11 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
         </div>
         <div className="flex flex-wrap gap-3">
+          {canWork && timesheetCategories(viewer.role).length > 0 && job.timesheetLock === "OPEN" && (
+            <Link href={`/timesheet?job=${job.id}#log-entry`} className={primaryButtonClass}>
+              Log time
+            </Link>
+          )}
           {canRecordDocuments(viewer, job.client) && (
             <a href="#documents" className={primaryButtonClass}>
               Documents received
@@ -389,11 +394,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </p>
       </Card>
 
-      {canWork && (
-        <Card title="Quick update">
-          <QuickUpdateForm action={quickUpdateAction.bind(null, "audit", job.id)} checkInNote={canCheckIn(viewer.role)} />
-        </Card>
-      )}
+      <CountsCard job={job} viewer={viewer} />
 
       <Card title="Pre-audit deadline">
         {job.preAuditDeadline ? (
@@ -412,6 +413,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             current={job.preAuditDeadline ? isoDate(job.preAuditDeadline) : null}
           />
         )}
+        <ExtensionRequests job={job} viewer={viewer} />
       </Card>
 
       <Card title="Timesheet lock">
@@ -470,7 +472,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           </tbody>
         </DataTable>
         <p className="text-sm text-navy/70">
-          Actual is Work and Overtime logged to this job. Training/CPD is excluded.
+          Actual is Work, Overtime and count time logged to this job. Training/CPD is excluded.
           {frozen && " Frozen when the timesheet was reviewed."}
         </p>
         {showCost && timecost.unratedHours > 0 && (

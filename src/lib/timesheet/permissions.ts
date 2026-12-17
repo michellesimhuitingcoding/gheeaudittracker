@@ -1,8 +1,12 @@
 import type { Role, TimesheetCategory } from "@/generated/prisma/enums";
+import { COUNT_CATEGORIES } from "@/lib/counts/kinds";
 import { MANAGER_ROLES, OPERATIONAL_ROLES, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
 
 export const CATEGORY_LABELS: Record<TimesheetCategory, string> = {
   WORK: "Work",
+  STOCK_COUNT: "Stock count",
+  CASH_COUNT: "Cash count",
+  PPE_SIGHTING: "PPE sighting",
   OT: "Overtime",
   TRAINING_CPD: "Training/CPD",
   INTERNAL_AI_OPS: "Admin & Internal Ops",
@@ -12,9 +16,9 @@ export const CATEGORY_LABELS: Record<TimesheetCategory, string> = {
 export const NO_JOB_CATEGORIES: readonly TimesheetCategory[] = ["TRAINING_CPD", "INTERNAL_AI_OPS"];
 
 // Categories charged to a job; these are limited to the person's own portfolio.
-export const JOB_CATEGORIES: readonly TimesheetCategory[] = ["WORK", "OT"];
+export const JOB_CATEGORIES: readonly TimesheetCategory[] = ["WORK", "OT", ...COUNT_CATEGORIES];
 
-const ALL_CATEGORIES: readonly TimesheetCategory[] = ["WORK", "OT", "INTERNAL_AI_OPS", "TRAINING_CPD"];
+const ALL_CATEGORIES: readonly TimesheetCategory[] = ["WORK", "OT", ...COUNT_CATEGORIES, "INTERNAL_AI_OPS", "TRAINING_CPD"];
 
 // Roles that keep a timesheet. Master Admin and the Secretarial roles do not.
 // Everyone can view these timesheets only as the visibility table allows; only

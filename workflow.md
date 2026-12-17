@@ -491,6 +491,21 @@ month), SSM financial statements (30 days after the 6 months) and annual return 
 firm deadlines (added on the Calendar by Admin roles and Managers), the overtime submission date (the 6th by default, set by the Master Admin; claims themselves are handled outside the app), holidays and who is away.
 Pre-audit deadlines are not on the Calendar. Per-client SSM extensions are not built yet.
 
+**SSM rules and extensions (2026-12-17).** The Master Admin's Settings page holds the SSM rules (annual return 30 days after the
+incorporation anniversary; financial statements circulated within 6 months of the year end and lodged 30 days after). When SSM
+gives one client a later date, the Admin roles, Managers or Secretarial record it on the client page with a reason; the Calendar
+shows the extended date.
+
+**Pre-audit extension (2026-12-17).** The person in charge, the assigned staff or the client's Manager ask for a later pre-audit
+deadline with a reason; the client's Partner or a signing partner approves it (the deadline moves) or refuses it with a reason.
+Both sides are told.
+
+**Counts (2026-12-17).** Each audit client is ticked for Stock count, Cash count and PPE sighting as needed. The audit job lists
+them; the team records the date each was done. The timesheet has a category for each, and those hours count in the job's timecost.
+
+**Log time (2026-12-17).** Time is logged on the Timesheet only. Audit and tax job pages have a Log time button that opens it
+with the job chosen, and keep the daily check-in button. The Quick update box was removed; notes go in Internal notes.
+
 **Audit Administrative (2026-12-17).** The Audit Admin Manager and Audit Administrative are one person, so both roles have the
 same access, and only Audit Administrative is offered when adding staff. "Audit admin" means the Audit Admin Assistant. Admin is
 billing.

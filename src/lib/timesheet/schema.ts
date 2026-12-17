@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TimesheetCategory } from "@/generated/prisma/enums";
+import { COUNT_CATEGORIES } from "@/lib/counts/kinds";
 import { todayInMyt } from "@/lib/format";
 import { NO_JOB_CATEGORIES } from "@/lib/timesheet/permissions";
 
@@ -58,6 +59,9 @@ export const timesheetEntrySchema = z
   .superRefine((entry, ctx) => {
     if (!NO_JOB_CATEGORIES.includes(entry.category) && !entry.jobId && !entry.taxJobId) {
       ctx.addIssue({ code: "custom", path: ["jobId"], message: "Choose a job." });
+    }
+    if (COUNT_CATEGORIES.includes(entry.category) && entry.taxJobId) {
+      ctx.addIssue({ code: "custom", path: ["jobId"], message: "Counts are logged to an audit job." });
     }
     if (entry.jobId && entry.taxJobId) {
       ctx.addIssue({ code: "custom", path: ["jobId"], message: "Choose one job." });

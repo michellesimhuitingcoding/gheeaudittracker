@@ -13,6 +13,9 @@ export const NUMBER_SETTINGS = {
   quietManagerExtraDays: { label: "Quiet tax job: then tell the Manager after (days more)", initial: 7, max: 60 },
   despatchDays: { label: "Tax report not despatched: warn after (days)", initial: 30, max: 365 },
   otSubmissionDay: { label: "Overtime submission deadline, day of each month", initial: 6, max: 28 },
+  ssmAnnualReturnDays: { label: "Annual return: days after the incorporation anniversary", initial: 30, max: 90, min: 1 },
+  ssmCircularMonths: { label: "Financial statements circulated within (months after year end)", initial: 6, max: 12, min: 1 },
+  ssmLodgeDays: { label: "Financial statements lodged: days after circulation", initial: 30, max: 90, min: 1 },
 } as const;
 
 export const FLAG_SETTINGS = {
@@ -38,17 +41,18 @@ export const DEFAULT_SETTINGS = {
   overdueEveryDays: 0,
 } as Settings;
 
-const days = (max: number) =>
+const days = (max: number, min = 0) =>
   z
     .string({ error: "Enter a number of days." })
     .trim()
     .regex(/^\d+$/, { error: "Enter a whole number of days (0 switches it off)." })
     .transform(Number)
-    .refine((value) => value <= max, { error: `No more than ${max}.` });
+    .refine((value) => value <= max, { error: `No more than ${max}.` })
+    .refine((value) => value >= min, { error: `At least ${min}.` });
 
 export const settingsSchema = z
   .object({
-    ...(Object.fromEntries(NUMBER_KEYS.map((key) => [key, days(NUMBER_SETTINGS[key].max)])) as Record<NumberKey, ReturnType<typeof days>>),
+    ...(Object.fromEntries(NUMBER_KEYS.map((key) => [key, days(NUMBER_SETTINGS[key].max, "min" in NUMBER_SETTINGS[key] ? (NUMBER_SETTINGS[key] as { min: number }).min : 0)])) as Record<NumberKey, ReturnType<typeof days>>),
     ...(Object.fromEntries(FLAG_KEYS.map((key) => [key, z.boolean()])) as Record<FlagKey, z.ZodBoolean>),
     overdueEveryDays: z.coerce.number().refine((value) => (REPEAT_CHOICES as readonly number[]).includes(value), { error: "Choose how often." }),
   })

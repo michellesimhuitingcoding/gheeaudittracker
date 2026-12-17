@@ -6,7 +6,7 @@ export const STANDARD_HOURS_PER_DAY = 8;
 
 // Billable time is job work and overtime. Training/CPD is overhead and is
 // never counted in the numerator.
-export const BILLABLE_CATEGORIES: readonly TimesheetCategory[] = ["WORK", "OT"];
+export const BILLABLE_CATEGORIES: readonly TimesheetCategory[] = ["WORK", "OT", "STOCK_COUNT", "CASH_COUNT", "PPE_SIGHTING"];
 
 const DAY = 86_400_000;
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);

@@ -46,6 +46,7 @@ export function EntryForm({
   categories,
   frequent = {},
   defaults,
+  initialJobId,
   submitLabel,
 }: {
   action: Action;
@@ -59,13 +60,17 @@ export function EntryForm({
   // The person's most repeated notes per category.
   frequent?: Record<string, string[]>;
   defaults?: Defaults;
+  // The job to start with, when opened from a job's Log time button.
+  initialJobId?: string;
   submitLabel: string;
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
   const ref = useRef<HTMLFormElement>(null);
   const jobFieldId = useId();
   const [category, setCategory] = useState(defaults?.category ?? categories[0]?.value ?? "WORK");
-  const [includeAll, setIncludeAll] = useState(Boolean(defaults?.includeAllFirm));
+  // A job you cover but are not assigned to is only in the firm's list, so that list starts ticked.
+  const covering = Boolean(initialJobId && !ownJobs.some((job) => job.value === initialJobId) && firmJobs?.some((job) => job.value === initialJobId));
+  const [includeAll, setIncludeAll] = useState(Boolean(defaults?.includeAllFirm) || covering);
   useEffect(() => {
     if (state?.ok && !defaults) ref.current?.reset();
   }, [state, defaults]);
@@ -99,7 +104,7 @@ export function EntryForm({
             id={jobFieldId}
             key={includeAll ? "firm" : "own"}
             name="jobId"
-            defaultValue={defaults?.jobId ?? ""}
+            defaultValue={defaults?.jobId ?? initialJobId ?? ""}
             disabled={noJob}
             className={`${inputClass} disabled:bg-alabaster disabled:text-navy/50`}
           >

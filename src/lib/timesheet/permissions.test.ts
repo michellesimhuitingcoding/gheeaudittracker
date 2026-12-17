@@ -5,13 +5,13 @@ import { canUseTimesheet, TIMESHEET_ROLES, timesheetCategories } from "@/lib/tim
 describe("timesheet permissions", () => {
   it("lets Junior, Senior and Manager log every category", () => {
     for (const role of ["JUNIOR_1", "SENIOR_1", "MANAGER"] as Role[]) {
-      expect(timesheetCategories(role)).toEqual(["WORK", "OT", "INTERNAL_AI_OPS", "TRAINING_CPD"]);
+      expect(timesheetCategories(role)).toEqual(["WORK", "OT", "STOCK_COUNT", "CASH_COUNT", "PPE_SIGHTING", "INTERNAL_AI_OPS", "TRAINING_CPD"]);
     }
   });
 
   it("lets Partners, Admin and Audit Admin log every category too", () => {
     for (const role of ["PARTNER", "ADMIN", "AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"] as Role[]) {
-      expect(timesheetCategories(role)).toHaveLength(4);
+      expect(timesheetCategories(role)).toHaveLength(7);
     }
   });
 

@@ -26,7 +26,7 @@ import { EntryForm, RemoveEntryButton } from "./timesheet-forms";
 
 export const metadata: Metadata = { title: "Timesheet" };
 
-type Search = { date?: string | string[]; staff?: string | string[]; view?: string | string[] };
+type Search = { job?: string | string[]; date?: string | string[]; staff?: string | string[]; view?: string | string[] };
 
 function parseDate(value: string | string[] | undefined, today: string): string {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -149,6 +149,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
     group: "Tax Jobs",
   });
   const jobOptions = [...jobs.map(auditOption), ...taxJobs.map(taxOption)];
+  const chosenJob = first(search.job);
   const firmOptions = canCover ? [...firmJobs.map(auditOption), ...firmTaxJobs.map(taxOption)] : null;
   const openValues = new Set(jobOptions.map((job) => job.value));
   const pinnedIds = recent
@@ -249,7 +250,8 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
         <div id="log-entry" className="scroll-mt-4">
         <Card title="Log time">
           <EntryForm
-            key={date}
+            key={`${date}|${chosenJob ?? ""}`}
+            initialJobId={chosenJob}
             action={addTimesheetEntryAction}
             date={date}
             ownJobs={jobOptions}

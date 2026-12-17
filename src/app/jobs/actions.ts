@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { checkIn } from "@/lib/checkin/service";
+import { checkIn, checkInTaxJob } from "@/lib/checkin/service";
 import { requireStaff } from "@/lib/current-staff";
 import type { FormState } from "@/lib/form-state";
 import { confirmPreAuditDeadline } from "@/lib/jobs/deadline";
@@ -176,5 +176,12 @@ export async function delegatePreAuditAction(jobId: string): Promise<FormState> 
   const actor = await requireStaff();
   const result = await delegatePreAudit(actor, jobId);
   if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function checkInTaxAction(taxJobId: string): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await checkInTaxJob(actor, taxJobId);
+  if (result.ok) revalidatePath(`/tax-jobs/${taxJobId}`);
   return result;
 }

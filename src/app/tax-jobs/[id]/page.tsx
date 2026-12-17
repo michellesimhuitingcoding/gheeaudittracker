@@ -6,7 +6,7 @@ import { MITRS_STAGES, canRecordMitrs } from "@/lib/jobs/completion";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
-import { Card, DataTable, StatusPill } from "@/components/ui";
+import { Card, DataTable, StatusPill, primaryButtonClass } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
@@ -38,8 +38,10 @@ import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
 import { NotesSection } from "../../notes/notes-section";
 import { recentWorkText } from "@/lib/checkin/recent";
-import { quickUpdateAction } from "../../quick-update/actions";
-import { QuickUpdateForm } from "../../quick-update/quick-update-form";
+import { checkInTaxAction } from "../../jobs/actions";
+import { CheckInButton } from "../../jobs/job-forms";
+import { canCheckIn } from "@/lib/checkin/activity";
+import { timesheetCategories } from "@/lib/timesheet/permissions";
 import {
   advanceTaxTimesheetLockAction,
   setTaxDocsReceivedAction,
@@ -176,17 +178,25 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             </li>
           ))}
         </ol>
+        {canWork && timesheetCategories(viewer.role).length > 0 && job.timesheetLock === "OPEN" && (
+          <div>
+            <Link href={`/timesheet?job=tax:${job.id}#log-entry`} className={primaryButtonClass}>
+              Log time
+            </Link>
+          </div>
+        )}
         {skip && <p className="text-xs text-navy/60">This job has no Partner Review: Manager Review goes straight to {label("CLIENT_OK")}.</p>}
       </section>
 
-      {canWork && (
-        <Card title="Quick update">
-          <p className="mb-3 text-sm text-navy/70">
-            {recentWorkText(job.checkIns.map((row) => ({ name: row.staff.name, date: row.date })))}
-          </p>
-          <QuickUpdateForm action={quickUpdateAction.bind(null, "tax", job.id)} checkInNote />
-        </Card>
-      )}
+      <Card title="Daily check-in">
+        {canWork && canCheckIn(viewer.role) && (
+          <CheckInButton
+            action={checkInTaxAction.bind(null, job.id)}
+            checkedIn={job.checkIns.some((row) => row.staffId === viewer.id && row.date.toISOString().slice(0, 10) === today)}
+          />
+        )}
+        <p className="text-sm text-navy/70">{recentWorkText(job.checkIns.map((row) => ({ name: row.staff.name, date: row.date })))}</p>
+      </Card>
 
       <Card title="Due date">
         {due && job.dueDate ? (
