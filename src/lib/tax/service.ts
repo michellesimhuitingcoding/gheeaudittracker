@@ -432,10 +432,13 @@ async function createFormEJobs(tx: Tx, year: number, only: { clientId?: string; 
   const clients = await tx.client.findMany({
     where: {
       ...(only.clientId ? { id: only.clientId } : {}),
-      formEService: "OURS",
       // A client being struck off or wound up gets no new jobs on its own.
       closureCase: { isNot: { withdrawnAt: null } },
-      OR: [{ hasEmployees: "YES" }, { employerENo: { not: null } }],
+      // An E number means we file, unless the client does it; staff without one need us to be chosen.
+      OR: [
+        { employerENo: { not: null }, OR: [{ formEService: null }, { formEService: "OURS" }] },
+        { hasEmployees: "YES", formEService: "OURS" },
+      ],
       status: "ACTIVE",
     },
     select: { ...teamSelect, hasEmployees: true, employerENo: true },
@@ -474,7 +477,8 @@ export async function openFormCForAudit(tx: Tx, actorId: string, clientId: strin
 export async function setFormEFields(actor: Actor, clientId: string, input: unknown): Promise<Result> {
   const parsed = formESchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const next = parsed.data;
+  // An E number means we file Form E, unless the client is marked as filing it.
+  const next = { ...parsed.data, formEService: parsed.data.formEService ?? (parsed.data.employerENo ? ("OURS" as const) : null) };
 
   return db.$transaction(async (tx) => {
     const client = await tx.client.findUnique({

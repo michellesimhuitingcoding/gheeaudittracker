@@ -81,9 +81,9 @@ export async function openJobsAction(clientId: string, _prev: FormState, formDat
     year: formData.get("year"),
     audit: formData.get("audit") === "on",
     forms: formData.getAll("forms").map(String),
-    other: String(formData.get("other") ?? ""),
     title: String(formData.get("title") ?? ""),
     noticeDate: String(formData.get("noticeDate") ?? ""),
+    ...(formData.has("askCounts") && { counts: formData.getAll("counts").map(String) }),
     ...teamFormValues(formData),
   });
   if (result.ok) revalidatePath("/", "layout");

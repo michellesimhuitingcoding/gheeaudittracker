@@ -129,7 +129,7 @@ export function FormEFieldsForm({
       <label className={labelClass}>
         Form E service
         <select name="formEService" defaultValue={defaults.formEService} disabled={!canEdit} className={inputClass}>
-          <option value="">Not set</option>
+          <option value="">Not set (ours if there is an E number)</option>
           <option value="OURS">Ours</option>
           <option value="CLIENT">Client does it</option>
         </select>

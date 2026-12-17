@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ChangeEvent } from "react";
 import { FormMessage } from "@/components/form-message";
 import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
@@ -9,6 +9,7 @@ import { TeamFields, type TeamChoice } from "../../jobs/team-fields";
 
 type Option = { value: string; label: string };
 type Tax = { ticks: Option[]; groups: { label: string; options: Option[] }[]; ideas: readonly string[] };
+type Count = Option & { needed: boolean };
 
 const rowClass = "flex flex-wrap items-end gap-5";
 const headClass = "w-14 py-2 font-semibold";
@@ -19,6 +20,7 @@ export function OpenJobsForm({
   year,
   audit,
   tax,
+  counts,
   team,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
@@ -26,10 +28,18 @@ export function OpenJobsForm({
   // Each left out when the viewer cannot open that kind of job here.
   audit?: { ticked: boolean };
   tax?: Tax;
+  counts?: Count[];
   team?: TeamChoice;
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
-  const [other, setOther] = useState("");
+  // The forms ticked from the full list, to ask for what some of them need.
+  const [extra, setExtra] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (event: ChangeEvent<HTMLInputElement>) => {
+    const next = new Set(extra);
+    if (event.target.checked) next.add(event.target.value);
+    else next.delete(event.target.value);
+    setExtra(next);
+  };
   const listId = useId();
 
   return (
@@ -56,38 +66,51 @@ export function OpenJobsForm({
               {form.label}
             </label>
           ))}
-          <label className={labelClass}>
-            Other tax form
-            <select name="other" value={other} onChange={(event) => setOther(event.target.value)} className={inputClass}>
-              <option value="">None</option>
+          <details className="w-full">
+            <summary className="cursor-pointer font-medium text-cobalt">More tax forms</summary>
+            <div className="mt-2 flex flex-col gap-3 rounded-md border border-line p-3">
               {tax.groups.map((group) => (
-                <optgroup key={group.label} label={group.label}>
+                <fieldset key={group.label} className="flex flex-wrap gap-x-5 gap-y-2">
+                  <legend className="mb-1 text-xs text-navy/60">{group.label}</legend>
                   {group.options.map((option) => (
-                    <option key={option.value} value={option.value}>
+                    <label key={option.value} className="flex items-center gap-2">
+                      <input type="checkbox" name="forms" value={option.value} onChange={toggle} />
                       {option.label}
-                    </option>
+                    </label>
                   ))}
-                </optgroup>
+                </fieldset>
               ))}
-            </select>
-          </label>
-          {other === "OTHER" && (
-            <label className={labelClass}>
-              Service name
-              <input name="title" list={listId} placeholder="e.g. RPGT: disposal of property" className={inputClass} />
-              <datalist id={listId}>
-                {tax.ideas.map((idea) => (
-                  <option key={idea} value={idea} />
-                ))}
-              </datalist>
+              {extra.has("OTHER") && (
+                <label className={labelClass}>
+                  Name of the other service
+                  <input name="title" list={listId} placeholder="e.g. RPGT: disposal of property" className={inputClass} />
+                  <datalist id={listId}>
+                    {tax.ideas.map((idea) => (
+                      <option key={idea} value={idea} />
+                    ))}
+                  </datalist>
+                </label>
+              )}
+              {(extra.has("FORM_Q") || extra.has("FORM_N")) && (
+                <label className={labelClass}>
+                  Date on the assessment notice
+                  <input name="noticeDate" type="date" required={extra.has("FORM_Q")} className={inputClass} />
+                </label>
+              )}
+            </div>
+          </details>
+        </div>
+      )}
+      {counts && (
+        <div className={rowClass}>
+          <span className={headClass}>Counts</span>
+          <input type="hidden" name="askCounts" value="1" />
+          {counts.map((count) => (
+            <label key={count.value} className="flex items-center gap-2 py-2">
+              <input type="checkbox" name="counts" value={count.value} defaultChecked={count.needed} />
+              {count.label}
             </label>
-          )}
-          {(other === "FORM_Q" || other === "FORM_N") && (
-            <label className={labelClass}>
-              Date on the assessment notice
-              <input name="noticeDate" type="date" required={other === "FORM_Q"} className={inputClass} />
-            </label>
-          )}
+          ))}
         </div>
       )}
       {team && <TeamFields team={team} open />}
