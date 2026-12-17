@@ -43,7 +43,13 @@ function closeTurns(tx: Tx, jobId: string, now = new Date()) {
   });
 }
 
-// Printing is done: the active Secretarial staff are told to acknowledge the report and XBRL, and submit the MBRS.
+// Printing is done but the XBRL is not: the people doing the job and the Manager are told.
+export async function notifyXbrlWaiting(tx: Tx, job: Job, people: JobPeople) {
+  const ids = [...turnRecipients("IN_PROGRESS", people), ...(people.managerId ? [people.managerId] : [])];
+  await notify(tx, job, "XBRL_WAITING", [...new Set(ids)], `${jobName(job)} has been printed — generate the XBRL so Secretarial can submit the MBRS.`);
+}
+
+// The report is printed and the XBRL ready: the active Secretarial staff are told to acknowledge the report and XBRL, and submit the MBRS.
 // Skipped when they have already recorded both.
 export async function notifySecretarial(
   tx: Tx,

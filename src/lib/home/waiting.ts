@@ -119,6 +119,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
     const printed = await db.auditJob.findMany({
       where: {
         printedAt: { not: null },
+        xbrlGeneratedAt: { not: null },
         stage: { in: ["PRINTING", "BILL", "DESPATCH"] },
         OR: [{ reportAcknowledgedAt: null }, { mbrsSubmittedAt: null }],
         client: { closureCase: { is: null } },

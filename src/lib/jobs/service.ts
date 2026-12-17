@@ -12,7 +12,7 @@ import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingSte
 import type { JobPeople } from "@/lib/notifications/rules";
 import { recordWork } from "@/lib/checkin/auto";
 import { openFormCForAudit } from "@/lib/tax/service";
-import { closeClosingTurns, notifyJobCreated, notifySecretarial, notifyStageChange } from "@/lib/notifications/service";
+import { closeClosingTurns, notifyJobCreated, notifySecretarial, notifyXbrlWaiting, notifyStageChange } from "@/lib/notifications/service";
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
@@ -169,8 +169,12 @@ export async function completeAdminStep(actor: Actor, jobId: string, step: unkno
       } else {
         await closeClosingTurns(tx, jobId, CLOSING_STEP_ROLES[which]);
       }
-      // The report is printed: Secretarial takes it on to the MBRS, with the XBRL the auditor generated.
-      if (which === "PRINTING") await notifySecretarial(tx, actor.id, ref, job);
+      // The report is printed: Secretarial takes it on to the MBRS once the XBRL is generated. Until then the
+      // team is told the XBRL is waiting.
+      if (which === "PRINTING") {
+        if (job.xbrlGeneratedAt) await notifySecretarial(tx, actor.id, ref, job);
+        else await notifyXbrlWaiting(tx, ref, jobPeople(job.client));
+      }
       return { ok: true, message: finished ? `Printing and billing are done. This audit is complete.${openedFormC ? " The Form C job has been opened." : ""}` : `${label.done} recorded. Waiting for the ${which === "PRINTING" ? "billing" : "printing"}.` };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },

@@ -84,6 +84,9 @@ model Staff {
   raisedQueries         AuditQuery[]           @relation("AuditQueryRaisedBy")
   answeredQueries       AuditQuery[]           @relation("AuditQueryAnsweredBy")
   closedQueries         AuditQuery[]           @relation("AuditQueryClosedBy")
+  xbrlAuditJobs         AuditJob[]             @relation("AuditJobXbrlBy")
+  archivedAuditJobs     AuditJob[]             @relation("AuditJobArchivedBy")
+  mitrsTaxJobs          TaxJob[]               @relation("TaxJobMitrsBy")
   despatchedTaxJobs     TaxJob[]               @relation("TaxJobDespatchedBy")
   delegatedPreAudits    AuditJob[]             @relation("AuditJobPreAuditDelegatedBy")
   notifications         Notification[]
@@ -356,6 +359,12 @@ model AuditJob {
   mbrsSubmittedById             String?
   mbrsSubmittedBy               Staff?        @relation("AuditJobMbrsSubmittedBy", fields: [mbrsSubmittedById], references: [id], onDelete: SetNull)
   documents                     AuditDocument[]
+  xbrlGeneratedAt               DateTime?     @db.Date
+  xbrlGeneratedById             String?
+  xbrlGeneratedBy               Staff?        @relation("AuditJobXbrlBy", fields: [xbrlGeneratedById], references: [id], onDelete: SetNull)
+  archivedAt                    DateTime?
+  archivedById                  String?
+  archivedBy                    Staff?        @relation("AuditJobArchivedBy", fields: [archivedById], references: [id], onDelete: SetNull)
   queries                       AuditQuery[]
   createdAt                     DateTime      @default(now())
   updatedAt                     DateTime      @updatedAt
@@ -476,6 +485,9 @@ model TaxJob {
   despatchedAt          DateTime?     @db.Date
   despatchedById        String?
   despatchedBy          Staff?        @relation("TaxJobDespatchedBy", fields: [despatchedById], references: [id], onDelete: SetNull)
+  mitrsUploadedAt       DateTime?     @db.Date
+  mitrsUploadedById     String?
+  mitrsUploadedBy       Staff?        @relation("TaxJobMitrsBy", fields: [mitrsUploadedById], references: [id], onDelete: SetNull)
   createdById           String
   createdBy             Staff         @relation("TaxJobCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   createdAt             DateTime      @default(now())
@@ -645,6 +657,7 @@ enum NotificationKind {
   DEADLINE_OVERDUE
   PARTNER_QUERY
   QUERY_ANSWERED
+  XBRL_WAITING
 }
 
 model Notification {

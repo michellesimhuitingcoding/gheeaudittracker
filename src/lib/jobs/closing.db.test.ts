@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { recordDespatch } from "@/lib/jobs/despatch";
+import { archiveAudit, recordMitrs, recordXbrl } from "@/lib/jobs/completion";
 import { completeSecretarialStep } from "@/lib/jobs/secretarial";
 import { completeAdminStep, moveAuditStage } from "@/lib/jobs/service";
 import { raiseNoUpdateAlerts } from "@/lib/notifications/service";
@@ -77,7 +78,15 @@ describe("printing, billing, MBRS and completion (database)", () => {
     expect(await open(secretary.id)).toBe(0);
     expect(await completeAdminStep(admin, jobId, "PRINTING", printed)).toMatchObject({ ok: true });
     expect((await db.auditJob.findUniqueOrThrow({ where: { id: jobId } })).stage).toBe("DESPATCH");
-    // Printed: both Secretarial roles are asked to acknowledge the report and submit the MBRS.
+    // Printed, but the XBRL is compulsory: the team is told, and Secretarial cannot go on yet.
+    expect(await open(secretary.id)).toBe(0);
+    expect(await db.notification.count({ where: { jobId, recipientId: senior.id, kind: "XBRL_WAITING", closedAt: null } })).toBe(1);
+    expect(await completeSecretarialStep(secretary, jobId, "MBRS", printed)).toMatchObject({ ok: false, error: "The XBRL has not been generated yet." });
+    for (const other of [outsider, secretary, billing]) expect(await recordXbrl(other, jobId, printed)).toMatchObject({ ok: false });
+    expect(await recordXbrl(senior, jobId, printed)).toMatchObject({ ok: true });
+    expect(await recordXbrl(manager, jobId, printed)).toMatchObject({ ok: false, error: "The XBRL is already recorded." });
+    expect(await db.notification.count({ where: { jobId, kind: "XBRL_WAITING", closedAt: null } })).toBe(0);
+    // Now both Secretarial roles are asked to acknowledge the report and XBRL and submit the MBRS.
     expect(await open(secretary.id)).toBe(1);
     expect(await open(secretaryAssistant.id)).toBe(1);
     expect(await open(admin.id)).toBe(0);
@@ -126,7 +135,7 @@ describe("printing, billing, MBRS and completion (database)", () => {
   it("does not let Secretarial record before the final review is done", async () => {
     const early = await db.auditJob.create({ data: { clientId, year: 2019, stage: "FINAL_REVIEW", createdById: manager.id } });
     expect(await completeSecretarialStep(secretary, early.id, "MBRS", "2026-12-01")).toMatchObject({ ok: false, error: "The report has not passed its final review yet." });
-    const printing = await db.auditJob.create({ data: { clientId, year: 2018, stage: "PRINTING", createdById: manager.id } });
+    const printing = await db.auditJob.create({ data: { clientId, year: 2018, stage: "PRINTING", xbrlGeneratedAt: new Date("2026-12-01"), createdById: manager.id } });
     expect(await completeSecretarialStep(secretary, printing.id, "MBRS", "2026-12-01")).toMatchObject({ ok: true });
     expect((await db.auditJob.findUniqueOrThrow({ where: { id: printing.id } })).stage).toBe("PRINTING");
   });
@@ -159,6 +168,24 @@ describe("printing, billing, MBRS and completion (database)", () => {
     expect(made.notifications.map((n) => n.recipientId)).toContain(senior.id);
     expect(await complete(["AUDIT"])).toHaveLength(0);
     expect(await complete(["AUDIT", "TAX"], true)).toHaveLength(1);
+  });
+
+  it("archives a complete audit only after XBRL, MBRS, Form C and MITRS", async () => {
+    const co = await db.client.create({
+      data: { name: `Archive Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, services: ["AUDIT", "TAX"] },
+    });
+    const job = await db.auditJob.create({ data: { clientId: co.id, year: 2025, stage: "DESPATCH", printedAt: new Date("2026-01-05"), createdById: manager.id } });
+    const form = await db.taxJob.create({ data: { clientId: co.id, form: "FORM_C", periodEnd: new Date("2025-12-31"), createdById: manager.id } });
+    expect(await archiveAudit(senior, job.id)).toMatchObject({ ok: false });
+    expect(await archiveAudit(admin, job.id)).toMatchObject({ ok: false, error: "Still waiting for the XBRL, the MBRS submission, the Form C filing, the MITRS upload." });
+    await recordXbrl(senior, job.id, "2026-01-06");
+    await completeSecretarialStep(secretary, job.id, "MBRS", "2026-01-07");
+    expect(await recordMitrs(senior, form.id, "2026-02-01")).toMatchObject({ ok: false, error: "File the Form C first." });
+    await db.taxJob.update({ where: { id: form.id }, data: { stage: "FILED" } });
+    for (const other of [outsider, manager, admin]) expect(await recordMitrs(other, form.id, "2026-02-01")).toMatchObject({ ok: false });
+    expect(await recordMitrs(senior, form.id, "2026-02-01")).toMatchObject({ ok: true });
+    expect(await archiveAudit(admin, job.id)).toMatchObject({ ok: true });
+    expect(await archiveAudit(billing, job.id)).toMatchObject({ ok: false, error: "This audit is already archived." });
   });
 
   it("never chases a complete audit for despatch or for no update", async () => {

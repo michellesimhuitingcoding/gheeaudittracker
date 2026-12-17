@@ -9,6 +9,7 @@ import { stageChangeFormValues } from "@/lib/jobs/schema";
 import { recordDespatch } from "@/lib/jobs/despatch";
 import { delegatePreAudit } from "@/lib/jobs/preaudit-delegation";
 import { answerQuery, closeQuery, raiseQuery } from "@/lib/jobs/queries";
+import { archiveAudit, recordMitrs, recordXbrl } from "@/lib/jobs/completion";
 import { addAuditDocument, removeAuditDocument } from "@/lib/jobs/documents";
 import { completeSecretarialStep } from "@/lib/jobs/secretarial";
 import { completeAdminStep, createAuditJob, moveAuditStage } from "@/lib/jobs/service";
@@ -107,6 +108,27 @@ export async function answerQueryAction(queryId: string, _prev: FormState, formD
 export async function closeQueryAction(queryId: string): Promise<FormState> {
   const actor = await requireStaff();
   const result = await closeQuery(actor, queryId);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function recordXbrlAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await recordXbrl(actor, jobId, formText(formData, "date"));
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function archiveAuditAction(jobId: string): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await archiveAudit(actor, jobId);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function recordMitrsAction(taxJobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await recordMitrs(actor, taxJobId, formText(formData, "date"));
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }
