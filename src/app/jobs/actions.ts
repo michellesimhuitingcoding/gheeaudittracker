@@ -16,7 +16,7 @@ import { completeAdminStep, moveAuditStage } from "@/lib/jobs/service";
 import { formText } from "@/lib/timecost/schema";
 import { setJobBudget } from "@/lib/timecost/service";
 import { assignJobTeam } from "@/lib/jobs/team";
-import { markTimeBilled, sendBillFigure, setTimeLock, type BillingTarget } from "@/lib/timesheet/billing";
+import { markTimeBilled, setTimeLock, type BillingTarget } from "@/lib/timesheet/billing";
 
 export async function moveAuditStageAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
@@ -178,13 +178,6 @@ export async function assignTaxJobTeamAction(taxJobId: string, _prev: FormState,
 export async function setTimeLockAction(target: BillingTarget, locked: boolean): Promise<FormState> {
   const actor = await requireStaff();
   const result = await setTimeLock(actor, target, locked);
-  if (result.ok) revalidatePath("/", "layout");
-  return result;
-}
-
-export async function sendBillFigureAction(target: BillingTarget, _prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requireStaff();
-  const result = await sendBillFigure(actor, target, formData.get("amount"));
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

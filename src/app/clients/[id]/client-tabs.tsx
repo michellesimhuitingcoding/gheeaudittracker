@@ -3,7 +3,7 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 
 const JOB_ANCHORS = ["#open-jobs"];
-const ANCHOR_TABS: Record<string, string> = { "#open-jobs": "jobs", "#remarks": "jobs", "#people": "details" };
+const ANCHOR_TABS: Record<string, string> = { "#open-jobs": "jobs", "#remarks": "jobs", "#people": "details", "#billing": "billing" };
 
 // The client page in parts. Every part stays on the page and is only hidden, so half-typed
 // changes are still there after looking at another tab.

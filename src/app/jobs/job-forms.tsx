@@ -109,26 +109,6 @@ export function JobTeamForm({ action, team }: { action: Action; team: TeamChoice
   );
 }
 
-export function BillFigureForm({ action, current }: { action: Action; current: string }) {
-  const [state, onSubmit, pending] = useFormAction(action);
-
-  return (
-    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
-      <label className={labelClass}>
-        Final amount to bill (RM)
-        <input name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" required defaultValue={current} className={`${inputClass} !w-48`} />
-      </label>
-      <button type="submit" disabled={pending} className={primaryButtonClass}>
-        {pending ? "Saving…" : "Send to Admin to bill"}
-      </button>
-      <div className="w-full">
-        <FieldError state={state} name="amount" />
-        <FormMessage state={state} />
-      </div>
-    </form>
-  );
-}
-
 export function TimesheetLockButton({ action, label }: { action: Action; label: string }) {
   const [state, onSubmit, pending] = useFormAction(action);
 

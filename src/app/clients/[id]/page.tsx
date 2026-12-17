@@ -51,6 +51,8 @@ import {
   updateExternalAuditorAction,
 } from "../actions";
 import { ClientForm } from "../client-form";
+import { BillingTab } from "./billing-tab";
+import { canAdvanceLock } from "@/lib/timesheet/lock";
 import { ClientTabs } from "./client-tabs";
 import { AddExternalAuditor, ExternalAuditorRow } from "../external-auditors";
 
@@ -388,6 +390,9 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
               </>
             ),
           },
+          ...(canAdvanceLock(viewer, client, "BILLED")
+            ? [{ key: "billing", label: "Budget & billing", content: <BillingTab viewer={viewer} client={client} /> }]
+            : []),
         ]}
       />
     </div>

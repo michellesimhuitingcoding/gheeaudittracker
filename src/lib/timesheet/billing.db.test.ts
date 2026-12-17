@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { confirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { assignJobTeam } from "@/lib/jobs/team";
 import { addInternalNote } from "@/lib/notes/service";
-import { markTimeBilled, sendBillFigure, setTimeLock } from "@/lib/timesheet/billing";
+import { markTimeBilled, sendCompanyBill, setTimeLock } from "@/lib/timesheet/billing";
 import { addTimesheetEntry, removeTimesheetEntry } from "@/lib/timesheet/service";
 
 type Person = { id: string; role: Role };
@@ -74,18 +74,25 @@ describe("job page actions (database)", () => {
     expect(await addTimesheetEntry(senior, entry("2026-01-06"))).toMatchObject({ ok: true });
   });
 
-  it("sends Admin the Manager's figure, replaces it until billed, and closes the notice", async () => {
-    expect(await sendBillFigure(senior, { jobId }, "5000", now)).toMatchObject({ ok: false });
-    expect(await sendBillFigure(manager, { jobId }, "0", now)).toMatchObject({ ok: false });
-    expect(await sendBillFigure(manager, { jobId }, "5000", now)).toMatchObject({ ok: true });
-    expect(await sendBillFigure(manager, { jobId }, "4500.50", now)).toMatchObject({ ok: true });
-    const rows = await db.timeBilling.findMany({ where: { jobId } });
-    expect(rows).toHaveLength(1);
-    expect(Number(rows[0].amount)).toBe(4500.5);
-    expect((await notices(admin.id, "TIME_TO_BILL")).filter((row) => row.closedAt === null)).toHaveLength(1);
+  it("sends Admin one bill for audit and tax services, replaces it until billed, and closes the notice", async () => {
+    const { clientId, year } = await db.auditJob.findUniqueOrThrow({ where: { id: jobId }, select: { clientId: true, year: true } });
+    const form = await db.taxJob.create({ data: { clientId, form: "FORM_C", periodEnd: new Date(`${year}-12-31`), createdById: manager.id } });
+
+    expect(await sendCompanyBill(senior, clientId, year, { audit: "5000" }, now)).toMatchObject({ ok: false });
+    expect(await sendCompanyBill(manager, clientId, year, { audit: "0" }, now)).toMatchObject({ ok: false });
+    expect(await sendCompanyBill(manager, clientId, year, {}, now)).toMatchObject({ ok: false });
+    expect(await sendCompanyBill(manager, clientId, year, { audit: "5000", tax: "900" }, now)).toMatchObject({ ok: true });
+    expect(await sendCompanyBill(manager, clientId, year, { audit: "4500.50", tax: "1200" }, now)).toMatchObject({ ok: true });
+    const rows = await db.timeBilling.findMany({ where: { OR: [{ jobId }, { taxJobId: form.id }] }, orderBy: { amount: "asc" } });
+    expect(rows.map((row) => Number(row.amount))).toEqual([1200, 4500.5]);
+    expect(rows[0].groupId).toBe(rows[1].groupId);
+    const open = async () => (await notices(admin.id, "TIME_TO_BILL")).filter((row) => row.closedAt === null);
+    expect(await open()).toHaveLength(1);
+    expect((await open())[0].message).toContain("5,700.50");
 
     expect(await markTimeBilled(senior, rows[0].id)).toMatchObject({ ok: false });
     expect(await markTimeBilled(admin, rows[0].id)).toMatchObject({ ok: true });
-    expect((await notices(admin.id, "TIME_TO_BILL")).filter((row) => row.closedAt === null)).toHaveLength(0);
+    expect(await db.timeBilling.count({ where: { groupId: rows[0].groupId, billedAt: null } })).toBe(0);
+    expect(await open()).toHaveLength(0);
   });
 });
