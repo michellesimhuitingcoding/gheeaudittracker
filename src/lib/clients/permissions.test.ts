@@ -14,11 +14,11 @@ const as = (role: Role, id = "me") => ({ id, role });
 const client = { ownerId: "owner", managerId: "mgr", partnerId: "ptr", seniorId: "snr", assignedStaffIds: ["jnr"] };
 
 describe("client permissions", () => {
-  it("lets intake roles add clients", () => {
-    for (const role of ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER", "AUDIT_ADMINISTRATIVE", "ADMIN", "MASTER_ADMIN"] as Role[]) {
+  it("lets only Audit Administrative, its assistant and Master Admin add clients", () => {
+    for (const role of ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER", "AUDIT_ADMINISTRATIVE", "MASTER_ADMIN"] as Role[]) {
       expect(canCreateClient(as(role))).toBe(true);
     }
-    for (const role of ["JUNIOR_1", "SENIOR_1", "MANAGER", "PARTNER", "SECRETARIAL"] as Role[]) {
+    for (const role of ["JUNIOR_1", "SENIOR_1", "MANAGER", "PARTNER", "SECRETARIAL", "ADMIN"] as Role[]) {
       expect(canCreateClient(as(role))).toBe(false);
     }
   });

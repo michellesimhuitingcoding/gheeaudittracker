@@ -15,8 +15,7 @@ import {
   parseClientListSearch,
   updatedLabel,
   withLetterStarts,
-  type ClientListSearch,
-  type Show,
+  NO_MANAGER,
 } from "@/lib/clients/list";
 import { canRemoveClient } from "@/lib/clients/remove";
 import {
@@ -29,7 +28,7 @@ import {
   SERVICE_LABELS,
   formatFye,
 } from "@/lib/clients/options";
-import { canChangeClientLeads, canCreateClient, canEditClient, clientListFilter } from "@/lib/clients/permissions";
+import { canChangeClientLeads, canCreateClient, canEditClient } from "@/lib/clients/permissions";
 import { PICKER_GROUPS } from "@/lib/clients/staff-picker";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -38,7 +37,7 @@ import { stageLabel } from "@/lib/jobs/stages";
 import { nextTaxDue } from "@/lib/tax/summary";
 import { todayInMyt } from "@/lib/format";
 import { backlogYears } from "@/lib/jobs/backlog";
-import { MANAGER_ROLES, PIC_ROLES, isManagerRole, isOperationalRole } from "@/lib/roles";
+import { MANAGER_ROLES, PIC_ROLES } from "@/lib/roles";
 import { clientStatusTone, paymentTone, stageTone } from "@/lib/status-tones";
 
 export const metadata: Metadata = { title: "Master Listing" };
@@ -46,42 +45,6 @@ export const metadata: Metadata = { title: "Master Listing" };
 type RawSearch = Record<string, string | string[] | undefined>;
 
 const selectClass = "rounded-md border border-line bg-white px-3 py-2 text-sm text-navy";
-
-// A link to this page with some parameters changed (undefined removes one).
-function pageHref(search: ClientListSearch, show: Show, changes: Partial<Record<string, string | undefined>> = {}) {
-  const values: Record<string, string | undefined> = {
-    q: search.q,
-    entityType: search.entityType,
-    service: search.service,
-    state: search.state === "all" ? undefined : search.state,
-    payment: search.payment,
-    managerId: search.managerId,
-    partnerId: search.partnerId,
-    picId: search.picId,
-    ownerId: search.ownerId,
-    show,
-    ...changes,
-  };
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(values)) if (value) params.set(key, value);
-  return `/clients?${params.toString()}`;
-}
-
-function Choice({ href, current, children }: { href: string; current: boolean; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      aria-current={current ? "page" : undefined}
-      className={
-        current
-          ? "rounded-md bg-cobalt px-3 py-1.5 text-white"
-          : "rounded-md border border-line bg-white px-3 py-1.5 text-navy hover:border-cobalt"
-      }
-    >
-      {children}
-    </Link>
-  );
-}
 
 function Select({
   name,
@@ -126,14 +89,11 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   const rawParams = await searchParams;
   const search = parseClientListSearch(rawParams);
   // Everyone sees every client, and starts on all of them.
-  const hasOwnList = viewer.role === "PARTNER" || isManagerRole(viewer.role) || isOperationalRole(viewer.role);
-  const requested = search.show ?? "all";
-  const show: Show = requested === "mine" && !hasOwnList ? "all" : requested;
-  const visible = (show === "mine" && clientListFilter(viewer, { mine: true })) || {};
+  const removedHidden = search.state === "removed" && !canRemoveClient(viewer.role);
 
-  const [clients, unassignedCount, managers, partners, seniors, handlers, sourcers] = await Promise.all([
+  const [clients, managers, partners, seniors, handlers, sourcers] = await Promise.all([
     db.client.findMany({
-      where: clientListWhere(visible, { ...search, show, state: search.state === "removed" && !canRemoveClient(viewer.role) ? "all" : search.state }, { includeTin: true }),
+      where: clientListWhere({}, removedHidden ? { ...search, state: "all" } : search, { includeTin: true }),
       select: {
         id: true,
         name: true,
@@ -169,7 +129,6 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         },
       },
     }),
-    db.client.count({ where: { managerId: null, removedAt: null } }),
     db.staff.findMany({
       where: { role: { in: [...MANAGER_ROLES] }, active: true },
       orderBy: { name: "asc" },
@@ -238,59 +197,20 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   });
 
   const letters = new Set(rows.map((row) => row.startsLetter).filter(Boolean));
-  const shows: { show: Show; label: string }[] = [
-    { show: "all", label: "All Clients" },
-    ...(hasOwnList ? [{ show: "mine" as const, label: "My Clients" }] : []),
-    { show: "unassigned", label: `No Manager yet (${unassignedCount})` },
-  ];
   const personOptions = (people: { id: string; name: string }[]) => people.map((p) => ({ value: p.id, label: p.name }));
+
+  const moreInUse = [search.service, search.entityType, search.managerId, search.partnerId, search.picId, search.ownerId, search.payment].some(Boolean);
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-4">
-        {canCreateClient(viewer) && (
-          <Link href="/clients/new" className="rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy">
-            Add client
-          </Link>
-        )}
-        <nav aria-label="Show" className="flex items-center gap-1 text-sm">
-          <span className="mr-1 text-navy/70">Show:</span>
-          {shows.map((option) => (
-            <Choice key={option.show} href={pageHref(search, option.show)} current={show === option.show}>
-              {option.label}
-            </Choice>
-          ))}
-        </nav>
-      </div>
+      {canCreateClient(viewer) && (
+        <Link href="/clients/new" className="self-start rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy">
+          Add client
+        </Link>
+      )}
 
-      <nav aria-label="Service" className="flex flex-wrap items-center gap-1 text-sm">
-        <span className="mr-1 text-navy/70">Service:</span>
-        <Choice href={pageHref(search, show, { service: undefined })} current={!search.service}>
-          All
-        </Choice>
-        {SERVICES.map((service) => (
-          <Choice key={service} href={pageHref(search, show, { service })} current={search.service === service}>
-            {SERVICE_LABELS[service]}
-          </Choice>
-        ))}
-      </nav>
-      <nav aria-label="Status" className="flex flex-wrap items-center gap-1 text-sm">
-        <span className="mr-1 text-navy/70">Status:</span>
-        {CLIENT_STATES.filter((state) => state !== "removed" || canRemoveClient(viewer.role)).map((state) => (
-          <Choice
-            key={state}
-            href={pageHref(search, show, { state: state === "all" ? undefined : state })}
-            current={search.state === state}
-          >
-            {CLIENT_STATE_LABELS[state]}
-          </Choice>
-        ))}
-      </nav>
-
-      <form className="flex flex-wrap items-end gap-3 text-sm">
-        <input type="hidden" name="show" value={show} />
-        {search.service && <input type="hidden" name="service" value={search.service} />}
-        {search.state !== "all" && <input type="hidden" name="state" value={search.state} />}
+      {/* The key puts the boxes back to the address after Clear. */}
+      <form key={JSON.stringify(search)} className="flex flex-wrap items-end gap-3 text-sm">
         <label className="flex flex-col gap-1 text-navy">
           Search
           <input
@@ -300,19 +220,36 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
             className={selectClass}
           />
         </label>
-        <details
-          open={Boolean(search.entityType || search.managerId || search.partnerId || search.picId || search.ownerId || search.payment)}
-          className="order-last w-full"
-        >
+        <Select
+          name="state"
+          label="Status"
+          value={search.state === "all" ? undefined : search.state}
+          options={CLIENT_STATES.filter((state) => state !== "all" && (state !== "removed" || canRemoveClient(viewer.role))).map((state) => ({
+            value: state,
+            label: CLIENT_STATE_LABELS[state],
+          }))}
+        />
+        <details open={moreInUse} className="order-last w-full">
           <summary className="cursor-pointer font-medium text-cobalt">More filters</summary>
           <div className="mt-3 flex flex-wrap items-end gap-3">
+            <Select
+              name="service"
+              label="Service"
+              value={search.service}
+              options={SERVICES.map((service) => ({ value: service, label: SERVICE_LABELS[service] }))}
+            />
             <Select
               name="entityType"
               label="Entity"
               value={search.entityType}
               options={ENTITY_TYPES.map((type) => ({ value: type, label: ENTITY_TYPE_LABELS[type] }))}
             />
-            <Select name="managerId" label="Manager" value={search.managerId} options={personOptions(managers)} />
+            <Select
+              name="managerId"
+              label="Manager"
+              value={search.managerId}
+              options={[{ value: NO_MANAGER, label: "No Manager yet" }, ...personOptions(managers)]}
+            />
             <Select name="partnerId" label="Partner" value={search.partnerId} options={personOptions(partners)} />
             <Select name="picId" label="PIC / assisting" value={search.picId} options={personOptions(handlers)} />
             <Select
@@ -327,10 +264,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           Apply
         </button>
-        <Link
-          href={pageHref({ state: search.state, service: search.service }, show)}
-          className="py-2 text-navy/70 underline"
-        >
+        <Link href="/clients" className="py-2 text-navy/70 underline">
           Clear
         </Link>
       </form>

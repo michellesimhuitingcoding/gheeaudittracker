@@ -10,6 +10,9 @@ export const CLIENT_INTAKE_ROLES: readonly Role[] = [
   "MASTER_ADMIN",
 ];
 
+// Who may add a new client.
+export const CLIENT_CREATE_ROLES: readonly Role[] = ["AUDIT_ADMIN_ASSISTANT", ...AUDIT_ADMINISTRATIVE_ROLES, "MASTER_ADMIN"];
+
 // WORKFLOW.md §4: only these roles move a client to another Manager or Partner.
 export const CHANGE_CLIENT_LEADS_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN", "PARTNER", ...AUDIT_ADMINISTRATIVE_ROLES];
 
@@ -33,7 +36,7 @@ const isOnTeam = (viewer: Viewer, client: ClientTeam) =>
   client.seniorId === viewer.id || client.assignedStaffIds.includes(viewer.id);
 
 export function canCreateClient(viewer: Viewer): boolean {
-  return CLIENT_INTAKE_ROLES.includes(viewer.role);
+  return CLIENT_CREATE_ROLES.includes(viewer.role);
 }
 
 // Everyone sees every client in the master listing. Editing is for intake roles,

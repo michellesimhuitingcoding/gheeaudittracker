@@ -1,7 +1,8 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { EntityType, PaymentStatus, Service } from "@/generated/prisma/enums";
 
-export type Show = "all" | "mine" | "unassigned";
+// The Manager filter's value for companies that have none.
+export const NO_MANAGER = "none";
 
 // Which clients by life-cycle: everything is listed until a filter is chosen.
 export const CLIENT_STATES = ["all", "active", "dormant", "backlog", "inactive", "strike-off", "winding-up", "removed"] as const;
@@ -31,8 +32,6 @@ export type ClientListSearch = {
   picId?: string;
   // Who brought the client in.
   ownerId?: string;
-  // Which clients to list. Left out, the page picks a default for the viewer's role.
-  show?: Show;
 };
 
 type RawSearch = Record<string, string | string[] | undefined>;
@@ -64,7 +63,6 @@ export function parseClientListSearch(raw: RawSearch): ClientListSearch {
     partnerId: id(raw.partnerId),
     picId: id(raw.picId),
     ownerId: id(raw.ownerId),
-    show: oneOf({ all: "all", mine: "mine", unassigned: "unassigned" } as const, first(raw.show)),
   };
 }
 
@@ -99,13 +97,12 @@ export function clientListWhere(
       ],
     });
   }
-  if (search.show === "unassigned") and.push({ managerId: null });
   if (search.entityType) and.push({ entityType: search.entityType });
   if (search.service) and.push({ services: { has: search.service } });
   const state = STATE_WHERE[search.state];
   if (state) and.push(state);
   if (search.payment) and.push({ paymentStatus: search.payment });
-  if (search.managerId) and.push({ managerId: search.managerId });
+  if (search.managerId) and.push({ managerId: search.managerId === NO_MANAGER ? null : search.managerId });
   if (search.partnerId) and.push({ partnerId: search.partnerId });
   if (search.ownerId) and.push({ ownerId: search.ownerId });
   if (search.picId) and.push({ OR: [{ seniorId: search.picId }, { assignedStaff: { some: { staffId: search.picId } } }] });

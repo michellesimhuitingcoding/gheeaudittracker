@@ -13,7 +13,7 @@ const active = { state: "active" } as const;
 describe("parseClientListSearch", () => {
   it("keeps known values and drops unknown ones", () => {
     expect(
-      parseClientListSearch({ q: "  kenyalang ", entityType: "PLT", service: "HACK", state: "dormant", show: "mine" }),
+      parseClientListSearch({ q: "  kenyalang ", entityType: "PLT", service: "HACK", state: "dormant" }),
     ).toEqual({
       q: "kenyalang",
       entityType: "PLT",
@@ -22,11 +22,7 @@ describe("parseClientListSearch", () => {
       payment: undefined,
       managerId: undefined,
       partnerId: undefined,
-      show: "mine",
     });
-    expect(parseClientListSearch({ show: ["all", "mine"] }).show).toBe("all");
-    expect(parseClientListSearch({ show: "unassigned" }).show).toBe("unassigned");
-    expect(parseClientListSearch({ show: "everything" }).show).toBeUndefined();
   });
 
   it("starts on active clients", () => {
@@ -56,7 +52,7 @@ describe("clientListWhere", () => {
   });
 
   it("can narrow to clients with no Manager", () => {
-    expect(clientListWhere({}, { ...active, show: "unassigned" }).AND).toContainEqual({ managerId: null });
+    expect(clientListWhere({}, { ...active, managerId: "none" }).AND).toContainEqual({ managerId: null });
   });
 
   it("searches name, reg. no. and TIN", () => {

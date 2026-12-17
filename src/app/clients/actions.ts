@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { CLIENT_INTAKE_ROLES } from "@/lib/clients/permissions";
+import { CLIENT_CREATE_ROLES } from "@/lib/clients/permissions";
 import { setClientRemoved } from "@/lib/clients/remove";
 import { bulkAssignClients } from "@/lib/clients/bulk";
 import { clientFormValues, externalAuditorFormValues } from "@/lib/clients/schema";
@@ -22,7 +22,7 @@ function refresh(result: FormState) {
 }
 
 export async function createClientAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requireStaff(CLIENT_INTAKE_ROLES);
+  const actor = await requireStaff(CLIENT_CREATE_ROLES);
   const result = await createClient(actor, clientFormValues(formData));
   if (!result.ok || !result.clientId) return result;
   revalidatePath("/clients", "layout");

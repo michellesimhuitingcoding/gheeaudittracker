@@ -10,7 +10,8 @@ import {
   SERVICE_LABELS,
   formatFye,
 } from "@/lib/clients/options";
-import { canChangeClientLeads, canChangeOwner, canChangePaymentStatus, canEditClient, canEditContacts } from "@/lib/clients/permissions";
+import { canChangeClientLeads, canChangeOwner, canChangePaymentStatus,
+  canCreateClient, canEditClient, canEditContacts } from "@/lib/clients/permissions";
 import {
   clientSchema,
   externalAuditorSchema,
@@ -186,6 +187,7 @@ async function checkPeople(
 }
 
 export async function createClient(actor: Actor, input: unknown): Promise<Result & { clientId?: string }> {
+  if (!canCreateClient(actor)) return { ok: false, error: "You do not have permission to add a client." };
   const parsed = clientSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const data = parsed.data;
