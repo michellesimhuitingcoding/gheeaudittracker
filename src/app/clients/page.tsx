@@ -28,6 +28,7 @@ import {
   SERVICES,
   SERVICE_LABELS,
   formatFye,
+  MONTHS,
 } from "@/lib/clients/options";
 import { canChangeClientLeads, canCreateClient, canEditClient } from "@/lib/clients/permissions";
 import { PICKER_GROUPS } from "@/lib/clients/staff-picker";
@@ -210,7 +211,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   };
   const personOptions = (people: { id: string; name: string }[]) => people.map((p) => ({ value: p.id, label: p.name }));
 
-  const moreInUse = [search.service, search.entityType, search.managerId, search.partnerId, search.picId, search.ownerId, search.payment].some(Boolean);
+  const moreInUse = [search.service, search.entityType, search.managerId, search.partnerId, search.picId, search.ownerId, search.payment, search.fyeMonth].some(Boolean);
 
   return (
     <div className="flex flex-col gap-4">
@@ -243,6 +244,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         <details open={moreInUse} className="order-last w-full">
           <summary className="cursor-pointer font-medium text-cobalt">More filters</summary>
           <div className="mt-3 flex flex-wrap items-end gap-3">
+            <Select name="fyeMonth" label="Year end" value={search.fyeMonth} options={MONTHS.map((month, index) => ({ value: String(index + 1), label: month }))} />
             <Select
               name="service"
               label="Service"

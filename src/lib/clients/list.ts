@@ -32,6 +32,8 @@ export type ClientListSearch = {
   picId?: string;
   // Who brought the client in.
   ownerId?: string;
+  // Accounting year end month, "1" to "12".
+  fyeMonth?: string;
   // Only names starting with this letter ("#" for the rest).
   letter?: string;
 };
@@ -52,6 +54,8 @@ function id(value: string | string[] | undefined): string | undefined {
   return text || undefined;
 }
 
+const FYE_MONTHS = Array.from({ length: 12 }, (_, index) => String(index + 1));
+
 // Reads the list's URL parameters, ignoring anything unexpected.
 export function parseClientListSearch(raw: RawSearch): ClientListSearch {
   const q = first(raw.q)?.trim().slice(0, 100);
@@ -65,6 +69,7 @@ export function parseClientListSearch(raw: RawSearch): ClientListSearch {
     partnerId: id(raw.partnerId),
     picId: id(raw.picId),
     ownerId: id(raw.ownerId),
+    fyeMonth: oneOf(FYE_MONTHS, first(raw.fyeMonth)),
     letter: oneOf(JUMP_LETTERS, first(raw.letter)),
   };
 }
@@ -108,6 +113,7 @@ export function clientListWhere(
   if (search.managerId) and.push({ managerId: search.managerId === NO_MANAGER ? null : search.managerId });
   if (search.partnerId) and.push({ partnerId: search.partnerId });
   if (search.ownerId) and.push({ ownerId: search.ownerId });
+  if (search.fyeMonth) and.push({ fyeMonth: Number(search.fyeMonth) });
   if (search.picId) and.push({ OR: [{ seniorId: search.picId }, { assignedStaff: { some: { staffId: search.picId } } }] });
   return { AND: and };
 }

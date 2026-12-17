@@ -586,3 +586,5 @@ utilisation for the month (billable hours over available hours) and the last che
 clients, a Partner for everyone. Seniors and Juniors never see them. The job counts come from the open jobs listed beside the name, so the two always agree.
 
 **Old Bill stage.** Jobs that were waiting at the old Bill stage when printing and billing were joined went back to Printing and billing with their print date kept, so only the billing is left. The old Bill stage stays in old history only.
+
+The Master Listing can also be filtered by accounting year end month (under More filters).
