@@ -6,7 +6,7 @@ import { closeNoUpdateAlerts } from "@/lib/notifications/service";
 
 type Tx = Prisma.TransactionClient;
 
-// Doing the work is the check-in: saving a quick update, logging hours to a job or moving its
+// Doing the work is the check-in: logging hours to a job or moving its
 // stage records the person as having worked on it today, and clears its "no update" warnings.
 // Nobody has to press a check-in button. Only roles that check in are recorded.
 export async function recordWork(

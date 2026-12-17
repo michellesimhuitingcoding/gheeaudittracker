@@ -503,6 +503,9 @@ Both sides are told.
 **Counts (2026-12-17).** Each audit client is ticked for Stock count, Cash count and PPE sighting as needed. The audit job lists
 them; the team records the date each was done. The timesheet has a category for each, and those hours count in the job's timecost.
 
+**Log time (2026-12-17).** Time is logged on the Timesheet only. Audit and tax job pages have a Log time button that opens it
+with the job chosen, and keep the daily check-in button. The Quick update box was removed; notes go in Internal notes.
+
 **Audit Administrative (2026-12-17).** The Audit Admin Manager and Audit Administrative are one person, so both roles have the
 same access, and only Audit Administrative is offered when adding staff. "Audit admin" means the Audit Admin Assistant. Admin is
 billing.

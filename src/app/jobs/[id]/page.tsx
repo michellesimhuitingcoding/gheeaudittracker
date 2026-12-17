@@ -65,8 +65,7 @@ import { AddDocumentForm, RemoveDocumentButton } from "../document-forms";
 import { CloseQueryButton, QueryTextForm } from "../query-forms";
 import { ArchiveButton, DatedForm } from "../completion-forms";
 import { NotesSection } from "../../notes/notes-section";
-import { quickUpdateAction } from "../../quick-update/actions";
-import { QuickUpdateForm } from "../../quick-update/quick-update-form";
+import { timesheetCategories } from "@/lib/timesheet/permissions";
 import { CountsCard, ExtensionRequests } from "./job-batch";
 import { AdminStepButton, CheckInButton, DespatchForm, JobBudgetForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
 
@@ -168,6 +167,11 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
         </div>
         <div className="flex flex-wrap gap-3">
+          {canWork && timesheetCategories(viewer.role).length > 0 && job.timesheetLock === "OPEN" && (
+            <Link href={`/timesheet?job=${job.id}#log-entry`} className={primaryButtonClass}>
+              Log time
+            </Link>
+          )}
           {canRecordDocuments(viewer, job.client) && (
             <a href="#documents" className={primaryButtonClass}>
               Documents received
@@ -389,12 +393,6 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             : "No one has worked on this today."}
         </p>
       </Card>
-
-      {canWork && (
-        <Card title="Quick update">
-          <QuickUpdateForm action={quickUpdateAction.bind(null, "audit", job.id)} checkInNote={canCheckIn(viewer.role)} />
-        </Card>
-      )}
 
       <CountsCard job={job} viewer={viewer} />
 
