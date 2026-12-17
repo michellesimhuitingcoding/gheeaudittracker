@@ -52,7 +52,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
   const [rows, managers, seniors] = await Promise.all([
     db.auditJob.findMany({
       // Archived audits are off the board; they stay on the client's page.
-      where: { archivedAt: null },
+      where: { archivedAt: null, client: { removedAt: null } },
       select: {
         id: true,
         year: true,

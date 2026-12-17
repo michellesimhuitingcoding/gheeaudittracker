@@ -37,7 +37,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
 
   // Staff see their own clients' tax jobs and Managers those they manage or sourced.
   const all = await db.taxJob.findMany({
-    where: { client: clientListFilter(viewer) ?? { id: "none" } },
+    where: { client: { AND: [clientListFilter(viewer) ?? { id: "none" }, { removedAt: null }] } },
     include: {
       client: { select: { id: true, name: true, entityType: true, closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } }, manager: { select: { name: true } }, senior: { select: { name: true } } } },
     },

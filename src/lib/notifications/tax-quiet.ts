@@ -15,7 +15,7 @@ export async function raiseTaxQuietAlerts(now = new Date(), settings?: Settings)
   const rules = settings ?? (await getSettings());
   const today = todayInMyt(now);
   const jobs = await db.taxJob.findMany({
-    where: { stage: { in: ["PREPARING", "MANAGER_REVIEW", "PARTNER_REVIEW", "FINALISATION"] }, dueDate: { not: null }, client: { closureCase: { isNot: { withdrawnAt: null } } } },
+    where: { stage: { in: ["PREPARING", "MANAGER_REVIEW", "PARTNER_REVIEW", "FINALISATION"] }, dueDate: { not: null }, client: { removedAt: null, closureCase: { isNot: { withdrawnAt: null } } } },
     select: {
       id: true,
       form: true,

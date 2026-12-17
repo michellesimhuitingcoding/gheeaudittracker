@@ -18,6 +18,7 @@ import {
   type ClientListSearch,
   type Show,
 } from "@/lib/clients/list";
+import { canRemoveClient } from "@/lib/clients/remove";
 import {
   ENTITY_TYPES,
   ENTITY_TYPE_LABELS,
@@ -131,7 +132,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
 
   const [clients, unassignedCount, managers, partners, seniors, handlers] = await Promise.all([
     db.client.findMany({
-      where: clientListWhere(visible, { ...search, show }, { includeTin: true }),
+      where: clientListWhere(visible, { ...search, show, state: search.state === "removed" && !canRemoveClient(viewer.role) ? "all" : search.state }, { includeTin: true }),
       select: {
         id: true,
         name: true,
@@ -167,7 +168,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         },
       },
     }),
-    db.client.count({ where: { managerId: null } }),
+    db.client.count({ where: { managerId: null, removedAt: null } }),
     db.staff.findMany({
       where: { role: { in: [...MANAGER_ROLES] }, active: true },
       orderBy: { name: "asc" },
@@ -220,8 +221,12 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       services: client.services.map((service) => SERVICE_LABELS[service]).join(", "),
       payment: { label: PAYMENT_STATUS_LABELS[client.paymentStatus], tone: paymentTone(client.paymentStatus) },
       status: {
-        label: dormant ? "Dormant" : CLIENT_STATUS_LABELS[client.status],
-        tone: dormant ? "muted" : clientStatusTone(client.status),
+        label: client.closureCase
+          ? CLIENT_STATE_LABELS[client.closureCase.type === "STRIKE_OFF" ? "strike-off" : "winding-up"]
+          : client.status === "ACTIVE" && dormant
+            ? "Dormant"
+            : CLIENT_STATUS_LABELS[client.status],
+        tone: client.closureCase || (client.status === "ACTIVE" && dormant) ? "muted" : clientStatusTone(client.status),
       },
       editable: canEditClient(viewer, client),
     };
@@ -266,7 +271,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       </nav>
       <nav aria-label="Status" className="flex flex-wrap items-center gap-1 text-sm">
         <span className="mr-1 text-navy/70">Status:</span>
-        {CLIENT_STATES.map((state) => (
+        {CLIENT_STATES.filter((state) => state !== "removed" || canRemoveClient(viewer.role)).map((state) => (
           <Choice
             key={state}
             href={pageHref(search, show, { state: state === "all" ? undefined : state })}

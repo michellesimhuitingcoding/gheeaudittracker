@@ -45,13 +45,14 @@ describe("parseClientListSearch", () => {
 describe("clientListWhere", () => {
   it("always includes the visibility filter", () => {
     const visible = { managerId: "m1" };
-    expect(clientListWhere(visible, { state: "all" })).toEqual({ AND: [visible] });
+    expect(clientListWhere(visible, { state: "all" })).toEqual({ AND: [visible, { removedAt: null }] });
   });
 
-  it("shows dormant clients and hides inactive ones by default", () => {
-    expect(clientListWhere({}, active).AND).toContainEqual({ status: "ACTIVE" });
+  it("narrows by status, and keeps removed companies apart", () => {
+    expect(clientListWhere({}, active).AND).toContainEqual({ status: "ACTIVE", closureCase: { isNot: { withdrawnAt: null } } });
     expect(clientListWhere({}, { state: "dormant" }).AND).toContainEqual({ dormant: true });
-    expect(clientListWhere({}, { state: "inactive" }).AND).toContainEqual({ status: "INACTIVE", dormant: false });
+    expect(clientListWhere({}, { state: "inactive" }).AND).toContainEqual({ status: "INACTIVE" });
+    expect(clientListWhere({}, { state: "removed" }).AND).toContainEqual({ removedAt: { not: null } });
   });
 
   it("can narrow to clients with no Manager", () => {

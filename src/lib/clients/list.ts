@@ -4,13 +4,16 @@ import { EntityType, PaymentStatus, Service } from "@/generated/prisma/enums";
 export type Show = "all" | "mine" | "unassigned";
 
 // Which clients by life-cycle: everything is listed until a filter is chosen.
-export const CLIENT_STATES = ["all", "active", "dormant", "inactive"] as const;
+export const CLIENT_STATES = ["all", "active", "dormant", "inactive", "strike-off", "winding-up", "removed"] as const;
 export type ClientState = (typeof CLIENT_STATES)[number];
 
 export const CLIENT_STATE_LABELS: Record<ClientState, string> = {
   active: "Active",
   dormant: "Dormant",
-  inactive: "Inactive",
+  inactive: "Change of auditor",
+  "strike-off": "Strike off",
+  "winding-up": "Winding up",
+  removed: "Removed",
   all: "All statuses",
 };
 
@@ -63,9 +66,12 @@ export function parseClientListSearch(raw: RawSearch): ClientListSearch {
 
 const STATE_WHERE: Record<ClientState, Prisma.ClientWhereInput | null> = {
   // Dormant companies still file, so they stay in the usual view (shaded).
-  active: { status: "ACTIVE" },
+  active: { status: "ACTIVE", closureCase: { isNot: { withdrawnAt: null } } },
   dormant: { dormant: true },
-  inactive: { status: "INACTIVE", dormant: false },
+  inactive: { status: "INACTIVE" },
+  "strike-off": { closureCase: { is: { type: "STRIKE_OFF", withdrawnAt: null } } },
+  "winding-up": { closureCase: { is: { type: "WINDING_UP", withdrawnAt: null } } },
+  removed: null,
   all: null,
 };
 
@@ -76,7 +82,7 @@ export function clientListWhere(
   search: ClientListSearch,
   { includeTin = true }: { includeTin?: boolean } = {},
 ): Prisma.ClientWhereInput {
-  const and: Prisma.ClientWhereInput[] = [visible];
+  const and: Prisma.ClientWhereInput[] = [visible, { removedAt: search.state === "removed" ? { not: null } : null }];
   if (search.q) {
     const code = search.q.toUpperCase().replace(/\s+/g, "");
     and.push({

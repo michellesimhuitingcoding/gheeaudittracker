@@ -304,7 +304,7 @@ export async function ClientDrawer({
           <Detail label="TIN" value={client.tin} />
           <Detail label="FYE" value={formatFye(client.fyeDay, client.fyeMonth)} />
           <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
-          <Detail label="Status" value={client.dormant ? "Dormant" : CLIENT_STATUS_LABELS[client.status]} />
+          <Detail label="Status" value={client.dormant && client.status === "ACTIVE" ? "Dormant" : CLIENT_STATUS_LABELS[client.status]} />
           <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
           <Detail label="Audit by" value={client.auditFirm?.name} />
         </dl>
