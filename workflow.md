@@ -237,6 +237,8 @@ Retention: 7 years (MIA minimum is 6)
 
 **Tax paid date (built).** A tax job that can leave tax to pay has "Tax paid on" at the top and a Tax paid column on Tax Jobs. Admin roles, the client's Manager, the person in charge and assigned staff record it; no amount is kept, and nothing waits for it. Employer and notification forms and CP204 have no such field.
 
+**Company tax record (built).** The company page lists its tax jobs as a table: year, form, stage, date submitted and date the tax was paid, newest first. A submitted Form C has a separate MITRS line under it, with its date or "Not yet submitted".
+
 **Settings (built).** The Master Admin's Settings page sets the days for the first and urgent deadline reminders, whether and how often overdue ones repeat, whether the Partner is copied, the no-update, quiet tax job and despatch warnings (0 switches one off), popups and chime, no reminders on weekends and public holidays, and the daily backup. The starting values are the ones described in this file; the check-in badge colours do not change. Notices that someone must act on (your turn, reviews, Partner queries, XBRL waiting) cannot be switched off. Changes are written to the audit log and apply from the next daily check.
 
 **Backup (built).** On the office computer the app writes a copy of the whole database once a day, keeps the newest 30, and shows them on the Master Admin's Backup page with a "Back up now" button. The page warns when the newest is more than 2 days old. The folder is `backups` in the app unless `BACKUP_DIR` is set. Restoring is done by hand into a new database (OFFICE-SETUP.md); the app never overwrites data.
