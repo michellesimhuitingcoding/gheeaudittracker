@@ -62,9 +62,7 @@ theirs; Partners, Admin and Secretarial start on all.
 Secretarial) filter by service, so a client with two services shows under both. A second row sets the status: Active (the
 default), Dormant, Inactive or All statuses. Strike Off and Winding Up (the clients that have a closure case) are on that row too. Other filters are
 Entity, Manager, Partner and Payment, plus search by name, reg. no. or TIN. Each row shows the audit
-stage with "Updated Xd ago by Name". People who may edit a client can tick
-rows and set the PIC (Senior) in bulk; only Admin, Master Admin, Audit Admin Manager and Partners can also set the Manager.
-Nothing changes unless every ticked client passes the edit rules.
+stage with "Updated Xd ago by Name". There is no group assignment on this list.
 **The jobs board** runs top to bottom: one section per audit stage (plus Not started), each with a navy header that opens and
 closes it (empty stages start closed), and a strip of stage counts above. Each row shows the client and FY, the PIC / Manager, a days-in-stage badge and "Updated Xd ago by Name". Days in stage
 count from the last stage move: up to 7 days is calm, 8 to 14 gold, over 14 alert. Each role starts on its own queue:
