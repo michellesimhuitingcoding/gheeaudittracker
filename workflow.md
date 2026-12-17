@@ -516,6 +516,8 @@ when the app is not the window in front. It stays until clicked or closed (SERVE
 **Client page tabs (2026-12-17).** The client page is split into Jobs (opens first), Details, Deadlines and Notes (with
 external auditors). Switching tabs keeps what has been typed, and Save changes stays in view on Details.
 
+**Logo (2026-12-17).** The login page shows the firm's full logo; the side menu shows the GHE letters.
+
 **Audit Administrative (2026-12-17).** The Audit Admin Manager and Audit Administrative are one person, so both roles have the
 same access, and only Audit Administrative is offered when adding staff. "Audit admin" means the Audit Admin Assistant. Admin is
 billing.
