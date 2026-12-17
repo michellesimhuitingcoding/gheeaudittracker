@@ -15,7 +15,7 @@ async function staff(role: Role, name: string) {
 
 describe("deadline reminders (database)", () => {
   it("picks the level from the days left", () => {
-    expect([8, 7, 2, 1, 0, -1].map(deadlineLevel)).toEqual([null, "DEADLINE_WEEK", "DEADLINE_WEEK", "DEADLINE_DAY", "DEADLINE_DAY", "DEADLINE_OVERDUE"]);
+    expect([8, 7, 2, 1, 0, -1].map((left) => deadlineLevel(left))).toEqual([null, "DEADLINE_WEEK", "DEADLINE_WEEK", "DEADLINE_DAY", "DEADLINE_DAY", "DEADLINE_OVERDUE"]);
   });
 
   it("reminds at 7 days, 1 day and overdue, once each, and closes when the date changes or it is filed", async () => {

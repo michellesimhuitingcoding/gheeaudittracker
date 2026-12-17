@@ -10,6 +10,7 @@ import { requireStaff } from "@/lib/current-staff";
 import { formatDate } from "@/lib/deadlines";
 import { todayInMyt } from "@/lib/format";
 import { hasRole } from "@/lib/permissions";
+import { getSettings } from "@/lib/settings/service";
 import { daysUntil } from "@/lib/tax/forms";
 import { backUpNowAction } from "./actions";
 import { BackupButton } from "./backup-button";
@@ -24,6 +25,7 @@ async function Backups() {
 
   const backups = await listBackups();
   const latest = backups[0];
+  const { dailyBackup } = await getSettings();
   const overdue = !latest || -daysUntil(latest.day, todayInMyt()) > STALE_DAYS;
 
   return (
@@ -34,7 +36,7 @@ async function Backups() {
           {overdue && " Check the backup steps in OFFICE-SETUP.md."}
         </p>
         <p className="text-sm text-navy/70">
-          The app makes one each day while it is running and keeps the newest {KEEP_BACKUPS}, in <span className="break-all">{backupDir()}</span> on the
+          {dailyBackup ? "The app makes one each day while it is running" : "The daily backup is switched off on the Settings page. The app"} and keeps the newest {KEEP_BACKUPS}, in <span className="break-all">{backupDir()}</span> on the
           office computer. Copy them to another drive now and then: a backup on the same disk is lost with the disk.
         </p>
         <BackupButton action={backUpNowAction} />

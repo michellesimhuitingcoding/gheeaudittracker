@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { AuditStage, NotificationKind, Role } from "@/generated/prisma/enums";
-import { MANAGER_ALERT_DAYS, PARTNER_ALERT_DAYS, daysSince, lastActivity } from "@/lib/checkin/activity";
+import { daysSince, lastActivity } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
 import { BILLING_ROLES, PRINTING_ROLES, SECRETARIAL_ROLES, stageLabel } from "@/lib/jobs/stages";
 import { availability } from "@/lib/away/status";
@@ -15,6 +15,8 @@ import { DEADLINE_KINDS,
   turnKind,
   turnRecipients,
 } from "@/lib/notifications/rules";
+import type { Settings } from "@/lib/settings/schema";
+import { getSettings } from "@/lib/settings/service";
 
 type Tx = Prisma.TransactionClient;
 type Job = { id: string; year: number; clientId: string; clientName: string };
@@ -137,7 +139,8 @@ export async function notifyStageChange(
 
 // WORKFLOW.md §8/§12: no update for 7 days → Manager, 21 days → Partner.
 // One open alert per job and level; activity closes it.
-export async function raiseNoUpdateAlerts(now = new Date()): Promise<number> {
+export async function raiseNoUpdateAlerts(now = new Date(), settings?: Settings): Promise<number> {
+  const rules = settings ?? (await getSettings());
   const jobs = await db.auditJob.findMany({
     select: {
       id: true,
@@ -163,11 +166,11 @@ export async function raiseNoUpdateAlerts(now = new Date()): Promise<number> {
     const job = { id: row.id, year: row.year, clientId: row.client.id, clientName: row.client.name };
     const message = `${jobName(job)} has had no update for ${days} days.`;
     const levels: [NotificationKind, number, string | null][] = [
-      ["NO_UPDATE_MANAGER", MANAGER_ALERT_DAYS, row.client.managerId],
-      ["NO_UPDATE_PARTNER", PARTNER_ALERT_DAYS, row.client.partnerId],
+      ["NO_UPDATE_MANAGER", rules.noUpdateManagerDays, row.client.managerId],
+      ["NO_UPDATE_PARTNER", rules.noUpdatePartnerDays, row.client.partnerId],
     ];
     for (const [kind, threshold, recipientId] of levels) {
-      if (days < threshold || !recipientId || open.has(kind)) continue;
+      if (!threshold || days < threshold || !recipientId || open.has(kind)) continue;
       await db.notification.create({ data: { recipientId, clientId: job.clientId, jobId: job.id, kind, message } });
       raised++;
     }
@@ -288,6 +291,8 @@ export async function notifyAwayStarted(
 
 // Open notifications not yet shown as a popup, newest first.
 export async function unreadPopups(viewerId: string) {
+  // Popups switched off: the bell and the Notifications page still show everything.
+  if (!(await getSettings()).popups) return [];
   const rows = await db.notification.findMany({
     where: { recipientId: viewerId, closedAt: null, shownAt: null },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],

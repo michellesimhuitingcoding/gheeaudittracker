@@ -1,3 +1,6 @@
+import { db } from "@/lib/db";
+import { todayInMyt } from "@/lib/format";
+import { getSettings } from "@/lib/settings/service";
 import { backupIfDue } from "@/lib/backup/service";
 import { raiseTaxDespatchChecks } from "@/lib/jobs/despatch";
 import { raiseDeadlineReminders } from "@/lib/notifications/deadlines";
@@ -10,13 +13,25 @@ import { openDueFormEJobs, raiseRevisionReminders } from "@/lib/tax/service";
 // alert is not raised again and an inactive leaver is left alone, and
 // a client's Form E job is opened only once.
 export async function runDailyTasks() {
-  const raised = (await raiseNoUpdateAlerts()) + (await raiseTaxQuietAlerts()) + (await raiseTaxDespatchChecks()) + (await raiseDeadlineReminders());
+  const settings = await getSettings();
+  // With "no reminders on weekends and public holidays" on, the next working day catches up.
+  const today = todayInMyt();
+  const resting =
+    settings.skipNonWorkingDays &&
+    ([0, 6].includes(new Date(`${today}T00:00:00Z`).getUTCDay()) ||
+      (await db.publicHoliday.count({ where: { date: new Date(`${today}T00:00:00Z`) } })) > 0);
+  const raised = resting
+    ? 0
+    : (await raiseNoUpdateAlerts(new Date(), settings)) +
+      (await raiseTaxQuietAlerts(new Date(), settings)) +
+      (await raiseTaxDespatchChecks(new Date(), settings)) +
+      (await raiseDeadlineReminders(new Date(), settings));
   const deactivated = await deactivateLeavers();
   const formE = await openDueFormEJobs();
   const revisions = await raiseRevisionReminders();
   // Last, and never stopping the rest: the office computer's daily copy of the database. A failed one
   // shows on the Master Admin's Backup page. Hosted deployments use their database's own backups.
-  const backedUp = process.env.VERCEL
+  const backedUp = process.env.VERCEL || !settings.dailyBackup
     ? false
     : await backupIfDue().catch((error) => {
         process.emitWarning(`Backup failed. ${error}`);

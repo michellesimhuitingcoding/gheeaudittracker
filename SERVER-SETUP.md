@@ -1,0 +1,173 @@
+# Installing GHEE SPACE on the office Windows server
+
+Staff open the app in their browser over the office Wi-Fi. Nothing goes on the internet.
+Do this once, on the server, logged in as an administrator. It takes about an hour.
+
+In the commands below, `192.168.0.10` stands for **the server's own address** and
+`D:\ghee-backups` for your backup folder. Change both to yours.
+
+**Keep the app and its backups out of the shared folders.** The database holds client TINs,
+payment status and password records.
+
+## 1. Before you start
+
+1. Give the server a **fixed IP address** (ask whoever looks after the router). `ipconfig`
+   shows the current one under "IPv4 Address".
+2. Install, with the normal Windows installers:
+   - **Node.js 22** (LTS) from nodejs.org
+   - **Git** from git-scm.com
+   - **PostgreSQL 18** from postgresql.org. Choose a password for the `postgres` user and
+     write it down somewhere safe.
+
+## 2. Create the database
+
+Open PowerShell **as Administrator**. This opens the database prompt (it asks for the
+`postgres` password):
+
+```
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres
+```
+
+At the `postgres=#` prompt, type these, choosing a long password of letters and numbers
+only for the app:
+
+```
+CREATE ROLE ghee LOGIN PASSWORD 'choose-a-long-password';
+CREATE DATABASE ghee OWNER ghee;
+\q
+```
+
+## 3. Get the app
+
+```
+git clone https://github.com/michellesimhuitingcoding/gheeaudittracker.git C:\ghee
+cd C:\ghee
+npm ci
+```
+
+## 4. Settings file
+
+```
+notepad C:\ghee\.env
+```
+
+Put these lines in it and save. `NEXTAUTH_SECRET` is any long random text; the command
+under the block makes one.
+
+```
+DATABASE_URL=postgresql://ghee:choose-a-long-password@localhost:5432/ghee
+NEXTAUTH_URL=http://192.168.0.10:3000
+NEXTAUTH_SECRET=paste-the-random-text-here
+BACKUP_DIR=D:\ghee-backups
+```
+
+```
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+## 5. Your data
+
+Do **one** of these.
+
+### A. Move the data from the office PC
+
+On the office PC: log in as Master Admin, open **Backup**, press **Back up now**, then
+**stop the app** so nothing more is entered. Copy the newest file from
+`gheeaudittracker\backups` to the server with a USB drive (not through a shared folder).
+
+On the server (change the file name):
+
+```
+& "C:\Program Files\PostgreSQL\18\bin\pg_restore.exe" -h localhost -U ghee -d ghee --no-owner C:\Temp\ghee-2026-12-17-090000.dump
+cd C:\ghee
+npx prisma migrate deploy
+```
+
+Your logins and passwords come across. Delete the copy in `C:\Temp` and on the USB drive
+afterwards, and do not use the office PC's copy of the app again.
+
+### B. Start empty
+
+```
+cd C:\ghee
+npx prisma migrate deploy
+$env:MASTER_ADMIN_STAFF_ID = Read-Host "Staff ID"
+$env:MASTER_ADMIN_NAME = Read-Host "Name"
+$env:MASTER_ADMIN_EMAIL = Read-Host "Email"
+$env:MASTER_ADMIN_PASSWORD = Read-Host "Password (12 characters or more)"
+npm run create-master-admin
+```
+
+Close that PowerShell window afterwards so the password is not left in it.
+
+## 6. Build and try it
+
+```
+cd C:\ghee
+npm run build
+npm start
+```
+
+If the build stops with an upgrade recommendation, choose **Skip** and run
+`npm run build` again. Open http://192.168.0.10:3000/login on a staff computer. When it
+works, press `Ctrl+C` to stop it.
+
+## 7. Start by itself
+
+The app runs as **Local Service**, a Windows account with very few rights. In PowerShell
+as Administrator:
+
+```
+New-Item -ItemType Directory -Force C:\ghee\logs, D:\ghee-backups
+Set-Content C:\ghee\start-server.cmd -Encoding ascii -Value '@echo off','cd /d C:\ghee','"C:\Program Files\nodejs\node.exe" node_modules\next\dist\bin\next start >> logs\app.log 2>&1'
+icacls C:\ghee /inheritance:r /grant:r "Administrators:(OI)(CI)F" "SYSTEM:(OI)(CI)F" "LOCAL SERVICE:(OI)(CI)M"
+icacls D:\ghee-backups /inheritance:r /grant:r "Administrators:(OI)(CI)F" "SYSTEM:(OI)(CI)F" "LOCAL SERVICE:(OI)(CI)M"
+$action = New-ScheduledTaskAction -Execute "C:\ghee\start-server.cmd"
+$trigger = New-ScheduledTaskTrigger -AtStartup
+$who = New-ScheduledTaskPrincipal -UserId "NT AUTHORITY\LOCAL SERVICE" -LogonType ServiceAccount
+$settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1)
+Register-ScheduledTask -TaskName "Ghee Space" -Action $action -Trigger $trigger -Principal $who -Settings $settings
+Start-ScheduledTask -TaskName "Ghee Space"
+```
+
+The two `icacls` lines mean only administrators and the app can open the app folder and the
+backups. Restart the server once and check the staff link still opens.
+
+## 8. Firewall
+
+Allow the office network only:
+
+```
+New-NetFirewallRule -DisplayName "Ghee Space" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private,Domain -RemoteAddress LocalSubnet
+```
+
+Keep guests on a separate Wi-Fi. The connection inside the office is not encrypted.
+
+## 9. Backups
+
+The app writes a copy of the database to `D:\ghee-backups` once a day. **Include that folder
+in the server's daily backup.** Copying PostgreSQL's own running files may not restore.
+
+## Updating the app
+
+PowerShell as Administrator:
+
+```
+Stop-ScheduledTask -TaskName "Ghee Space"
+cd C:\ghee
+git pull
+npm ci
+npx prisma migrate deploy
+npm run build
+Start-ScheduledTask -TaskName "Ghee Space"
+```
+
+Run `npm run build` again if it stopped with the upgrade recommendation. If a step shows
+any other error, do not start the app; ask for help.
+
+## If it does not open
+
+- Look at the end of `C:\ghee\logs\app.log`.
+- `Get-ScheduledTask -TaskName "Ghee Space"` should say **Running**.
+- On the server itself, try http://localhost:3000/login. If that works and staff cannot
+  reach it, it is the firewall or the address.

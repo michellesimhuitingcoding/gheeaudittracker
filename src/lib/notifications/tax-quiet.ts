@@ -2,14 +2,17 @@ import { daysSince, lastActivity } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
 import { todayInMyt } from "@/lib/format";
 import { TAX_FORM_LABELS, daysUntil } from "@/lib/tax/forms";
-import { TAX_QUIET_MANAGER_EXTRA_DAYS, taxQuietDays } from "@/lib/tax/quiet";
+import type { Settings } from "@/lib/settings/schema";
+import { getSettings } from "@/lib/settings/service";
+import { taxQuietDays } from "@/lib/tax/quiet";
 
 const iso = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
 
 // A quiet tax job warns its person in charge once. If it is still quiet a week later the
 // Manager is told once. Nothing is repeated for the same quiet spell: activity closes the
 // warnings, and a later lapse starts a new spell.
-export async function raiseTaxQuietAlerts(now = new Date()): Promise<number> {
+export async function raiseTaxQuietAlerts(now = new Date(), settings?: Settings): Promise<number> {
+  const rules = settings ?? (await getSettings());
   const today = todayInMyt(now);
   const jobs = await db.taxJob.findMany({
     where: { stage: { in: ["PREPARING", "MANAGER_REVIEW", "PARTNER_REVIEW"] }, dueDate: { not: null }, client: { closureCase: { is: null } } },
@@ -33,7 +36,7 @@ export async function raiseTaxQuietAlerts(now = new Date()): Promise<number> {
   let raised = 0;
   for (const job of jobs) {
     const last = lastActivity([job.createdAt, job.checkIns[0]?.createdAt, job.stageChanges[0]?.at]) ?? job.createdAt;
-    const days = taxQuietDays({ stage: job.stage, dueDate: iso(job.dueDate) }, todayInMyt(last), today);
+    const days = taxQuietDays({ stage: job.stage, dueDate: iso(job.dueDate) }, todayInMyt(last), today, rules.quietDays);
     if (days === null) continue;
     const sinceActivity = job.notifications.filter((row) => row.createdAt > last);
     const name = job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form];
@@ -55,7 +58,8 @@ export async function raiseTaxQuietAlerts(now = new Date()): Promise<number> {
     const sinceFirst = daysSince(first.createdAt, now);
     if (
       job.client.managerId &&
-      sinceFirst >= TAX_QUIET_MANAGER_EXTRA_DAYS &&
+      rules.quietManagerExtraDays > 0 &&
+      sinceFirst >= rules.quietManagerExtraDays &&
       !sinceActivity.some((row) => row.kind === "NO_UPDATE_MANAGER")
     ) {
       await db.notification.create({ data: { ...base, recipientId: job.client.managerId, kind: "NO_UPDATE_MANAGER" } });

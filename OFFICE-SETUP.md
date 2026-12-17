@@ -65,6 +65,8 @@ Then stop the app, open `.env`, change the database name at the end of `DATABASE
 `ghee_restored`, and run `npm start`. To go back, change the name again. If the database
 user in `DATABASE_URL` is not `postgres`, ask for help before starting the app.
 
+For a Windows server, see `SERVER-SETUP.md`.
+
 ## Logging in
 
 - **On the office computer:** http://localhost:3000/login
