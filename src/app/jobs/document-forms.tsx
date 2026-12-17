@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { FieldError, FormMessage } from "@/components/form-message";
 import { useFormAction } from "@/components/use-form-action";
 import { inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
@@ -11,9 +12,14 @@ const SUGGESTIONS = ["Accounts", "Bank statements", "Sales invoices", "Purchase 
 
 export function AddDocumentForm({ action, today }: { action: Action; today: string }) {
   const [state, onSubmit, pending] = useFormAction(action);
+  const form = useRef<HTMLFormElement>(null);
+  // Start the next line clean, so the "accounts" tick is not carried over.
+  useEffect(() => {
+    if (state?.ok) form.current?.reset();
+  }, [state]);
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-3">
+    <form ref={form} onSubmit={onSubmit} className="flex max-w-sm flex-col gap-3">
       <label className={labelClass}>
         Document
         <input name="name" required maxLength={200} list="document-names" className={inputClass} />
