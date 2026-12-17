@@ -1,9 +1,9 @@
 import type { ClosureStage, Role } from "@/generated/prisma/enums";
-import { MANAGER_ROLES } from "@/lib/roles";
+import { MANAGER_ROLES, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
 
 const SECRETARIAL: readonly Role[] = ["SECRETARIAL", "SECRETARIAL_ASSISTANT"];
 // These update a case at any stage, and may withdraw it.
-const FULL: readonly Role[] = [...MANAGER_ROLES, "AUDIT_ADMINISTRATIVE", "ADMIN"];
+const FULL: readonly Role[] = [...MANAGER_ROLES, ...AUDIT_ADMINISTRATIVE_ROLES, "ADMIN"];
 // Secretarial's own part: the resolution, the SSM lodgement, the gazette and the dissolution.
 const SECRETARIAL_STAGES: readonly ClosureStage[] = [
   "RESOLUTION_CESSATION",
@@ -13,7 +13,7 @@ const SECRETARIAL_STAGES: readonly ClosureStage[] = [
 ];
 
 // Who can open the Strike Off & Winding Up pages.
-export const VIEW_CLOSURES: readonly Role[] = [...SECRETARIAL, ...FULL, "PARTNER", "AUDIT_ADMIN_MANAGER", "MASTER_ADMIN"];
+export const VIEW_CLOSURES: readonly Role[] = [...SECRETARIAL, ...FULL, "PARTNER", "MASTER_ADMIN"];
 // Who can open a case and change its details.
 export const MANAGE_CLOSURES: readonly Role[] = [...SECRETARIAL, ...FULL];
 

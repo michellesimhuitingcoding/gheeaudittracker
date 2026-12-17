@@ -1,8 +1,8 @@
 import type { Role } from "@/generated/prisma/enums";
-import { ADMIN_ROLES, isManagerRole, MANAGER_ROLES } from "@/lib/roles";
+import { ADMIN_ROLES, isManagerRole, MANAGER_ROLES, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
 
 // WORKFLOW.md §4 hourly rate visibility.
-export const EDIT_HOURLY_RATES: readonly Role[] = ["AUDIT_ADMINISTRATIVE", "MASTER_ADMIN"];
+export const EDIT_HOURLY_RATES: readonly Role[] = [...AUDIT_ADMINISTRATIVE_ROLES, "MASTER_ADMIN"];
 // Timecost (hours × rate) on jobs is for Managers and Partners only.
 export const VIEW_TIMECOST: readonly Role[] = [...MANAGER_ROLES, "PARTNER"];
 export const VIEW_HOURLY_RATES: readonly Role[] = [...EDIT_HOURLY_RATES, ...VIEW_TIMECOST];

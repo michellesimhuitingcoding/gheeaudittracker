@@ -24,17 +24,20 @@ export const ROLES = Object.values(Role);
 export const JUNIOR_ROLES: readonly Role[] = ["JUNIOR_1", "JUNIOR_2"];
 export const SENIOR_ROLES: readonly Role[] = ["SENIOR_1", "SENIOR_2"];
 export const OPERATIONAL_ROLES: readonly Role[] = [...JUNIOR_ROLES, ...SENIOR_ROLES, "AUDIT_ADMINISTRATIVE"];
+// The Audit Admin Manager and Audit Administrative are the same person, so the two roles carry the same access.
+export const AUDIT_ADMINISTRATIVE_ROLES: readonly Role[] = ["AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_MANAGER"];
+
 export const MANAGER_ROLES: readonly Role[] = ["ASSISTANT_MANAGER", "MANAGER", "SENIOR_MANAGER"];
 
 export const isOperationalRole = (role: Role) => OPERATIONAL_ROLES.includes(role);
 export const isManagerRole = (role: Role) => MANAGER_ROLES.includes(role);
 
 // The firm's four "Admin" roles.
-export const ADMIN_ROLES: readonly Role[] = ["ADMIN", "AUDIT_ADMIN_MANAGER", "AUDIT_ADMIN_ASSISTANT", "MASTER_ADMIN"];
+export const ADMIN_ROLES: readonly Role[] = ["ADMIN", ...AUDIT_ADMINISTRATIVE_ROLES, "AUDIT_ADMIN_ASSISTANT", "MASTER_ADMIN"];
 
 // Managers see the dashboards for their own clients; Partners see the whole firm.
 export const isLeadershipRole = (role: Role) => isManagerRole(role) || role === "PARTNER";
 
 // Everyone opens the audit log. These roles see every entry; for the others, other people's
 // timesheet, log-in and password entries are left out (lib/audit-visibility).
-export const FULL_AUDIT_LOG: readonly Role[] = ["MASTER_ADMIN", "PARTNER", ...MANAGER_ROLES];
+export const FULL_AUDIT_LOG: readonly Role[] = ["MASTER_ADMIN", "PARTNER", ...MANAGER_ROLES, ...AUDIT_ADMINISTRATIVE_ROLES];

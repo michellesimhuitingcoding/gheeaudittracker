@@ -491,6 +491,10 @@ month), SSM financial statements (30 days after the 6 months) and annual return 
 firm deadlines (added on the Calendar by Admin roles and Managers), the overtime submission date (the 6th by default, set by the Master Admin; claims themselves are handled outside the app), holidays and who is away.
 Pre-audit deadlines are not on the Calendar. Per-client SSM extensions are not built yet.
 
+**Audit Administrative (2026-12-17).** The Audit Admin Manager and Audit Administrative are one person, so both roles have the
+same access, and only Audit Administrative is offered when adding staff. "Audit admin" means the Audit Admin Assistant. Admin is
+billing.
+
 **Access (2026-12-17).** Only Admin, Audit Admin Assistant, Audit Admin Manager and Master Admin mark staff away. Staff have an
 office extension, set by the Master Admin. Everyone opens the Audit log; only the Master Admin, Partners and Managers see other
 people's timesheet, log-in and password entries, and money is left out for those who may not see it. Only the Master Admin sets or

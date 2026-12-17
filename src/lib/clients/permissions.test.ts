@@ -15,7 +15,7 @@ const client = { ownerId: "owner", managerId: "mgr", partnerId: "ptr", seniorId:
 
 describe("client permissions", () => {
   it("lets intake roles add clients", () => {
-    for (const role of ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER", "ADMIN", "MASTER_ADMIN"] as Role[]) {
+    for (const role of ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER", "AUDIT_ADMINISTRATIVE", "ADMIN", "MASTER_ADMIN"] as Role[]) {
       expect(canCreateClient(as(role))).toBe(true);
     }
     for (const role of ["JUNIOR_1", "SENIOR_1", "MANAGER", "PARTNER", "SECRETARIAL"] as Role[]) {
@@ -32,13 +32,13 @@ describe("client permissions", () => {
       expect(canEditClient(as(role, "other"), client)).toBe(false);
       expect(canEditClient(as(role, "other"), { ...client, managerId: null })).toBe(false);
     }
-    for (const role of ["JUNIOR_1", "SENIOR_2", "AUDIT_ADMINISTRATIVE", "SECRETARIAL"] as Role[]) {
+    for (const role of ["JUNIOR_1", "SENIOR_2", "SECRETARIAL"] as Role[]) {
       expect(canEditClient(as(role, "mgr"), client)).toBe(false);
     }
   });
 
   it("lets only Admin, Master Admin, Audit Admin Manager and Partners change a client's Manager or Partner", () => {
-    for (const role of ["ADMIN", "MASTER_ADMIN", "AUDIT_ADMIN_MANAGER", "PARTNER"] as Role[]) {
+    for (const role of ["ADMIN", "MASTER_ADMIN", "AUDIT_ADMIN_MANAGER", "AUDIT_ADMINISTRATIVE", "PARTNER"] as Role[]) {
       expect(canChangeClientLeads(as(role))).toBe(true);
     }
     for (const role of ["MANAGER", "SENIOR_MANAGER", "AUDIT_ADMIN_ASSISTANT", "SENIOR_1"] as Role[]) {
@@ -46,8 +46,9 @@ describe("client permissions", () => {
     }
   });
 
-  it("lets Juniors, Seniors and Audit Administrative staff work only on their own clients", () => {
-    for (const role of ["JUNIOR_2", "SENIOR_1", "AUDIT_ADMINISTRATIVE"] as Role[]) {
+  it("lets Juniors and Seniors work only on their own clients", () => {
+    expect(canViewClient(as("AUDIT_ADMINISTRATIVE", "other"), client)).toBe(true);
+    for (const role of ["JUNIOR_2", "SENIOR_1"] as Role[]) {
       expect(canViewClient(as(role, "other"), client)).toBe(false);
       expect(canViewClient(as(role, "jnr"), client)).toBe(true);
     }

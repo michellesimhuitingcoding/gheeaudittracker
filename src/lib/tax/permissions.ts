@@ -1,5 +1,5 @@
 import type { Role } from "@/generated/prisma/enums";
-import { MANAGER_ROLES, OPERATIONAL_ROLES, isManagerRole } from "@/lib/roles";
+import { MANAGER_ROLES, OPERATIONAL_ROLES, isManagerRole, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
 import { isAssignedToClient } from "@/lib/timesheet/permissions";
 
 type Viewer = { id: string; role: Role };
@@ -17,7 +17,7 @@ export const canCreateTaxJob = (viewer: Viewer, client: ClientTeam): boolean =>
   isManagerRole(viewer.role) && client.managerId === viewer.id;
 
 // Who may archive a finished audit. (Recording documents received has its own wider rule in lib/jobs/documents.)
-export const DOCS_RECEIVED_ROLES: readonly Role[] = ["ADMIN", "AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"];
+export const DOCS_RECEIVED_ROLES: readonly Role[] = ["ADMIN", "AUDIT_ADMIN_ASSISTANT", ...AUDIT_ADMINISTRATIVE_ROLES];
 
 // Form E fields on the client: the client's team, Admin and Master Admin, and any Manager.
 export const canSetFormEFields = (viewer: Viewer, client: ClientTeam): boolean =>

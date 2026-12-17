@@ -1,17 +1,17 @@
 import type { Role } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
-import { ADMIN_ROLES, isManagerRole, isOperationalRole } from "@/lib/roles";
+import { ADMIN_ROLES, isManagerRole, isOperationalRole, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
 
 // WORKFLOW.md §4: intake is done by Audit Admin and Admin.
 export const CLIENT_INTAKE_ROLES: readonly Role[] = [
   "AUDIT_ADMIN_ASSISTANT",
-  "AUDIT_ADMIN_MANAGER",
+  ...AUDIT_ADMINISTRATIVE_ROLES,
   "ADMIN",
   "MASTER_ADMIN",
 ];
 
 // WORKFLOW.md §4: only these roles move a client to another Manager or Partner.
-export const CHANGE_CLIENT_LEADS_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN", "PARTNER", "AUDIT_ADMIN_MANAGER"];
+export const CHANGE_CLIENT_LEADS_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN", "PARTNER", ...AUDIT_ADMINISTRATIVE_ROLES];
 
 // WORKFLOW.md §4: Admin sets the owner and handles payments.
 export const CLIENT_OWNER_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN"];

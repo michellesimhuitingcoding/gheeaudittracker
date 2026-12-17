@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { AuditStage, type Role } from "@/generated/prisma/enums";
-import { MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
+import { MANAGER_ROLES, OPERATIONAL_ROLES, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
 
 // Finalisation (part of Final review) and Bill (now done together with printing) are no longer stages
 // of their own. The values stay in the database only for old history rows, so they are left out of the
@@ -28,7 +28,7 @@ export const STAGE_LABELS: Record<AuditStage, string> = {
 // DESPATCH value in the database). Despatch is no longer a step: the person in charge may record the date
 // the report went out, but nothing waits for it.
 export const CLOSING_STAGES: readonly AuditStage[] = ["PRINTING", "BILL"];
-export const PRINTING_ROLES: readonly Role[] = ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"];
+export const PRINTING_ROLES: readonly Role[] = ["AUDIT_ADMIN_ASSISTANT", ...AUDIT_ADMINISTRATIVE_ROLES];
 export const BILLING_ROLES: readonly Role[] = ["ADMIN"];
 
 export type ClosingStep = "PRINTING" | "BILL";
@@ -82,7 +82,7 @@ export function nextStage(current: AuditStage | null): AuditStage | null {
 }
 
 const STAFF_LABEL = "Junior, Senior or Audit Administrative";
-const AUDIT_ADMIN: readonly Role[] = ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"];
+const AUDIT_ADMIN: readonly Role[] = ["AUDIT_ADMIN_ASSISTANT", ...AUDIT_ADMINISTRATIVE_ROLES];
 
 // WORKFLOW.md §4: who works each stage, and so may move a job on from it.
 // Starting a job (documents received) is Audit Admin or Junior/Senior.
