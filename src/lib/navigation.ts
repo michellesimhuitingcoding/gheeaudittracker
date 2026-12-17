@@ -1,6 +1,7 @@
 import type { Role } from "@/generated/prisma/enums";
 import { MANAGE_BACKUPS } from "@/lib/backup/permissions";
 import { MANAGE_SETTINGS } from "@/lib/settings/schema";
+import { canViewOvertime } from "@/lib/overtime/rules";
 import { MANAGE_AUDIT_FIRMS } from "@/lib/audit-firms/schema";
 import { VIEW_STAFF_DIRECTORY } from "@/lib/away/schema";
 import { clientListFilter } from "@/lib/clients/permissions";
@@ -30,6 +31,7 @@ export type NavKey =
   | "audit"
   | "backup"
   | "settings"
+  | "overtime"
   | "password";
 
 import type { NavGroup } from "@/lib/nav-groups";
@@ -47,6 +49,7 @@ const GROUP_OF: Record<NavKey, NavGroup | undefined> = {
   calendar: "work",
   workload: "work",
   timesheet: "work",
+  overtime: "work",
   notifications: "work",
   monitor: "monitor",
   dashboard: "monitor",
@@ -85,6 +88,7 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   if (hasRole(staff.role, VIEW_AUDIT_LOG)) items.push({ key: "audit", label: "Audit log", href: "/audit" });
   if (hasRole(staff.role, MANAGE_BACKUPS)) items.push({ key: "backup", label: "Backup", href: "/backup" });
   if (hasRole(staff.role, MANAGE_SETTINGS)) items.push({ key: "settings", label: "Settings", href: "/settings" });
+  if (canViewOvertime(staff.role)) items.push({ key: "overtime", label: "Overtime claims", href: "/overtime" });
   items.push({ key: "password", label: "Change password", href: "/account/password" });
   // Group the links under headings, keeping each group's order.
   return GROUP_ORDER.flatMap((group) =>

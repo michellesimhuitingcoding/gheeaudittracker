@@ -91,6 +91,10 @@ model Staff {
   mitrsTaxJobs          TaxJob[]               @relation("TaxJobMitrsBy")
   settingsChanges       FirmSettings[]
   firmDeadlines         FirmDeadline[]
+  overtimeClaims        OvertimeClaim[]        @relation("OvertimeClaimant")
+  overtimeToReview      OvertimeClaim[]        @relation("OvertimeManager")
+  overtimeSigned        OvertimeClaim[]        @relation("OvertimeSigner")
+  overtimeReturned      OvertimeClaim[]        @relation("OvertimeReturner")
   despatchedTaxJobs     TaxJob[]               @relation("TaxJobDespatchedBy")
   delegatedPreAudits    AuditJob[]             @relation("AuditJobPreAuditDelegatedBy")
   notifications         Notification[]
@@ -716,6 +720,41 @@ model FirmDeadline {
   createdAt   DateTime @default(now())
 
   @@index([date])
+}
+
+enum OvertimeStatus {
+  SUBMITTED
+  REVIEWED
+  SIGNED
+  RETURNED
+}
+
+// One person's overtime for one month: submitted by them, approved by a Manager, then by a Partner.
+// `lines` is the copy taken from the timesheet when submitted, so later edits do not change what was approved.
+model OvertimeClaim {
+  id           String         @id @default(cuid())
+  staffId      String
+  staff        Staff          @relation("OvertimeClaimant", fields: [staffId], references: [id], onDelete: Restrict)
+  year         Int
+  month        Int
+  hours        Decimal        @db.Decimal(6, 2)
+  lines        Json
+  note         String?
+  status       OvertimeStatus @default(SUBMITTED)
+  managerId    String
+  manager      Staff          @relation("OvertimeManager", fields: [managerId], references: [id], onDelete: Restrict)
+  submittedAt  DateTime       @default(now())
+  reviewedAt   DateTime?
+  signedById   String?
+  signedBy     Staff?         @relation("OvertimeSigner", fields: [signedById], references: [id], onDelete: Restrict)
+  signedAt     DateTime?
+  returnedById String?
+  returnedBy   Staff?         @relation("OvertimeReturner", fields: [returnedById], references: [id], onDelete: Restrict)
+  returnedAt   DateTime?
+  returnReason String?
+
+  @@unique([staffId, year, month])
+  @@index([status, managerId])
 }
 
 model PublicHoliday {

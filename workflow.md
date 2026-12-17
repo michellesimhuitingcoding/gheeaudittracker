@@ -488,6 +488,14 @@ month), SSM financial statements (30 days after the 6 months) and annual return 
 firm deadlines (added on the Calendar by Admin roles and Managers), the overtime claim closing date, holidays and who is away.
 Pre-audit deadlines are not on the Calendar. Per-client SSM extensions are not built yet.
 
+**Overtime claims (2026-12-17).** Overtime is logged on the timesheet against a client's job. Staff (Juniors, Seniors, Audit
+Administrative, Admin and the Audit Admin roles) send a month with one click on the Overtime claims page; the Manager offered
+first is the one whose clients took most of the hours. The Manager approves, then any Partner approves; either can return it with a
+reason. A month can be sent during the month and up to the closing day of the next month (6th by default, the Master Admin
+changes it in Settings); a returned claim can be sent again after that. The claim keeps a copy of the entries as sent. Admin
+(billing and payroll), Partners and the Master Admin see approved claims and download them by month as a CSV file for Excel.
+Hours only, no money. Managers and Partners claim none.
+
 **Grouped sidebar.** The menu has Home on top, then four headings: Clients (Master Listing, Strike off & winding up), Work (Jobs, Calendar,
 Job Allocation Listing, Timesheet), Monitor (Portfolio monitor) and Admin (Staff, Rates & holidays,
 Auditors, Audit log, Change password). A person sees only the links their role allows, and a heading appears only above a link they can see.

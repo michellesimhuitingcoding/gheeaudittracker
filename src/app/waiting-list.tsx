@@ -15,7 +15,7 @@ export async function WaitingList({ viewer }: { viewer: { id: string; role: Role
       <DataTable>
         <thead>
           <tr>
-            <th>Client</th>
+            <th>Client or staff</th>
             <th>Job</th>
             <th>Stage</th>
             <th>Waiting</th>

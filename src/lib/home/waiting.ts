@@ -2,6 +2,7 @@ import type { Role } from "@/generated/prisma/enums";
 import { daysSince } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
 import { SECRETARIAL_ROLES, SECRETARIAL_STEP_LABELS, closingStepsFor, openAuditJobWhere, pendingSecretarialSteps, stageLabel } from "@/lib/jobs/stages";
+import { STATUS_LABELS, monthName } from "@/lib/overtime/rules";
 import { auditWaiting, taxWaiting } from "@/lib/monitor/monitor";
 import { TAX_FORM_LABELS, openTaxJobWhere, taxStageLabelFor, hasClosingSteps } from "@/lib/tax/forms";
 
@@ -136,6 +137,27 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
         days: daysSince(job.printedAt!, now),
       });
     }
+  }
+  // Overtime claims: the named Manager approves, then a Partner; a returned one comes back to its owner.
+  const claims = await db.overtimeClaim.findMany({
+    where: {
+      OR: [
+        { status: "SUBMITTED", managerId: viewer.id },
+        { status: "RETURNED", staffId: viewer.id },
+        ...(viewer.role === "PARTNER" ? [{ status: "REVIEWED" as const }] : []),
+      ],
+    },
+    select: { id: true, year: true, month: true, status: true, submittedAt: true, returnedAt: true, reviewedAt: true, staff: { select: { name: true } } },
+  });
+  for (const claim of claims) {
+    items.push({
+      key: `o-${claim.id}`,
+      href: "/overtime",
+      clientName: claim.staff.name,
+      what: `Overtime claim, ${monthName(claim)}`,
+      stage: STATUS_LABELS[claim.status],
+      days: daysSince(claim.returnedAt ?? claim.reviewedAt ?? claim.submittedAt, now),
+    });
   }
   return items.sort((a, b) => b.days - a.days || a.clientName.localeCompare(b.clientName));
 }
