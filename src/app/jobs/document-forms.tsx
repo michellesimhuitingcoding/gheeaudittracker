@@ -10,7 +10,18 @@ type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 
 const SUGGESTIONS = ["Accounts", "Bank statements", "Sales invoices", "Purchase invoices", "Payment vouchers", "Payroll records", "Fixed asset records", "Stock list"];
 
-export function AddDocumentForm({ action, today }: { action: Action; today: string }) {
+export function AddDocumentForm({
+  action,
+  today,
+  accounts = true,
+  suggestions = SUGGESTIONS,
+}: {
+  action: Action;
+  today: string;
+  // Audit jobs mark which entry is the accounts.
+  accounts?: boolean;
+  suggestions?: readonly string[];
+}) {
   const [state, onSubmit, pending] = useFormAction(action);
   const form = useRef<HTMLFormElement>(null);
   // Start the next line clean, so the "accounts" tick is not carried over.
@@ -24,7 +35,7 @@ export function AddDocumentForm({ action, today }: { action: Action; today: stri
         Document
         <input name="name" required maxLength={200} list="document-names" className={inputClass} />
         <datalist id="document-names">
-          {SUGGESTIONS.map((name) => (
+          {suggestions.map((name) => (
             <option key={name} value={name} />
           ))}
         </datalist>
@@ -35,9 +46,11 @@ export function AddDocumentForm({ action, today }: { action: Action; today: stri
         <input name="receivedOn" type="date" required defaultValue={today} max={today} className={`${inputClass} !w-48`} />
         <FieldError state={state} name="receivedOn" />
       </label>
-      <label className="flex items-center gap-2 text-sm text-navy">
-        <input name="isAccounts" type="checkbox" /> These are the accounts
-      </label>
+      {accounts && (
+        <label className="flex items-center gap-2 text-sm text-navy">
+          <input name="isAccounts" type="checkbox" /> These are the accounts
+        </label>
+      )}
       <button type="submit" disabled={pending} className={`${primaryButtonClass} self-start`}>
         {pending ? "Saving…" : "Add document"}
       </button>

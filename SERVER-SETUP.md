@@ -148,6 +148,21 @@ Keep guests on a separate Wi-Fi. The connection inside the office is not encrypt
 The app writes a copy of the database to `D:\ghee-backups` once a day. **Include that folder
 in the server's daily backup.** Copying PostgreSQL's own running files may not restore.
 
+## Windows pop-ups for notifications
+
+A notification can pop up at the corner of the screen even while someone works in another program. The app must stay open
+in a browser tab (minimised is fine), and each person clicks **Turn on pop-ups** beside the bell once, then **Allow**.
+
+The button appears only on an address the browser trusts. The office address starts with `http`, so on **each staff computer**:
+
+1. In Edge open `edge://flags/#unsafely-treat-insecure-origin-as-secure` (in Chrome, `chrome://flags/...` the same).
+2. In the box type the app's address exactly, for example `http://192.168.0.10:3000`, set it to **Enabled** and restart the browser.
+3. Open the app, click **Turn on pop-ups**, then **Allow**.
+
+This tells that browser to treat this one address as secure. Enter only the office server's address. The other way is to put
+`https` on the server, which needs a certificate set up on it and on the staff computers. In Windows, Settings > System >
+Notifications must have notifications on for the browser, and Focus assist (Do not disturb) hides pop-ups while it is on.
+
 ## Updating the app
 
 PowerShell as Administrator:

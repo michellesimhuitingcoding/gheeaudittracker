@@ -30,6 +30,23 @@ function playChime(context: AudioContext) {
   }
 }
 
+// A Windows pop-up, for when the app is behind another window or minimised. It stays until the person
+// clicks or closes it; clicking brings the app forward and opens the record.
+function showDesktopPopup(item: Popup) {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  if (!document.hidden && document.hasFocus()) return;
+  try {
+    const popup = new Notification(`GHEE SPACE: ${item.title}`, { body: item.message, tag: item.id, requireInteraction: true });
+    popup.onclick = () => {
+      window.focus();
+      popup.close();
+      window.location.assign(item.href);
+    };
+  } catch {
+    // Some phones allow these only from a background worker; the in-app popup still shows.
+  }
+}
+
 // The bell with a live count, plus a popup (bottom right) for each new notification:
 // a white card with a gold bar, a navy heading, a cobalt button and a close ×.
 // It asks the server every few seconds; each popup is shown once.
@@ -38,6 +55,16 @@ export function NotificationCenter({ initial }: { initial: Counts }) {
   const [toasts, setToasts] = useState<Popup[]>([]);
   const seen = useRef(new Set<string>());
   const audio = useRef<AudioContext | null>(null);
+
+  // Whether to offer the Windows pop-ups. Browsers offer them only on https, localhost or an address the
+  // computer has been told to trust, and ask the person once, from a click.
+  const [canAsk, setCanAsk] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setCanAsk(window.isSecureContext && typeof Notification !== "undefined" && Notification.permission === "default");
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Allow sound after the first click or key press.
   useEffect(() => {
@@ -64,7 +91,10 @@ export function NotificationCenter({ initial }: { initial: Counts }) {
         setCounts(data.counts);
         const fresh = data.items.filter((item) => !seen.current.has(item.id));
         if (fresh.length === 0) return;
-        for (const item of fresh) seen.current.add(item.id);
+        for (const item of fresh) {
+          seen.current.add(item.id);
+          showDesktopPopup(item);
+        }
         setToasts((current) => [...fresh.reverse(), ...current].slice(0, MAX_TOASTS));
         void fetch("/api/notifications/shown", {
           method: "POST",
@@ -106,6 +136,15 @@ export function NotificationCenter({ initial }: { initial: Counts }) {
 
   return (
     <>
+      {canAsk && (
+        <button
+          type="button"
+          onClick={() => void Notification.requestPermission().then(() => setCanAsk(false))}
+          className="rounded-md border border-gold bg-white px-3 py-1 text-xs font-semibold text-navy hover:bg-alabaster"
+        >
+          Turn on pop-ups
+        </button>
+      )}
       <Link
         href={`/notifications${tab}`}
         aria-label={total > 0 ? `Notifications: ${total} open` : "Notifications: nothing needs attention"}
