@@ -12,7 +12,7 @@ describe("describeChanges", () => {
     expect(describeChanges({ role: "AUDIT_ADMIN_MANAGER", name: "Wong", staffId: "G002" })).toEqual([
       "Staff ID: G002",
       "Name: Wong",
-      "Role: Audit Admin Manager",
+      "Role: Audit Administrative",
     ]);
   });
 

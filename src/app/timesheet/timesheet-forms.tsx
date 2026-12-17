@@ -7,7 +7,8 @@ import type { FormState } from "@/lib/form-state";
 import { HOUR_PILLS, NOTE_PRESETS } from "@/lib/timesheet/week";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
-type Option = { value: string; label: string; group?: string };
+// `counts` lists the count categories an audit job's client needs.
+type Option = { value: string; label: string; group?: string; counts?: string[] };
 type Defaults = {
   category: string;
   jobId: string;
@@ -33,6 +34,8 @@ const ADMIN_STARTERS = [
   "AI & Internal Ops",
   "Other Admin",
 ] as const;
+
+const COUNT_CATEGORIES = ["STOCK_COUNT", "CASH_COUNT", "PPE_SIGHTING"];
 
 // Work and Overtime are charged to a job; these two never are.
 const NO_JOB = ["INTERNAL_AI_OPS", "TRAINING_CPD"];
@@ -76,7 +79,15 @@ export function EntryForm({
   }, [state, defaults]);
 
   const noJob = NO_JOB.includes(category);
-  const jobs = includeAll && firmJobs ? firmJobs : ownJobs;
+  const offered = includeAll && firmJobs ? firmJobs : ownJobs;
+  // A count is only offered for jobs whose client needs it.
+  const jobs = COUNT_CATEGORIES.includes(category) ? offered.filter((job) => job.counts?.includes(category)) : offered;
+  const usable = categories.filter(
+    (option) =>
+      !COUNT_CATEGORIES.includes(option.value) ||
+      option.value === category ||
+      [...ownJobs, ...(firmJobs ?? [])].some((job) => job.counts?.includes(option.value)),
+  );
   const pinned = pinnedIds.flatMap((id) => jobs.filter((job) => job.value === id));
   const isAdmin = category === "INTERNAL_AI_OPS";
   const mine = frequent[category] ?? [];
@@ -102,7 +113,7 @@ export function EntryForm({
           <label htmlFor={jobFieldId}>Job</label>
           <select
             id={jobFieldId}
-            key={includeAll ? "firm" : "own"}
+            key={`${includeAll ? "firm" : "own"}|${COUNT_CATEGORIES.includes(category) ? category : ""}`}
             name="jobId"
             defaultValue={defaults?.jobId ?? initialJobId ?? ""}
             disabled={noJob}
@@ -152,7 +163,7 @@ export function EntryForm({
             onChange={(event) => setCategory(event.target.value)}
             className={inputClass}
           >
-            {categories.map((option) => (
+            {usable.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -184,7 +195,7 @@ export function EntryForm({
       </div>
       <label className={labelClass}>
         {isAdmin ? "Work Description" : "Note"}
-        <input name="note" defaultValue={defaults?.note} required={isAdmin} className={inputClass} />
+        <input name="note" defaultValue={defaults?.note} required={isAdmin || category === "WORK" || category === "OT"} className={inputClass} />
         <FieldError state={state} name="note" />
         {isAdmin && (
           <span className="flex flex-wrap gap-1.5 font-normal" aria-label="Admin categories">

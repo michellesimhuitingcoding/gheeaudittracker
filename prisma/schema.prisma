@@ -95,6 +95,7 @@ model Staff {
   mitrsTaxJobs          TaxJob[]               @relation("TaxJobMitrsBy")
   settingsChanges       FirmSettings[]
   firmDeadlines         FirmDeadline[]
+  taxExtensions         TaxExtension[]
   despatchedTaxJobs     TaxJob[]               @relation("TaxJobDespatchedBy")
   delegatedPreAudits    AuditJob[]             @relation("AuditJobPreAuditDelegatedBy")
   notifications         Notification[]
@@ -815,6 +816,20 @@ model FirmSettings {
 }
 
 // A deadline the firm sets for itself, shown on the Calendar.
+// A government extension: every job of this form normally due on originalDue is due on newDue instead.
+model TaxExtension {
+  id          String   @id @default(cuid())
+  form        TaxForm
+  originalDue DateTime @db.Date
+  newDue      DateTime @db.Date
+  reason      String
+  createdById String
+  createdBy   Staff    @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now())
+
+  @@unique([form, originalDue])
+}
+
 model FirmDeadline {
   id          String   @id @default(cuid())
   date        DateTime @db.Date

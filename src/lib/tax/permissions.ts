@@ -43,6 +43,10 @@ export const canAnswerRevision = (role: Role): boolean => REVISION_ROLES.include
 // Stages a form reaches once it has been submitted.
 export const SUBMITTED_STAGES: readonly string[] = ["FILED", "PRINTING", "BILL", "DESPATCH", "DONE"];
 
+// Only the Master Admin changes a tax due date (it also moves the MITRS date): on one job, or for every
+// client at once in Settings when the government announces an extension.
+export const canChangeDueDate = (role: Role): boolean => role === "MASTER_ADMIN";
+
 // Who may correct a submission date: the client's Manager and Audit Admin.
 export function canSetSubmittedDate(viewer: { id: string; role: Role }, client: { managerId: string | null }): boolean {
   if (viewer.role === "AUDIT_ADMIN_ASSISTANT" || AUDIT_ADMINISTRATIVE_ROLES.includes(viewer.role)) return true;

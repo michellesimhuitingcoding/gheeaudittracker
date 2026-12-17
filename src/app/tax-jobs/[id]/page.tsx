@@ -54,7 +54,7 @@ import {
 } from "../actions";
 import { DueDateForm, NoChangeForm, RevisedForm, TaxExtrasForm } from "../tax-forms";
 import { canRecordDocuments } from "@/lib/jobs/documents";
-import { SUBMITTED_STAGES, canSetFormEFields, canSetSubmittedDate } from "@/lib/tax/permissions";
+import { SUBMITTED_STAGES, canSetFormEFields, canChangeDueDate, canSetSubmittedDate } from "@/lib/tax/permissions";
 import { FormEFieldsForm } from "../tax-forms";
 import { AddDocumentForm, RemoveDocumentButton } from "../../jobs/document-forms";
 import { canAnswerRevision } from "@/lib/tax/permissions";
@@ -225,6 +225,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
           ) : (
             <p className="text-sm text-navy">{job.taxPaidOn ? `Tax paid on ${formatDate(job.taxPaidOn)}` : "Tax payment not recorded."}</p>
           ))}
+        {canChangeDueDate(viewer.role) && (
         <details id="due-date" className="scroll-mt-20 text-sm text-navy">
           <summary className="cursor-pointer underline">Change reminder date</summary>
           <div className="pt-2">
@@ -236,6 +237,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             />
           </div>
         </details>
+        )}
         {canWork && timesheetCategories(viewer.role).length > 0 && job.timesheetLock === "OPEN" && (
           <div>
             <Link href={`/timesheet?job=tax:${job.id}#log-entry`} className={primaryButtonClass}>

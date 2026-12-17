@@ -114,6 +114,8 @@ type JobPeople = {
   signingPartnerIds: string[];
   // The Partner has handed this job's pre-audit approval to the Manager.
   preAuditDelegated?: boolean;
+  seniorId?: string | null;
+  assignedStaffIds?: string[];
 };
 
 export type MoveCheck = { ok: true; to: AuditStage } | { ok: false; reason: string };
@@ -132,6 +134,15 @@ export function checkStageMove(viewer: Viewer, current: AuditStage | null, peopl
   const rule = MOVES_FROM[current ?? "START"];
   const reason = `Only ${rule.label} can move this job on from ${stageLabel(current)}.`;
   if (!rule.roles.includes(viewer.role)) return { ok: false, reason };
+  // Audit Admin may start any audit (documents received); beyond that only one it is assigned to.
+  if (
+    current !== null &&
+    AUDIT_ADMINISTRATIVE_ROLES.includes(viewer.role) &&
+    people.seniorId !== viewer.id &&
+    !people.assignedStaffIds?.includes(viewer.id)
+  ) {
+    return { ok: false, reason: "You can only move this audit on if you are assigned to the client." };
+  }
   // The Manager may sign off the pre-audit only when the Partner has handed that job over.
   if (current === "PRE_AUDIT" && MANAGER_ROLES.includes(viewer.role)) {
     if (people.managerId !== viewer.id) return { ok: false, reason };

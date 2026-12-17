@@ -46,7 +46,7 @@ export function StaffForm({
             <option value="" disabled>
               Choose a role
             </option>
-            {ROLES.filter((role) => role !== "AUDIT_ADMIN_MANAGER" || values?.role === role).map((role) => (
+            {ROLES.filter((role) => role !== "AUDIT_ADMIN_MANAGER").map((role) => (
               <option key={role} value={role}>
                 {ROLE_LABELS[role]}
               </option>

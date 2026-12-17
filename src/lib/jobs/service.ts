@@ -220,6 +220,7 @@ async function applyStageMove(actor: Actor, jobId: string, change: StageChange):
       const check = checkStageMove(actor, job.stage, {
         ...job.client,
         signingPartnerIds,
+        assignedStaffIds,
         preAuditDelegated: job.preAuditDelegatedAt !== null,
       });
       if (!check.ok) return { ok: false, error: check.reason };

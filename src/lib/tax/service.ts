@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
-import type { Role } from "@/generated/prisma/enums";
+import type { Role, TaxForm } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { logTimeWithMove } from "@/lib/timesheet/service";
-import { SUBMITTED_STAGES, canSetSubmittedDate } from "@/lib/tax/permissions";
+import { SUBMITTED_STAGES, canChangeDueDate, canSetSubmittedDate } from "@/lib/tax/permissions";
 import {
   TAX_FORM_LABELS,
   TAX_STAGE_LABELS,
@@ -113,6 +113,13 @@ const taxJobRef = (
   name: `${job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form]} (year end ${formatDate(job.periodEnd)})`,
 });
 
+// A government extension entered in Settings applies to jobs opened afterwards too.
+async function extensionFor(tx: Tx, form: TaxForm, usual: string | null) {
+  if (!usual) return {};
+  const found = await tx.taxExtension.findUnique({ where: { form_originalDue: { form, originalDue: asDate(usual) } } });
+  return found ? { dueDate: found.newDue, dueDateReason: found.reason, dueDateEditedById: found.createdById, dueDateEditedAt: found.createdAt } : {};
+}
+
 async function insertJob(
   tx: Tx,
   actor: { id: string },
@@ -135,6 +142,7 @@ async function insertJob(
       ...(form === "FORM_C" && { stage: "PREPARING" as const }),
       eaStatus: form === "FORM_BE" ? "NOT_YET" : null,
       ...dueFields(form, periodEnd, noticeDate),
+      ...(await extensionFor(tx, form, calculateDueDate(form, periodEnd, noticeDate ?? undefined))),
     },
   });
   if (form === "CP204") await ensureRevisionReminders(tx, job);
@@ -324,6 +332,8 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
 
 // Any staff member sets the due date when the system's calculation is wrong or the
 // government postpones it. The calculated date stays on the job and the reason is kept.
+const DUE_DATE_REFUSED = "Only the Master Admin changes a tax due date.";
+
 export async function setTaxDueDate(actor: Actor, jobId: string, input: unknown): Promise<Result> {
   const parsed = dueDateSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
@@ -332,6 +342,7 @@ export async function setTaxDueDate(actor: Actor, jobId: string, input: unknown)
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, select: { dueDate: true, calculatedDueDate: true } });
     if (!job) return { ok: false, error: "Tax job not found." };
+    if (!canChangeDueDate(actor.role)) return { ok: false, error: DUE_DATE_REFUSED };
     const before = job.dueDate ? isoDate(job.dueDate) : null;
     if (before === dueDate) return { ok: false, fieldErrors: { dueDate: ["That is already the due date."] } };
 
@@ -365,6 +376,7 @@ export async function resetTaxDueDate(actor: Actor, jobId: string): Promise<Resu
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, select: { dueDate: true, calculatedDueDate: true } });
     if (!job) return { ok: false, error: "Tax job not found." };
+    if (!canChangeDueDate(actor.role)) return { ok: false, error: DUE_DATE_REFUSED };
     if (!job.calculatedDueDate) return { ok: false, error: "The system has no calculated date for this form." };
     await tx.taxJob.update({
       where: { id: jobId },
