@@ -8,12 +8,6 @@ export const LOCK_LABELS: Record<TimesheetLock, string> = {
   BILLED: "Billed",
 };
 
-export function nextLock(current: TimesheetLock): TimesheetLock | null {
-  if (current === "OPEN") return "REVIEWED";
-  if (current === "REVIEWED") return "BILLED";
-  return null;
-}
-
 type Viewer = { id: string; role: Role };
 type ClientPeople = { managerId: string | null; partnerId: string | null };
 

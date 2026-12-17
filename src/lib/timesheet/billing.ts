@@ -52,10 +52,14 @@ export async function setTimeLock(actor: Actor, target: BillingTarget, locked: b
     if (!canAdvanceLock(actor, job.client, "REVIEWED")) {
       return { ok: false, error: "Only the client's Manager or Partner can lock or unlock the time." };
     }
-    if (job.timesheetLock !== "OPEN") return { ok: false, error: "This job's timesheet is already closed." };
+    // A job closed under the old whole-job lock is opened again by Unlock.
+    if (locked && job.timesheetLock !== "OPEN") return { ok: false, error: "Unlock the timesheet first." };
 
     const to = locked ? new Date(`${todayInMyt(now)}T00:00:00Z`) : null;
-    const data = { timeLockedTo: to };
+    const data = {
+      timeLockedTo: to,
+      ...(!locked && { timesheetLock: "OPEN" as const, frozenHours: null, frozenCost: null, frozenUnratedHours: null }),
+    };
     if ("jobId" in target) await tx.auditJob.update({ where: { id: target.jobId }, data });
     else await tx.taxJob.update({ where: { id: target.taxJobId }, data });
     await recordAudit(tx, {

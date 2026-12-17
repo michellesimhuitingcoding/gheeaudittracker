@@ -24,6 +24,8 @@ export const ROLES = Object.values(Role);
 // WORKFLOW.md §4: grades that share one set of permissions.
 export const JUNIOR_ROLES: readonly Role[] = ["JUNIOR_1", "JUNIOR_2"];
 export const SENIOR_ROLES: readonly Role[] = ["SENIOR_1", "SENIOR_2"];
+// Who may be the person in charge of a client.
+export const PIC_ROLES: readonly Role[] = [...JUNIOR_ROLES, ...SENIOR_ROLES];
 // The Audit Admin Manager and Audit Administrative are the same person, so the two roles carry the same access.
 export const AUDIT_ADMINISTRATIVE_ROLES: readonly Role[] = ["AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_MANAGER"];
 export const OPERATIONAL_ROLES: readonly Role[] = [...JUNIOR_ROLES, ...SENIOR_ROLES, "AUDIT_ADMINISTRATIVE"];

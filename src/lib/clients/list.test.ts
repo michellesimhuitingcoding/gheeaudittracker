@@ -30,8 +30,8 @@ describe("parseClientListSearch", () => {
   });
 
   it("starts on active clients", () => {
-    expect(parseClientListSearch({}).state).toBe("active");
-    expect(parseClientListSearch({ state: "closed" }).state).toBe("active");
+    expect(parseClientListSearch({}).state).toBe("all");
+    expect(parseClientListSearch({ state: "closed" }).state).toBe("all");
     expect(parseClientListSearch({ state: "all" }).state).toBe("all");
   });
 

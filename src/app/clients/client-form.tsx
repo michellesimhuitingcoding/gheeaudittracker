@@ -83,6 +83,7 @@ export function ClientForm({
   const [state, onSubmit, pending] = useFormAction(action);
   // An existing client shows just the names; the choices open on Change, or when one of them is wrong.
   const [changing, setChanging] = useState(!values);
+  const [pic, setPic] = useState(values?.seniorId ?? "");
   const peopleWrong = Boolean(state && !state.ok && ["ownerId", "managerId", "partnerId", "seniorId", "assignedStaffIds"].some((field) => state.fieldErrors?.[field]));
   const showPickers = changing || peopleWrong;
   const nameOf = (id: string | null | undefined, list: PersonOption[]) => list.find((person) => person.id === id)?.name ?? "—";
@@ -255,7 +256,7 @@ export function ClientForm({
         </label>
         <label className={labelClass}>
           Senior
-          <select name="seniorId" defaultValue={values?.seniorId ?? ""} className={inputClass}>
+          <select name="seniorId" value={pic} onChange={(event) => setPic(event.target.value)} className={inputClass}>
             <option value="">Not assigned</option>
             {people.seniors.map((person) => (
               <option key={person.id} value={person.id}>
@@ -267,7 +268,7 @@ export function ClientForm({
         </label>
         <div className={groupClass}>
           Assigned staff (on the job or assisting)
-          <StaffPicker name="assignedStaffIds" people={people.assignable} selected={values?.assignedStaffIds ?? []} />
+          <StaffPicker name="assignedStaffIds" people={people.assignable} selected={values?.assignedStaffIds ?? []} exclude={pic} />
           <FieldError state={state} name="assignedStaffIds" />
         </div>
         </div>

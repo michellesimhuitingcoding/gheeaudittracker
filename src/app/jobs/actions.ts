@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { checkIn, checkInTaxJob } from "@/lib/checkin/service";
 import { requireStaff } from "@/lib/current-staff";
 import { teamFormValues } from "@/lib/clients/team";
 import type { FormState } from "@/lib/form-state";
@@ -18,7 +17,6 @@ import { formText } from "@/lib/timecost/schema";
 import { setJobBudget } from "@/lib/timecost/service";
 import { assignJobTeam } from "@/lib/jobs/team";
 import { markTimeBilled, sendBillFigure, setTimeLock, type BillingTarget } from "@/lib/timesheet/billing";
-import { advanceTimesheetLock } from "@/lib/timesheet/service";
 
 export async function createAuditJobAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
@@ -33,16 +31,6 @@ export async function moveAuditStageAction(jobId: string, _prev: FormState, form
   if (result.ok) {
     // The drawer opens over several pages, so refresh them all.
     revalidatePath("/", "layout");
-  }
-  return result;
-}
-
-export async function checkInAction(jobId: string): Promise<FormState> {
-  const actor = await requireStaff();
-  const result = await checkIn(actor, jobId);
-  if (result.ok) {
-    revalidatePath(`/jobs/${jobId}`);
-    revalidatePath("/clients", "layout");
   }
   return result;
 }
@@ -71,15 +59,6 @@ export async function setJobBudgetAction(jobId: string, _prev: FormState, formDa
   return result;
 }
 
-export async function advanceTimesheetLockAction(jobId: string): Promise<FormState> {
-  const actor = await requireStaff();
-  const result = await advanceTimesheetLock(actor, jobId);
-  if (result.ok) {
-    revalidatePath(`/jobs/${jobId}`);
-    revalidatePath("/timesheet");
-  }
-  return result;
-}
 
 export async function completeAdminStepAction(
   jobId: string,
@@ -179,13 +158,6 @@ export async function delegatePreAuditAction(jobId: string): Promise<FormState> 
   const actor = await requireStaff();
   const result = await delegatePreAudit(actor, jobId);
   if (result.ok) revalidatePath("/", "layout");
-  return result;
-}
-
-export async function checkInTaxAction(taxJobId: string): Promise<FormState> {
-  const actor = await requireStaff();
-  const result = await checkInTaxJob(actor, taxJobId);
-  if (result.ok) revalidatePath(`/tax-jobs/${taxJobId}`);
   return result;
 }
 

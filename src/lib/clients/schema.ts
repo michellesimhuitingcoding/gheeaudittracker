@@ -108,7 +108,8 @@ export function clientFormValues(formData: FormData) {
     managerId: text("managerId"),
     partnerId: text("partnerId"),
     seniorId: text("seniorId"),
-    assignedStaffIds: formData.getAll("assignedStaffIds").filter((value) => typeof value === "string"),
+    // The person in charge is not also an assistant.
+    assignedStaffIds: formData.getAll("assignedStaffIds").filter((value) => typeof value === "string" && value !== text("seniorId")),
     services: formData.getAll("services").filter((value) => typeof value === "string"),
     dormant: formData.get("dormant") === "on",
     status: text("status"),

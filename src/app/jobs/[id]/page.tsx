@@ -2,10 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ActivityBadge } from "@/components/activity-badge";
 import { PageShell } from "@/components/page-shell";
 import { Card, DataTable, StatusPill } from "@/components/ui";
-import { canCheckIn, lastActivity } from "@/lib/checkin/activity";
 import { canViewClient } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -44,7 +42,6 @@ import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/time
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import {
   addAuditDocumentAction,
-  advanceTimesheetLockAction,
   assignJobTeamAction,
   archiveAuditAction,
   recordXbrlAction,
@@ -52,7 +49,6 @@ import {
   closeQueryAction,
   raiseQueryAction,
   removeAuditDocumentAction,
-  checkInAction,
   completeAdminStepAction,
   completeSecretarialStepAction,
   delegatePreAuditAction,
@@ -67,7 +63,7 @@ import { ArchiveButton, DatedForm } from "../completion-forms";
 import { NotesSection } from "../../notes/notes-section";
 import { timesheetCategories } from "@/lib/timesheet/permissions";
 import { CountsCard, ExtensionRequests } from "./job-batch";
-import { AdminStepButton, CheckInButton, DespatchForm, JobBudgetForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
+import { AdminStepButton, DespatchForm, JobBudgetForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
 
 import { ScrollToHash } from "@/components/scroll-to-hash";
 
@@ -95,7 +91,6 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       timesheetReviewedBy: { select: { name: true } },
       timesheetBilledBy: { select: { name: true } },
       stageChanges: { orderBy: { at: "desc" }, include: { by: { select: { name: true } } } },
-      checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
       xbrlGeneratedBy: { select: { name: true } },
       archivedBy: { select: { name: true } },
       queries: { orderBy: { raisedAt: "asc" }, include: { raisedBy: { select: { name: true } }, answeredBy: { select: { name: true } } } },
@@ -116,7 +111,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   const toArchive = job.stage === "DESPATCH" && !job.archivedAt ? await archiveBlockers(job) : [];
   const signingPartnerIds = job.client.signingPartners.map((row) => row.partnerId);
   const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
-  // Everyone can read a job. Only the client's team can check in, move the stage or add notes.
+  // Everyone can read a job. Only the client's team can move the stage or add notes.
   const canWork = canViewClient(viewer, { ...job.client, assignedStaffIds });
 
   const entries = await db.timesheetEntry.findMany({
@@ -137,11 +132,6 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   });
   const currentIndex = job.stage ? STAGES.indexOf(job.stage) : -1;
   const last = job.stageChanges[0];
-  const todaysCheckIns = await db.jobCheckIn.findMany({
-    where: { jobId: job.id, date: new Date(todayInMyt()) },
-    orderBy: { createdAt: "asc" },
-    select: { staffId: true, staff: { select: { name: true } } },
-  });
   const budget = {
     hours: job.budgetHours === null ? null : Number(job.budgetHours),
     cost: job.budgetCost === null ? null : Number(job.budgetCost),
@@ -170,7 +160,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         budget,
       );
   const showCost = hasRole(viewer.role, VIEW_TIMECOST);
-  const activity = lastActivity([job.createdAt, job.checkIns[0]?.createdAt, last?.at]) ?? job.createdAt;
+
 
   return (
     <div className="flex flex-col gap-8">
@@ -371,12 +361,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         entries={entries}
         billings={job.timeBillings}
         lock={job.timesheetLock}
-        reviewed={job.timesheetReviewedBy && job.timesheetReviewedAt ? { by: job.timesheetReviewedBy.name, at: job.timesheetReviewedAt } : null}
-        billed={job.timesheetBilledBy && job.timesheetBilledAt ? { by: job.timesheetBilledBy.name, at: job.timesheetBilledAt } : null}
         target={{ jobId: job.id }}
         lockedTo={job.timeLockedTo}
         compare={{ budgetHours: budget.hours, budgetCost: budget.cost, hours: timecost.hours, cost: timecost.cost }}
-        advanceAction={advanceTimesheetLockAction.bind(null, job.id)}
       />
 
       {formC && (
@@ -522,27 +509,6 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           )}
         </Card>
       )}
-
-      <Card
-        title={
-          <span className="flex flex-wrap items-center justify-between gap-2">
-            Daily check-in
-            <ActivityBadge lastActivity={activity} />
-          </span>
-        }
-      >
-        {canWork && canCheckIn(viewer.role) && (
-          <CheckInButton
-            action={checkInAction.bind(null, job.id)}
-            checkedIn={todaysCheckIns.some((row) => row.staffId === viewer.id)}
-          />
-        )}
-        <p className="text-sm text-navy/70">
-          {todaysCheckIns.length > 0
-            ? `Working on this today: ${todaysCheckIns.map((row) => row.staff.name).join(", ")}`
-            : "No one has worked on this today."}
-        </p>
-      </Card>
 
       <CountsCard job={job} viewer={viewer} />
 

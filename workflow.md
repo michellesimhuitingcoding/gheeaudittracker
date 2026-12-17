@@ -167,11 +167,10 @@ Moving a stage is quick. The progress note, hours and next action are all option
 records "Moved to [stage]" and "Continue at [stage]" with no hours, and time is logged through the Quick update or the
 timesheet instead. Anything typed is kept. Only the review stages (5, 6) block: they still need a review note (mandatory).
 
-## 8. Daily Check-in
-- One click per job: "I'm working on this today"
-- Badge: green today / yellow 3-6 / red 7+
-- Auto-alert: 7 days → Manager, 21 days → Partner
-- Configurable in Settings
+## 8. Activity on jobs
+- There is no daily check-in button. Logging time on a job or moving its stage records it as worked on.
+- Badge on job lists: green today / yellow 3-6 / red 7+
+- Auto-alert when nothing is recorded: 7 days → Manager, 21 days → Partner. Configurable in Settings
 
 ## 9. Audit Trail
 Every action logged: who, when, what, from, to
@@ -190,7 +189,6 @@ Retention: 7 years (MIA minimum is 6)
 - The Timesheet page has a List view (one day, with Previous/Next day) and a Weekly Grid (Monday to Saturday, Sunday only if something was logged, one row per job or category, with totals); a day heading opens that day in the List
 - Logging: the person's last four different jobs sit under the job box as one-click buttons, hours can be picked from quick buttons 0.5h to 7.5h (any value in quarter hours can still be typed), and note presets add a phrase to the note
 - The "Viewing" box lists only the people the viewer may read (see "Who reads whose timesheet", section 6); the Master Admin and others who only read see no log form
-- Check-in button separate
 - Entries editable until timesheet locked
 - Lock status: Open → Reviewed → Billed (billing lock)
 
@@ -242,6 +240,10 @@ Retention: 7 years (MIA minimum is 6)
 **Access and timesheet fixes (built).** Only the Master Admin changes a tax due date: on one job, or in Settings under "Tax due date extensions" for a government announcement, which moves every open job of that form normally due on that day (including ones opened later) and the MITRS date with it. Audit Admin Manager is merged into Audit Administrative (existing staff are moved over), Audit Admin Assistant is now called Audit Administrative Assistant, and Audit Administrative moves an audit past Documents received only when assigned to the client. Work and Overtime entries need a note. Stock count, cash count and PPE sighting are offered and accepted only for clients ticked as needing them.
 
 **PIC filter (built).** The Master Listing has a "PIC / assisting" filter listing Seniors, Juniors and Audit Administrative. It shows the clients that person is in charge of or assists on.
+
+**Timesheet reminder (built).** Home shows a reminder with a Log time button while any of the last five working days, today included, has nothing on the person's timesheet. Weekends, public holidays, days away and days before the account existed are not counted. Partners (overtime only), Master Admin and Secretarial are not reminded.
+
+**Listing, lock and person in charge (built).** The Master Listing opens on all clients and all statuses. The company page has no Documents received button; it is inside each audit and tax job. A job has one timesheet lock: the Manager or Partner locks the time up to today and can unlock it; there is no separate close for the whole job, so timecost uses current hourly rates. The person in charge may be a Junior or Senior (grades 1 and 2) and is not also listed as assisting.
 
 **Settings (built).** The Master Admin's Settings page sets the days for the first and urgent deadline reminders, whether and how often overdue ones repeat, whether the Partner is copied, the no-update, quiet tax job and despatch warnings (0 switches one off), popups and chime, no reminders on weekends and public holidays, and the daily backup. The starting values are the ones described in this file; the check-in badge colours do not change. Notices that someone must act on (your turn, reviews, Partner queries, XBRL waiting) cannot be switched off. Changes are written to the audit log and apply from the next daily check.
 
@@ -462,7 +464,6 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
 - Notification bell
 - Jobs Board
 - Daily timesheet
-- Check-in button
 - Timesheet lock
 - Timecost
 - Budget vs actual
@@ -522,7 +523,7 @@ Both sides are told.
 them; the team records the date each was done. The timesheet has a category for each, and those hours count in the job's timecost.
 
 **Log time (2026-12-17).** Time is logged on the Timesheet only. Audit and tax job pages have a Log time button that opens it
-with the job chosen, and keep the daily check-in button. The Quick update box was removed; notes go in Internal notes.
+with the job chosen (the daily check-in button has since been removed). The Quick update box was removed; notes go in Internal notes.
 
 **Tax documents and Form E (2026-12-17).** Tax jobs list each document received with its date and who received it, the same
 people recording as for audit jobs; the first one marks the job's documents received and tells the Manager. Form E is under Tax

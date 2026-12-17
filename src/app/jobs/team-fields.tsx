@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { inputClass, labelClass } from "@/components/ui";
 import type { PersonOption } from "@/lib/clients/queries";
 import { StaffPicker } from "../clients/staff-picker";
@@ -8,6 +9,7 @@ export type TeamChoice = { seniors: PersonOption[]; assignable: PersonOption[]; 
 
 // Who does the work, on the form that opens a job. Starts open while nobody is in charge.
 export function TeamFields({ team }: { team: TeamChoice }) {
+  const [pic, setPic] = useState(team.seniorId ?? "");
   const named = [...team.seniors, ...team.assignable].filter((person) => person.id === team.seniorId || team.assignedStaffIds.includes(person.id));
   const names = [...new Set(named.map((person) => person.name))].join(", ");
   return (
@@ -16,7 +18,7 @@ export function TeamFields({ team }: { team: TeamChoice }) {
       <div className="mt-3 flex flex-col gap-3">
         <label className={labelClass}>
           Person in charge
-          <select name="seniorId" defaultValue={team.seniorId ?? ""} className={inputClass}>
+          <select name="seniorId" value={pic} onChange={(event) => setPic(event.target.value)} className={inputClass}>
             <option value="">Not assigned</option>
             {team.seniors.map((person) => (
               <option key={person.id} value={person.id}>
@@ -27,7 +29,7 @@ export function TeamFields({ team }: { team: TeamChoice }) {
         </label>
         <div className="flex flex-col gap-1 text-sm text-navy">
           Assisting staff
-          <StaffPicker name="assignedStaffIds" people={team.assignable} selected={team.assignedStaffIds} />
+          <StaffPicker name="assignedStaffIds" people={team.assignable} selected={team.assignedStaffIds} exclude={pic} />
         </div>
       </div>
     </details>

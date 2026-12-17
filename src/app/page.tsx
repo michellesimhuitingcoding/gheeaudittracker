@@ -3,6 +3,7 @@ import { ClientDrawer } from "@/app/drawer/client-drawer";
 import { HomeAlerts } from "@/app/home-alerts";
 import { HomeDashboard } from "@/app/home-dashboard";
 import { MorningBriefing } from "@/app/morning-briefing";
+import { TimesheetReminder } from "@/app/timesheet-reminder";
 import { WaitingList } from "@/app/waiting-list";
 import { PageShell } from "@/components/page-shell";
 import { requireStaff } from "@/lib/current-staff";
@@ -18,6 +19,7 @@ async function Home({ searchParams }: { searchParams: Promise<RawSearch> }) {
   return (
     <div className="flex flex-col gap-6">
       <MorningBriefing viewer={staff} />
+      <TimesheetReminder viewer={staff} />
       <HomeAlerts viewer={staff} />
       <WaitingList viewer={staff} />
       <HomeDashboard raw={raw} />

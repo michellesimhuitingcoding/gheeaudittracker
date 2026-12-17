@@ -5,7 +5,7 @@ import { canChangeClientLeads, canEditClient } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
 import { notifyAssignedTeam } from "@/lib/notifications/service";
 import type { FormState } from "@/lib/form-state";
-import { MANAGER_ROLES, SENIOR_ROLES } from "@/lib/roles";
+import { MANAGER_ROLES, PIC_ROLES } from "@/lib/roles";
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
@@ -57,7 +57,7 @@ export async function bulkAssignClients(actor: Actor, input: unknown): Promise<R
       const member = value ? byId.get(value) : undefined;
       return member?.active && roles.includes(member.role) ? member : null;
     };
-    if (seniorId && !chosen(seniorId, SENIOR_ROLES)) return { ok: false, error: "The PIC must be an active Senior." };
+    if (seniorId && !chosen(seniorId, PIC_ROLES)) return { ok: false, error: "The PIC must be an active Junior or Senior." };
     if (managerId && !chosen(managerId, MANAGER_ROLES)) return { ok: false, error: "The Manager must be an active Manager." };
 
     let changed = 0;
@@ -78,6 +78,7 @@ export async function bulkAssignClients(actor: Actor, input: unknown): Promise<R
           ? {}
           : { seniorAllocatedById: data.seniorId ? actor.id : null, seniorAllocatedAt: data.seniorId ? new Date() : null };
       await tx.client.update({ where: { id: client.id }, data: { ...data, ...allocation } });
+      if (data.seniorId) await tx.clientAssignedStaff.deleteMany({ where: { clientId: client.id, staffId: data.seniorId } });
       await recordAudit(tx, {
         action: "CLIENT_UPDATED",
         actorId: actor.id,

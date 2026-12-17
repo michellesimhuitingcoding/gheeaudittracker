@@ -20,7 +20,7 @@ import {
 import { db } from "@/lib/db";
 import { notifyAssignedTeam } from "@/lib/notifications/service";
 import type { FormState } from "@/lib/form-state";
-import { MANAGER_ROLES, OPERATIONAL_ROLES, SENIOR_ROLES } from "@/lib/roles";
+import { MANAGER_ROLES, OPERATIONAL_ROLES, PIC_ROLES } from "@/lib/roles";
 
 type Actor = { id: string; role: Role };
 type Tx = Prisma.TransactionClient;
@@ -166,8 +166,8 @@ async function checkPeople(
   if (added.some((id) => !isActive(id, ["PARTNER"]))) {
     errors.signingPartnerIds = ["Signing partners must be active Partners."];
   }
-  if (input.seniorId && input.seniorId !== before?.seniorId && !isActive(input.seniorId, SENIOR_ROLES)) {
-    errors.seniorId = ["Senior must be an active Senior."];
+  if (input.seniorId && input.seniorId !== before?.seniorId && !isActive(input.seniorId, PIC_ROLES)) {
+    errors.seniorId = ["The person in charge must be an active Junior or Senior."];
   }
   const addedStaff = input.assignedStaffIds.filter((id) => !before?.assignedStaffIds.includes(id));
   if (addedStaff.some((id) => !isActive(id, OPERATIONAL_ROLES))) {

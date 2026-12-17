@@ -1,11 +1,10 @@
 import { Card, DataTable } from "@/components/ui";
 import type { Role, TimesheetCategory, TimesheetLock } from "@/generated/prisma/enums";
 import { formatDate } from "@/lib/deadlines";
-import { formatDateTime } from "@/lib/format";
 import type { FormState } from "@/lib/form-state";
 import { formatRinggit } from "@/lib/timecost/timecost";
 import type { BillingTarget } from "@/lib/timesheet/billing";
-import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
+import { canAdvanceLock } from "@/lib/timesheet/lock";
 import { CATEGORY_LABELS } from "@/lib/timesheet/permissions";
 import { canViewTimesheetOf } from "@/lib/timesheet/visibility";
 import { markTimeBilledAction, sendBillFigureAction, setTimeLockAction } from "./actions";
@@ -69,28 +68,21 @@ export function TimesheetCard({
   entries,
   billings,
   lock,
-  reviewed,
-  billed,
   target,
   lockedTo,
   compare,
-  advanceAction,
 }: {
   viewer: { id: string; role: Role };
   client: { managerId: string | null; partnerId: string | null };
   entries: Entry[];
   billings: Billing[];
   lock: TimesheetLock;
-  reviewed: { by: string; at: Date } | null;
-  billed: { by: string; at: Date } | null;
   target: BillingTarget;
   lockedTo: Date | null;
   compare: { budgetHours: number | null; budgetCost: number | null; hours: number; cost: number };
-  advanceAction: Action;
 }) {
   const visible = entries.filter((entry) => canViewTimesheetOf(viewer, entry.staff));
   const total = Math.round(entries.reduce((sum, entry) => sum + Number(entry.hours), 0) * 100) / 100;
-  const lockTo = nextLock(lock);
   // The Manager and Partner settle the figure; they and Admin are the only ones who see amounts.
   const settles = canAdvanceLock(viewer, client, "REVIEWED");
   const seesAmount = canAdvanceLock(viewer, client, "BILLED");
@@ -132,22 +124,24 @@ export function TimesheetCard({
             Total logged on this job: <strong>{total} h</strong>
           </p>
         )}
-        {lock === "OPEN" && (settles || lockedTo) && (
+        {(settles || lockedTo || lock !== "OPEN") && (
           <div className="flex flex-col gap-2 border-t border-line pt-4">
             <p className="text-sm text-navy">
-              {lockedTo ? (
+              {lock !== "OPEN" ? (
+                "The whole job is locked."
+              ) : lockedTo ? (
                 <>
                   Time up to <strong>{formatDate(lockedTo)}</strong> is locked.
                 </>
               ) : (
                 "Time is not locked."
               )}
-              <span className="text-navy/60"> Time for later days can still be logged.</span>
+              {lock === "OPEN" && <span className="text-navy/60"> Time for later days can still be logged.</span>}
             </p>
             {settles && (
               <div className="flex flex-wrap gap-3">
-                <TimesheetLockButton action={setTimeLockAction.bind(null, target, true)} label="Lock up to today" />
-                {lockedTo && <TimesheetLockButton action={setTimeLockAction.bind(null, target, false)} label="Unlock" />}
+                {lock === "OPEN" && <TimesheetLockButton action={setTimeLockAction.bind(null, target, true)} label="Lock timesheet" />}
+                {(lockedTo || lock !== "OPEN") && <TimesheetLockButton action={setTimeLockAction.bind(null, target, false)} label="Unlock" />}
               </div>
             )}
           </div>
@@ -186,25 +180,6 @@ export function TimesheetCard({
             {settles && <BillFigureForm action={sendBillFigureAction.bind(null, target)} current={waiting ? Number(waiting.amount).toFixed(2) : ""} />}
           </div>
         )}
-        <div className="flex flex-col gap-2 border-t border-line pt-4">
-          <p className="text-sm text-navy">
-            Whole job: <strong>{LOCK_LABELS[lock]}</strong>
-            {lock === "OPEN" && <span className="text-navy/60"> · close it only when no more time will be logged</span>}
-          </p>
-          {reviewed && (
-            <p className="text-sm text-navy/70">
-              Reviewed by {reviewed.by} at {formatDateTime(reviewed.at)}
-            </p>
-          )}
-          {billed && (
-            <p className="text-sm text-navy/70">
-              Billed by {billed.by} at {formatDateTime(billed.at)}
-            </p>
-          )}
-          {lockTo && canAdvanceLock(viewer, client, lockTo) && (
-            <TimesheetLockButton action={advanceAction} label={lockTo === "REVIEWED" ? "Close timesheet for the whole job" : "Mark whole job Billed"} />
-          )}
-        </div>
       </Card>
     </div>
   );

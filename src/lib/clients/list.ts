@@ -3,8 +3,7 @@ import { EntityType, PaymentStatus, Service } from "@/generated/prisma/enums";
 
 export type Show = "all" | "mine" | "unassigned";
 
-// Which clients by life-cycle: Active is the default so dormant and inactive
-// clients stay out of the daily list. Clients with a strike off or winding up case have their own page.
+// Which clients by life-cycle: everything is listed until a filter is chosen.
 export const CLIENT_STATES = ["all", "active", "dormant", "inactive"] as const;
 export type ClientState = (typeof CLIENT_STATES)[number];
 
@@ -53,7 +52,7 @@ export function parseClientListSearch(raw: RawSearch): ClientListSearch {
     q: q || undefined,
     entityType: oneOf(EntityType, first(raw.entityType)),
     service: oneOf(Service, first(raw.service)),
-    state: oneOf(CLIENT_STATES, first(raw.state)) ?? "active",
+    state: oneOf(CLIENT_STATES, first(raw.state)) ?? "all",
     payment: oneOf(PaymentStatus, first(raw.payment)),
     managerId: id(raw.managerId),
     partnerId: id(raw.partnerId),

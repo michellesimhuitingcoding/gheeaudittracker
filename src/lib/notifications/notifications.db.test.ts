@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
-import { checkIn } from "@/lib/checkin/service";
+import { recordWork } from "@/lib/checkin/auto";
 import { db } from "@/lib/db";
 import { isoDate, todayDate } from "@/lib/deadlines";
 import { createAuditJob, moveAuditStage } from "@/lib/jobs/service";
@@ -106,7 +106,7 @@ describe("notifications (database)", () => {
       await db.notification.count({ where: { jobId: job.id, recipientId: partner.id, kind: "NO_UPDATE_PARTNER" } }),
     ).toBe(1);
 
-    expect(await checkIn(senior, job.id)).toMatchObject({ ok: true });
+    await db.$transaction((tx) => recordWork(tx, senior, { auditJobId: job.id }));
     expect(await db.notification.count({ where: { jobId: job.id, closedAt: null } })).toBe(0);
   });
 });

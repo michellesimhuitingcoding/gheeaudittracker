@@ -84,7 +84,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
   const showFinalised = (Array.isArray(raw) ? raw[0] : raw) === "1";
 
   const now = new Date();
-  // Hours, utilisation and last check-in are for Managers and Partners only, and only for people on their clients.
+  // Hours, utilisation and last work are for Managers and Partners only, and only for people on their clients.
   const teamFigures = isLeadershipRole(viewer.role)
     ? new Map((await teamOverview(viewer, now)).map((member) => [member.id, member]))
     : new Map<string, TeamMember>();
@@ -240,11 +240,11 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
                         <div>
                           {figures.lastCheckIn ? (
                             <span className="flex flex-wrap items-center gap-1">
-                              Last check-in {formatDateTime(figures.lastCheckIn)}
+                              Last worked on a job {formatDateTime(figures.lastCheckIn)}
                               <ActivityBadge lastActivity={figures.lastCheckIn} now={now} />
                             </span>
                           ) : (
-                            "No check-ins"
+                            "No work recorded"
                           )}
                         </div>
                       </dl>

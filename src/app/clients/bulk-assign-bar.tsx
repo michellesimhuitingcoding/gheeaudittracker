@@ -8,7 +8,7 @@ export type PersonChoice = { id: string; name: string };
 
 const selectClass = "rounded-md border border-line bg-white px-3 py-2 text-sm text-navy";
 
-// Floating bar to set the PIC (Senior) and, for those allowed, the Manager on
+// Floating bar to set the PIC and, for those allowed, the Manager on
 // every selected client. Shared by the clients list and the jobs board.
 export function BulkAssignBar({
   clientIds,
@@ -36,7 +36,7 @@ export function BulkAssignBar({
         {clientIds.length} {clientIds.length === 1 ? "client" : "clients"} selected
       </p>
       <label className="flex flex-col gap-1 text-sm text-navy">
-        PIC (Senior)
+        PIC
         <select name="seniorId" defaultValue="" className={selectClass}>
           <option value="">Leave as it is</option>
           <option value="none">No PIC</option>

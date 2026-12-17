@@ -6,7 +6,6 @@ import { teamFormValues } from "@/lib/clients/team";
 import { addTaxDocument, removeTaxDocument } from "@/lib/tax/documents";
 import { recordTaxDespatch } from "@/lib/jobs/despatch";
 import { setTaxJobBudget } from "@/lib/timecost/service";
-import { advanceTaxTimesheetLock } from "@/lib/timesheet/service";
 import type { FormState } from "@/lib/form-state";
 import {
   createTaxJobFormValues,
@@ -96,12 +95,6 @@ export async function setTaxDocsReceivedAction(jobId: string, received: boolean)
   return result;
 }
 
-export async function advanceTaxTimesheetLockAction(jobId: string): Promise<FormState> {
-  const actor = await requireStaff();
-  const result = await advanceTaxTimesheetLock(actor, jobId);
-  if (result.ok) refresh();
-  return result;
-}
 
 const formText = (formData: FormData, name: string) => {
   const value = formData.get(name);
