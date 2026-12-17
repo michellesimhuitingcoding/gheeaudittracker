@@ -16,6 +16,7 @@ import { canConfirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { stageTone } from "@/lib/status-tones";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
 import { canRecordSecretarial } from "@/lib/jobs/secretarial";
+import { archiveBlockers, canArchive, canRecordXbrl } from "@/lib/jobs/completion";
 import { canRecordDocuments } from "@/lib/jobs/documents";
 import { canAnswerQuery, canCloseQuery, canRaiseQuery } from "@/lib/jobs/queries";
 import {
@@ -41,6 +42,8 @@ import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
 import {
   addAuditDocumentAction,
   advanceTimesheetLockAction,
+  archiveAuditAction,
+  recordXbrlAction,
   answerQueryAction,
   closeQueryAction,
   raiseQueryAction,
@@ -56,6 +59,7 @@ import {
 } from "../actions";
 import { AddDocumentForm, RemoveDocumentButton } from "../document-forms";
 import { CloseQueryButton, QueryTextForm } from "../query-forms";
+import { ArchiveButton, DatedForm } from "../completion-forms";
 import { NotesSection } from "../../notes/notes-section";
 import { quickUpdateAction } from "../../quick-update/actions";
 import { QuickUpdateForm } from "../../quick-update/quick-update-form";
@@ -79,6 +83,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       timesheetBilledBy: { select: { name: true } },
       stageChanges: { orderBy: { at: "desc" }, include: { by: { select: { name: true } } } },
       checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
+      xbrlGeneratedBy: { select: { name: true } },
+      archivedBy: { select: { name: true } },
       queries: { orderBy: { raisedAt: "asc" }, include: { raisedBy: { select: { name: true } }, answeredBy: { select: { name: true } } } },
       documents: { where: { removedAt: null }, orderBy: [{ receivedOn: "asc" }, { createdAt: "asc" }], include: { receivedBy: { select: { name: true } } } },
     },
@@ -94,6 +100,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           }),
         }
       : null;
+  const toArchive = job.stage === "DESPATCH" && !job.archivedAt ? await archiveBlockers(job) : [];
   const signingPartnerIds = job.client.signingPartners.map((row) => row.partnerId);
   const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
   // Everyone can read a job. Only the client's team can check in, move the stage or add notes.
@@ -236,6 +243,21 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
 
       {job.stage && SECRETARIAL_STAGES.includes(job.stage) && (
         <Card title="Secretarial">
+          <div className="flex flex-col gap-2 text-sm text-navy">
+            {job.xbrlGeneratedAt ? (
+              <p>
+                <span className="font-semibold">XBRL generated:</span> {formatDate(job.xbrlGeneratedAt)}
+                {job.xbrlGeneratedBy && <span className="text-navy/60"> · {job.xbrlGeneratedBy.name}</span>}
+              </p>
+            ) : (
+              <>
+                <p className="font-semibold text-gold-ink">XBRL not generated yet. Secretarial cannot go on to the MBRS without it.</p>
+                {canRecordXbrl(viewer, job.client) && (
+                  <DatedForm action={recordXbrlAction.bind(null, job.id)} label="Date generated" button="XBRL generated" today={todayInMyt()} />
+                )}
+              </>
+            )}
+          </div>
           <p className="mb-3 text-sm text-navy/70">
             The auditor provides the report and XBRL. Secretarial acknowledges both and submits the MBRS, normally after printing.
             Neither holds up the audit.
@@ -258,7 +280,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
                       <span className="font-normal text-navy/70">not done yet</span>
                     )}
                   </span>
-                  {!secretarialStepDone(step, job) && canWork && canRecordSecretarial(viewer.role) && (
+                  {!secretarialStepDone(step, job) && canWork && canRecordSecretarial(viewer.role) && job.xbrlGeneratedAt && (
                     <AdminStepButton
                       action={completeSecretarialStepAction.bind(null, job.id, step)}
                       label={text.button}
@@ -304,6 +326,23 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
                 <DespatchForm action={recordDespatchAction.bind(null, job.id)} today={todayInMyt()} />
               )}
             </>
+          )}
+        </Card>
+      )}
+
+      {job.stage === "DESPATCH" && (
+        <Card title="Archive">
+          {job.archivedAt ? (
+            <p className="text-sm text-navy">
+              Archived on {formatDate(job.archivedAt)}
+              {job.archivedBy && <span className="text-navy/60"> · {job.archivedBy.name}</span>}.
+            </p>
+          ) : toArchive.length > 0 ? (
+            <p className="text-sm text-navy/70">Can be archived after {toArchive.join(", ")}.</p>
+          ) : canArchive(viewer.role) ? (
+            <ArchiveButton action={archiveAuditAction.bind(null, job.id)} />
+          ) : (
+            <p className="text-sm text-navy/70">Ready for Admin or Audit Admin to archive.</p>
           )}
         </Card>
       )}

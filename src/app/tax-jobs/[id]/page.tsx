@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DatedForm } from "../../jobs/completion-forms";
+import { recordMitrsAction } from "../../jobs/actions";
+import { MITRS_STAGES, canRecordMitrs } from "@/lib/jobs/completion";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
@@ -81,6 +84,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       docsReceivedBy: { select: { name: true } },
       timesheetReviewedBy: { select: { name: true } },
       timesheetBilledBy: { select: { name: true } },
+      mitrsUploadedBy: { select: { name: true } },
       revisionReminders: { orderBy: { month: "asc" }, include: { answeredBy: { select: { name: true } } } },
       stageChanges: { orderBy: { at: "desc" }, include: { by: { select: { name: true } } } },
     },
@@ -266,6 +270,25 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             eaOptions={EA_OPTIONS}
             canEdit={canWork}
           />
+        </Card>
+      )}
+
+      {job.form === "FORM_C" && (
+        <Card title="MITRS">
+          {job.mitrsUploadedAt ? (
+            <p className="text-sm text-navy">
+              Uploaded on {formatDate(job.mitrsUploadedAt)}
+              {job.mitrsUploadedBy && <span className="text-navy/60"> · {job.mitrsUploadedBy.name}</span>}.
+            </p>
+          ) : MITRS_STAGES.includes(job.stage) ? (
+            canRecordMitrs(viewer, job.client) ? (
+              <DatedForm action={recordMitrsAction.bind(null, job.id)} label="Date uploaded" button="MITRS uploaded" today={todayInMyt()} />
+            ) : (
+              <p className="text-sm text-navy/70">Waiting for the person in charge to upload to MITRS.</p>
+            )
+          ) : (
+            <p className="text-sm text-navy/70">Upload to MITRS after the Form C is filed.</p>
+          )}
         </Card>
       )}
 

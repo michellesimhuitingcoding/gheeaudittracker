@@ -59,7 +59,7 @@ describe("waitingOnMe (Home page list)", () => {
     const done = await db.client.create({
       data: { name: `Wait Done ${run}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT"] },
     });
-    await db.auditJob.create({ data: { clientId: done.id, year: 2026, stage: "PRINTING", printedAt: new Date("2026-12-10"), createdById: manager.id } });
+    await db.auditJob.create({ data: { clientId: done.id, year: 2026, stage: "PRINTING", printedAt: new Date("2026-12-10"), xbrlGeneratedAt: new Date("2026-12-10"), createdById: manager.id } });
     expect((await mine(printer)).filter((item) => item.clientName.startsWith("Wait Done"))).toEqual([]);
     expect((await mine(biller)).filter((item) => item.clientName.startsWith("Wait Done")).map((item) => item.what)).toEqual(["Audit FY 2026"]);
   });
@@ -73,9 +73,9 @@ describe("waitingOnMe (Home page list)", () => {
     // Not printed yet: not Secretarial's turn.
     await db.auditJob.create({ data: { clientId: co.id, year: 2022, stage: "PRINTING", createdById: manager.id } });
     // Printed, nothing recorded; printed and complete with only the MBRS to do; fully recorded.
-    await db.auditJob.create({ data: { clientId: co.id, year: 2023, stage: "PRINTING", printedAt: printed, createdById: manager.id } });
-    await db.auditJob.create({ data: { clientId: co.id, year: 2024, stage: "DESPATCH", printedAt: printed, billedAt: printed, reportAcknowledgedAt: printed, createdById: manager.id } });
-    await db.auditJob.create({ data: { clientId: co.id, year: 2025, stage: "DESPATCH", printedAt: printed, billedAt: printed, reportAcknowledgedAt: printed, mbrsSubmittedAt: printed, createdById: manager.id } });
+    await db.auditJob.create({ data: { clientId: co.id, year: 2023, stage: "PRINTING", printedAt: printed, xbrlGeneratedAt: printed, createdById: manager.id } });
+    await db.auditJob.create({ data: { clientId: co.id, year: 2024, stage: "DESPATCH", printedAt: printed, xbrlGeneratedAt: printed, billedAt: printed, reportAcknowledgedAt: printed, createdById: manager.id } });
+    await db.auditJob.create({ data: { clientId: co.id, year: 2025, stage: "DESPATCH", printedAt: printed, xbrlGeneratedAt: printed, billedAt: printed, reportAcknowledgedAt: printed, mbrsSubmittedAt: printed, createdById: manager.id } });
     const list = (await mine(secretary)).filter((item) => item.clientName.startsWith("Wait Sec")).map((item) => [item.what, item.stage]).sort();
     expect(list).toEqual([
       ["Audit FY 2023", "Acknowledge the report and XBRL; Submit the MBRS"],

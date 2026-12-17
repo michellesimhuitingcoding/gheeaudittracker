@@ -52,6 +52,7 @@ export async function completeSecretarialStep(actor: Actor, jobId: string, step:
       if (!job.stage || !SECRETARIAL_STAGES.includes(job.stage)) {
         return { ok: false, error: "The report has not passed its final review yet." };
       }
+      if (!job.xbrlGeneratedAt) return { ok: false, error: "The XBRL has not been generated yet." };
       if (secretarialStepDone(which, job)) return { ok: false, error: `${label.title} is already recorded.` };
 
       await tx.auditJob.update({
