@@ -2,7 +2,8 @@ import Link from "next/link";
 import { isTaxJobFinished } from "@/lib/tax/forms";
 import type { ReactNode } from "react";
 import { ClosureBadge } from "@/components/closure-badge";
-import { StatusPill } from "@/components/ui";
+import { StatusPill, secondaryButtonClass } from "@/components/ui";
+import type { Role } from "@/generated/prisma/enums";
 import { daysSince } from "@/lib/checkin/activity";
 import { CLIENT_STATUS_LABELS, ENTITY_TYPE_LABELS, PAYMENT_STATUS_LABELS, SERVICE_LABELS, formatFye } from "@/lib/clients/options";
 import { updatedLabel } from "@/lib/clients/list";
@@ -12,7 +13,10 @@ import { db } from "@/lib/db";
 import { formatDateTime, todayInMyt } from "@/lib/format";
 import { daysInStageTone } from "@/lib/jobs/board";
 import { DRAWER_TABS, DRAWER_TAB_LABELS, drawerHref, parseDrawer, type DrawerTab } from "@/lib/jobs/drawer";
-import { isAuditable } from "@/lib/jobs/service";
+import { canCreateAuditJob, isAuditable } from "@/lib/jobs/service";
+import { canRecordDocuments } from "@/lib/jobs/documents";
+import { canCreateTaxJob } from "@/lib/tax/permissions";
+import { OpenJobButtons } from "@/components/open-job-buttons";
 import { formatDate } from "@/lib/deadlines";
 import { TAX_STAGE_LABELS, daysUntil, dueTone } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
@@ -29,6 +33,42 @@ function Detail({ label, value }: { label: string; value: ReactNode }) {
     <div className="flex flex-col gap-0.5">
       <dt className="text-xs text-navy/60">{label}</dt>
       <dd className="text-sm text-navy">{value || "—"}</dd>
+    </div>
+  );
+}
+
+// The quick actions at the top: open a job (the client's Manager) and record documents.
+function DrawerActions({
+  client,
+  viewer,
+}: {
+  client: {
+    id: string;
+    entityType: string;
+    services: string[];
+    ownerId: string;
+    managerId: string | null;
+    partnerId: string | null;
+    seniorId: string | null;
+    assignedStaff: { staffId: string }[];
+    auditJobs: { id: string }[];
+  };
+  viewer: { id: string; role: Role };
+}) {
+  const team = { ...client, assignedStaffIds: client.assignedStaff.map((row) => row.staffId) };
+  const audit = isAuditable(client) && canCreateAuditJob(viewer, client);
+  const tax = client.services.includes("TAX") && canCreateTaxJob(viewer, team);
+  const latest = client.auditJobs[0];
+  const documents = latest && canRecordDocuments(viewer, client);
+  if (!audit && !tax && !documents) return null;
+  return (
+    <div className="flex flex-wrap gap-3 border-b border-line px-5 py-3">
+      <OpenJobButtons clientId={client.id} audit={audit} tax={tax} />
+      {documents && (
+        <Link href={`/jobs/${latest.id}#documents`} className={secondaryButtonClass}>
+          Documents received
+        </Link>
+      )}
     </div>
   );
 }
@@ -98,6 +138,7 @@ export async function ClientDrawer({
             ×
           </Link>
         </header>
+        {client && <DrawerActions client={client} viewer={viewer} />}
         {body}
       </aside>
     </>

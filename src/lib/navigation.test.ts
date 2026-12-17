@@ -5,24 +5,17 @@ import { navItemsFor } from "@/lib/navigation";
 const keys = (role: Role) => navItemsFor({ id: "s1", role }).map((item) => item.key);
 
 describe("navItemsFor", () => {
-  it("gives everyone home, notifications and change password", () => {
+  it("gives everyone home and change password, with no separate Notifications or Dashboard", () => {
     for (const role of ["JUNIOR_1", "MANAGER", "SECRETARIAL", "MASTER_ADMIN"] as Role[]) {
-      expect(keys(role)).toEqual(expect.arrayContaining(["home", "notifications", "password"]));
+      expect(keys(role)).toEqual(expect.arrayContaining(["home", "password"]));
+      expect(keys(role)).not.toContain("notifications");
+      expect(keys(role)).not.toContain("dashboard");
     }
   });
 
   it("has no Leave page (leave is tracked outside GHEE SPACE)", () => {
     for (const role of ["JUNIOR_1", "MANAGER", "ADMIN", "MASTER_ADMIN"] as Role[]) {
       expect(navItemsFor({ id: "s1", role }).map((item) => item.href)).not.toContain("/leave");
-    }
-  });
-
-  it("shows the dashboards to Managers and Partners only", () => {
-    for (const role of ["MANAGER", "SENIOR_MANAGER", "PARTNER"] as Role[]) {
-      expect(keys(role)).toEqual(expect.arrayContaining(["dashboard"]));
-    }
-    for (const role of ["JUNIOR_1", "SENIOR_2", "AUDIT_ADMINISTRATIVE", "ADMIN"] as Role[]) {
-      expect(keys(role)).not.toContain("dashboard");
     }
   });
 

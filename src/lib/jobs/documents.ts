@@ -5,23 +5,23 @@ import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
 import type { FormState } from "@/lib/form-state";
 import { todayInMyt } from "@/lib/format";
-import { isOperationalRole } from "@/lib/roles";
-import { DOCS_RECEIVED_ROLES } from "@/lib/tax/permissions";
+import { ADMIN_ROLES, isManagerRole, isOperationalRole } from "@/lib/roles";
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
 
-type Team = { seniorId: string | null; assignedStaff: { staffId: string }[] };
+type Team = { managerId: string | null; seniorId: string | null; assignedStaff: { staffId: string }[] };
 
-// Admin and Audit Admin, and the people doing the job: the client's person in charge and the Juniors
-// and Seniors assigned to it.
+// The Admin roles, the client's Manager, and the people doing the job: the client's person in charge
+// and the Juniors and Seniors assigned to it.
 export const canRecordDocuments = (actor: Actor, client: Team): boolean =>
-  DOCS_RECEIVED_ROLES.includes(actor.role) ||
+  ADMIN_ROLES.includes(actor.role) ||
+  (isManagerRole(actor.role) && client.managerId === actor.id) ||
   client.seniorId === actor.id ||
   (isOperationalRole(actor.role) && client.assignedStaff.some((row) => row.staffId === actor.id));
 
-const clientSelect = { select: { seniorId: true, assignedStaff: { select: { staffId: true } } } } as const;
-const REFUSED = "Only the person in charge, assigned staff, Admin and Audit Admin record documents received.";
+const clientSelect = { select: { managerId: true, seniorId: true, assignedStaff: { select: { staffId: true } } } } as const;
+const REFUSED = "Only the client's Manager, person in charge, assigned staff and Admin roles record documents received.";
 
 const schema = z.object({
   name: z.string({ error: "Name the document." }).trim().min(1, "Name the document.").max(200, "Keep the name under 200 characters."),

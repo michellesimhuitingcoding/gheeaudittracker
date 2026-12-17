@@ -1,22 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { addPublicHolidayAction, removePublicHolidayAction } from "@/app/rates/actions";
+import { PublicHolidayForm, RemoveHolidayButton } from "@/app/rates/rate-forms";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
-import {
-  eventsByDay,
-  monthGrid,
-  monthParam,
-  monthRange,
-  parseMonth,
-  shiftMonth,
-  type CalendarEvent,
-} from "@/lib/calendar";
+import { DataTable, primaryButtonClass } from "@/components/ui";
+import { eventsByDay, monthGrid, monthParam, monthRange, parseMonth, shiftMonth, type CalendarEvent } from "@/lib/calendar";
+import { statutoryDeadlines, yearEndText } from "@/lib/calendar-deadlines";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
-import { TAX_FORM_LABELS, openTaxJobWhere } from "@/lib/tax/forms";
-import { formCApplies, formCDuesBetween, isoDate, todayDate } from "@/lib/deadlines";
+import { formatDate, isoDate, todayDate } from "@/lib/deadlines";
+import { canSetFirmDeadlines } from "@/lib/firm-deadlines";
+import { hasRole } from "@/lib/permissions";
+import { getSettings } from "@/lib/settings/service";
+import { isTaxJobFinished } from "@/lib/tax/forms";
+import { MANAGE_PUBLIC_HOLIDAYS } from "@/lib/timecost/permissions";
+import { addFirmDeadlineAction, removeFirmDeadlineAction } from "./actions";
+import { FirmDeadlineForm, RemoveDeadlineButton } from "./deadline-forms";
 
 export const metadata: Metadata = { title: "Calendar" };
 
@@ -24,10 +26,28 @@ const MONTH_NAMES = new Intl.DateTimeFormat("en-MY", { timeZone: "UTC", month: "
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const EVENT_STYLES: Record<CalendarEvent["kind"], string> = {
-  FORM_C: "border-navy bg-navy text-gold",
-  PRE_AUDIT: "border-cobalt/30 bg-cobalt/10 text-cobalt",
-  TAX_DUE: "border-gold bg-gold/15 text-gold-ink",
+  AUDIT: "border-cobalt/40 bg-cobalt/10 text-cobalt",
+  TAX: "border-gold bg-gold/15 text-gold-ink",
+  CP204: "border-gold bg-white text-gold-ink",
+  SSM: "border-navy bg-navy text-gold",
+  FIRM: "border-cobalt bg-cobalt text-white",
+  OT: "border-cobalt bg-white text-cobalt",
+  HOLIDAY: "border-line bg-line text-navy font-semibold",
+  AWAY: "border-dashed border-navy/40 bg-white text-navy/80",
 };
+
+const LEGEND: [CalendarEvent["kind"], string][] = [
+  ["AUDIT", "Audit"],
+  ["TAX", "Tax"],
+  ["CP204", "CP204"],
+  ["SSM", "SSM"],
+  ["FIRM", "Firm deadline"],
+  ["OT", "Overtime"],
+  ["HOLIDAY", "Holiday"],
+  ["AWAY", "Away"],
+];
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 async function Calendar({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await requireStaff();
@@ -39,49 +59,61 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
   const month = parseMonth(Array.isArray(raw) ? raw[0] : raw, today);
   const { from, to } = monthRange(month);
 
-  const [clients, jobs, taxJobs] = await Promise.all([
+  const canSet = hasRole(viewer.role, MANAGE_PUBLIC_HOLIDAYS) && canSetFirmDeadlines(viewer.role);
+  // The overview covers the whole firm and names no client, so everyone sees the same dates.
+  const [holidays, firmDeadlines, clients, taxJobs, away, settings] = await Promise.all([
+    db.publicHoliday.findMany({ where: { date: { gte: from, lte: to } }, orderBy: { date: "asc" } }),
+    db.firmDeadline.findMany({ where: { date: { gte: from, lte: to } }, orderBy: [{ date: "asc" }, { title: "asc" }] }),
     db.client.findMany({
-      where: { AND: [visible, { status: "ACTIVE", entityType: { in: ["SDN_BHD", "PLT"] } }] },
-      select: { id: true, name: true, entityType: true, fyeDay: true, fyeMonth: true },
+      where: { status: "ACTIVE" },
+      select: { id: true, entityType: true, services: true, fyeDay: true, fyeMonth: true, incorporationDate: true, closureCase: { select: { id: true } } },
     }),
-    db.auditJob.findMany({
-      where: { client: visible, preAuditDeadline: { gte: from, lte: to } },
-      select: { id: true, year: true, preAuditDeadline: true, client: { select: { name: true } } },
-    }),
-    // Tax jobs that are not finished, by their due date (the date the team set, if it was changed).
     db.taxJob.findMany({
-      where: { AND: [{ client: visible }, openTaxJobWhere, { dueDate: { gte: from, lte: to } }] },
-      select: { id: true, form: true, title: true, dueDate: true, clientId: true, client: { select: { name: true } } },
+      where: { client: { status: "ACTIVE" } },
+      select: {
+        clientId: true,
+        form: true,
+        title: true,
+        stage: true,
+        periodEnd: true,
+        dueDate: true,
+        despatchedAt: true,
+        revisionReminders: { select: { month: true, dueOn: true } },
+      },
     }),
+    db.staff.findMany({
+      where: { active: true, unavailableFrom: { lte: to }, unavailableTo: { gte: from } },
+      select: { name: true, unavailableFrom: true, unavailableTo: true },
+    }),
+    getSettings(),
   ]);
-  // A client's Form C job already shows its own due date, so the statutory date is not shown twice.
-  const formCJobDays = new Set(taxJobs.filter((job) => job.form === "FORM_C").map((job) => `${job.clientId}|${isoDate(job.dueDate!)}`));
+
+  const due = statutoryDeadlines(
+    clients.map((client) => ({ ...client, closing: client.closureCase !== null })),
+    taxJobs.map((job) => ({ ...job, finished: isTaxJobFinished(job), revisions: job.revisionReminders })),
+    isoDate(from),
+    isoDate(to),
+  );
+  const asDate = (value: string) => new Date(`${value}T00:00:00Z`);
+  const otDay = settings.otSubmissionDay ? Math.min(settings.otSubmissionDay, to.getUTCDate()) : 0;
+
+  // Dates in the list under the grid, soonest first: deadlines and holidays.
+  const listed = [
+    ...due.map((row) => ({ date: asDate(row.date), kind: row.kind as CalendarEvent["kind"], label: row.label, yearEnd: row.yearEnd ? yearEndText(row.yearEnd) : null })),
+    ...firmDeadlines.map((row) => ({ date: row.date, kind: "FIRM" as const, label: row.title, yearEnd: null })),
+    ...(otDay ? [{ date: new Date(Date.UTC(month.year, month.month - 1, otDay)), kind: "OT" as const, label: "Overtime submission", yearEnd: null }] : []),
+    ...holidays.map((row) => ({ date: row.date, kind: "HOLIDAY" as const, label: row.name, yearEnd: null })),
+  ].sort((a, b) => a.date.getTime() - b.date.getTime());
 
   const events: CalendarEvent[] = [
-    ...clients
-      .filter((client) => formCApplies(client.entityType))
-      .flatMap((client) =>
-        formCDuesBetween(client.fyeDay, client.fyeMonth, from, to)
-          .filter((date) => !formCJobDays.has(`${client.id}|${isoDate(date)}`))
-          .map((date) => ({
-          date,
-          kind: "FORM_C" as const,
-          label: `Form C · ${client.name}`,
-          href: `/clients/${client.id}`,
-        })),
-      ),
-    ...taxJobs.map((job) => ({
-      date: job.dueDate!,
-      kind: "TAX_DUE" as const,
-      label: `${job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form]} · ${job.client.name}`,
-      href: `/tax-jobs/${job.id}`,
-    })),
-    ...jobs.map((job) => ({
-      date: job.preAuditDeadline!,
-      kind: "PRE_AUDIT" as const,
-      label: `Pre-audit · ${job.client.name} FY ${job.year}`,
-      href: `/jobs/${job.id}`,
-    })),
+    ...listed.map((row) => ({ date: row.date, kind: row.kind, label: row.yearEnd ? `${row.label} · YE ${row.yearEnd}` : row.label })),
+    ...away.flatMap((person) => {
+      const days: CalendarEvent[] = [];
+      const start = Math.max(person.unavailableFrom!.getTime(), from.getTime());
+      const end = Math.min(person.unavailableTo!.getTime(), to.getTime());
+      for (let time = start; time <= end; time += DAY_MS) days.push({ date: new Date(time), kind: "AWAY", label: `Away · ${person.name}` });
+      return days;
+    }),
   ];
   const byDay = eventsByDay(events);
   const todayKey = isoDate(today);
@@ -99,12 +131,51 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
         <Link href="/calendar" className="text-sm text-navy/70 underline">
           Today
         </Link>
-        <div className="ml-auto flex gap-3 text-xs">
-          <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${EVENT_STYLES.TAX_DUE}`}>Tax job due</span>
-          <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${EVENT_STYLES.FORM_C}`}>Form C due (statutory)</span>
-          <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${EVENT_STYLES.PRE_AUDIT}`}>Pre-audit deadline</span>
+        <div className="ml-auto flex flex-wrap gap-2 text-xs">
+          {LEGEND.map(([kind, label]) => (
+            <span key={kind} className={`rounded-full border px-2.5 py-0.5 font-semibold ${EVENT_STYLES[kind]}`}>
+              {label}
+            </span>
+          ))}
         </div>
       </div>
+
+      {canSet && (
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+          <details className="rounded-lg border border-line bg-white">
+            <summary className={`m-3 inline-block cursor-pointer list-none ${primaryButtonClass}`}>Set holidays</summary>
+            <div className="flex flex-col gap-3 border-t border-line p-4">
+              <PublicHolidayForm action={addPublicHolidayAction} />
+              <ul className="flex flex-col divide-y divide-line text-sm">
+                {holidays.map((holiday) => (
+                  <li key={holiday.id} className="flex items-center justify-between gap-3 py-2">
+                    <span>
+                      {formatDate(holiday.date)} · {holiday.name}
+                    </span>
+                    <RemoveHolidayButton action={removePublicHolidayAction.bind(null, holiday.id)} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </details>
+          <details className="rounded-lg border border-line bg-white">
+            <summary className={`m-3 inline-block cursor-pointer list-none ${primaryButtonClass}`}>Add firm deadline</summary>
+            <div className="flex flex-col gap-3 border-t border-line p-4">
+              <FirmDeadlineForm action={addFirmDeadlineAction} />
+              <ul className="flex flex-col divide-y divide-line text-sm">
+                {firmDeadlines.map((row) => (
+                  <li key={row.id} className="flex items-center justify-between gap-3 py-2">
+                    <span>
+                      {formatDate(row.date)} · {row.title}
+                    </span>
+                    <RemoveDeadlineButton action={removeFirmDeadlineAction.bind(null, row.id)} title={row.title} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </details>
+        </div>
+      )}
 
       <div className="grid grid-cols-7 border-l border-t border-line bg-white text-sm">
         {WEEKDAYS.map((day) => (
@@ -128,30 +199,44 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
                   {day.getUTCDate()}
                 </span>
                 {inMonth &&
-                  byDay.get(key)?.map((event) =>
-                    event.href ? (
-                      <Link
-                        key={`${event.kind}-${event.href ?? event.label}`}
-                        href={event.href}
-                        className={`truncate rounded border px-1.5 py-0.5 text-xs ${EVENT_STYLES[event.kind]}`}
-                        title={event.label}
-                      >
-                        {event.label}
-                      </Link>
-                    ) : (
-                      <span
-                        key={`${event.kind}-${event.href ?? event.label}`}
-                        className={`truncate rounded border px-1.5 py-0.5 text-xs ${EVENT_STYLES[event.kind]}`}
-                        title={event.label}
-                      >
-                        {event.label}
-                      </span>
-                    ),
-                  )}
+                  byDay.get(key)?.map((event) => (
+                    <span key={`${event.kind}-${event.label}`} className={`rounded border px-1.5 py-0.5 text-xs ${EVENT_STYLES[event.kind]}`}>
+                      {event.label}
+                    </span>
+                  ))}
               </div>
             );
           })}
       </div>
+
+      <section aria-label="Due this month" className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Due in {MONTH_NAMES.format(from)}</h2>
+        <DataTable>
+          <thead>
+            <tr>
+              <th>Due by</th>
+              <th>Deadline</th>
+              <th>For year end</th>
+            </tr>
+          </thead>
+          <tbody>
+            {listed.map((row) => (
+              <tr key={`${row.date.toISOString()}-${row.label}-${row.yearEnd}`}>
+                <td className="whitespace-nowrap">{formatDate(row.date)}</td>
+                <td>{row.label}</td>
+                <td>{row.yearEnd ?? "—"}</td>
+              </tr>
+            ))}
+            {listed.length === 0 && (
+              <tr>
+                <td colSpan={3} className="text-navy/70">
+                  Nothing due this month.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </DataTable>
+      </section>
     </div>
   );
 }

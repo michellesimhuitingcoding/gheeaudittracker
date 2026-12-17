@@ -2,7 +2,7 @@ import type { AuditStage, Role, TaxForm, TaxStage } from "@/generated/prisma/enu
 import { STUCK_AFTER_DAYS } from "@/lib/jobs/board";
 import { CLOSING_STAGES, stageLabel, stageWorker } from "@/lib/jobs/stages";
 import { MANAGER_ROLES } from "@/lib/roles";
-import { CLOSING_TAX_STAGES, TAX_STAGE_LABELS, daysUntil } from "@/lib/tax/forms";
+import { CLOSING_TAX_STAGES, daysUntil } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
 
 // Who may open the portfolio monitor: managers (their own clients), Partners, Admin and Master Admin.
@@ -172,7 +172,7 @@ export function waitingText(audit: AuditItem | null, tax: readonly TaxItem[], pe
   const open = tax.filter((item) => item.stage !== "DONE");
   if (open.length > 0) {
     const first = [...open].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"))[0];
-    parts.push(`Tax: ${taxWaiting(first.stage, people, { printed: first.printed ?? false, billed: first.billed ?? false }).who} (${TAX_STAGE_LABELS[first.stage]})`);
+    parts.push(`Tax: ${taxWaiting(first.stage, people, { printed: first.printed ?? false, billed: first.billed ?? false }).who}`);
   }
   return parts.join(" · ") || "—";
 }

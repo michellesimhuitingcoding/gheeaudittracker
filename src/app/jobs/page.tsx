@@ -96,6 +96,8 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
       ...row,
       // The jobs on the viewer's own clients; "All Firm Jobs" is every job.
       mine: canViewClient(viewer, { ...row.client, assignedStaffIds }),
+      managedByViewer: row.client.managerId === viewer.id,
+      sourcedByViewer: row.client.ownerId === viewer.id,
       lastActivity: lastActivity([row.createdAt, checkIn?.createdAt, change?.at]) ?? row.createdAt,
       daysInStage: daysSince(stageSince, now),
       updated: updatedLabel(touched.at, touched.by, now),
@@ -108,7 +110,12 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
     };
   });
 
-  const scopeOf = (option: BoardView) => (option === "firm" ? jobs : jobs.filter((job) => job.mine));
+  const scopeOf = (option: BoardView) => {
+    if (option === "firm") return jobs;
+    if (option === "managed") return jobs.filter((job) => job.managedByViewer);
+    if (option === "sourced") return jobs.filter((job) => job.sourcedByViewer);
+    return jobs.filter((job) => job.mine);
+  };
   const years = [...new Set(scopeOf(view).map((job) => job.year))].sort((a, b) => b - a);
   const shown = scopeOf(view).filter((job) => matchesBoardFilters(job.view, filters));
   const columns = boardColumns(shown);
@@ -127,6 +134,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
       tone: daysInStageTone(job.daysInStage),
       updated: job.updated,
       editable: canEditClient(viewer, job.client),
+      sourced: job.sourcedByViewer && !job.managedByViewer,
     })),
   }));
   const anyEditable = data.some((column) => column.cards.some((card) => card.editable));

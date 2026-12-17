@@ -65,16 +65,15 @@ Entity, Manager, Partner and Payment, plus search by name, reg. no. or TIN. Each
 stage with "Updated Xd ago by Name". People who may edit a client can tick
 rows and set the PIC (Senior) in bulk; only Admin, Master Admin, Audit Admin Manager and Partners can also set the Manager.
 Nothing changes unless every ticked client passes the edit rules.
-**The jobs board** has one scrollable column per audit stage (plus Not started) with a navy header that stays in view.
-Each card shows the client and FY, the PIC / Manager, a days-in-stage badge and "Updated Xd ago by Name". Days in stage
+**The jobs board** runs top to bottom: one section per audit stage (plus Not started), each with a navy header that opens and
+closes it (empty stages start closed), and a strip of stage counts above. Each row shows the client and FY, the PIC / Manager, a days-in-stage badge and "Updated Xd ago by Name". Days in stage
 count from the last stage move: up to 7 days is calm, 8 to 14 gold, over 14 alert. Each role starts on its own queue:
-Juniors, Seniors and Audit Administrative staff on My Assigned Jobs; Managers on My Portfolio; Partners and everyone else on the full firm. Jobs with nobody assigned are listed on the Active Portfolio. "Jobs waiting on me" lives on Home and "stuck" jobs on
-the Portfolio monitor, so the board has no queues for them. Everyone can switch to All Firm Jobs (Partners call it Full Firm
-Portfolio), read-only on clients that are not theirs. Everyone can also filter by Manager and FY year. "Select" lets people who may edit a client tick cards and
+Juniors, Seniors and Audit Administrative staff see only their own jobs; Managers see My Portfolio (the clients they manage or sourced), with Managed by me and Sourced by me beside it; Partners and everyone else see the full firm. Tax jobs follow the same rule. Jobs with nobody assigned are listed on the Job Allocation Listing. "Jobs waiting on me" lives on Home and "stuck" jobs on
+the Portfolio monitor, so the board has no queues for them. The firm-wide picture is on the Master Listing. Everyone can also filter by Manager and FY year. "Select" lets people who may edit a client tick cards and
 set the PIC (and, for Admin and Partners, the Manager) in bulk. People are assigned to a client, so ticking two jobs of
 one client assigns that client once.
 **The progress drawer** ("Client Progress & Details") is a 560px panel that slides in from the right, without animation, when
-a client is clicked on the Master Listing, the Jobs page (audit board), Active Portfolio or the Dashboard. The page stays
+a client is clicked on the Master Listing, the Jobs page (audit board), Job Allocation Listing or the Dashboard. The page stays
 behind it, and closing it returns to the same list and filters. It has three tabs. Progress & Updates shows the ten audit
 stages, the days in stage and who updated last, with a link to open the job. The drawer is a read-only quick look: a stage is moved,
 and a quick update written, on the job page only (section 7). Client Details & Team shows the
@@ -90,11 +89,11 @@ can move another team’s job. This replaces the Admin and Master Admin locks in
 Juniors, Admin and Audit Admin Assistant see their own only. Seniors see Juniors and Seniors. Assistant Managers, Managers
 and Senior Managers see Juniors, Seniors and Audit Administrative staff. Partners, Audit Administrative staff and the
 Master Admin see everyone.
-**The Active Portfolio page** (by staff) lists every Partner, Manager and Junior/Senior grade. Seniors and Juniors show the open jobs they
-handle, each as a chip with the client, FY, stage and days in stage; Partners and Managers show only a line of counts (open jobs, and how many
+**The Job Allocation Listing page** (by staff) lists every Manager and Junior/Senior grade (Partners sign off firm-wide and have no row). Seniors and Juniors show their open audit
+and tax jobs in a table with the client, job, stage, days in stage, the client's Manager and who allocated them (recorded from
+2026-12-17; older assignments show a dash). Managers show only a line of counts (open jobs, and how many
 are stuck over 14 days), because their jobs are the same ones the team already shows. It fits on one page with no sideways scrolling. Jobs with nobody assigned are listed first so
-they are not missed. Everyone who handles jobs (not Secretarial) can open it; it shows progress only. A chip opens the
-job only for people on that client.
+they are not missed. Everyone who handles jobs (not Secretarial) can open it; it shows progress only. A client name opens the progress drawer.
 
 **Editing a client:** Admin, Master Admin, Audit Admin Manager and Audit Admin Assistant (intake) and Partners can edit
 any client. A Manager can edit and assign staff only on clients they manage or sourced. Only Admin, Master Admin, Audit
@@ -160,7 +159,7 @@ staff record.
 - Multiple entries per client
 - Flag: accountReceived (soft gate for Pre-audit)
 
-**Built.** Each audit job page has a "Documents received" card. Admin, Audit Admin Assistant and Audit Admin Manager, and the client's person in charge and assigned Juniors and Seniors, add one line per document (name, date received, and whether it is the accounts); the person adding it is recorded as the receiver. A wrong line is removed from the list but kept in the database and the audit log. Everyone who can open the job can read the list. Until the accounts are recorded, a job at Documents received or Pre-audit says "The accounts have not been received yet." It is a warning only and blocks nothing.
+**Built.** Each audit job page has a "Documents received" card, with a button to it at the top of the job, the client page and the drawer. The Admin roles (Admin, Audit Admin Assistant, Audit Admin Manager, Master Admin), the client's Manager, the person in charge and assigned Juniors and Seniors add one line per document (name, date received, and whether it is the accounts); the person adding it is recorded as the receiver. A wrong line is removed from the list but kept in the database and the audit log. Everyone who can open the job can read the list. Until the accounts are recorded, a job at Documents received or Pre-audit says "The accounts have not been received yet." It is a warning only and blocks nothing.
 
 ## 7. Stage Change Gate
 Moving a stage is quick. The progress note, hours and next action are all optional: when they are left empty the history
@@ -264,7 +263,7 @@ dismissed, gives the counts of items needing action, updates to read, and open a
 - Chase log (date, method, notes)
 - 365+ rule: monthly alert + Partner explanation
 - Manager Dashboard (with the former My Progress jobs table) + Partner Firm Overview sections
-- Partners open the same Dashboard and Active Portfolio pages across the whole firm, including other Partners’ and Managers’ clients (their jobs waiting on them show on Home). Juniors, Seniors and Audit Administrative staff do not see them.
+- Partners open the same Dashboard and Job Allocation Listing pages across the whole firm, including other Partners’ and Managers’ clients (their jobs waiting on them show on Home). Juniors, Seniors and Audit Administrative staff do not see them.
 
 ## 16. Commission Model (Phase 2)
 - Audit 16%, Tax 20%, Secretarial 3%, Bookkeeping 10/20%
@@ -367,13 +366,13 @@ job due soonest, "+N more", and days left, overdue or no due date), and the draw
 (form, year end, stage, due date and days left, each linking to the tax job) for every client.
 **Portfolio monitor (built).** Managers, Partners, Admin and Master Admin have a Portfolio monitor page (/monitor) with one row
 per active client: a status flag, the client (opens the drawer), PIC and Manager, the audit stage and days in stage, the next
-tax due and days left, and who the work is waiting on (Staff, Manager, Partner or Client). Rows are sorted worst first, then by
+tax due and days left, and who the work is waiting on (Staff, Manager, Partner or Client; the status only). Rows are sorted worst first, then by
 the soonest tax due. The flag is Needs attention (red) when a tax form is overdue or due within 14 days, an audit has had no
 stage move for over 14 days, or the pre-audit deadline has passed before fieldwork starts; Watch (amber) when tax is due
 within 30 days or an audit has had no stage move for 8 to 14 days; otherwise On track. Tax jobs already Filed are not chased.
 Filter tiles (All, Overdue, Tax due in 30 days, Audit stuck, Printing and billing) show counts, and a "Person in charge" filter
-narrows the list. Managers see their own clients; Partners start with theirs and can show the whole firm; Admin and Master
-Admin see all. Dormant and inactive clients are left out.
+narrows the list. Managers and Partners see their own portfolio only; Admin and Master
+Admin, who have none, see all. Dormant and inactive clients are left out.
 Turning audit off. Whether a client has audit is a choice: only a Sdn Bhd with the Audit service has audit. A Sdn Bhd that no
 longer needs an audit has Audit unticked in its Services (it needs at least one other service, such as Tax) and then shows as tax
 only everywhere. This is blocked while the client still has an audit job that is not at Finalisation ("Finalise the open audit
@@ -436,8 +435,8 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
 - Client payment status, audit by, signing partners, external auditors
 - Audit 9-stage tracker
 - Internal notes
-- Manager Dashboard: overdue and soon-due pre-audit and Form C dates, and jobs over budget. It no longer repeats job progress (Jobs board, Portfolio monitor, Home) or team hours (Active Portfolio); /progress redirects to /dashboard.
-- Active Portfolio (with each person's hours, utilisation and last check-in for Managers and Partners; there is no separate Team Overview page, /team redirects)
+- Manager Dashboard: overdue and soon-due pre-audit and Form C dates, and jobs over budget. It no longer repeats job progress (Jobs board, Portfolio monitor, Home) or team hours (Job Allocation Listing); /progress redirects to /dashboard.
+- Job Allocation Listing (with each person's hours, utilisation and last check-in for Managers and Partners; there is no separate Team Overview page, /team redirects)
 - Manager Dashboard
 - Notification bell
 - Jobs Board
@@ -472,8 +471,25 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
 **One Jobs menu item.** Audit and tax jobs share one "Jobs" item in the sidebar. Inside it, two tabs switch between the audit Jobs board
 (/jobs) and the Tax jobs list (/tax-jobs); people who can see only one of them get no tabs. Tax job pages keep the Jobs item highlighted.
 
+**Changes of 2026-12-17 (batch 1).**
+- Home is one page: the morning briefing, the alerts (with View all), what is waiting on you and, for Managers and Partners, the
+  deadlines and over-budget jobs. There is no separate Dashboard or Notifications menu item; /dashboard goes to Home.
+- Only the client's own Manager opens audit and tax jobs, with or without documents, from buttons on the client page, the drawer
+  and (for Form C) the audit job at any stage. Jobs that open by themselves (Form C after an audit, Form E) are unchanged.
+- Contact details sit inside Identity with the one Save button; only the four Admin roles change them.
+- Master Listing: the PIC column lists the Senior and everyone assigned; a client with a strike off or winding up case has a grey
+  row; a tax job shows its stage under Next tax due.
+- Holidays are set on the Calendar ("Set holidays") by the Admin roles and Managers.
+
+**Calendar (2026-12-17).** An overview of what is due and by when, with no client names, the same for everyone. Each date is
+listed once with the year end it is for: statutory audit (6 months after the year end, Sdn Bhd with Audit), tax returns (the job's
+own due date where a job exists), CP204 submission (30 days before the basis period) and revision (15th of the 6th, 9th and 11th
+month), SSM financial statements (30 days after the 6 months) and annual return (30 days after the incorporation anniversary),
+firm deadlines (added on the Calendar by Admin roles and Managers), the overtime submission date (the 6th by default, set by the Master Admin; claims themselves are handled outside the app), holidays and who is away.
+Pre-audit deadlines are not on the Calendar. Per-client SSM extensions are not built yet.
+
 **Grouped sidebar.** The menu has Home on top, then four headings: Clients (Master Listing, Strike off & winding up), Work (Jobs, Calendar,
-Active Portfolio, Timesheet, Notifications), Monitor (Portfolio monitor, Dashboard) and Admin (Staff, Rates & holidays,
+Job Allocation Listing, Timesheet), Monitor (Portfolio monitor) and Admin (Staff, Rates & holidays,
 Auditors, Audit log, Change password). A person sees only the links their role allows, and a heading appears only above a link they can see.
 
 **Nothing repeated or empty.** The Jobs page no longer carries its own Calendar and Master Listing buttons (they are in the sidebar), Home no
@@ -485,13 +501,13 @@ set, if it was changed), the pre-audit deadlines, and the statutory Form C date 
 longest wait first (client, job, stage, days waiting; the first 15, then a link to Jobs). Work at a staff stage shows for the person in charge and for every Junior or Senior assigned to the client; printing shows for Audit Admin and billing for Admin. It
 is hidden when nothing is waiting.
 
-**Where each thing lives (no repeats).** Jobs waiting on you: Home. Stuck or late work and tax due dates: Portfolio monitor. Job stages: the Jobs board. Who has which jobs: Active Portfolio.
-Team hours and utilisation: Active Portfolio (Managers and Partners only). Budget and deadlines: Dashboard.
+**Where each thing lives (no repeats).** Jobs waiting on you: Home. Stuck or late work and tax due dates: Portfolio monitor. Job stages: the Jobs board. Who has which jobs: Job Allocation Listing.
+Team hours and utilisation: Job Allocation Listing (Managers and Partners only). Budget and deadlines: Home.
 
-**Strike off and winding up.** Clients with a case are found on the Strike off & winding up page only; the Master Listing status row has Active, Dormant,
+**Strike off and winding up.** Cases are worked on the Strike off & winding up page; those clients also stay on the Master Listing in grey. Its status row has Active, Dormant,
 Inactive and All.
 
-**Team figures on the Active Portfolio.** For Managers and Partners, each Senior, Junior and Audit Administrative row also shows hours this week,
+**Team figures on the Job Allocation Listing.** For Managers and Partners, each Senior, Junior and Audit Administrative row also shows hours this week,
 utilisation for the month (billable hours over available hours) and the last check-in. A Manager sees these only for people assigned to their own
 clients, a Partner for everyone. Seniors and Juniors never see them. The job counts come from the open jobs listed beside the name, so the two always agree.
 

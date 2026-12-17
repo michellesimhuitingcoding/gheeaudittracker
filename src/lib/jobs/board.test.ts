@@ -54,16 +54,16 @@ const boardJob = (overrides: Partial<BoardJob> = {}, client: Partial<BoardJob["c
 
 describe("board views", () => {
   it("gives each role its queues, default first", () => {
-    expect(boardViewsFor("JUNIOR_1")).toEqual(["mine", "firm"]);
-    expect(boardViewsFor("AUDIT_ADMINISTRATIVE")).toEqual(["mine", "firm"]);
-    expect(boardViewsFor("MANAGER")).toEqual(["portfolio", "firm"]);
+    expect(boardViewsFor("JUNIOR_1")).toEqual(["mine"]);
+    expect(boardViewsFor("AUDIT_ADMINISTRATIVE")).toEqual(["mine"]);
+    expect(boardViewsFor("MANAGER")).toEqual(["portfolio", "managed", "sourced"]);
     expect(boardViewsFor("ASSISTANT_MANAGER")[0]).toBe("portfolio");
     expect(boardViewsFor("PARTNER")).toEqual(["firm"]);
     expect(boardViewsFor("ADMIN")).toEqual(["firm"]);
   });
 
   it("falls back to the default for a view the role may not use", () => {
-    expect(parseBoardView("JUNIOR_1", "firm")).toBe("firm");
+    expect(parseBoardView("JUNIOR_1", "firm")).toBe("mine");
     expect(parseBoardView("JUNIOR_1", "portfolio")).toBe("mine");
     expect(parseBoardView("MANAGER", "docs")).toBe("portfolio");
     expect(parseBoardView("MANAGER", undefined)).toBe("portfolio");

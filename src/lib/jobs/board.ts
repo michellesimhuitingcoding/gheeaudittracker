@@ -22,11 +22,13 @@ export function boardColumns<T extends { stage: AuditStage | null; lastActivity:
 
 // ---- Queues and filters (Phase 2, Section 2) ----
 
-export type BoardView = "mine" | "portfolio" | "firm";
+export type BoardView = "mine" | "portfolio" | "managed" | "sourced" | "firm";
 
 export const BOARD_VIEW_LABELS: Record<BoardView, string> = {
   mine: "My Assigned Jobs",
   portfolio: "My Portfolio",
+  managed: "Managed by me",
+  sourced: "Sourced by me",
   firm: "All Firm Jobs",
 };
 
@@ -35,11 +37,11 @@ export function boardViewLabel(view: BoardView, role: Role): string {
   return view === "firm" && role === "PARTNER" ? "Full Firm Portfolio" : BOARD_VIEW_LABELS[view];
 }
 
-// Which views a role may pick between, the first being its default. Everyone can
-// switch to the whole firm's jobs, read-only unless they are on the client.
+// Which views a role may pick between, the first being its default. Staff see only their own jobs
+// and Managers those they manage or sourced; the whole firm is on the Master Listing.
 export function boardViewsFor(role: Role): BoardView[] {
-  if (isOperationalRole(role)) return ["mine", "firm"];
-  if (isManagerRole(role)) return ["portfolio", "firm"];
+  if (isOperationalRole(role)) return ["mine"];
+  if (isManagerRole(role)) return ["portfolio", "managed", "sourced"];
   return ["firm"];
 }
 

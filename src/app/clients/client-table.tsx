@@ -24,10 +24,12 @@ export type ClientRow = {
   // Audit is for Sdn Bhd clients with the Audit service; the others show tax only.
   auditApplies: boolean;
   // The open tax job due soonest, with a total of the others.
-  tax: { name: string; due: Date | null; text: string; tone: Tone; more: number } | null;
+  tax: { name: string; due: Date | null; text: string; tone: Tone; more: number; stage: string } | null;
   manager: string | null;
   partner: string | null;
   senior: string | null;
+  // The Juniors and others assigned alongside the Senior.
+  assigned: string[];
   services: string;
   payment: { label: string; tone: Tone } | null;
   status: { label: string; tone: Tone };
@@ -98,7 +100,7 @@ export function ClientTable({
                 onClick={(event) => {
                   if (!(event.target as HTMLElement).closest("a, input, button")) router.push(row.drawerHref);
                 }}
-                className="cursor-pointer"
+                className={`cursor-pointer ${row.closure ? "!bg-line text-navy/60" : ""}`}
                 id={row.startsLetter ? `letter-${row.startsLetter === "#" ? "other" : row.startsLetter}` : undefined}>
                 {canSelect && (
                   <td>
@@ -140,6 +142,7 @@ export function ClientTable({
                         {row.tax.name}
                         {row.tax.more > 0 && <span className="text-xs text-navy/60"> +{row.tax.more} more</span>}
                       </span>
+                      <span className="text-xs text-navy/60">{row.tax.stage}</span>
                       <StatusPill tone={row.tax.tone}>{row.tax.text}</StatusPill>
                     </div>
                   ) : (
@@ -150,7 +153,14 @@ export function ClientTable({
                   <div>{row.manager ?? "No Manager yet"}</div>
                   <div className="text-xs text-navy/60">{row.partner ?? "—"}</div>
                 </td>
-                <td className="whitespace-nowrap">{row.senior ?? "—"}</td>
+                <td className="whitespace-nowrap">
+                  <div>{row.senior ?? "—"}</div>
+                  {row.assigned.map((name) => (
+                    <div key={name} className="text-xs text-navy/60">
+                      {name}
+                    </div>
+                  ))}
+                </td>
                 <td>{row.services || "—"}</td>
                 {showPayment && (
                   <td>{row.payment ? <StatusPill tone={row.payment.tone}>{row.payment.label}</StatusPill> : "—"}</td>

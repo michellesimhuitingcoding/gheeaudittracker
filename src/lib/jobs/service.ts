@@ -4,7 +4,8 @@ import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { formatDate } from "@/lib/deadlines";
 import { todayInMyt } from "@/lib/format";
-import { CLIENT_INTAKE_ROLES, canViewClient } from "@/lib/clients/permissions";
+import { canViewClient } from "@/lib/clients/permissions";
+import { isManagerRole } from "@/lib/roles";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { createJobSchema, stageChangeSchema } from "@/lib/jobs/schema";
@@ -37,8 +38,9 @@ function jobPeople(client: {
   };
 }
 
+// Only the client's own Manager opens jobs, whether or not documents have arrived.
 export function canCreateAuditJob(viewer: Actor, client: { managerId: string | null }): boolean {
-  return CLIENT_INTAKE_ROLES.includes(viewer.role) || client.managerId === viewer.id;
+  return isManagerRole(viewer.role) && client.managerId === viewer.id;
 }
 
 export function isAuditable(client: { entityType: string; services: string[] }): boolean {
@@ -67,7 +69,7 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
       });
       if (!client) return { ok: false, error: "Client not found." };
       if (!canCreateAuditJob(actor, client)) {
-        return { ok: false, error: "You do not have permission to create audit jobs for this client." };
+        return { ok: false, error: "Only the client's Manager can open an audit job." };
       }
       if (!isAuditable(client)) {
         return { ok: false, error: "Audit jobs are only for Sdn Bhd clients with the Audit service." };

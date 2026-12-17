@@ -18,6 +18,10 @@ import { canRecordDespatch } from "@/lib/jobs/despatch";
 import { canRecordSecretarial } from "@/lib/jobs/secretarial";
 import { archiveBlockers, canArchive, canRecordXbrl } from "@/lib/jobs/completion";
 import { canRecordDocuments } from "@/lib/jobs/documents";
+import { primaryButtonClass } from "@/components/ui";
+import { canCreateTaxJob } from "@/lib/tax/permissions";
+import { createTaxJobAction } from "../../tax-jobs/actions";
+import { OpenFormCButton } from "../../tax-jobs/tax-forms";
 import { canAnswerQuery, canCloseQuery, canRaiseQuery } from "@/lib/jobs/queries";
 import {
   CLOSING_STEPS,
@@ -91,8 +95,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   });
   if (!job) notFound();
   // The Form C job for the same year end, opened when the audit completes.
+  // The client's Manager may open it early, from any stage; it opens by itself when the audit completes.
   const formC =
-    job.stage === "DESPATCH" && job.client.entityType === "SDN_BHD" && job.client.services.includes("TAX")
+    job.client.entityType === "SDN_BHD" && job.client.services.includes("TAX")
       ? {
           job: await db.taxJob.findFirst({
             where: { clientId: job.clientId, form: "FORM_C", periodEnd: new Date(`${periodEndFor("FORM_C", job.year, job.client)}T00:00:00Z`) },
@@ -161,6 +166,18 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           </div>
           <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
         </div>
+        <div className="flex flex-wrap gap-3">
+          {canRecordDocuments(viewer, job.client) && (
+            <a href="#documents" className={primaryButtonClass}>
+              Documents received
+            </a>
+          )}
+          {formC && !formC.job && job.client.managerId === viewer.id && (
+            <a href="#tax-job" className={primaryButtonClass}>
+              Open Tax Job
+            </a>
+          )}
+        </div>
         {last && (
           <span className="text-xs text-navy/70">
             Last updated by {last.by.name} at {formatDateTime(last.at)}
@@ -217,6 +234,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </Card>
       )}
 
+      <div id="documents">
       <Card title="Documents received">
         {(!job.stage || job.stage === "DOCUMENTS_RECEIVED" || job.stage === "PRE_AUDIT") && !job.documents.some((row) => row.isAccounts) && (
           <p className="text-sm font-semibold text-gold-ink">The accounts have not been received yet.</p>
@@ -240,6 +258,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         )}
         {canRecordDocuments(viewer, job.client) && <AddDocumentForm action={addAuditDocumentAction.bind(null, job.id)} today={todayInMyt()} />}
       </Card>
+      </div>
 
       {job.stage && SECRETARIAL_STAGES.includes(job.stage) && (
         <Card title="Secretarial">
@@ -296,6 +315,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       {formC && (
+        <div id="tax-job">
         <Card title="Form C">
           <p className="text-sm text-navy">
             {formC.job ? (
@@ -303,13 +323,14 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
                 Open the Form C job for this year end ({TAX_STAGE_LABELS[formC.job.stage]})
               </Link>
             ) : (
-              <>
-                No Form C job for this year end yet. Open it from the{" "}
-                <Link href={`/clients/${job.clientId}`} className="font-semibold text-cobalt underline">client page</Link>.
-              </>
+              "No Form C job for this year end yet. It opens by itself when the audit completes."
             )}
           </p>
+          {!formC.job && canCreateTaxJob(viewer, { ...job.client, assignedStaffIds: job.client.assignedStaff.map((row) => row.staffId) }) && (
+            <OpenFormCButton action={createTaxJobAction.bind(null, job.clientId)} year={job.year} />
+          )}
         </Card>
+        </div>
       )}
 
       {job.stage === "DESPATCH" && (

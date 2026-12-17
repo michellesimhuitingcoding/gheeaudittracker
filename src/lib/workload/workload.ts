@@ -18,8 +18,9 @@ export const WORKLOAD_ROLES: readonly Role[] = [
 
 export const canViewWorkload = (role: Role) => WORKLOAD_ROLES.includes(role);
 
-// Staff who are listed even with no jobs: the people who work, manage or sign off jobs.
-const LISTED_ROLES: readonly Role[] = [...OPERATIONAL_ROLES, ...MANAGER_ROLES, "PARTNER"];
+// Staff who are listed even with no jobs: the people who work on or manage jobs. Partners sign off
+// firm-wide, so they have no row of their own.
+const LISTED_ROLES: readonly Role[] = [...OPERATIONAL_ROLES, ...MANAGER_ROLES];
 
 export type WorkloadStaff = { id: string; name: string; role: Role };
 
@@ -35,6 +36,11 @@ export type WorkloadJob = {
   partnerId: string | null;
   seniorId: string | null;
   assignedStaffIds: string[];
+  // A tax job carries its own name and stage; an audit job leaves these out.
+  tax?: { name: string; stage: string };
+  managerName?: string | null;
+  // Who allocated each person on this client, by the person's id.
+  allocatedBy?: Record<string, string>;
 };
 
 // The jobs a person handles: Juniors and Seniors those they are assigned to,

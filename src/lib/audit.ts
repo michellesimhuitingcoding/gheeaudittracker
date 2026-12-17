@@ -61,6 +61,8 @@ export const AUDIT_ACTIONS = {
   INTERNAL_NOTE_ADDED: "Added internal note",
   HOURLY_RATE_CHANGED: "Changed hourly rate",
   JOB_BUDGET_CHANGED: "Changed job budget",
+  FIRM_DEADLINE_ADDED: "Added firm deadline",
+  FIRM_DEADLINE_REMOVED: "Removed firm deadline",
   PUBLIC_HOLIDAY_ADDED: "Added public holiday",
   PUBLIC_HOLIDAY_REMOVED: "Removed public holiday",
   LEAVE_ADDED: "Recorded leave",

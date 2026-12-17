@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
 import { PageShell } from "@/components/page-shell";
-import { Card, StatusPill } from "@/components/ui";
+import { Card, StatusPill, secondaryButtonClass } from "@/components/ui";
 import { lastActivity } from "@/lib/checkin/activity";
 import {
   CLIENT_STATUS_LABELS,
@@ -18,6 +18,7 @@ import {
   canChangeOwner,
   canChangePaymentStatus,
   canEditClient,
+  canEditContacts,
   canViewClient,
 } from "@/lib/clients/permissions";
 import { auditFirmOptions } from "@/lib/audit-firms/service";
@@ -32,6 +33,9 @@ import { createAuditJobAction } from "../../jobs/actions";
 import { createTaxJobAction, setFormEFieldsAction } from "../../tax-jobs/actions";
 import { CreateTaxJobForm, FormEFieldsForm } from "../../tax-jobs/tax-forms";
 import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, TAX_STAGE_LABELS, mainFormFor } from "@/lib/tax/forms";
+import { OpenJobButtons } from "@/components/open-job-buttons";
+import { canRecordDocuments } from "@/lib/jobs/documents";
+import { isManagerRole } from "@/lib/roles";
 import { canCreateTaxJob, canSetFormEFields } from "@/lib/tax/permissions";
 import { NotesSection } from "../../notes/notes-section";
 import { CreateJobForm } from "../../jobs/job-forms";
@@ -107,6 +111,15 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
         </p>
       )}
 
+      <OpenJobButtons
+        clientId={client.id}
+        audit={isAuditable(client) && canCreateAuditJob(viewer, client)}
+        tax={client.services.includes("TAX") && canCreateTaxJob(viewer, { ...team, signingPartnerIds })}
+      />
+      {isManagerRole(viewer.role) && !client.managerId && (
+        <p className="text-sm font-semibold text-gold-ink">No Manager is set, so no job can be opened yet.</p>
+      )}
+
       {editable ? (
         <ClientForm
           action={updateClientAction.bind(null, client.id)}
@@ -120,6 +133,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           auditFirms={await auditFirmOptions(client.auditFirmId)}
           ownerLocked={!canChangeOwner(viewer)}
           leadsLocked={!canChangeClientLeads(viewer)}
+          contactsLocked={!canEditContacts(viewer)}
           canEditPayment={canChangePaymentStatus(viewer)}
           submitLabel="Save changes"
         />
@@ -155,6 +169,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       {(isAuditable(client) || client.auditJobs.length > 0) && (
+        <div id="audit-jobs">
         <Card title="Audit jobs">
           {!isAuditable(client) && (
             <p className="mb-2 text-sm text-navy/70">Audit is turned off for this client. Past audit jobs are kept here for reference.</p>
@@ -167,6 +182,11 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
                   FY {job.year}
                 </Link>
                 <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
+                {canRecordDocuments(viewer, client) && (
+                  <Link href={`/jobs/${job.id}#documents`} className={`ml-auto ${secondaryButtonClass}`}>
+                    Documents received
+                  </Link>
+                )}
                 <ActivityBadge
                   lastActivity={
                     lastActivity([job.createdAt, job.checkIns[0]?.createdAt, job.stageChanges[0]?.at]) ?? job.createdAt
@@ -182,9 +202,11 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
             />
           )}
         </Card>
+        </div>
       )}
 
       {client.services.includes("TAX") && (
+        <div id="tax-jobs">
         <Card title="Tax jobs">
           {client.taxJobs.length === 0 && <p className="text-sm text-navy/70">No tax jobs yet.</p>}
           <ul className="flex flex-col divide-y divide-line text-sm">
@@ -215,6 +237,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
             />
           )}
         </Card>
+        </div>
       )}
 
       {client.services.includes("TAX") && (

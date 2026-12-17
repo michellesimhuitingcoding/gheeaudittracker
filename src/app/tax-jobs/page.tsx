@@ -6,6 +6,7 @@ import { ClosureBadge } from "@/components/closure-badge";
 import { PageShell } from "@/components/page-shell";
 import { JobsTabs } from "@/components/jobs-tabs";
 import { Card, DataTable, StatusPill } from "@/components/ui";
+import { clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
@@ -36,8 +37,9 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
   const showDone = first(search.done) === "1";
   const today = todayInMyt();
 
-  // Everyone who handles jobs can read every tax job; only the client's team moves it.
+  // Staff see their own clients' tax jobs and Managers those they manage or sourced.
   const all = await db.taxJob.findMany({
+    where: { client: clientListFilter(viewer) ?? { id: "none" } },
     include: {
       client: { select: { id: true, name: true, entityType: true, closureCase: { select: { type: true, stage: true } }, manager: { select: { name: true } }, senior: { select: { name: true } } } },
     },

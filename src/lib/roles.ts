@@ -29,6 +29,9 @@ export const MANAGER_ROLES: readonly Role[] = ["ASSISTANT_MANAGER", "MANAGER", "
 export const isOperationalRole = (role: Role) => OPERATIONAL_ROLES.includes(role);
 export const isManagerRole = (role: Role) => MANAGER_ROLES.includes(role);
 
+// The firm's four "Admin" roles.
+export const ADMIN_ROLES: readonly Role[] = ["ADMIN", "AUDIT_ADMIN_MANAGER", "AUDIT_ADMIN_ASSISTANT", "MASTER_ADMIN"];
+
 // Managers see the dashboards for their own clients; Partners see the whole firm.
 export const isLeadershipRole = (role: Role) => isManagerRole(role) || role === "PARTNER";
 

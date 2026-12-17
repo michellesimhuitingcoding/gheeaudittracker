@@ -123,7 +123,7 @@ export async function setTaxJobBudget(actor: Actor, taxJobId: string, input: unk
 
 export async function addPublicHoliday(actor: Actor, input: unknown): Promise<Result> {
   if (!MANAGE_PUBLIC_HOLIDAYS.includes(actor.role)) {
-    return { ok: false, error: "Only the Master Admin can change public holidays." };
+    return { ok: false, error: "Only Admin roles and Managers set holidays." };
   }
   const parsed = publicHolidaySchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
@@ -151,7 +151,7 @@ export async function addPublicHoliday(actor: Actor, input: unknown): Promise<Re
 
 export async function removePublicHoliday(actor: Actor, holidayId: string): Promise<Result> {
   if (!MANAGE_PUBLIC_HOLIDAYS.includes(actor.role)) {
-    return { ok: false, error: "Only the Master Admin can change public holidays." };
+    return { ok: false, error: "Only Admin roles and Managers set holidays." };
   }
   return db.$transaction(async (tx) => {
     const holiday = await tx.publicHoliday.findUnique({ where: { id: holidayId } });

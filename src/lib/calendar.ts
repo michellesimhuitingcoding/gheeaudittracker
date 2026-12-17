@@ -42,7 +42,7 @@ export function monthGrid(calendar: CalendarMonth): Date[][] {
 
 export type CalendarEvent = {
   date: Date;
-  kind: "FORM_C" | "PRE_AUDIT" | "TAX_DUE";
+  kind: "AUDIT" | "TAX" | "CP204" | "SSM" | "FIRM" | "OT" | "HOLIDAY" | "AWAY";
   label: string;
   href?: string;
 };

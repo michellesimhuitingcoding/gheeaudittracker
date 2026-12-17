@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { openTaxJobWhere } from "@/lib/tax/forms";
+import { hasClosingSteps, openTaxJobWhere, taxStageLabelFor } from "@/lib/tax/forms";
+import type { EntityType, TaxForm, TaxStage } from "@/generated/prisma/enums";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ClientTable, type ClientRow } from "@/app/clients/client-table";
@@ -103,6 +104,18 @@ function Select({
   );
 }
 
+// The open tax job due soonest, with the stage it is at.
+function taxCell(
+  jobs: { form: TaxForm; title: string; dueDate: Date | null; stage: TaxStage }[],
+  entityType: EntityType,
+  today: string,
+) {
+  const next = nextTaxDue(jobs, today);
+  if (!next) return null;
+  const { job, ...cell } = next;
+  return { ...cell, stage: taxStageLabelFor(job.stage, hasClosingSteps(job.form, entityType)) };
+}
+
 async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }) {
   const viewer = await requireStaff();
   const rawParams = await searchParams;
@@ -132,13 +145,13 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         managerId: true,
         partnerId: true,
         seniorId: true,
-        assignedStaff: { select: { staffId: true } },
+        assignedStaff: { select: { staffId: true, staff: { select: { name: true } } } },
         manager: { select: { name: true } },
         partner: { select: { name: true } },
         senior: { select: { name: true } },
         taxJobs: {
           where: openTaxJobWhere,
-          select: { form: true, title: true, dueDate: true },
+          select: { form: true, title: true, dueDate: true, stage: true },
         },
         auditJobs: {
           orderBy: { year: "desc" },
@@ -181,7 +194,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       regNo: client.regNo,
       fye: formatFye(client.fyeDay, client.fyeMonth),
       auditApplies: isAuditable(client),
-      tax: nextTaxDue(client.taxJobs, today),
+      tax: taxCell(client.taxJobs, client.entityType, today),
       audit:
         job
           ? {
@@ -193,6 +206,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       manager: client.manager?.name ?? null,
       partner: client.partner?.name ?? null,
       senior: client.senior?.name ?? null,
+      assigned: client.assignedStaff.map((row) => row.staff.name).filter((name) => name !== client.senior?.name),
       services: client.services.map((service) => SERVICE_LABELS[service]).join(", "),
       payment: { label: PAYMENT_STATUS_LABELS[client.paymentStatus], tone: paymentTone(client.paymentStatus) },
       status: {

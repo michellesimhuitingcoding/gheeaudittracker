@@ -1,6 +1,6 @@
 import type { Role } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
-import { isManagerRole, isOperationalRole } from "@/lib/roles";
+import { ADMIN_ROLES, isManagerRole, isOperationalRole } from "@/lib/roles";
 
 // WORKFLOW.md §4: intake is done by Audit Admin and Admin.
 export const CLIENT_INTAKE_ROLES: readonly Role[] = [
@@ -54,6 +54,11 @@ export function canViewClient(viewer: Viewer, client: ClientTeam): boolean {
   if (isManagerRole(viewer.role)) return client.managerId === viewer.id || client.ownerId === viewer.id;
   if (isOperationalRole(viewer.role)) return isOnTeam(viewer, client);
   return false;
+}
+
+// Contact details are changed by the Admin roles only; everyone else reads them.
+export function canEditContacts(viewer: Viewer): boolean {
+  return ADMIN_ROLES.includes(viewer.role);
 }
 
 export function canChangeOwner(viewer: Viewer): boolean {
