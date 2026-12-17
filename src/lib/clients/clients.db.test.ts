@@ -235,12 +235,12 @@ describe("client visibility (database)", () => {
     expect(await visibleTo(partner2)).toEqual([assigned.id, notAssigned.id].sort());
   });
 
-  it("requires a Senior for the senior field and Juniors/Seniors as assigned staff", async () => {
-    const result = await createClient(intake, clientInput({ seniorId: junior.id, assignedStaffIds: [manager.id] }));
+  it("requires a Junior or Senior in charge and Juniors/Seniors as assigned staff", async () => {
+    const result = await createClient(intake, clientInput({ seniorId: manager.id, assignedStaffIds: [manager.id] }));
     expect(result).toMatchObject({
       ok: false,
       fieldErrors: {
-        seniorId: ["Senior must be an active Senior."],
+        seniorId: ["The person in charge must be an active Junior or Senior."],
         assignedStaffIds: ["Assigned staff must be active Juniors, Seniors or Audit Administrative staff."],
       },
     });
@@ -276,12 +276,12 @@ describe("bulk assign (database)", () => {
     expect(await bulkAssignClients(admin, { clientIds: [a.id], managerId: manager.id })).toMatchObject({ ok: true });
   });
 
-  it("refuses Juniors and people with the wrong role", async () => {
+  it("refuses Juniors as the actor and people with the wrong role as PIC", async () => {
     const a = await newClient();
     expect(await bulkAssignClients(junior, { clientIds: [a.id], seniorId: null })).toMatchObject({ ok: false });
-    expect(await bulkAssignClients(admin, { clientIds: [a.id], seniorId: junior.id })).toMatchObject({
+    expect(await bulkAssignClients(admin, { clientIds: [a.id], seniorId: manager.id })).toMatchObject({
       ok: false,
-      error: "The PIC must be an active Senior.",
+      error: "The PIC must be an active Junior or Senior.",
     });
     expect(await bulkAssignClients(admin, { clientIds: [a.id] })).toMatchObject({ ok: false });
     expect(await bulkAssignClients(admin, { clientIds: [], seniorId: null })).toMatchObject({ ok: false });

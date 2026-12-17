@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { EntityType, Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
+import { setTimeLock } from "@/lib/timesheet/billing";
 import { raiseTaxDespatchChecks, recordTaxDespatch } from "@/lib/jobs/despatch";
 import { openTaxJobWhere } from "@/lib/tax/forms";
 import { setTaxJobBudget } from "@/lib/timecost/service";
-import { addTimesheetEntry, advanceTaxTimesheetLock } from "@/lib/timesheet/service";
+import { addTimesheetEntry } from "@/lib/timesheet/service";
 import {
   answerRevisionReminder,
   createTaxJob,
@@ -365,19 +366,11 @@ describe("tax job notifications, documents received and timesheet lock", () => {
     expect(Number((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).budgetHours)).toBe(10);
 
     expect(await log("2")).toMatchObject({ ok: true });
-    expect(await advanceTaxTimesheetLock(senior, job.id)).toMatchObject({ ok: false });
-    expect(await advanceTaxTimesheetLock(manager, job.id)).toMatchObject({ ok: true });
-    const reviewed = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
-    expect(reviewed).toMatchObject({ timesheetLock: "REVIEWED", timesheetReviewedById: manager.id });
-    expect(Number(reviewed.frozenHours)).toBe(2);
-
-    // Reviewed: nobody can add, change or remove time on it.
+    expect(await setTimeLock(senior, { taxJobId: job.id }, true)).toMatchObject({ ok: false });
+    expect(await setTimeLock(manager, { taxJobId: job.id }, true, new Date("2026-01-05T04:00:00Z"))).toMatchObject({ ok: true });
     expect(await log("1")).toMatchObject({ ok: false });
-    expect(await db.timesheetEntry.count({ where: { taxJobId: job.id } })).toBe(1);
-
-    expect(await advanceTaxTimesheetLock(admin, job.id)).toMatchObject({ ok: true });
-    expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).timesheetLock).toBe("BILLED");
-    expect(await advanceTaxTimesheetLock(admin, job.id)).toMatchObject({ ok: false });
+    expect(await setTimeLock(manager, { taxJobId: job.id }, false)).toMatchObject({ ok: true });
+    expect(await log("1")).toMatchObject({ ok: true });
   });
 });
 

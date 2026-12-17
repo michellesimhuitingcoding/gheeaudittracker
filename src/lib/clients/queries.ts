@@ -1,7 +1,7 @@
 import type { Role } from "@/generated/prisma/enums";
 import { availability } from "@/lib/away/status";
 import { db } from "@/lib/db";
-import { MANAGER_ROLES, OPERATIONAL_ROLES, SENIOR_ROLES } from "@/lib/roles";
+import { MANAGER_ROLES, OPERATIONAL_ROLES, PIC_ROLES } from "@/lib/roles";
 
 export type PersonOption = { id: string; name: string; role: Role; away: boolean; awayPeriod: string | null };
 
@@ -33,7 +33,7 @@ export async function clientPeopleOptions(current?: {
     peopleWithRoles(MANAGER_ROLES, [current?.managerId]),
     peopleWithRoles(["PARTNER"], [current?.partnerId]),
     peopleWithRoles(["PARTNER"], current?.signingPartnerIds ?? []),
-    peopleWithRoles(SENIOR_ROLES, [current?.seniorId]),
+    peopleWithRoles(PIC_ROLES, [current?.seniorId]),
     peopleWithRoles(OPERATIONAL_ROLES, current?.assignedStaffIds ?? []),
   ]);
   return { owners, managers, partners, signingPartners, seniors, assignable };

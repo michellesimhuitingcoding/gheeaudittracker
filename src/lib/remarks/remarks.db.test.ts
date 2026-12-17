@@ -29,7 +29,7 @@ beforeAll(async () => {
 
 describe("remarks (database)", () => {
   it("sets who handles the client when the job is opened", async () => {
-    const bad = await createAuditJob(manager, clientId, { year: 2025, team: { seniorId: junior.id, assignedStaffIds: [] } });
+    const bad = await createAuditJob(manager, clientId, { year: 2025, team: { seniorId: manager.id, assignedStaffIds: [] } });
     expect(bad).toMatchObject({ ok: false });
     expect(await createAuditJob(manager, clientId, { year: 2025, team: { seniorId: senior.id, assignedStaffIds: [junior.id] } })).toMatchObject({ ok: true });
     const client = await db.client.findUniqueOrThrow({ where: { id: clientId }, include: { assignedStaff: true } });

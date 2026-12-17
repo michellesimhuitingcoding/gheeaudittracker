@@ -65,7 +65,7 @@ describe("closure permissions", () => {
   });
 
   it("keeps Strike off and Winding up out of the client list status row", () => {
-    expect(parseClientListSearch({ state: "strike-off" }).state).toBe("active");
-    expect(parseClientListSearch({ state: "winding-up" }).state).toBe("active");
+    expect(parseClientListSearch({ state: "strike-off" }).state).toBe("all");
+    expect(parseClientListSearch({ state: "winding-up" }).state).toBe("all");
   });
 });

@@ -42,7 +42,6 @@ import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/time
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import {
   addAuditDocumentAction,
-  advanceTimesheetLockAction,
   assignJobTeamAction,
   archiveAuditAction,
   recordXbrlAction,
@@ -362,12 +361,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         entries={entries}
         billings={job.timeBillings}
         lock={job.timesheetLock}
-        reviewed={job.timesheetReviewedBy && job.timesheetReviewedAt ? { by: job.timesheetReviewedBy.name, at: job.timesheetReviewedAt } : null}
-        billed={job.timesheetBilledBy && job.timesheetBilledAt ? { by: job.timesheetBilledBy.name, at: job.timesheetBilledAt } : null}
         target={{ jobId: job.id }}
         lockedTo={job.timeLockedTo}
         compare={{ budgetHours: budget.hours, budgetCost: budget.cost, hours: timecost.hours, cost: timecost.cost }}
-        advanceAction={advanceTimesheetLockAction.bind(null, job.id)}
       />
 
       {formC && (

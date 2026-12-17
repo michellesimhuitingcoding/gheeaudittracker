@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { recordAudit } from "@/lib/audit";
 import { PICKER_GROUPS } from "@/lib/clients/staff-picker";
-import { SENIOR_ROLES } from "@/lib/roles";
+import { PIC_ROLES } from "@/lib/roles";
 
 // The person in charge and assisting staff, chosen on the form that opens a job.
 export const teamSchema = z.object({
@@ -26,7 +26,7 @@ export async function teamProblem(
   const byId = new Map(staff.map((member) => [member.id, member]));
   if (team.seniorId && team.seniorId !== current.seniorId) {
     const senior = byId.get(team.seniorId);
-    if (!senior?.active || !SENIOR_ROLES.includes(senior.role)) return "The person in charge must be an active Senior.";
+    if (!senior?.active || !PIC_ROLES.includes(senior.role)) return "The person in charge must be an active Junior or Senior.";
   }
   const already = new Set(current.assignedStaff.map((row) => row.staffId));
   const assignable = new Set(PICKER_GROUPS.map((group) => group.role));
@@ -46,7 +46,7 @@ export async function saveTeam(
   current: { seniorId: string | null; assignedStaff: { staffId: string }[] },
 ) {
   const seniorId = team.seniorId || null;
-  const assigned = [...new Set(team.assignedStaffIds)];
+  const assigned = [...new Set(team.assignedStaffIds)].filter((id) => id !== seniorId);
   const before = current.assignedStaff.map((row) => row.staffId);
   const seniorChanged = seniorId !== current.seniorId;
   const assignedChanged = assigned.length !== before.length || assigned.some((id) => !before.includes(id));

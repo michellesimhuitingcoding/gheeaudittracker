@@ -37,7 +37,7 @@ import { stageLabel } from "@/lib/jobs/stages";
 import { nextTaxDue } from "@/lib/tax/summary";
 import { todayInMyt } from "@/lib/format";
 import { backlogYears } from "@/lib/jobs/backlog";
-import { MANAGER_ROLES, SENIOR_ROLES, isManagerRole, isOperationalRole } from "@/lib/roles";
+import { MANAGER_ROLES, PIC_ROLES, isManagerRole, isOperationalRole } from "@/lib/roles";
 import { clientStatusTone, paymentTone, stageTone } from "@/lib/status-tones";
 
 export const metadata: Metadata = { title: "Master Listing" };
@@ -52,7 +52,7 @@ function pageHref(search: ClientListSearch, show: Show, changes: Partial<Record<
     q: search.q,
     entityType: search.entityType,
     service: search.service,
-    state: search.state === "active" ? undefined : search.state,
+    state: search.state === "all" ? undefined : search.state,
     payment: search.payment,
     managerId: search.managerId,
     partnerId: search.partnerId,
@@ -123,9 +123,9 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   const viewer = await requireStaff();
   const rawParams = await searchParams;
   const search = parseClientListSearch(rawParams);
-  // Everyone sees every client. Staff and Managers start on their own.
+  // Everyone sees every client, and starts on all of them.
   const hasOwnList = viewer.role === "PARTNER" || isManagerRole(viewer.role) || isOperationalRole(viewer.role);
-  const requested = search.show ?? (isManagerRole(viewer.role) || isOperationalRole(viewer.role) ? "mine" : "all");
+  const requested = search.show ?? "all";
   const show: Show = requested === "mine" && !hasOwnList ? "all" : requested;
   const visible = (show === "mine" && clientListFilter(viewer, { mine: true })) || {};
 
@@ -175,7 +175,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
     }),
     db.staff.findMany({ where: { role: "PARTNER", active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.staff.findMany({
-      where: { role: { in: [...SENIOR_ROLES] }, active: true },
+      where: { role: { in: [...PIC_ROLES] }, active: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -269,7 +269,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         {CLIENT_STATES.map((state) => (
           <Choice
             key={state}
-            href={pageHref(search, show, { state: state === "active" ? undefined : state })}
+            href={pageHref(search, show, { state: state === "all" ? undefined : state })}
             current={search.state === state}
           >
             {CLIENT_STATE_LABELS[state]}
@@ -280,7 +280,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       <form className="flex flex-wrap items-end gap-3 text-sm">
         <input type="hidden" name="show" value={show} />
         {search.service && <input type="hidden" name="service" value={search.service} />}
-        {search.state !== "active" && <input type="hidden" name="state" value={search.state} />}
+        {search.state !== "all" && <input type="hidden" name="state" value={search.state} />}
         <label className="flex flex-col gap-1 text-navy">
           Search
           <input

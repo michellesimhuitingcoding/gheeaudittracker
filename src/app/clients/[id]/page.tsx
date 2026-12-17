@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Fragment, Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
 import { PageShell } from "@/components/page-shell";
-import { Card, DataTable, StatusPill, secondaryButtonClass } from "@/components/ui";
+import { Card, DataTable, StatusPill } from "@/components/ui";
 import { lastActivity } from "@/lib/checkin/activity";
 import {
   CLIENT_STATUS_LABELS,
@@ -36,7 +36,6 @@ import { createTaxJobAction, setFormEFieldsAction } from "../../tax-jobs/actions
 import { CreateTaxJobForm, FormEFieldsForm } from "../../tax-jobs/tax-forms";
 import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, mainFormFor, needsMitrs, taxStageName } from "@/lib/tax/forms";
 import { OpenJobButtons, openJobLinks } from "@/components/open-job-buttons";
-import { canRecordDocuments } from "@/lib/jobs/documents";
 import { isManagerRole } from "@/lib/roles";
 import { canCreateTaxJob, canSetFormEFields } from "@/lib/tax/permissions";
 import { NotesSection } from "../../notes/notes-section";
@@ -167,11 +166,6 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
                   FY {job.year}
                 </Link>
                 <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
-                {canRecordDocuments(viewer, client) && (
-                  <Link href={`/jobs/${job.id}#documents`} className={`ml-auto ${secondaryButtonClass}`}>
-                    Documents received
-                  </Link>
-                )}
                 <ActivityBadge
                   lastActivity={
                     lastActivity([job.createdAt, job.checkIns[0]?.createdAt, job.stageChanges[0]?.at]) ?? job.createdAt
@@ -313,7 +307,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <Detail label="Sourced by" value={client.owner.name} />
           <Detail label="Manager" value={client.manager?.name} />
           <Detail label="Partner" value={client.partner?.name} />
-          <Detail label="Senior" value={client.senior?.name} />
+          <Detail label="Person in charge" value={client.senior?.name} />
           <Detail label="Assigned staff" value={client.assignedStaff.map((row) => row.staff.name).join(", ")} />
           <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
           <Detail label="Status" value={CLIENT_STATUS_LABELS[client.status]} />

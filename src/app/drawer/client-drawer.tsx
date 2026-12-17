@@ -314,7 +314,7 @@ export async function ClientDrawer({
             <Detail label="Sourced by" value={client.owner.name} />
             <Detail label="Manager" value={client.manager?.name} />
             <Detail label="Partner" value={client.partner?.name} />
-            <Detail label="PIC (Senior)" value={client.senior?.name} />
+            <Detail label="PIC" value={client.senior?.name} />
             <Detail label="Assigned staff" value={client.assignedStaff.map((row) => row.staff.name).join(", ")} />
             <Detail label="Signing partners" value={client.signingPartners.map((row) => row.partner.name).join(", ")} />
           </dl>

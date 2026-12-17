@@ -10,7 +10,9 @@ const TABS = [{ key: "all", label: "All" }, ...PICKER_GROUPS];
 
 // A searchable, grouped multi-select. The chosen ids are submitted with the
 // surrounding form under `name`.
-export function StaffPicker({ name, people, selected }: { name: string; people: PersonOption[]; selected: string[] }) {
+// `exclude` is the person in charge, who is not offered as an assistant.
+export function StaffPicker({ name, people: everyone, selected, exclude }: { name: string; people: PersonOption[]; selected: string[]; exclude?: string }) {
+  const people = everyone.filter((person) => person.id !== exclude);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set(selected));
   const [tab, setTab] = useState("all");
   const [search, setSearch] = useState("");

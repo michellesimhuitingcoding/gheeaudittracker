@@ -37,7 +37,6 @@ import { NotesSection } from "../../notes/notes-section";
 import { assignTaxJobTeamAction } from "../../jobs/actions";
 import { timesheetCategories } from "@/lib/timesheet/permissions";
 import {
-  advanceTaxTimesheetLockAction,
   addTaxDocumentAction,
   removeTaxDocumentAction,
   setFormEFieldsAction,
@@ -396,12 +395,9 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         entries={entries}
         billings={job.timeBillings}
         lock={job.timesheetLock}
-        reviewed={job.timesheetReviewedBy && job.timesheetReviewedAt ? { by: job.timesheetReviewedBy.name, at: job.timesheetReviewedAt } : null}
-        billed={job.timesheetBilledBy && job.timesheetBilledAt ? { by: job.timesheetBilledBy.name, at: job.timesheetBilledAt } : null}
         target={{ taxJobId: job.id }}
         lockedTo={job.timeLockedTo}
         compare={{ budgetHours: budget.hours, budgetCost: budget.cost, hours: timecost.hours, cost: timecost.cost }}
-        advanceAction={advanceTaxTimesheetLockAction.bind(null, job.id)}
       />
 
       {job.form === "CP204" && (

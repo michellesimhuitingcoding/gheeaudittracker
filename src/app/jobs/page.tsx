@@ -25,7 +25,7 @@ import { STAGE_LABELS } from "@/lib/jobs/stages";
 import { updatedLabel } from "@/lib/clients/list";
 import { drawerHref } from "@/lib/jobs/drawer";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
-import { MANAGER_ROLES, SENIOR_ROLES } from "@/lib/roles";
+import { MANAGER_ROLES, PIC_ROLES } from "@/lib/roles";
 
 export const metadata: Metadata = { title: "Jobs" };
 
@@ -77,7 +77,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
       },
     }),
     db.staff.findMany({ where: { role: { in: [...MANAGER_ROLES] }, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    db.staff.findMany({ where: { role: { in: [...SENIOR_ROLES] }, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.staff.findMany({ where: { role: { in: [...PIC_ROLES] }, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
 
   const now = new Date();

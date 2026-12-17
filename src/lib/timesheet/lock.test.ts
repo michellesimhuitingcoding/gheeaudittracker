@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
-
-describe("nextLock", () => {
-  it("moves Open → Reviewed → Billed and stops", () => {
-    expect(nextLock("OPEN")).toBe("REVIEWED");
-    expect(nextLock("REVIEWED")).toBe("BILLED");
-    expect(nextLock("BILLED")).toBeNull();
-  });
-});
+import { canAdvanceLock } from "@/lib/timesheet/lock";
 
 describe("canAdvanceLock", () => {
   const client = { managerId: "m1", partnerId: "p1" };
