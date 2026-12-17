@@ -16,7 +16,7 @@ Bookkeeper (homestaff/outsourced), Outsider referrer
 ## 2. Entity Types & Workflows
 
 **Sdn Bhd** (full audit):
-Documents received → Pre-audit → Ready → In Progress → Manager Review → Partner Review → Clear Review → Final Review and finalisation → Printing and billing → Client sign and despatch → XBRL → MBRS → Form C → MITRS → Archive
+Documents received → Pre-audit → Ready → In Progress → Manager Review → Partner Review → Clear Review → Final Review and finalisation → Printing and billing → Completed (Secretarial then submits the MBRS, with the XBRL) → XBRL → MBRS → Form C → MITRS → Archive
 
 **PLT** (no audit):
 Documents received → Accounts prep → SSM annual declaration → Form C → MITRS → Archive
@@ -43,7 +43,7 @@ Form E job (employer return): Receive payroll → Prepare Form E → Manager rev
 7. Clear Review
 8. Final review and finalisation (one stage; the client's Manager completes it, and the team is then notified to send the report for printing)
 9. Printing and billing (two separate steps, in either order: Audit Admin marks printing done, with the date; Admin marks the bill raised, with the date; the invoice itself is made outside this system)
-10. Client sign and despatch (the last stage; opens only when both printing and billing are done; the person in charge records the despatch)
+10. Completed (the last stage; the audit is complete once both printing and billing are done. Despatch is not a step: the person in charge may note the date the report went out)
 → XBRL generated (flag) → passed to secretarial
 
 ## 4. Roles & Permissions
@@ -113,8 +113,8 @@ staff record.
 | Admin | Invoices, payments | Set owner; invoice; payment; reminders; document received; edit hourly rates, salaries, OT pay | Assign; move audit stages; edit timecost |
 | Audit Admin Assistant | Master list, allocations | Document received; print; sign coordination; intake | Bill; payments; assign; timesheet |
 | Audit Admin Manager | Same + timesheet | + review Partner-owned bookkeeping; edit hourly rates | Bill; payments; edit fees |
-| Secretarial | All clients (MBRS) | Acknowledge; mark MBRS | Audit; tax; billing |
-| Secretarial Assistant | Same as Secretarial (all clients, MBRS) | Acknowledge on behalf of Secretarial (updates immediately); mark MBRS submitted — pending until a Secretarial approves | Audit; tax; billing; approve MBRS submission |
+| Secretarial | All clients (MBRS) | Only two things on an audit job: record the report and XBRL acknowledged and the MBRS submitted, each with a date (plus Strike Off & Winding Up cases) | Audit stages; tax; billing; timesheet |
+| Secretarial Assistant | Same as Secretarial (all clients, MBRS) | The same two dates as Secretarial, recorded directly with no approval step (decided 2026-12-16) | Audit stages; tax; billing |
 | Master Admin | Everything | Assign roles; settings; backup | Business work |
 | Bookkeeper (ext) | — | — | — |
 | Outsider referrer (ext) | — | — | — |
@@ -359,7 +359,7 @@ tax due and days left, and who the work is waiting on (Staff, Manager, Partner o
 the soonest tax due. The flag is Needs attention (red) when a tax form is overdue or due within 14 days, an audit has had no
 stage move for over 14 days, or the pre-audit deadline has passed before fieldwork starts; Watch (amber) when tax is due
 within 30 days or an audit has had no stage move for 8 to 14 days; otherwise On track. Tax jobs already Filed are not chased.
-Filter tiles (All, Overdue, Tax due in 30 days, Audit stuck, Printing/billing/despatch) show counts, and a "Person in charge" filter
+Filter tiles (All, Overdue, Tax due in 30 days, Audit stuck, Printing and billing) show counts, and a "Person in charge" filter
 narrows the list. Managers see their own clients; Partners start with theirs and can show the whole firm; Admin and Master
 Admin see all. Dormant and inactive clients are left out.
 Turning audit off. Whether a client has audit is a choice: only a Sdn Bhd with the Audit service has audit. A Sdn Bhd that no
@@ -384,20 +384,15 @@ already overdue) and no activity for 14 days, sends one "No activity" warning to
 there is no PIC). If it is still quiet 7 days later the Manager is told once. Nothing is repeated for the same quiet spell, any
 activity closes the warnings, and jobs at Docs In or Client OK (waiting on the client) are never chased. The Portfolio monitor
 shows such a job as Watch with the reason "no activity for N days".
-Printing, billing and despatch (built, audit jobs). After Final review and finalisation (one stage) an audit report goes through two closing stages. The
-client's Manager completes it, which moves the job to Printing and billing; the team on the client is told to send the report for printing, and Audit Admin and Admin are both told it is their turn at the same time. Printing and billing are separate: Audit Admin (Assistant or Manager) presses "Printing done" and Admin presses "Bill raised", in either order, and each only closes their own notice. When both are done, and only then, the job moves to Client sign and despatch.
-Each asks for the date it was done (today by default, never in the future), with no hours and no long note. The dates are kept
-on the job ("Printed on", "Billed on"), the history records them, and the people whose turn it is are told. Neither step waits for the other, and the report is despatched once both are done. The office boy does not log in, so at
-the last stage the person in charge of the client (a Junior, Senior, Manager or Partner on it) records the date it was
-despatched. That completes the audit. A report with no confirmed despatch shows "Waiting for despatch confirmation" on the job
-page, and after one month the person in charge gets one "Despatch not confirmed" warning. It is raised once per job, the
-Manager is not copied, and it is never repeated. The Portfolio monitor has a "Printing, billing, despatch" filter and shows
-Watch (amber) after a month with no confirmed despatch. Audit jobs that were at the old Finalisation stage before these steps existed were marked completed when this was added (moved to the last stage, with the date of their last stage move as the despatch date); their history is kept. A job counts as open work until its despatch is recorded.
+Printing, billing, MBRS and completion (built, audit jobs). After Final review and finalisation (one stage) an audit report has one closing stage. The
+client's Manager completes it, which moves the job to Printing and billing; the team on the client is told to send the report for printing, and Audit Admin and Admin are both told it is their turn at the same time. Printing and billing are separate: Audit Admin (Assistant or Manager) presses "Printing done" and Admin presses "Bill raised", in either order, and each only closes their own notice. When both are done the audit is complete (stage 10, Completed). Each asks for the date it was done (today by default, never in the future), with no hours and no long note. The dates are kept on the job ("Printed on", "Billed on") and the history records them.
+Despatch is no longer a step (changed 2026-12-16). Nothing waits for it and there is no despatch warning on audits; the person in charge of the client may note the date the signed report went out, once, on a complete audit. A complete audit is never chased by the monitor or the no-update alerts.
+Secretarial and Secretarial Assistant record two dates on the audit job, once each, from Printing and billing onwards: "Report and XBRL acknowledged" (the auditor provides the report and the XBRL copy to the company secretary, who acknowledges both as one step) and "MBRS submitted". Normally this follows printing, so Secretarial is told when printing is done ("the auditor's report and XBRL are ready. Please acknowledge both and submit the MBRS"). There is no approval step. Neither date holds up the audit, which is complete without them. The job stays on the Secretarial person's Home list, even after the audit is complete, until both dates are recorded. Nobody else records these dates. Audit jobs that were at the old Finalisation stage before these steps existed were marked completed when this was added; their history is kept. Jobs that were waiting at the old Despatch stage with no despatch date are now simply complete, and their open despatch notices were closed.
 Enterprise tax jobs end like an audit (built). An Enterprise client's Form B has the stages Docs In, Report and tax
 computation, Manager Review (no Partner Review), Client sign, Submitted to LHDN, Printing and billing, and Client sign and
 despatch. After it is submitted to LHDN the client's own staff send it for printing and billing; Audit Admin presses "Printing done" and
 Admin presses "Bill raised", each with a date and in either order; when both are done the person in charge records the despatch date, which completes the job. The
-despatch warning is the same: one "Despatch not confirmed" notice to the person in charge after a month, never repeated. Other
+despatch warning stays for tax jobs only: one "Despatch not confirmed" notice to the person in charge after a month, never repeated. Other
 tax jobs, including every other form for an Enterprise client, still go from Filed to Done.
 
 Pre-audit sign-off, with room to hand over (built). By default the Partner (or a signing partner) signs off the pre-audit,

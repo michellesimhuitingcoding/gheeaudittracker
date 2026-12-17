@@ -8,6 +8,7 @@ import { confirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { stageChangeFormValues } from "@/lib/jobs/schema";
 import { recordDespatch } from "@/lib/jobs/despatch";
 import { delegatePreAudit } from "@/lib/jobs/preaudit-delegation";
+import { completeSecretarialStep } from "@/lib/jobs/secretarial";
 import { completeAdminStep, createAuditJob, moveAuditStage } from "@/lib/jobs/service";
 import { formText } from "@/lib/timecost/schema";
 import { setJobBudget } from "@/lib/timecost/service";
@@ -83,6 +84,19 @@ export async function completeAdminStepAction(
   const actor = await requireStaff();
   const date = formData.get("date");
   const result = await completeAdminStep(actor, jobId, fromStage, typeof date === "string" ? date : undefined);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function completeSecretarialStepAction(
+  jobId: string,
+  step: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const actor = await requireStaff();
+  const date = formData.get("date");
+  const result = await completeSecretarialStep(actor, jobId, step, typeof date === "string" ? date : undefined);
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

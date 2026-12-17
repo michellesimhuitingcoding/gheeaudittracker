@@ -1,7 +1,6 @@
 import type { AuditStage, Role, TaxForm, TaxStage } from "@/generated/prisma/enums";
 import { STUCK_AFTER_DAYS } from "@/lib/jobs/board";
 import { CLOSING_STAGES, stageLabel, stageWorker } from "@/lib/jobs/stages";
-import { DESPATCH_WARNING_DAYS } from "@/lib/jobs/despatch";
 import { MANAGER_ROLES } from "@/lib/roles";
 import { CLOSING_TAX_STAGES, TAX_STAGE_LABELS, daysUntil } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
@@ -52,7 +51,7 @@ export type Assessment = {
   overdue: boolean;
   due30: boolean;
   stuck: boolean;
-  // The audit is in its closing steps: printing, billing, or waiting for the despatch to be confirmed.
+  // The audit is in its closing steps: printing and billing.
   closing: boolean;
 };
 
@@ -62,14 +61,8 @@ export function assessAudit(item: AuditItem | null, today: string): Assessment {
   if (!item) return fresh();
   const out: Assessment = fresh();
   if (item.stage && CLOSING_STAGES.includes(item.stage)) out.closing = true;
-  if (item.stage === "DESPATCH") {
-    // Waiting for the person in charge to confirm the despatch: amber after a month, never red.
-    if (item.daysInStage >= DESPATCH_WARNING_DAYS) {
-      out.flag = "amber";
-      out.reasons.push(`Despatch not confirmed for ${plural(item.daysInStage, "day")}`);
-    }
-    return out;
-  }
+  // A complete audit is not chased.
+  if (item.stage === "DESPATCH") return out;
   if (item.preAuditDeadline && BEFORE_FIELDWORK.includes(item.stage)) {
     const days = daysUntil(item.preAuditDeadline, today);
     if (days < 0) {
@@ -192,7 +185,7 @@ export const MONITOR_FILTER_LABELS: Record<MonitorFilter, string> = {
   overdue: "Overdue",
   due30: "Tax due in 30 days",
   stuck: "Audit stuck",
-  closing: "Printing, billing, despatch",
+  closing: "Printing and billing",
 };
 
 export function parseMonitorFilter(value: string | undefined): MonitorFilter {

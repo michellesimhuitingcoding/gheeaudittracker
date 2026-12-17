@@ -20,13 +20,14 @@ export const STAGE_LABELS: Record<AuditStage, string> = {
   FINALISATION: "Finalised (old stage)",
   PRINTING: "9. Printing and billing",
   BILL: "Billing (old stage)",
-  DESPATCH: "10. Client sign and despatch",
+  DESPATCH: "10. Completed",
 };
 
-// The last two stages are closing steps. At Printing and billing, Audit Admin prints the report and Admin
-// raises the bill, in either order. When both are done the job moves to the last stage, where the person
-// in charge records that the signed report went out to the client.
-export const CLOSING_STAGES: readonly AuditStage[] = ["PRINTING", "BILL", "DESPATCH"];
+// The last stage is a closing step. At Printing and billing, Audit Admin prints the report and Admin
+// raises the bill, in either order. When both are done the job is complete (the last stage keeps the old
+// DESPATCH value in the database). Despatch is no longer a step: the person in charge may record the date
+// the report went out, but nothing waits for it.
+export const CLOSING_STAGES: readonly AuditStage[] = ["PRINTING", "BILL"];
 export const PRINTING_ROLES: readonly Role[] = ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"];
 export const BILLING_ROLES: readonly Role[] = ["ADMIN"];
 
@@ -47,9 +48,27 @@ export const pendingClosingSteps = (job: ClosingDates): ClosingStep[] => CLOSING
 export const closingStepsFor = (role: Role, job: ClosingDates): ClosingStep[] =>
   pendingClosingSteps(job).filter((step) => CLOSING_STEP_ROLES[step].includes(role));
 
-// A job is finished once its report has been despatched. Anything earlier is open work.
+// Secretarial records two dates on the job: the auditor's report and XBRL copy acknowledged, and the MBRS submitted. Normally this
+// follows printing, with the XBRL the auditor generated. The dates can be recorded from Printing and billing
+// onwards; Secretarial is told when printing is done.
+export const SECRETARIAL_ROLES: readonly Role[] = ["SECRETARIAL", "SECRETARIAL_ASSISTANT"];
+export type SecretarialStep = "ACKNOWLEDGE" | "MBRS";
+export const SECRETARIAL_STEPS: readonly SecretarialStep[] = ["ACKNOWLEDGE", "MBRS"];
+export const SECRETARIAL_STEP_LABELS: Record<SecretarialStep, { title: string; button: string; dateLabel: string; done: string; todo: string }> = {
+  ACKNOWLEDGE: { title: "Report and XBRL acknowledged", button: "Report and XBRL acknowledged", dateLabel: "Date acknowledged", done: "Acknowledged", todo: "Acknowledge the report and XBRL" },
+  MBRS: { title: "MBRS", button: "MBRS submitted", dateLabel: "Date submitted", done: "Submitted", todo: "Submit the MBRS" },
+};
+type SecretarialDates = { reportAcknowledgedAt: Date | null; mbrsSubmittedAt: Date | null };
+export const secretarialStepDone = (step: SecretarialStep, job: SecretarialDates): boolean =>
+  step === "ACKNOWLEDGE" ? job.reportAcknowledgedAt !== null : job.mbrsSubmittedAt !== null;
+export const pendingSecretarialSteps = (job: SecretarialDates): SecretarialStep[] =>
+  SECRETARIAL_STEPS.filter((step) => !secretarialStepDone(step, job));
+// Secretarial can record these once the report has passed its final review.
+export const SECRETARIAL_STAGES: readonly AuditStage[] = ["PRINTING", "BILL", "DESPATCH"];
+
+// An audit job is complete once printing and billing are done. Anything earlier is open work.
 export const openAuditJobWhere: Prisma.AuditJobWhereInput = {
-  OR: [{ stage: null }, { stage: { notIn: ["DESPATCH", "FINALISATION"] } }, { stage: "DESPATCH", despatchedAt: null }],
+  OR: [{ stage: null }, { stage: { notIn: ["DESPATCH", "FINALISATION"] } }],
 };
 
 export function stageLabel(stage: AuditStage | null): string {
@@ -80,7 +99,7 @@ const MOVES_FROM: Record<AuditStage | "START", { roles: readonly Role[]; label: 
   FINALISATION: { roles: [], label: "nobody (an old stage)" },
   PRINTING: { roles: [...PRINTING_ROLES, ...BILLING_ROLES], label: "Audit Admin and Admin" },
   BILL: { roles: [], label: "nobody (an old stage)" },
-  DESPATCH: { roles: [], label: "nobody (the person in charge records the despatch)" },
+  DESPATCH: { roles: [], label: "nobody (the audit is complete)" },
 };
 
 // WORKFLOW.md §7: completing a review stage needs a review note.
@@ -137,6 +156,6 @@ export function stageWorker(current: AuditStage | null): StageWorker | null {
   if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW") return "MANAGER";
   if (current === "PARTNER_REVIEW" || current === "PRE_AUDIT") return "PARTNER";
   if (current === "PRINTING" || current === "BILL") return "ADMIN";
-  if (current === "DESPATCH") return "STAFF"; // the person in charge confirms the despatch
+  if (current === "DESPATCH") return null; // complete
   return MOVES_FROM[current ?? "START"].roles.includes("SENIOR_1") ? "STAFF" : null;
 }

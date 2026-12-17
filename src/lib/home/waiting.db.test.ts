@@ -63,4 +63,26 @@ describe("waitingOnMe (Home page list)", () => {
     expect((await mine(printer)).filter((item) => item.clientName.startsWith("Wait Done"))).toEqual([]);
     expect((await mine(biller)).filter((item) => item.clientName.startsWith("Wait Done")).map((item) => item.what)).toEqual(["Audit FY 2026"]);
   });
+
+  it("gives Secretarial the printed reports still to acknowledge or submit for MBRS, even after the audit is complete", async () => {
+    const secretary = await staff("SECRETARIAL", "Wait Secretarial");
+    const co = await db.client.create({
+      data: { name: `Wait Sec ${run}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT"] },
+    });
+    const printed = new Date("2026-12-01");
+    // Not printed yet: not Secretarial's turn.
+    await db.auditJob.create({ data: { clientId: co.id, year: 2022, stage: "PRINTING", createdById: manager.id } });
+    // Printed, nothing recorded; printed and complete with only the MBRS to do; fully recorded.
+    await db.auditJob.create({ data: { clientId: co.id, year: 2023, stage: "PRINTING", printedAt: printed, createdById: manager.id } });
+    await db.auditJob.create({ data: { clientId: co.id, year: 2024, stage: "DESPATCH", printedAt: printed, billedAt: printed, reportAcknowledgedAt: printed, createdById: manager.id } });
+    await db.auditJob.create({ data: { clientId: co.id, year: 2025, stage: "DESPATCH", printedAt: printed, billedAt: printed, reportAcknowledgedAt: printed, mbrsSubmittedAt: printed, createdById: manager.id } });
+    const list = (await mine(secretary)).filter((item) => item.clientName.startsWith("Wait Sec")).map((item) => [item.what, item.stage]).sort();
+    expect(list).toEqual([
+      ["Audit FY 2023", "Acknowledge the report and XBRL; Submit the MBRS"],
+      ["Audit FY 2024", "Submit the MBRS"],
+    ]);
+    // Others never get these.
+    expect((await mine(manager)).filter((item) => item.what === "Audit FY 2024")).toEqual([]);
+    expect((await mine(biller)).filter((item) => item.what === "Audit FY 2024")).toEqual([]);
+  });
 });

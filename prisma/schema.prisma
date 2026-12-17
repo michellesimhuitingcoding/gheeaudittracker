@@ -77,6 +77,8 @@ model Staff {
   jobCheckIns           JobCheckIn[]
   taxCheckIns           TaxJobCheckIn[]
   despatchedAuditJobs   AuditJob[]             @relation("AuditJobDespatchedBy")
+  acknowledgedAuditJobs AuditJob[]             @relation("AuditJobReportAcknowledgedBy")
+  mbrsAuditJobs         AuditJob[]             @relation("AuditJobMbrsSubmittedBy")
   despatchedTaxJobs     TaxJob[]               @relation("TaxJobDespatchedBy")
   delegatedPreAudits    AuditJob[]             @relation("AuditJobPreAuditDelegatedBy")
   notifications         Notification[]
@@ -341,6 +343,13 @@ model AuditJob {
   despatchedAt                  DateTime?     @db.Date
   despatchedById                String?
   despatchedBy                  Staff?        @relation("AuditJobDespatchedBy", fields: [despatchedById], references: [id], onDelete: SetNull)
+  // Secretarial confirms the report reached them from the audit side, and the day the MBRS was submitted.
+  reportAcknowledgedAt          DateTime?     @db.Date
+  reportAcknowledgedById        String?
+  reportAcknowledgedBy          Staff?        @relation("AuditJobReportAcknowledgedBy", fields: [reportAcknowledgedById], references: [id], onDelete: SetNull)
+  mbrsSubmittedAt               DateTime?     @db.Date
+  mbrsSubmittedById             String?
+  mbrsSubmittedBy               Staff?        @relation("AuditJobMbrsSubmittedBy", fields: [mbrsSubmittedById], references: [id], onDelete: SetNull)
   createdAt                     DateTime      @default(now())
   updatedAt                     DateTime      @updatedAt
 

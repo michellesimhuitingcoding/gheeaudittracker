@@ -1,7 +1,7 @@
 import type { Role } from "@/generated/prisma/enums";
 import { daysSince } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
-import { closingStepsFor, openAuditJobWhere, stageLabel } from "@/lib/jobs/stages";
+import { SECRETARIAL_ROLES, SECRETARIAL_STEP_LABELS, closingStepsFor, openAuditJobWhere, pendingSecretarialSteps, stageLabel } from "@/lib/jobs/stages";
 import { auditWaiting, taxWaiting } from "@/lib/monitor/monitor";
 import { TAX_FORM_LABELS, openTaxJobWhere, taxStageLabelFor, hasClosingSteps } from "@/lib/tax/forms";
 
@@ -112,6 +112,29 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
       stage: taxStageLabelFor(job.stage, hasClosingSteps(job.form, job.client.entityType)),
       days: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now),
     });
+  }
+  // Secretarial: printed reports still to acknowledge, or with the MBRS still to submit. These stay on the
+  // list after the audit is complete, until both dates are recorded.
+  if (SECRETARIAL_ROLES.includes(viewer.role)) {
+    const printed = await db.auditJob.findMany({
+      where: {
+        printedAt: { not: null },
+        stage: { in: ["PRINTING", "BILL", "DESPATCH"] },
+        OR: [{ reportAcknowledgedAt: null }, { mbrsSubmittedAt: null }],
+        client: { closureCase: { is: null } },
+      },
+      select: { id: true, year: true, printedAt: true, reportAcknowledgedAt: true, mbrsSubmittedAt: true, client: { select: { name: true } } },
+    });
+    for (const job of printed) {
+      items.push({
+        key: `s-${job.id}`,
+        href: `/jobs/${job.id}`,
+        clientName: job.client.name,
+        what: `Audit FY ${job.year}`,
+        stage: pendingSecretarialSteps(job).map((step) => SECRETARIAL_STEP_LABELS[step].todo).join("; "),
+        days: daysSince(job.printedAt!, now),
+      });
+    }
   }
   return items.sort((a, b) => b.days - a.days || a.clientName.localeCompare(b.clientName));
 }
