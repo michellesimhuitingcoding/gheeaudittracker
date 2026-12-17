@@ -17,6 +17,7 @@ import { stageTone } from "@/lib/status-tones";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
 import { canRecordSecretarial } from "@/lib/jobs/secretarial";
 import { canRecordDocuments } from "@/lib/jobs/documents";
+import { canAnswerQuery, canCloseQuery, canRaiseQuery } from "@/lib/jobs/queries";
 import {
   CLOSING_STEPS,
   CLOSING_STEP_LABELS,
@@ -40,6 +41,9 @@ import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
 import {
   addAuditDocumentAction,
   advanceTimesheetLockAction,
+  answerQueryAction,
+  closeQueryAction,
+  raiseQueryAction,
   removeAuditDocumentAction,
   checkInAction,
   completeAdminStepAction,
@@ -51,6 +55,7 @@ import {
   setJobBudgetAction,
 } from "../actions";
 import { AddDocumentForm, RemoveDocumentButton } from "../document-forms";
+import { CloseQueryButton, QueryTextForm } from "../query-forms";
 import { NotesSection } from "../../notes/notes-section";
 import { quickUpdateAction } from "../../quick-update/actions";
 import { QuickUpdateForm } from "../../quick-update/quick-update-form";
@@ -74,6 +79,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       timesheetBilledBy: { select: { name: true } },
       stageChanges: { orderBy: { at: "desc" }, include: { by: { select: { name: true } } } },
       checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
+      queries: { orderBy: { raisedAt: "asc" }, include: { raisedBy: { select: { name: true } }, answeredBy: { select: { name: true } } } },
       documents: { where: { removedAt: null }, orderBy: [{ receivedOn: "asc" }, { createdAt: "asc" }], include: { receivedBy: { select: { name: true } } } },
     },
   });
@@ -172,6 +178,38 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </ol>
       </section>
 
+      {(job.queries.length > 0 || canRaiseQuery(viewer.id, job.stage, job.client)) && (
+        <Card title="Partner queries">
+          {job.queries.some((row) => !row.closedAt) && (
+            <p className="text-sm font-semibold text-gold-ink">{job.queries.filter((row) => !row.closedAt).length} still open.</p>
+          )}
+          <ul className="flex flex-col divide-y divide-line">
+            {job.queries.map((row) => (
+              <li key={row.id} className="flex flex-col gap-2 py-3 text-sm text-navy">
+                <span className="flex flex-wrap items-center gap-2">
+                  <StatusPill tone={row.closedAt ? "muted" : row.answer ? "cobalt" : "gold"}>{row.closedAt ? "Closed" : row.answer ? "Answered" : "Open"}</StatusPill>
+                  <span className="text-navy/60">{row.raisedBy.name} · {formatDateTime(row.raisedAt)}</span>
+                </span>
+                <p className="whitespace-pre-wrap font-semibold">{row.question}</p>
+                {row.answer && row.answeredAt && (
+                  <p className="whitespace-pre-wrap border-l-2 border-line pl-3">
+                    {row.answer}
+                    <span className="block text-navy/60">{row.answeredBy?.name} · {formatDateTime(row.answeredAt)}</span>
+                  </p>
+                )}
+                {!row.closedAt && canAnswerQuery(viewer.id, job.client) && (
+                  <QueryTextForm action={answerQueryAction.bind(null, row.id)} name="answer" label="Answer" button={row.answer ? "Change answer" : "Send answer"} initial={row.answer ?? ""} />
+                )}
+                {!row.closedAt && canCloseQuery(viewer.id, job.client) && <CloseQueryButton action={closeQueryAction.bind(null, row.id)} />}
+              </li>
+            ))}
+          </ul>
+          {canRaiseQuery(viewer.id, job.stage, job.client) && (
+            <QueryTextForm action={raiseQueryAction.bind(null, job.id)} name="question" label="New query" button="Raise query" />
+          )}
+        </Card>
+      )}
+
       <Card title="Documents received">
         {(!job.stage || job.stage === "DOCUMENTS_RECEIVED" || job.stage === "PRE_AUDIT") && !job.documents.some((row) => row.isAccounts) && (
           <p className="text-sm font-semibold text-gold-ink">The accounts have not been received yet.</p>
@@ -186,14 +224,14 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
                   <span className="font-semibold">{row.name}</span>
                   <span className="text-navy/60"> · received {formatDate(row.receivedOn)} by {row.receivedBy.name}</span>
                 </span>
-                {canRecordDocuments(viewer.role) && (
+                {canRecordDocuments(viewer, job.client) && (
                   <RemoveDocumentButton action={removeAuditDocumentAction.bind(null, row.id)} name={row.name} />
                 )}
               </li>
             ))}
           </ul>
         )}
-        {canRecordDocuments(viewer.role) && <AddDocumentForm action={addAuditDocumentAction.bind(null, job.id)} today={todayInMyt()} />}
+        {canRecordDocuments(viewer, job.client) && <AddDocumentForm action={addAuditDocumentAction.bind(null, job.id)} today={todayInMyt()} />}
       </Card>
 
       {job.stage && SECRETARIAL_STAGES.includes(job.stage) && (
