@@ -5,7 +5,7 @@ export type Show = "all" | "mine" | "unassigned";
 
 // Which clients by life-cycle: Active is the default so dormant and inactive
 // clients stay out of the daily list. Clients with a strike off or winding up case have their own page.
-export const CLIENT_STATES = ["active", "dormant", "inactive", "all"] as const;
+export const CLIENT_STATES = ["all", "active", "dormant", "inactive"] as const;
 export type ClientState = (typeof CLIENT_STATES)[number];
 
 export const CLIENT_STATE_LABELS: Record<ClientState, string> = {

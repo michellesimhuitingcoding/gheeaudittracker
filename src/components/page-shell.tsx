@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { type ReactNode, Suspense } from "react";
 import { AppNav } from "@/components/app-nav";
+import { BackButton } from "@/components/back-button";
 import { HeaderAvailability } from "@/components/header-availability";
 import { NotificationBell } from "@/components/notification-bell";
 import { DrawerButton, ShellProvider, SidebarPlaceholder } from "@/components/shell-state";
@@ -27,6 +28,7 @@ export function PageShell({
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-white px-4 md:px-6">
             <DrawerButton />
+            {title !== "Home" && <BackButton fallback={parent?.href ?? "/"} />}
             <span className="h-6 w-1 shrink-0 rounded bg-gold" aria-hidden />
             <div className="flex min-w-0 flex-1 items-baseline gap-2">
               {parent && (

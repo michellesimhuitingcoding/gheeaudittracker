@@ -2,12 +2,14 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role, TaxStage } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
+import { recordWork } from "@/lib/checkin/auto";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
 import type { FormState } from "@/lib/form-state";
 import { todayInMyt } from "@/lib/format";
 import { SECRETARIAL_STAGES } from "@/lib/jobs/stages";
 import { notifySecretarial } from "@/lib/notifications/service";
+import { notifyTaxStageChange } from "@/lib/notifications/tax";
 import { isOperationalRole } from "@/lib/roles";
 import { DOCS_RECEIVED_ROLES } from "@/lib/tax/permissions";
 import { periodEndFor } from "@/lib/tax/forms";
@@ -70,7 +72,17 @@ export async function recordMitrs(actor: Actor, taxJobId: string, date: unknown)
     if (!canRecordMitrs(actor, job.client)) return { ok: false, error: "Only the person in charge or assigned staff record MITRS." };
     if (!MITRS_STAGES.includes(job.stage)) return { ok: false, error: "File the Form C first." };
     if (job.mitrsUploadedAt) return { ok: false, error: "MITRS is already recorded." };
-    await tx.taxJob.update({ where: { id: taxJobId }, data: { mitrsUploadedAt: on, mitrsUploadedById: actor.id } });
+    await tx.taxJob.update({ where: { id: taxJobId }, data: { mitrsUploadedAt: on, mitrsUploadedById: actor.id, stage: "DONE" } });
+    // It is the last step: the job moves from Filed to Done with it.
+    if (job.stage === "FILED") {
+      await tx.taxStageChange.create({
+        data: { jobId: taxJobId, fromStage: "FILED", toStage: "DONE", byId: actor.id, progressNote: `MITRS submitted on ${formatDate(on)}.`, hours: 0, nextAction: "Nothing further" },
+      });
+      await recordWork(tx, actor, { taxJobId });
+      // Closes any open turn notice; a move to Done tells nobody.
+      const people = { managerId: job.client.managerId, partnerId: null, seniorId: job.client.seniorId, signingPartnerIds: [], assignedStaffIds: [] };
+      await notifyTaxStageChange(tx, actor.id, { id: taxJobId, clientId: job.clientId, name: "Form C" }, people, "DONE");
+    }
     await recordAudit(tx, { action: "TAX_MITRS_UPLOADED", actorId: actor.id, entityType: "TaxJob", entityId: taxJobId, changes: { submittedOn: parsed.data } });
     return { ok: true, message: `MITRS submitted on ${formatDate(on)}.` };
   }, serializable);

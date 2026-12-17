@@ -69,6 +69,8 @@ import { timesheetCategories } from "@/lib/timesheet/permissions";
 import { CountsCard, ExtensionRequests } from "./job-batch";
 import { AdminStepButton, CheckInButton, DespatchForm, JobBudgetForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
 
+import { ScrollToHash } from "@/components/scroll-to-hash";
+
 export const metadata: Metadata = { title: "Audit job" };
 
 async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
@@ -208,6 +210,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       {(job.queries.length > 0 || canRaiseQuery(viewer.id, job.stage, job.client)) && (
+        <div id="queries" className="scroll-mt-20">
         <Card title="Partner queries">
           {job.queries.some((row) => !row.closedAt) && (
             <p className="text-sm font-semibold text-gold-ink">{job.queries.filter((row) => !row.closedAt).length} still open.</p>
@@ -237,9 +240,10 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             <QueryTextForm action={raiseQueryAction.bind(null, job.id)} name="question" label="New query" button="Raise query" />
           )}
         </Card>
+        </div>
       )}
 
-      <div id="documents">
+      <div id="documents" className="scroll-mt-20">
       <Card title="Documents received">
         {(!job.stage || job.stage === "DOCUMENTS_RECEIVED" || job.stage === "PRE_AUDIT") && !job.documents.some((row) => row.isAccounts) && (
           <p className="text-sm font-semibold text-gold-ink">The accounts have not been received yet.</p>
@@ -266,6 +270,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       </div>
 
       {job.stage && SECRETARIAL_STAGES.includes(job.stage) && (
+        <div id="secretarial" className="scroll-mt-20">
         <Card title="Secretarial">
           <div className="flex flex-col gap-2 text-sm text-navy">
             {job.xbrlGeneratedAt ? (
@@ -317,6 +322,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             })}
           </ul>
         </Card>
+        </div>
       )}
 
       {formC && (
@@ -339,6 +345,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       {job.stage === "DESPATCH" && (
+        <div id="despatch" className="scroll-mt-20">
         <Card title="Despatch">
           {job.despatchedAt ? (
             <p className="text-sm text-navy">
@@ -354,6 +361,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             </>
           )}
         </Card>
+        </div>
       )}
 
       {job.stage === "DESPATCH" && (
@@ -396,6 +404,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
 
       <CountsCard job={job} viewer={viewer} />
 
+      <div id="pre-audit" className="scroll-mt-20">
       <Card title="Pre-audit deadline">
         {job.preAuditDeadline ? (
           <p className="text-sm text-navy">
@@ -415,6 +424,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         )}
         <ExtensionRequests job={job} viewer={viewer} />
       </Card>
+      </div>
 
       <Card title="Timesheet lock">
         <p className="text-sm text-navy">
@@ -514,6 +524,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       {job.stage === "PRINTING" ? (
+        <div id="action" className="scroll-mt-20">
         <Card title="Printing and billing">
           <p className="mb-3 text-sm text-navy/70">
             Audit Admin prints the report and Admin raises the bill, in either order. The audit is complete when both are done.
@@ -541,6 +552,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             })}
           </ul>
         </Card>
+        </div>
       ) : (
         (job.printedAt || job.billedAt) && (
           <Card title="Printing and billing">
@@ -553,6 +565,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       {job.stage !== "PRINTING" && (
+      <div id="action" className="scroll-mt-20">
       <Card title="Move stage">
         {!canWork ? (
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
@@ -569,7 +582,10 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">{move.reason}</p>
         )}
       </Card>
+      </div>
       )}
+
+      <ScrollToHash />
 
       <NotesSection clientId={job.client.id} jobId={job.id} canAdd={canWork} />
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { KINDS_BY_TAB, KIND_TITLES, TURN_KINDS, groupByClient, popupFor, turnKind, turnRecipients } from "@/lib/notifications/rules";
+import { KINDS_BY_TAB, KIND_TITLES, TURN_KINDS, groupByClient, popupFor, notificationHref, turnKind, turnRecipients } from "@/lib/notifications/rules";
+import type { NotificationKind } from "@/generated/prisma/enums";
 
 const people = {
   managerId: "mgr",
@@ -70,8 +71,22 @@ describe("notification kinds", () => {
   });
 });
 
+describe("notificationHref", () => {
+  const at = (kind: NotificationKind, ids: { jobId?: string; taxJobId?: string }) => notificationHref({ kind, clientId: "c1", ...ids });
+
+  it("opens the card where the work is done", () => {
+    expect(at("XBRL_WAITING", { jobId: "j" })).toBe("/jobs/j#secretarial");
+    expect(at("PARTNER_QUERY", { jobId: "j" })).toBe("/jobs/j#queries");
+    expect(at("DEADLINE_OVERDUE", { jobId: "j" })).toBe("/jobs/j#pre-audit");
+    expect(at("DOCS_RECEIVED", { jobId: "j" })).toBe("/clients/c1#people");
+    expect(at("DEADLINE_WEEK", { taxJobId: "t" })).toBe("/tax-jobs/t#due-date");
+    expect(at("MANAGER_REVIEW", { taxJobId: "t" })).toBe("/tax-jobs/t#action");
+    expect(at("REMARK_REQUESTED", {})).toBe("/clients/c1#remarks");
+  });
+});
+
 describe("popupFor", () => {
-  it("names the client and links to the drawer on that year", () => {
+  it("names the client and links to the card to act on", () => {
     const popup = popupFor({
       id: "n1",
       kind: "MANAGER_REVIEW",
@@ -80,17 +95,18 @@ describe("popupFor", () => {
       createdAt: new Date("2026-12-15T01:00:00Z"),
       client: { name: "Borneo Foods" },
       job: { year: 2026 },
+      jobId: "j1",
     });
     expect(popup).toMatchObject({
       title: "Manager review",
       message: "Borneo Foods: FY 2026 is at 5. Manager review — your turn.",
-      href: "/clients?drawer=c1&fy=2026",
+      href: "/jobs/j1#action",
       createdAt: "2026-12-15T01:00:00.000Z",
     });
   });
 
   it("links to the client alone when there is no job", () => {
     const popup = popupFor({ id: "n2", kind: "JOB_ASSIGNED", message: "m", clientId: "c2", createdAt: new Date(), client: { name: "X" }, job: null });
-    expect(popup.href).toBe("/clients?drawer=c2");
+    expect(popup.href).toBe("/clients/c2");
   });
 });

@@ -3,6 +3,7 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 
 const JOB_ANCHORS = ["#audit-jobs", "#tax-jobs"];
+const ANCHOR_TABS: Record<string, string> = { "#audit-jobs": "jobs", "#tax-jobs": "jobs", "#people": "details" };
 
 // The client page in parts. Every part stays on the page and is only hidden, so half-typed
 // changes are still there after looking at another tab.
@@ -15,9 +16,16 @@ export function ClientTabs({ above, tabs }: { above: ReactNode; tabs: { key: str
     if (link && JOB_ANCHORS.includes(link.hash) && link.pathname === window.location.pathname) setActive("jobs");
   };
 
-  // A link from elsewhere straight to a job card also lands on Jobs, which is the first tab.
+  // A link from elsewhere straight to a card opens its tab, then lands on it.
   useEffect(() => {
-    if (JOB_ANCHORS.includes(window.location.hash)) document.querySelector(window.location.hash)?.scrollIntoView();
+    const go = () => {
+      const { hash } = window.location;
+      if (ANCHOR_TABS[hash]) setActive(ANCHOR_TABS[hash]);
+      if (hash) setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView(), 0);
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
   }, []);
 
   return (

@@ -131,6 +131,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       <OpenJobButtons {...links} />
+            <div id="remarks" className="scroll-mt-20">
             <Card title="Remark">
               <RemarkBlock
                 clientId={client.id}
@@ -140,6 +141,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
                 canWrite={canWriteRemark(viewer, client)}
               />
             </Card>
+            </div>
       {isManagerRole(viewer.role) && !client.managerId && (
         <p className="text-sm font-semibold text-gold-ink">No Manager is set, so no job can be opened yet.</p>
       )}
@@ -260,6 +262,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           submitLabel="Save changes"
         />
       ) : (
+        <div id="people" className="scroll-mt-20">
         <Card title="Client details">
           <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <Detail label="Entity type" value={ENTITY_TYPE_LABELS[client.entityType]} />
@@ -287,6 +290,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <Detail label="Address" value={client.address} />
           </dl>
         </Card>
+        </div>
       )}
               </>
             ),

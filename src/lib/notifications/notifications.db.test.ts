@@ -188,7 +188,7 @@ describe("new notification kinds (database)", () => {
     expect(first).toHaveLength(1);
     expect(first[0]).toMatchObject({ kind: "JOB_ASSIGNED", title: "New assignment" });
     expect(first[0].message).toContain("you have been assigned to");
-    expect(first[0].href).toBe(`/clients?drawer=${id}`);
+    expect(first[0].href).toBe(`/clients/${id}`);
 
     expect(await markShown(manager.id, [first[0].id])).toBe(0);
     expect(await unreadPopups(watcher.id)).toHaveLength(1);

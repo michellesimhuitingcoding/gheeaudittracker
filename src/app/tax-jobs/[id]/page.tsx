@@ -66,6 +66,8 @@ import { canAnswerRevision } from "@/lib/tax/permissions";
 
 const TAX_DOCUMENTS = ["Accounts", "Tax computation schedules", "EA forms", "Payroll summary", "Fixed asset schedule", "CP204 estimate", "Dividend vouchers"];
 
+import { ScrollToHash } from "@/components/scroll-to-hash";
+
 export const metadata: Metadata = { title: "Tax job" };
 
 const EA_OPTIONS = [
@@ -106,9 +108,9 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
   const canWork = canViewClient(viewer, { ...job.client, assignedStaffIds: team.assignedStaffIds });
   const skip = skipsPartnerReview(job.form, job.client.entityType);
   const closing = hasClosingSteps(job.form, job.client.entityType);
-  const move = checkTaxMove(viewer, job.stage, team, skip, closing);
+  const move = checkTaxMove(viewer, job.stage, team, skip, closing, job.form === "FORM_C");
   const stages = stagesFor(skip, closing);
-  const label = (stage: TaxStage) => taxStageLabelFor(stage, closing);
+  const label = (stage: TaxStage) => (job.form === "FORM_C" && stage === "DONE" ? "MITRS" : taxStageLabelFor(stage, closing));
   const finished = isTaxJobFinished(job);
   const currentIndex = stages.indexOf(job.stage);
   const today = todayInMyt();
@@ -209,6 +211,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         <p className="text-sm text-navy/70">{recentWorkText(job.checkIns.map((row) => ({ name: row.staff.name, date: row.date })))}</p>
       </Card>
 
+      <div id="due-date" className="scroll-mt-20">
       <Card title="Due date">
         {due && job.dueDate ? (
           <p className="flex flex-wrap items-center gap-3 text-sm text-navy">
@@ -233,6 +236,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
           canReset={edited && Boolean(calculated)}
         />
       </Card>
+      </div>
 
       {job.form === "CP204" && (
         <Card title="Revise the estimate?">
@@ -296,7 +300,8 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       {job.form === "FORM_C" && (
-        <Card title="MITRS">
+        <div id={job.stage === "FILED" ? "action" : "mitrs"} className="scroll-mt-20">
+        <Card title="MITRS (last step)">
           {job.mitrsUploadedAt ? (
             <p className="text-sm text-navy">
               Submitted on {formatDate(job.mitrsUploadedAt)}
@@ -309,9 +314,10 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
               <p className="text-sm text-navy/70">Waiting for the person in charge to submit to MITRS.</p>
             )
           ) : (
-            <p className="text-sm text-navy/70">Submit to MITRS after the Form C is filed.</p>
+            <p className="text-sm text-navy/70">Submit to MITRS after the Form C is filed. The job is finished once its date is recorded.</p>
           )}
         </Card>
+        </div>
       )}
 
       {job.form === "FORM_E" && (
@@ -324,7 +330,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         </Card>
       )}
 
-      <div id="documents">
+      <div id="documents" className="scroll-mt-20">
       <Card title="Documents received">
         {job.documents.length === 0 ? (
           <p className="text-sm text-navy/70">
@@ -425,6 +431,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       {job.stage === "DESPATCH" && (
+        <div id="action" className="scroll-mt-20">
         <Card title="Client sign and despatch">
           {job.despatchedAt ? (
             <p className="text-sm text-navy">
@@ -444,9 +451,11 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             </>
           )}
         </Card>
+        </div>
       )}
 
       {job.stage === "PRINTING" ? (
+        <div id="action" className="scroll-mt-20">
         <Card title="Printing and billing">
           <p className="mb-3 text-sm text-navy/70">
             Audit Admin prints the report and Admin raises the bill, in either order. The job moves to despatch when both are done.
@@ -474,6 +483,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             })}
           </ul>
         </Card>
+        </div>
       ) : (
         (job.printedAt || job.billedAt) && (
           <Card title="Printing and billing">
@@ -486,6 +496,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       {job.stage !== "PRINTING" && (
+      <div id={job.stage === "DESPATCH" || (job.form === "FORM_C" && job.stage === "FILED") ? "move-stage" : "action"} className="scroll-mt-20">
       <Card title="Move stage">
         {!canWork ? (
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
@@ -502,7 +513,10 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">{move.reason}</p>
         )}
       </Card>
+      </div>
       )}
+
+      <ScrollToHash />
 
       <NotesSection clientId={job.client.id} canAdd={canWork} />
 
