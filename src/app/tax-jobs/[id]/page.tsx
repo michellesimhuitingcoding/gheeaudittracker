@@ -336,7 +336,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             fromStage={job.stage}
             toLabel={label(move.to)}
             needsReviewNote={needsTaxReviewNote(job.stage)}
-            submission={move.to === "FILED" ? { today, mitrs: formC && canRecordMitrs(viewer, job.client) } : undefined}
+            submission={move.to === "FILED" ? { today } : undefined}
           />
         ) : (
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">{move.reason}</p>

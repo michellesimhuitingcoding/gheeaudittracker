@@ -4,7 +4,6 @@ import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
-import { canRecordMitrs } from "@/lib/jobs/completion";
 import { logTimeWithMove } from "@/lib/timesheet/service";
 import { SUBMITTED_STAGES, canSetSubmittedDate } from "@/lib/tax/permissions";
 import {
@@ -272,18 +271,12 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
     }
 
     const stageName = (stage: typeof check.to) => taxStageName(stage, job.form, job.client.entityType);
-    // Submitting records the day, so it can be tallied with the form. A Form C may record MITRS with it.
+    // Submitting records the day, so it can be tallied with the form. MITRS is a later submission, recorded on its own.
     const submitting = check.to === "FILED";
     const today = todayInMyt();
     const valid = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && value <= today;
     const submittedOn = submitting ? (change.submittedOn ?? "") : "";
-    const mitrsOn = submitting && job.form === "FORM_C" ? (change.mitrsOn ?? "") : "";
     if (submitting && !valid(submittedOn)) return { ok: false, fieldErrors: { submittedOn: ["Enter the date it was submitted, not in the future."] } };
-    if (mitrsOn && (!valid(mitrsOn) || mitrsOn < submittedOn)) {
-      return { ok: false, fieldErrors: { mitrsOn: ["The MITRS date cannot be before the submission or in the future."] } };
-    }
-    if (mitrsOn && !canRecordMitrs(actor, job.client)) return { ok: false, error: "Only the person in charge or assigned staff record MITRS." };
-
     const progressNote = change.progressNote ?? (submitting ? `${TAX_FORM_LABELS[job.form]} submitted.` : `Moved to ${stageName(check.to)}.`);
     const time = await logTimeWithMove(tx, actor, { taxJobId: jobId }, submittedOn || today, change.hours, progressNote);
     if (time.error) return { ok: false, fieldErrors: { hours: [time.error] } };
@@ -304,13 +297,6 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
       where: { id: jobId },
       data: { stage: check.to, ...(submitting && { submittedOn: asDate(submittedOn), submittedById: actor.id }) },
     });
-    if (mitrsOn) {
-      await tx.taxJob.update({ where: { id: jobId }, data: { stage: "DONE", mitrsUploadedAt: asDate(mitrsOn), mitrsUploadedById: actor.id } });
-      await tx.taxStageChange.create({
-        data: { jobId, fromStage: "FILED", toStage: "DONE", byId: actor.id, progressNote: `MITRS submitted on ${formatDate(asDate(mitrsOn))}.`, hours: 0, nextAction: "Nothing further" },
-      });
-      await recordAudit(tx, { action: "TAX_MITRS_UPLOADED", actorId: actor.id, entityType: "TaxJob", entityId: jobId, changes: { submittedOn: mitrsOn } });
-    }
     await recordWork(tx, actor, { taxJobId: jobId });
     await notifyTaxStageChange(tx, actor.id, { ...taxJobRef(job), name: `${job.client.name}, ${taxJobRef(job).name}` }, team, check.to, {
       name: stageName(check.to),
@@ -331,7 +317,7 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
       },
     });
     const done = submitting ? `Submission recorded for ${formatDate(asDate(submittedOn))}.` : `Moved to ${stageName(check.to)}.`;
-    return { ok: true, message: `${done}${mitrsOn ? " MITRS recorded too." : ""}${time.warning}` };
+    return { ok: true, message: `${done}${time.warning}` };
   }, serializable);
 }
 

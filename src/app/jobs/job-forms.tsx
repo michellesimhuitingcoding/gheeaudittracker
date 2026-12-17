@@ -30,7 +30,7 @@ export function StageMoveForm({
   toLabel: string;
   needsReviewNote: boolean;
   // Given when this move is the submission of a tax form: its date is recorded.
-  submission?: { today: string; mitrs: boolean };
+  submission?: { today: string };
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
   const ref = useResetOnSuccess(state);
@@ -50,15 +50,7 @@ export function StageMoveForm({
             <input name="submittedOn" type="date" required defaultValue={submission.today} max={submission.today} className={`${inputClass} !w-48`} />
             <FieldError state={state} name="submittedOn" />
           </label>
-          {submission.mitrs ? (
-            <label className={labelClass}>
-              MITRS date (only if submitted too)
-              <input name="mitrsOn" type="date" max={submission.today} className={`${inputClass} !w-48`} />
-              <FieldError state={state} name="mitrsOn" />
-            </label>
-          ) : (
-            <span />
-          )}
+          <span />
         </>
       )}
       <div className={`flex flex-col gap-2 ${span}`}>
