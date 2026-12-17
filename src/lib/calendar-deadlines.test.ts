@@ -24,6 +24,13 @@ describe("statutoryDeadlines", () => {
     expect(find(rows, "SSM annual return (incorporated in November)")[0].date).toBe("2026-12-05");
   });
 
+  it("shows a client's extended SSM date in place of the usual one", () => {
+    const extensions = [{ kind: "ANNUAL_RETURN" as const, forDate: new Date("2026-11-05T00:00:00Z"), newDue: new Date("2026-12-28T00:00:00Z") }];
+    const rows = in2026([client({ extensions })]);
+    expect(find(rows, "SSM annual return (incorporated in November) (extended)")[0].date).toBe("2026-12-28");
+    expect(find(rows, "SSM annual return (incorporated in November)")).toEqual([]);
+  });
+
   it("works out CP204 submission 30 days before the basis period", () => {
     expect(find(in2026([client({ fyeDay: 31, fyeMonth: 12 })]), "CP204 submission")).toEqual([
       { date: "2026-12-02", kind: "CP204", label: "CP204 submission", yearEnd: "2027-12-31" },
