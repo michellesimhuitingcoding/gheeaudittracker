@@ -32,7 +32,7 @@ export const AUDIT_ACTIONS = {
   AUDIT_QUERY_ANSWERED: "Answered a Partner query",
   AUDIT_QUERY_CLOSED: "Closed a Partner query",
   AUDIT_XBRL_GENERATED: "Recorded XBRL generated",
-  TAX_MITRS_UPLOADED: "Recorded MITRS uploaded",
+  TAX_MITRS_UPLOADED: "Recorded MITRS submitted",
   AUDIT_ARCHIVED: "Archived the audit",
   AUDIT_DOCUMENT_ADDED: "Recorded a document received",
   AUDIT_DOCUMENT_REMOVED: "Removed a document received entry",

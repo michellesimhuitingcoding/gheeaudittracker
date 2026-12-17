@@ -177,7 +177,7 @@ describe("printing, billing, MBRS and completion (database)", () => {
     const job = await db.auditJob.create({ data: { clientId: co.id, year: 2025, stage: "DESPATCH", printedAt: new Date("2026-01-05"), createdById: manager.id } });
     const form = await db.taxJob.create({ data: { clientId: co.id, form: "FORM_C", periodEnd: new Date("2025-12-31"), createdById: manager.id } });
     expect(await archiveAudit(senior, job.id)).toMatchObject({ ok: false });
-    expect(await archiveAudit(admin, job.id)).toMatchObject({ ok: false, error: "Still waiting for the XBRL, the MBRS submission, the Form C filing, the MITRS upload." });
+    expect(await archiveAudit(admin, job.id)).toMatchObject({ ok: false, error: "Still waiting for the XBRL, the MBRS submission, the Form C filing, the MITRS submission." });
     await recordXbrl(senior, job.id, "2026-01-06");
     await completeSecretarialStep(secretary, job.id, "MBRS", "2026-01-07");
     expect(await recordMitrs(senior, form.id, "2026-02-01")).toMatchObject({ ok: false, error: "File the Form C first." });

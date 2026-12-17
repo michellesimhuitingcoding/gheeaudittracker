@@ -13,7 +13,7 @@ import { DOCS_RECEIVED_ROLES } from "@/lib/tax/permissions";
 import { periodEndFor } from "@/lib/tax/forms";
 
 // What follows a completed audit: XBRL generated (compulsory before Secretarial can go on to the
-// MBRS), MITRS uploaded on the Form C job, and the audit archived.
+// MBRS), MITRS submitted on the Form C job, and the audit archived.
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
@@ -71,8 +71,8 @@ export async function recordMitrs(actor: Actor, taxJobId: string, date: unknown)
     if (!MITRS_STAGES.includes(job.stage)) return { ok: false, error: "File the Form C first." };
     if (job.mitrsUploadedAt) return { ok: false, error: "MITRS is already recorded." };
     await tx.taxJob.update({ where: { id: taxJobId }, data: { mitrsUploadedAt: on, mitrsUploadedById: actor.id } });
-    await recordAudit(tx, { action: "TAX_MITRS_UPLOADED", actorId: actor.id, entityType: "TaxJob", entityId: taxJobId, changes: { uploadedOn: parsed.data } });
-    return { ok: true, message: `MITRS uploaded on ${formatDate(on)}.` };
+    await recordAudit(tx, { action: "TAX_MITRS_UPLOADED", actorId: actor.id, entityType: "TaxJob", entityId: taxJobId, changes: { submittedOn: parsed.data } });
+    return { ok: true, message: `MITRS submitted on ${formatDate(on)}.` };
   }, serializable);
 }
 
@@ -95,7 +95,7 @@ export async function archiveBlockers(job: ArchiveJob, tx: Prisma.TransactionCli
     const periodEnd = new Date(`${periodEndFor("FORM_C", job.year, job.client)}T00:00:00Z`);
     const formC = await tx.taxJob.findFirst({ where: { clientId: job.clientId, form: "FORM_C", periodEnd }, select: { stage: true, mitrsUploadedAt: true } });
     if (!formC || !MITRS_STAGES.includes(formC.stage)) waiting.push("the Form C filing");
-    if (!formC?.mitrsUploadedAt) waiting.push("the MITRS upload");
+    if (!formC?.mitrsUploadedAt) waiting.push("the MITRS submission");
   }
   return waiting;
 }

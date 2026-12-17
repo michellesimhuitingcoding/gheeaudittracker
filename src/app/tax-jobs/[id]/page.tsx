@@ -277,17 +277,17 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         <Card title="MITRS">
           {job.mitrsUploadedAt ? (
             <p className="text-sm text-navy">
-              Uploaded on {formatDate(job.mitrsUploadedAt)}
+              Submitted on {formatDate(job.mitrsUploadedAt)}
               {job.mitrsUploadedBy && <span className="text-navy/60"> · {job.mitrsUploadedBy.name}</span>}.
             </p>
           ) : MITRS_STAGES.includes(job.stage) ? (
             canRecordMitrs(viewer, job.client) ? (
-              <DatedForm action={recordMitrsAction.bind(null, job.id)} label="Date uploaded" button="MITRS uploaded" today={todayInMyt()} />
+              <DatedForm action={recordMitrsAction.bind(null, job.id)} label="Date of submission" button="MITRS submitted" today={todayInMyt()} />
             ) : (
-              <p className="text-sm text-navy/70">Waiting for the person in charge to upload to MITRS.</p>
+              <p className="text-sm text-navy/70">Waiting for the person in charge to submit to MITRS.</p>
             )
           ) : (
-            <p className="text-sm text-navy/70">Upload to MITRS after the Form C is filed.</p>
+            <p className="text-sm text-navy/70">Submit to MITRS after the Form C is filed.</p>
           )}
         </Card>
       )}
