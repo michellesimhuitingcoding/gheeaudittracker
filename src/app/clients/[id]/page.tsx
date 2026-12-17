@@ -34,7 +34,7 @@ import { stageTone } from "@/lib/status-tones";
 import { createAuditJobAction } from "../../jobs/actions";
 import { createTaxJobAction, setFormEFieldsAction } from "../../tax-jobs/actions";
 import { CreateTaxJobForm, FormEFieldsForm } from "../../tax-jobs/tax-forms";
-import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, mainFormFor, taxStageName } from "@/lib/tax/forms";
+import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, mainFormFor, needsMitrs, taxStageName } from "@/lib/tax/forms";
 import { OpenJobButtons, openJobLinks } from "@/components/open-job-buttons";
 import { canRecordDocuments } from "@/lib/jobs/documents";
 import { isManagerRole } from "@/lib/roles";
@@ -218,15 +218,15 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
                     </td>
                     <td>
                       <StatusPill tone={job.stage === "DONE" ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
-                        {/* MITRS has its own line below, so a finished Form C reads Done. */}
+                        {/* MITRS has its own line below, so a finished job reads Done. */}
                         {job.stage === "DONE" ? "Done" : taxStageName(job.stage, job.form, client.entityType)}
                       </StatusPill>
                     </td>
                     <td className="whitespace-nowrap">{job.submittedOn ? formatDate(job.submittedOn) : "—"}</td>
                     <td className="whitespace-nowrap">{job.taxPaidOn ? formatDate(job.taxPaidOn) : "—"}</td>
                   </tr>
-                  {/* MITRS is its own submission, listed once the Form C is in. */}
-                  {job.form === "FORM_C" && (job.stage === "FILED" || job.stage === "DONE") && (
+                  {/* MITRS is its own submission, listed once the form it follows is in. */}
+                  {needsMitrs(job.form) && (job.stage === "FILED" || job.stage === "DONE") && (
                     <tr>
                       <td>{job.periodEnd.getUTCFullYear()}</td>
                       <td>

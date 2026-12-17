@@ -8,6 +8,7 @@ import {
   inTaxFilter,
   isNilFormE,
   mainFormFor,
+  needsMitrs,
   nextTaxStage,
   hasClosingSteps,
   isTaxJobFinished,
@@ -130,6 +131,8 @@ describe("tax stages", () => {
     expect(nextTaxStage("PARTNER_REVIEW", false, false, true)).toBe("FINALISATION");
     expect(nextTaxStage("PARTNER_REVIEW", false)).toBe("CLIENT_OK");
     expect(stagesFor(false)).not.toContain("FINALISATION");
+    expect(needsMitrs("FORM_PT")).toBe(true);
+    expect(needsMitrs("FORM_B")).toBe(false);
   });
 
   it("ends an Enterprise Form B with printing and billing, then despatch, and other jobs at Done", () => {

@@ -18,7 +18,7 @@ import {
   skipsPartnerReview,
   stagesFor,
 } from "@/lib/tax/forms";
-import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, recordsTaxPaid, TAX_FORM_NAMES } from "@/lib/tax/forms";
+import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, needsMitrs, recordsTaxPaid, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { teamOf } from "@/lib/tax/service";
 import { canViewClient } from "@/lib/clients/permissions";
 import { AdminStepButton, DespatchForm, JobBudgetForm, MitrsForm, StageMoveForm, SubmittedDateForm, TaxPaidForm } from "../../jobs/job-forms";
@@ -104,11 +104,11 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
   const skip = skipsPartnerReview(job.form, job.client.entityType);
   const closing = hasClosingSteps(job.form, job.client.entityType);
   const formC = job.form === "FORM_C";
-  const move = checkTaxMove(viewer, job.stage, team, skip, closing, formC);
+  const move = checkTaxMove(viewer, job.stage, team, skip, closing, formC, needsMitrs(job.form));
   const stages = stagesFor(skip, closing, formC);
   const label = (stage: TaxStage) => taxStageName(stage, job.form, job.client.entityType);
-  // A Form C is finished by its MITRS submission, entered where the next move would be.
-  const mitrsDue = formC && MITRS_STAGES.includes(job.stage) && !job.mitrsUploadedAt;
+  // Form C and Form PT are finished by the MITRS submission, entered where the next move would be.
+  const mitrsDue = needsMitrs(job.form) && MITRS_STAGES.includes(job.stage) && !job.mitrsUploadedAt;
   const entries = await db.timesheetEntry.findMany({
     where: { taxJobId: job.id },
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],

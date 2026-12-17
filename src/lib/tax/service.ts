@@ -11,6 +11,7 @@ import {
   TAX_STAGE_LABELS,
   taxStageName,
   recordsTaxPaid,
+  needsMitrs,
   calculateDueDate,
   formEApplies,
   formEYearToOpen,
@@ -264,7 +265,7 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
     }
     const team = teamOf(job.client);
     const skip = skipsPartnerReview(job.form, job.client.entityType);
-    const check = checkTaxMove(actor, job.stage, team, skip, hasClosingSteps(job.form, job.client.entityType), job.form === "FORM_C");
+    const check = checkTaxMove(actor, job.stage, team, skip, hasClosingSteps(job.form, job.client.entityType), job.form === "FORM_C", needsMitrs(job.form));
     if (!check.ok) return { ok: false, error: check.reason };
     if (needsTaxReviewNote(job.stage) && !change.reviewNote) {
       return { ok: false, fieldErrors: { reviewNote: ["A review note is required to complete a review stage."] } };

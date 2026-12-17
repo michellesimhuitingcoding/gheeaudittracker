@@ -155,6 +155,9 @@ export const taxStageLabelFor = (stage: TaxStage, closing: boolean): string =>
         ? "Submitted to LHDN"
         : TAX_STAGE_LABELS[stage];
 
+// A company's Form C and a PLT's Form PT are each followed by a MITRS submission, which finishes the job.
+export const needsMitrs = (form: TaxForm): boolean => form === "FORM_C" || form === "FORM_PT";
+
 // A Form C follows the audit: drafting, the two reviews, finalisation, client signature, submission
 // and then MITRS.
 const FORM_C_LABELS: Partial<Record<TaxStage, string>> = {
@@ -167,7 +170,7 @@ const FORM_C_LABELS: Partial<Record<TaxStage, string>> = {
 };
 
 export const taxStageName = (stage: TaxStage, form: TaxForm, entityType: EntityType): string =>
-  (form === "FORM_C" ? FORM_C_LABELS[stage] : undefined) ?? taxStageLabelFor(stage, hasClosingSteps(form, entityType));
+  (form === "FORM_C" ? FORM_C_LABELS[stage] : form === "FORM_PT" && stage === "DONE" ? "MITRS" : undefined) ?? taxStageLabelFor(stage, hasClosingSteps(form, entityType));
 
 // Forms that can leave the client with tax to pay. Employer and notification forms do not, and CP204
 // is paid by monthly instalments, which are not tracked.
@@ -265,12 +268,14 @@ export function checkTaxMove(
   people: People,
   skipPartner: boolean,
   closing = false,
-  endsWithMitrs = false,
+  formC = false,
+  // True for the forms finished by recording MITRS rather than by moving on.
+  mitrs = formC,
 ): TaxMoveCheck {
-  const to = nextTaxStage(current, skipPartner, closing, endsWithMitrs);
+  const to = nextTaxStage(current, skipPartner, closing, formC);
   if (!to) return { ok: false, reason: "This tax job is done." };
-  // A Form C is finished by recording the MITRS submission, not by moving it on.
-  if (endsWithMitrs && current === "FILED") {
+  // Form C and Form PT are finished by recording the MITRS submission, not by moving them on.
+  if (mitrs && current === "FILED") {
     return { ok: false, reason: "Record the MITRS submission date to finish this job." };
   }
   // Printing and billing are finished one by one (Audit Admin, Admin); the job moves on by itself.
@@ -279,7 +284,7 @@ export function checkTaxMove(
   }
 
   const rule = MOVES_FROM[current];
-  const reason = `Only ${rule.label} can move this job on from ${(endsWithMitrs ? FORM_C_LABELS[current] : undefined) ?? TAX_STAGE_LABELS[current]}.`;
+  const reason = `Only ${rule.label} can move this job on from ${(formC ? FORM_C_LABELS[current] : undefined) ?? TAX_STAGE_LABELS[current]}.`;
   if (!rule.roles.includes(viewer.role)) return { ok: false, reason };
   if ((current === "MANAGER_REVIEW" || current === "FINALISATION") && people.managerId !== viewer.id) return { ok: false, reason };
   if (current === "PARTNER_REVIEW" && people.partnerId !== viewer.id && !people.signingPartnerIds.includes(viewer.id)) {
