@@ -11,6 +11,7 @@ import { createJobSchema, stageChangeSchema } from "@/lib/jobs/schema";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, checkStageMove, closingStepDone, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
 import type { JobPeople } from "@/lib/notifications/rules";
 import { recordWork } from "@/lib/checkin/auto";
+import { openFormCForAudit } from "@/lib/tax/service";
 import { closeClosingTurns, notifyJobCreated, notifySecretarial, notifyStageChange } from "@/lib/notifications/service";
 
 type Actor = { id: string; role: Role };
@@ -162,6 +163,7 @@ export async function completeAdminStep(actor: Actor, jobId: string, step: unkno
       });
       await recordWork(tx, actor, { auditJobId: jobId });
       const ref = { id: jobId, year: job.year, clientId: job.clientId, clientName: job.client.name };
+      const openedFormC = finished && (await openFormCForAudit(tx, actor.id, job.clientId, job.year));
       if (finished) {
         await notifyStageChange(tx, actor.id, ref, jobPeople(job.client), "PRINTING", "DESPATCH");
       } else {
@@ -169,7 +171,7 @@ export async function completeAdminStep(actor: Actor, jobId: string, step: unkno
       }
       // The report is printed: Secretarial takes it on to the MBRS, with the XBRL the auditor generated.
       if (which === "PRINTING") await notifySecretarial(tx, actor.id, ref, job);
-      return { ok: true, message: finished ? "Printing and billing are done. This audit is complete." : `${label.done} recorded. Waiting for the ${which === "PRINTING" ? "billing" : "printing"}.` };
+      return { ok: true, message: finished ? `Printing and billing are done. This audit is complete.${openedFormC ? " The Form C job has been opened." : ""}` : `${label.done} recorded. Waiting for the ${which === "PRINTING" ? "billing" : "printing"}.` };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );

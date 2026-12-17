@@ -9,6 +9,7 @@ import { canCheckIn, lastActivity } from "@/lib/checkin/activity";
 import { canViewClient } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
+import { TAX_STAGE_LABELS, periodEndFor } from "@/lib/tax/forms";
 import { formatDate, isoDate } from "@/lib/deadlines";
 import { formatDateTime, todayInMyt } from "@/lib/format";
 import { canConfirmPreAuditDeadline } from "@/lib/jobs/deadline";
@@ -72,6 +73,16 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
     },
   });
   if (!job) notFound();
+  // The Form C job for the same year end, opened when the audit completes.
+  const formC =
+    job.stage === "DESPATCH" && job.client.entityType === "SDN_BHD" && job.client.services.includes("TAX")
+      ? {
+          job: await db.taxJob.findFirst({
+            where: { clientId: job.clientId, form: "FORM_C", periodEnd: new Date(`${periodEndFor("FORM_C", job.year, job.client)}T00:00:00Z`) },
+            select: { id: true, stage: true },
+          }),
+        }
+      : null;
   const signingPartnerIds = job.client.signingPartners.map((row) => row.partnerId);
   const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
   // Everyone can read a job. Only the client's team can check in, move the stage or add notes.
@@ -192,6 +203,23 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
               );
             })}
           </ul>
+        </Card>
+      )}
+
+      {formC && (
+        <Card title="Form C">
+          <p className="text-sm text-navy">
+            {formC.job ? (
+              <Link href={`/tax-jobs/${formC.job.id}`} className="font-semibold text-cobalt underline">
+                Open the Form C job for this year end ({TAX_STAGE_LABELS[formC.job.stage]})
+              </Link>
+            ) : (
+              <>
+                No Form C job for this year end yet. Open it from the{" "}
+                <Link href={`/clients/${job.clientId}`} className="font-semibold text-cobalt underline">client page</Link>.
+              </>
+            )}
+          </p>
         </Card>
       )}
 
