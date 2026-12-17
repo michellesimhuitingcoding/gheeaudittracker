@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { checkIn, checkInTaxJob } from "@/lib/checkin/service";
 import { requireStaff } from "@/lib/current-staff";
+import { teamFormValues } from "@/lib/clients/team";
 import type { FormState } from "@/lib/form-state";
 import { confirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { stageChangeFormValues } from "@/lib/jobs/schema";
@@ -19,7 +20,7 @@ import { advanceTimesheetLock } from "@/lib/timesheet/service";
 
 export async function createAuditJobAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  const result = await createAuditJob(actor, clientId, { year: formData.get("year") });
+  const result = await createAuditJob(actor, clientId, { year: formData.get("year"), ...teamFormValues(formData) });
   if (result.ok) revalidatePath(`/clients/${clientId}`);
   return result;
 }

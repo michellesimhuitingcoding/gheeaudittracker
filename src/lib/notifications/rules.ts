@@ -12,8 +12,8 @@ export const TAB_LABELS: Record<NotificationTab, string> = {
 };
 
 export const KINDS_BY_TAB: Record<NotificationTab, NotificationKind[]> = {
-  ACTION_REQUIRED: ["YOUR_TURN", "NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER", "NO_UPDATE_STAFF", "DESPATCH_CHECK", "DOCS_RECEIVED", "MANAGER_REVIEW", "PARTNER_REVIEW", "DEADLINE_WEEK", "DEADLINE_DAY", "DEADLINE_OVERDUE", "PARTNER_QUERY", "QUERY_ANSWERED", "XBRL_WAITING", "EXTENSION_REQUESTED"],
-  FYI: ["STAGE_CHANGED", "JOB_ASSIGNED", "AWAY_CONFLICT", "EXTENSION_DECIDED"],
+  ACTION_REQUIRED: ["YOUR_TURN", "NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER", "NO_UPDATE_STAFF", "DESPATCH_CHECK", "DOCS_RECEIVED", "MANAGER_REVIEW", "PARTNER_REVIEW", "DEADLINE_WEEK", "DEADLINE_DAY", "DEADLINE_OVERDUE", "PARTNER_QUERY", "QUERY_ANSWERED", "XBRL_WAITING", "EXTENSION_REQUESTED", "REMARK_REQUESTED"],
+  FYI: ["STAGE_CHANGED", "JOB_ASSIGNED", "AWAY_CONFLICT", "EXTENSION_DECIDED", "REMARK_ADDED"],
 };
 
 // The heading of a popup.
@@ -37,6 +37,8 @@ export const KIND_TITLES: Record<NotificationKind, string> = {
   XBRL_WAITING: "XBRL to generate",
   EXTENSION_REQUESTED: "Extension requested",
   EXTENSION_DECIDED: "Extension decided",
+  REMARK_REQUESTED: "Remark requested",
+  REMARK_ADDED: "Remark added",
 };
 
 export const DEADLINE_KINDS: NotificationKind[] = ["DEADLINE_WEEK", "DEADLINE_DAY", "DEADLINE_OVERDUE"];
@@ -83,7 +85,11 @@ export function popupFor(row: PopupRow) {
     kind: row.kind,
     title: KIND_TITLES[row.kind],
     message: row.message.includes(row.client.name) ? row.message : `${row.client.name}: ${row.message}`,
-    href: row.taxJob ? `/tax-jobs/${row.taxJob.id}` : drawerHref("/clients", {}, { clientId: row.clientId, year: row.job?.year }),
+    href: row.taxJob
+      ? `/tax-jobs/${row.taxJob.id}`
+      : row.kind === "REMARK_REQUESTED" || row.kind === "REMARK_ADDED"
+        ? `/clients/${row.clientId}`
+        : drawerHref("/clients", {}, { clientId: row.clientId, year: row.job?.year }),
     createdAt: row.createdAt.toISOString(),
   };
 }

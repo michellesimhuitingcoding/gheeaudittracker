@@ -518,6 +518,12 @@ external auditors). Switching tabs keeps what has been typed, and Save changes s
 
 **Logo (2026-12-17).** The login page shows the firm's full logo; the side menu shows the GHE letters.
 
+**Dormant, job opening and remarks (2026-12-17).** Dormant companies still file: they stay in the usual Master Listing view
+(shaded) and in Portfolio monitor, and Form E still opens for them. Open Audit Job / Open Tax Job go to the job when there is
+one. The form that opens a job also sets the person in charge and assisting staff (the client's team). Portfolio monitor shows
+Remark instead of Waiting on: the client's Manager or Partner asks for an update, the person in charge or assisting staff write
+it (also on the client page), and the asker is told.
+
 **Audit Administrative (2026-12-17).** The Audit Admin Manager and Audit Administrative are one person, so both roles have the
 same access, and only Audit Administrative is offered when adding staff. "Audit admin" means the Audit Admin Assistant. Admin is
 billing.

@@ -190,6 +190,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       name: client.name,
       startsLetter: client.startsLetter,
       closure: client.closureCase,
+      dormant,
       backlog: client.closureCase ? [] : backlogYears(client, client.auditJobs, today),
       drawerHref: drawerHref("/clients", rawParams, { clientId: client.id }),
       entity: ENTITY_TYPE_LABELS[client.entityType],

@@ -1,18 +1,28 @@
 import Link from "next/link";
 import { primaryButtonClass } from "@/components/ui";
 
-// The big "open a job" buttons for the client's Manager. They lead to the forms on the client page.
-export function OpenJobButtons({ clientId, audit, tax }: { clientId: string; audit: boolean; tax: boolean }) {
+type Jobs = { clientId: string; auditJobId: string | null; canOpenAudit: boolean; openTaxJobIds: string[]; canOpenTax: boolean };
+
+// Where the two buttons lead: to the job when there is one, otherwise to the form that opens it.
+export function openJobLinks({ clientId, auditJobId, canOpenAudit, openTaxJobIds, canOpenTax }: Jobs) {
+  const form = (anchor: string) => `/clients/${clientId}#${anchor}`;
+  return {
+    audit: auditJobId ? `/jobs/${auditJobId}` : canOpenAudit ? form("audit-jobs") : null,
+    tax: openTaxJobIds.length === 1 ? `/tax-jobs/${openTaxJobIds[0]}` : openTaxJobIds.length > 1 || canOpenTax ? form("tax-jobs") : null,
+  };
+}
+
+export function OpenJobButtons({ audit, tax }: { audit: string | null; tax: string | null }) {
   if (!audit && !tax) return null;
   return (
     <div className="flex flex-wrap gap-3">
       {audit && (
-        <Link href={`/clients/${clientId}#audit-jobs`} className={primaryButtonClass}>
+        <Link href={audit} className={primaryButtonClass}>
           Open Audit Job
         </Link>
       )}
       {tax && (
-        <Link href={`/clients/${clientId}#tax-jobs`} className={primaryButtonClass}>
+        <Link href={tax} className={primaryButtonClass}>
           Open Tax Job
         </Link>
       )}

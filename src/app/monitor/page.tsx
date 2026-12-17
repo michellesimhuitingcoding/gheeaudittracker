@@ -12,6 +12,8 @@ import { clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
+import { canAskRemark, canWriteRemark } from "@/lib/remarks/service";
+import { RemarkBlock, remarkInclude } from "../remarks/remark-block";
 import { todayInMyt } from "@/lib/format";
 import { drawerHref } from "@/lib/jobs/drawer";
 import { isAuditable } from "@/lib/jobs/service";
@@ -26,7 +28,6 @@ import {
   canViewMonitor,
   matchesMonitorFilter,
   parseMonitorFilter,
-  waitingText,
   type AuditItem,
   type Flag,
   type TaxItem,
@@ -54,7 +55,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const now = new Date();
   const today = todayInMyt(now);
   const clients = await db.client.findMany({
-    where: { AND: [visible, { status: "ACTIVE", dormant: false }] },
+    where: { AND: [visible, { status: "ACTIVE" }] },
     select: {
       id: true,
       name: true,
@@ -68,6 +69,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } },
       assignedStaff: { select: { staffId: true } },
       signingPartners: { select: { partnerId: true } },
+      ...remarkInclude,
       auditJobs: {
         where: openAuditJobWhere,
         orderBy: { year: "desc" },
@@ -117,13 +119,6 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
         quietDays: taxQuietDays({ stage: row.stage, dueDate: iso(row.dueDate) }, todayInMyt(last), today),
       };
     });
-    const people = {
-      managerId: client.managerId,
-      partnerId: client.partnerId,
-      seniorId: client.seniorId,
-      signingPartnerIds: client.signingPartners.map((row) => row.partnerId),
-      assignedStaffIds: client.assignedStaff.map((row) => row.staffId),
-    };
     const result = assess(audit, tax, today);
     const next = nextTaxDue(client.taxJobs, today);
     return {
@@ -133,7 +128,6 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       ...result,
       next,
       nextDue: iso(next?.due ?? null),
-      waiting: waitingText(audit, tax, people),
     };
   });
 
@@ -189,7 +183,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
             <th>PIC / Manager</th>
             <th>Audit</th>
             <th>Next tax due</th>
-            <th>Waiting on</th>
+            <th>Remark</th>
           </tr>
         </thead>
         <tbody>
@@ -241,14 +235,14 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
                   "—"
                 )}
               </td>
-              <td className="align-top text-sm">
-                <div className="flex flex-col items-start gap-1">
-                  {row.waiting.split(" · ").map((part) => (
-                    <span key={part} className="whitespace-nowrap">
-                      {part}
-                    </span>
-                  ))}
-                </div>
+              <td className="min-w-64 align-top">
+                <RemarkBlock
+                  clientId={row.client.id}
+                  latest={row.client.remarks[0] ?? null}
+                  asked={row.client.remarkRequests[0] ?? null}
+                  canAsk={canAskRemark(viewer, row.client)}
+                  canWrite={canWriteRemark(viewer, row.client)}
+                />
               </td>
             </tr>
           ))}

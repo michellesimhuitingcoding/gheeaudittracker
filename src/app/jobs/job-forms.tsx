@@ -5,6 +5,7 @@ import { FieldError, FormMessage } from "@/components/form-message";
 import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
 import type { FormState } from "@/lib/form-state";
+import { TeamFields, type TeamChoice } from "./team-fields";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
@@ -79,7 +80,7 @@ export function StageMoveForm({
   );
 }
 
-export function CreateJobForm({ action, defaultYear }: { action: Action; defaultYear: number }) {
+export function CreateJobForm({ action, defaultYear, team }: { action: Action; defaultYear: number; team?: TeamChoice }) {
   const [state, onSubmit, pending] = useFormAction(action);
 
   return (
@@ -88,6 +89,7 @@ export function CreateJobForm({ action, defaultYear }: { action: Action; default
         Financial year
         <input name="year" type="number" defaultValue={defaultYear} required className={`${inputClass} !w-32`} />
       </label>
+      {team && <TeamFields team={team} />}
       <button
         type="submit"
         disabled={pending}
