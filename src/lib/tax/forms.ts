@@ -178,7 +178,11 @@ const FORM_C_LABELS: Partial<Record<TaxStage, string>> = {
   DONE: "MITRS",
 };
 
+// Form E runs like other tax jobs, with its steps named for payroll and the client's signed draft.
+const FORM_E_LABELS: Partial<Record<TaxStage, string>> = { DOCS_IN: "Payroll from client", CLIENT_OK: "Client signs draft", FILED: "Submitted" };
+
 export const taxStageName = (stage: TaxStage, form: TaxForm, entityType: EntityType): string =>
+  (form === "FORM_E" ? FORM_E_LABELS[stage] : undefined) ??
   (form === "FORM_C" ? FORM_C_LABELS[stage] : form === "FORM_PT" && stage === "DONE" ? "MITRS" : undefined) ?? taxStageLabelFor(stage, hasClosingSteps(form, entityType));
 
 // Forms that can leave the client with tax to pay. Employer and notification forms do not, and CP204
