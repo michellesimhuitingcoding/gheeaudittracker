@@ -1,3 +1,4 @@
+import { backupIfDue } from "@/lib/backup/service";
 import { raiseTaxDespatchChecks } from "@/lib/jobs/despatch";
 import { raiseDeadlineReminders } from "@/lib/notifications/deadlines";
 import { raiseNoUpdateAlerts } from "@/lib/notifications/service";
@@ -13,5 +14,13 @@ export async function runDailyTasks() {
   const deactivated = await deactivateLeavers();
   const formE = await openDueFormEJobs();
   const revisions = await raiseRevisionReminders();
-  return { raised, deactivated, formE, revisions };
+  // Last, and never stopping the rest: the office computer's daily copy of the database. A failed one
+  // shows on the Master Admin's Backup page. Hosted deployments use their database's own backups.
+  const backedUp = process.env.VERCEL
+    ? false
+    : await backupIfDue().catch((error) => {
+        process.emitWarning(`Backup failed. ${error}`);
+        return false;
+      });
+  return { raised, deactivated, formE, revisions, backedUp };
 }
