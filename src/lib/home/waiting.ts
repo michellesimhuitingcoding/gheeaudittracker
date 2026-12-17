@@ -58,7 +58,7 @@ function isMyTurn(
 export async function waitingOnMe(viewer: { id: string; role: Role }, now = new Date()): Promise<WaitingItem[]> {
   const [auditJobs, taxJobs] = await Promise.all([
     db.auditJob.findMany({
-      where: openAuditJobWhere,
+      where: { ...openAuditJobWhere, client: { removedAt: null } },
       select: {
         id: true,
         year: true,
@@ -72,7 +72,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
       },
     }),
     db.taxJob.findMany({
-      where: openTaxJobWhere,
+      where: { ...openTaxJobWhere, client: { removedAt: null } },
       select: {
         id: true,
         form: true,
@@ -122,7 +122,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
         xbrlGeneratedAt: { not: null },
         stage: { in: ["PRINTING", "BILL", "DESPATCH"] },
         OR: [{ reportAcknowledgedAt: null }, { mbrsSubmittedAt: null }],
-        client: { closureCase: { isNot: { withdrawnAt: null } } },
+        client: { removedAt: null, closureCase: { isNot: { withdrawnAt: null } } },
       },
       select: { id: true, year: true, printedAt: true, reportAcknowledgedAt: true, mbrsSubmittedAt: true, client: { select: { name: true } } },
     });

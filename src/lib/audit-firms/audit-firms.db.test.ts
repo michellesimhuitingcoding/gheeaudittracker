@@ -86,7 +86,7 @@ describe("audit firms (database)", () => {
 
   it("renames a firm and shows the new name on clients", async () => {
     const firm = await newFirm();
-    const created = await createClient(admin, clientInput(firm.id));
+    const created = await createClient(masterAdmin, clientInput(firm.id));
     const renamed = `Renamed ${tag()}`;
     expect(await renameAuditFirm(masterAdmin, firm.id, { name: renamed })).toEqual({ ok: true, message: "Name saved." });
     const client = await db.client.findUniqueOrThrow({
@@ -105,7 +105,7 @@ describe("audit firms (database)", () => {
 
   it("hides a firm from new choices but keeps it on existing clients", async () => {
     const firm = await newFirm();
-    const created = await createClient(admin, clientInput(firm.id));
+    const created = await createClient(masterAdmin, clientInput(firm.id));
     expect(created).toMatchObject({ ok: true });
     const clientId = (created as { clientId: string }).clientId;
 
@@ -116,17 +116,17 @@ describe("audit firms (database)", () => {
     // Existing client still saves with the hidden firm; a new client cannot pick it.
     const input = clientInput(firm.id);
     expect(await updateClient(admin, clientId, { ...input, name: "Kept Firm Sdn Bhd" })).toMatchObject({ ok: true });
-    expect(await createClient(admin, clientInput(firm.id))).toEqual({
+    expect(await createClient(masterAdmin, clientInput(firm.id))).toEqual({
       ok: false,
       fieldErrors: { auditFirmId: ["Choose an audit firm from the list."] },
     });
 
     expect(await setAuditFirmActive(masterAdmin, firm.id, true)).toMatchObject({ ok: true });
-    expect(await createClient(admin, clientInput(firm.id))).toMatchObject({ ok: true });
+    expect(await createClient(masterAdmin, clientInput(firm.id))).toMatchObject({ ok: true });
   });
 
   it("logs a change of audit firm on a client by name", async () => {
-    const created = await createClient(admin, clientInput("audit_firm_internal"));
+    const created = await createClient(masterAdmin, clientInput("audit_firm_internal"));
     const clientId = (created as { clientId: string }).clientId;
     const input = clientInput("audit_firm_wong_joo_hua");
     const current = await db.client.findUniqueOrThrow({ where: { id: clientId } });
@@ -138,7 +138,7 @@ describe("audit firms (database)", () => {
   });
 
   it("rejects an unknown firm", async () => {
-    expect(await createClient(admin, clientInput("no-such-firm"))).toEqual({
+    expect(await createClient(masterAdmin, clientInput("no-such-firm"))).toEqual({
       ok: false,
       fieldErrors: { auditFirmId: ["Choose an audit firm from the list."] },
     });

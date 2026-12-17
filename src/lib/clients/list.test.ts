@@ -13,7 +13,7 @@ const active = { state: "active" } as const;
 describe("parseClientListSearch", () => {
   it("keeps known values and drops unknown ones", () => {
     expect(
-      parseClientListSearch({ q: "  kenyalang ", entityType: "PLT", service: "HACK", state: "dormant", show: "mine" }),
+      parseClientListSearch({ q: "  kenyalang ", entityType: "PLT", service: "HACK", state: "dormant" }),
     ).toEqual({
       q: "kenyalang",
       entityType: "PLT",
@@ -22,11 +22,7 @@ describe("parseClientListSearch", () => {
       payment: undefined,
       managerId: undefined,
       partnerId: undefined,
-      show: "mine",
     });
-    expect(parseClientListSearch({ show: ["all", "mine"] }).show).toBe("all");
-    expect(parseClientListSearch({ show: "unassigned" }).show).toBe("unassigned");
-    expect(parseClientListSearch({ show: "everything" }).show).toBeUndefined();
   });
 
   it("starts on active clients", () => {
@@ -45,17 +41,18 @@ describe("parseClientListSearch", () => {
 describe("clientListWhere", () => {
   it("always includes the visibility filter", () => {
     const visible = { managerId: "m1" };
-    expect(clientListWhere(visible, { state: "all" })).toEqual({ AND: [visible] });
+    expect(clientListWhere(visible, { state: "all" })).toEqual({ AND: [visible, { removedAt: null }] });
   });
 
-  it("shows dormant clients and hides inactive ones by default", () => {
-    expect(clientListWhere({}, active).AND).toContainEqual({ status: "ACTIVE" });
+  it("narrows by status, and keeps removed companies apart", () => {
+    expect(clientListWhere({}, active).AND).toContainEqual({ status: "ACTIVE", closureCase: { isNot: { withdrawnAt: null } } });
     expect(clientListWhere({}, { state: "dormant" }).AND).toContainEqual({ dormant: true });
-    expect(clientListWhere({}, { state: "inactive" }).AND).toContainEqual({ status: "INACTIVE", dormant: false });
+    expect(clientListWhere({}, { state: "inactive" }).AND).toContainEqual({ status: "INACTIVE" });
+    expect(clientListWhere({}, { state: "removed" }).AND).toContainEqual({ removedAt: { not: null } });
   });
 
   it("can narrow to clients with no Manager", () => {
-    expect(clientListWhere({}, { ...active, show: "unassigned" }).AND).toContainEqual({ managerId: null });
+    expect(clientListWhere({}, { ...active, managerId: "none" }).AND).toContainEqual({ managerId: null });
   });
 
   it("searches name, reg. no. and TIN", () => {

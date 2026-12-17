@@ -1,3 +1,6 @@
+import { TimesheetLockButton } from "../../jobs/job-forms";
+import { setClientRemovedAction } from "../actions";
+import { canRemoveClient } from "@/lib/clients/remove";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -131,6 +134,19 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       <OpenJobButtons {...links} />
+            {client.status === "INACTIVE" && canRemoveClient(viewer.role) && (
+              <div className="flex flex-col items-start gap-2 rounded-lg border border-line bg-white p-4 text-sm text-navy">
+                <p>
+                  {client.removedAt
+                    ? "This company is removed from the Master Listing. Its records are kept."
+                    : "Once the change of auditor is done, remove this company from the Master Listing. Its records are kept."}
+                </p>
+                <TimesheetLockButton
+                  action={setClientRemovedAction.bind(null, client.id, !client.removedAt)}
+                  label={client.removedAt ? "Put back on the listing" : "Remove from Master Listing"}
+                />
+              </div>
+            )}
             <div id="remarks" className="scroll-mt-20">
             <Card title="Remark">
               <RemarkBlock

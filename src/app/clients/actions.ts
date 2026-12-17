@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { CLIENT_INTAKE_ROLES } from "@/lib/clients/permissions";
+import { CLIENT_CREATE_ROLES } from "@/lib/clients/permissions";
+import { setClientRemoved } from "@/lib/clients/remove";
 import { bulkAssignClients } from "@/lib/clients/bulk";
 import { clientFormValues, externalAuditorFormValues } from "@/lib/clients/schema";
 import {
@@ -21,7 +22,7 @@ function refresh(result: FormState) {
 }
 
 export async function createClientAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requireStaff(CLIENT_INTAKE_ROLES);
+  const actor = await requireStaff(CLIENT_CREATE_ROLES);
   const result = await createClient(actor, clientFormValues(formData));
   if (!result.ok || !result.clientId) return result;
   revalidatePath("/clients", "layout");
@@ -60,6 +61,16 @@ export async function removeExternalAuditorAction(auditorId: string): Promise<Fo
 function bulkValue(value: FormDataEntryValue | null): string | null | undefined {
   if (typeof value !== "string" || value === "") return undefined;
   return value === "none" ? null : value;
+}
+
+export async function setClientRemovedAction(clientId: string, removed: boolean): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await setClientRemoved(actor, clientId, removed);
+  if (result.ok) {
+    revalidatePath("/clients");
+    revalidatePath(`/clients/${clientId}`);
+  }
+  return result;
 }
 
 export async function bulkAssignAction(_prev: FormState, formData: FormData): Promise<FormState> {

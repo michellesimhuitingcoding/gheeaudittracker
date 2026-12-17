@@ -1,16 +1,21 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { EntityType, PaymentStatus, Service } from "@/generated/prisma/enums";
 
-export type Show = "all" | "mine" | "unassigned";
+// The Manager filter's value for companies that have none.
+export const NO_MANAGER = "none";
 
 // Which clients by life-cycle: everything is listed until a filter is chosen.
-export const CLIENT_STATES = ["all", "active", "dormant", "inactive"] as const;
+export const CLIENT_STATES = ["all", "active", "dormant", "backlog", "inactive", "strike-off", "winding-up", "removed"] as const;
 export type ClientState = (typeof CLIENT_STATES)[number];
 
 export const CLIENT_STATE_LABELS: Record<ClientState, string> = {
   active: "Active",
   dormant: "Dormant",
-  inactive: "Inactive",
+  backlog: "Backlog",
+  inactive: "Change of auditor",
+  "strike-off": "Strike off",
+  "winding-up": "Winding up",
+  removed: "Removed",
   all: "All statuses",
 };
 
@@ -25,8 +30,8 @@ export type ClientListSearch = {
   partnerId?: string;
   // Clients this person is in charge of or assists on.
   picId?: string;
-  // Which clients to list. Left out, the page picks a default for the viewer's role.
-  show?: Show;
+  // Who brought the client in.
+  ownerId?: string;
 };
 
 type RawSearch = Record<string, string | string[] | undefined>;
@@ -57,15 +62,20 @@ export function parseClientListSearch(raw: RawSearch): ClientListSearch {
     managerId: id(raw.managerId),
     partnerId: id(raw.partnerId),
     picId: id(raw.picId),
-    show: oneOf({ all: "all", mine: "mine", unassigned: "unassigned" } as const, first(raw.show)),
+    ownerId: id(raw.ownerId),
   };
 }
 
 const STATE_WHERE: Record<ClientState, Prisma.ClientWhereInput | null> = {
   // Dormant companies still file, so they stay in the usual view (shaded).
-  active: { status: "ACTIVE" },
+  active: { status: "ACTIVE", closureCase: { isNot: { withdrawnAt: null } } },
   dormant: { dormant: true },
-  inactive: { status: "INACTIVE", dormant: false },
+  // Which years are behind is worked out from the jobs, so the page narrows this one further.
+  backlog: { closureCase: { isNot: { withdrawnAt: null } } },
+  inactive: { status: "INACTIVE" },
+  "strike-off": { closureCase: { is: { type: "STRIKE_OFF", withdrawnAt: null } } },
+  "winding-up": { closureCase: { is: { type: "WINDING_UP", withdrawnAt: null } } },
+  removed: null,
   all: null,
 };
 
@@ -76,7 +86,7 @@ export function clientListWhere(
   search: ClientListSearch,
   { includeTin = true }: { includeTin?: boolean } = {},
 ): Prisma.ClientWhereInput {
-  const and: Prisma.ClientWhereInput[] = [visible];
+  const and: Prisma.ClientWhereInput[] = [visible, { removedAt: search.state === "removed" ? { not: null } : null }];
   if (search.q) {
     const code = search.q.toUpperCase().replace(/\s+/g, "");
     and.push({
@@ -87,14 +97,14 @@ export function clientListWhere(
       ],
     });
   }
-  if (search.show === "unassigned") and.push({ managerId: null });
   if (search.entityType) and.push({ entityType: search.entityType });
   if (search.service) and.push({ services: { has: search.service } });
   const state = STATE_WHERE[search.state];
   if (state) and.push(state);
   if (search.payment) and.push({ paymentStatus: search.payment });
-  if (search.managerId) and.push({ managerId: search.managerId });
+  if (search.managerId) and.push({ managerId: search.managerId === NO_MANAGER ? null : search.managerId });
   if (search.partnerId) and.push({ partnerId: search.partnerId });
+  if (search.ownerId) and.push({ ownerId: search.ownerId });
   if (search.picId) and.push({ OR: [{ seniorId: search.picId }, { assignedStaff: { some: { staffId: search.picId } } }] });
   return { AND: and };
 }

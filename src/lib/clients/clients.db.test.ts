@@ -87,7 +87,7 @@ describe("clients (database)", () => {
   it("requires the right roles for owner, manager, partner and signing partners", async () => {
     const result = await createClient(
       intake,
-      clientInput({ ownerId: junior.id, managerId: partner.id, partnerId: manager.id, signingPartnerIds: [manager.id] }),
+      clientInput({ ownerId: "nobody", managerId: partner.id, partnerId: manager.id, signingPartnerIds: [manager.id] }),
     );
     expect(result).toMatchObject({ ok: false });
     expect(Object.keys((result as { fieldErrors: object }).fieldErrors).sort()).toEqual([
@@ -96,6 +96,10 @@ describe("clients (database)", () => {
       "partnerId",
       "signingPartnerIds",
     ]);
+  });
+
+  it("lets a Junior be recorded as the source", async () => {
+    expect(await createClient(intake, clientInput({ ownerId: junior.id }))).toMatchObject({ ok: true });
   });
 
   it("rejects a duplicate registration no. and logs nothing", async () => {

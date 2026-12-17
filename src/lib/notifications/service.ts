@@ -169,7 +169,7 @@ export async function raiseNoUpdateAlerts(now = new Date(), settings?: Settings)
       },
     },
     // A complete audit is not chased.
-    where: { OR: [{ stage: null }, { stage: { not: "DESPATCH" } }] },
+    where: { OR: [{ stage: null }, { stage: { not: "DESPATCH" } }], client: { removedAt: null } },
   });
 
   let raised = 0;

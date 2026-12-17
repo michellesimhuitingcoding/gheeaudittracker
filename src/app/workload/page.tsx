@@ -105,7 +105,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
       select: { id: true, name: true, role: true, unavailableFrom: true, unavailableTo: true, unavailableReason: true },
     }),
     db.auditJob.findMany({
-      where: showFinalised ? {} : openAuditJobWhere,
+      where: { AND: [showFinalised ? {} : openAuditJobWhere, { client: { removedAt: null } }] },
       select: {
         id: true,
         year: true,
@@ -116,7 +116,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
       },
     }),
     db.taxJob.findMany({
-      where: showFinalised ? {} : openTaxJobWhere,
+      where: { AND: [showFinalised ? {} : openTaxJobWhere, { client: { removedAt: null } }] },
       select: {
         id: true,
         form: true,

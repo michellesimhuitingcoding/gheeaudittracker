@@ -222,6 +222,8 @@ model Client {
   seniorAllocatedAt   DateTime?
   services          Service[]
   dormant           Boolean       @default(false)
+  // Taken off the listing after a change of auditor. The records are kept.
+  removedAt         DateTime?
   status            ClientStatus  @default(ACTIVE)
   // Replaced by formEService below; kept (unused) until removal is approved (RULES.md 5).
   prepareFormEA     Boolean       @default(false)

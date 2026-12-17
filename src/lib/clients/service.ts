@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isAuditable } from "@/lib/jobs/service";
 import { Prisma } from "@/generated/prisma/client";
-import type { Role } from "@/generated/prisma/enums";
+import { Role } from "@/generated/prisma/enums";
 import { diffFields, recordAudit } from "@/lib/audit";
 import {
   CLIENT_STATUS_LABELS,
@@ -10,7 +10,8 @@ import {
   SERVICE_LABELS,
   formatFye,
 } from "@/lib/clients/options";
-import { canChangeClientLeads, canChangeOwner, canChangePaymentStatus, canEditClient, canEditContacts } from "@/lib/clients/permissions";
+import { canChangeClientLeads, canChangeOwner, canChangePaymentStatus,
+  canCreateClient, canEditClient, canEditContacts } from "@/lib/clients/permissions";
 import {
   clientSchema,
   externalAuditorSchema,
@@ -153,8 +154,8 @@ async function checkPeople(
     return Boolean(member && member.active && roles.includes(member.role));
   };
 
-  if (input.ownerId !== before?.ownerId && !isActive(input.ownerId, [...MANAGER_ROLES, "PARTNER"])) {
-    errors.ownerId = ["Sourced by must be an active Manager or Partner."];
+  if (input.ownerId !== before?.ownerId && !isActive(input.ownerId, Object.values(Role))) {
+    errors.ownerId = ["Sourced by must be an active staff member."];
   }
   if (input.managerId && input.managerId !== before?.managerId && !isActive(input.managerId, MANAGER_ROLES)) {
     errors.managerId = ["Manager must be an active Manager."];
@@ -186,6 +187,7 @@ async function checkPeople(
 }
 
 export async function createClient(actor: Actor, input: unknown): Promise<Result & { clientId?: string }> {
+  if (!canCreateClient(actor)) return { ok: false, error: "You do not have permission to add a client." };
   const parsed = clientSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const data = parsed.data;

@@ -18,7 +18,7 @@ export const SERVICE_LABELS: Record<Service, string> = {
 
 export const CLIENT_STATUS_LABELS: Record<ClientStatus, string> = {
   ACTIVE: "Active",
-  INACTIVE: "Inactive",
+  INACTIVE: "Change of auditor",
 };
 
 export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {

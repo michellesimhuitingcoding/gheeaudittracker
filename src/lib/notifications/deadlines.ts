@@ -48,11 +48,11 @@ export async function raiseDeadlineReminders(now = new Date(), settings?: Settin
   const sent = { where: { kind: { in: DEADLINE_KINDS } }, select: { kind: true, message: true, createdAt: true } } as const;
   const [taxJobs, auditJobs, mitrsJobs] = await Promise.all([
     db.taxJob.findMany({
-      where: { stage: { in: TAX_UNFILED_STAGES }, dueDate: { not: null } },
+      where: { stage: { in: TAX_UNFILED_STAGES }, dueDate: { not: null }, client: { removedAt: null } },
       select: { id: true, form: true, title: true, dueDate: true, clientId: true, client: { select: clientSelect }, notifications: sent },
     }),
     db.auditJob.findMany({
-      where: { OR: [{ stage: null }, { stage: { in: PRE_FIELDWORK_STAGES } }], preAuditDeadline: { not: null } },
+      where: { OR: [{ stage: null }, { stage: { in: PRE_FIELDWORK_STAGES } }], preAuditDeadline: { not: null }, client: { removedAt: null } },
       select: { id: true, year: true, preAuditDeadline: true, clientId: true, client: { select: clientSelect }, notifications: sent },
     }),
     // Returns that are in, with the MITRS submission still to make.
