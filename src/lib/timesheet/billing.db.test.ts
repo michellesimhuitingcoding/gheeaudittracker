@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { confirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { assignJobTeam } from "@/lib/jobs/team";
 import { addInternalNote } from "@/lib/notes/service";
-import { markTimeBilled, sendTimeForBilling } from "@/lib/timesheet/billing";
+import { markTimeBilled, sendBillFigure, setTimeLock } from "@/lib/timesheet/billing";
 import { addTimesheetEntry, removeTimesheetEntry } from "@/lib/timesheet/service";
 
 type Person = { id: string; role: Role };
@@ -43,8 +43,8 @@ beforeAll(async () => {
 describe("job page actions (database)", () => {
   it("lets only the client's Manager assign staff, and tells those added", async () => {
     const team = { seniorId: senior.id, assignedStaffIds: [junior.id] };
-    expect(await assignJobTeam(otherManager, jobId, team)).toMatchObject({ ok: false });
-    expect(await assignJobTeam(manager, jobId, team)).toMatchObject({ ok: true });
+    expect(await assignJobTeam(otherManager, { jobId }, team)).toMatchObject({ ok: false });
+    expect(await assignJobTeam(manager, { jobId }, team)).toMatchObject({ ok: true });
     expect(await notices(junior.id, "JOB_ASSIGNED")).toHaveLength(1);
     expect(await notices(senior.id, "JOB_ASSIGNED")).toHaveLength(0);
   });
@@ -61,22 +61,31 @@ describe("job page actions (database)", () => {
     expect(await confirmPreAuditDeadline(manager, jobId, { preAuditDeadline: "2026-03-01" })).toMatchObject({ ok: true });
   });
 
-  it("locks time up to today, sends it to Admin, and leaves later days open", async () => {
+  it("locks and unlocks time up to today, leaving later days open", async () => {
     expect(await addTimesheetEntry(senior, entry("2026-01-05"))).toMatchObject({ ok: true });
-    expect(await sendTimeForBilling(senior, jobId, now)).toMatchObject({ ok: false });
-    expect(await sendTimeForBilling(manager, jobId, now)).toMatchObject({ ok: true });
-    expect(await notices(admin.id, "TIME_TO_BILL")).toHaveLength(1);
-    expect(await sendTimeForBilling(manager, jobId, now)).toEqual({ ok: false, error: "There is no new time to send for billing." });
-
+    expect(await setTimeLock(senior, { jobId }, true, now)).toMatchObject({ ok: false });
+    expect(await setTimeLock(manager, { jobId }, true, now)).toMatchObject({ ok: true });
     expect(await addTimesheetEntry(senior, entry("2026-01-06"))).toMatchObject({ ok: false });
-    const sent = await db.timesheetEntry.findFirstOrThrow({ where: { jobId } });
-    expect(await removeTimesheetEntry(senior, sent.id)).toMatchObject({ ok: false });
+    const logged = await db.timesheetEntry.findFirstOrThrow({ where: { jobId } });
+    expect(await removeTimesheetEntry(senior, logged.id)).toMatchObject({ ok: false });
     expect(await addTimesheetEntry(senior, entry("2026-01-07"))).toMatchObject({ ok: true });
 
-    const row = await db.timeBilling.findFirstOrThrow({ where: { jobId } });
-    expect(Number(row.hours)).toBe(3);
-    expect(await markTimeBilled(senior, row.id)).toMatchObject({ ok: false });
-    expect(await markTimeBilled(admin, row.id)).toMatchObject({ ok: true });
-    expect((await notices(admin.id, "TIME_TO_BILL"))[0].closedAt).not.toBeNull();
+    expect(await setTimeLock(manager, { jobId }, false, now)).toMatchObject({ ok: true });
+    expect(await addTimesheetEntry(senior, entry("2026-01-06"))).toMatchObject({ ok: true });
+  });
+
+  it("sends Admin the Manager's figure, replaces it until billed, and closes the notice", async () => {
+    expect(await sendBillFigure(senior, { jobId }, "5000", now)).toMatchObject({ ok: false });
+    expect(await sendBillFigure(manager, { jobId }, "0", now)).toMatchObject({ ok: false });
+    expect(await sendBillFigure(manager, { jobId }, "5000", now)).toMatchObject({ ok: true });
+    expect(await sendBillFigure(manager, { jobId }, "4500.50", now)).toMatchObject({ ok: true });
+    const rows = await db.timeBilling.findMany({ where: { jobId } });
+    expect(rows).toHaveLength(1);
+    expect(Number(rows[0].amount)).toBe(4500.5);
+    expect((await notices(admin.id, "TIME_TO_BILL")).filter((row) => row.closedAt === null)).toHaveLength(1);
+
+    expect(await markTimeBilled(senior, rows[0].id)).toMatchObject({ ok: false });
+    expect(await markTimeBilled(admin, rows[0].id)).toMatchObject({ ok: true });
+    expect((await notices(admin.id, "TIME_TO_BILL")).filter((row) => row.closedAt === null)).toHaveLength(0);
   });
 });

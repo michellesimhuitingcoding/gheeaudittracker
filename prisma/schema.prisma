@@ -357,6 +357,8 @@ model AuditJob {
   budgetHours                   Decimal?      @db.Decimal(8, 2)
   budgetCost                    Decimal?      @db.Decimal(12, 2)
   // WORKFLOW.md §10 timesheet lock. Entries are editable only while OPEN.
+  // Time dated up to this day is locked while the Manager settles the bill.
+  timeLockedTo DateTime? @db.Date
   timesheetLock                 TimesheetLock @default(OPEN)
   timesheetReviewedById         String?
   timesheetReviewedBy           Staff?        @relation("TimesheetReviewedBy", fields: [timesheetReviewedById], references: [id], onDelete: Restrict)
@@ -411,13 +413,17 @@ model AuditJob {
   timeBillings       TimeBilling[]
 }
 
-// Time on an audit job locked up to a day and passed to Admin for billing.
+// A bill figure for an audit or tax job, passed to Admin to raise.
 model TimeBilling {
   id         String    @id @default(cuid())
-  jobId      String
-  job        AuditJob  @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  jobId      String?
+  job        AuditJob? @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  taxJobId   String?
+  taxJob     TaxJob?   @relation(fields: [taxJobId], references: [id], onDelete: Restrict)
   upTo       DateTime  @db.Date
   hours      Decimal   @db.Decimal(8, 2)
+  // The figure the Manager settled on for Admin to bill.
+  amount     Decimal   @db.Decimal(12, 2)
   sentById   String
   sentBy     Staff     @relation("TimeBillingSentBy", fields: [sentById], references: [id], onDelete: Restrict)
   sentAt     DateTime  @default(now())
@@ -426,6 +432,7 @@ model TimeBilling {
   billedAt   DateTime?
 
   @@index([jobId, upTo])
+  @@index([taxJobId, upTo])
 }
 
 enum TaxForm {
@@ -461,6 +468,7 @@ enum TaxStage {
   PREPARING
   MANAGER_REVIEW
   PARTNER_REVIEW
+  FINALISATION
   CLIENT_OK
   FILED
   PRINTING
@@ -517,6 +525,8 @@ model TaxJob {
   // Budget, timesheet lock and frozen timecost work as on an audit job.
   budgetHours           Decimal?      @db.Decimal(8, 2)
   budgetCost            Decimal?      @db.Decimal(12, 2)
+  // Time dated up to this day is locked while the Manager settles the bill.
+  timeLockedTo DateTime? @db.Date
   timesheetLock         TimesheetLock @default(OPEN)
   timesheetReviewedById String?
   timesheetReviewedBy   Staff?        @relation("TaxTimesheetReviewedBy", fields: [timesheetReviewedById], references: [id], onDelete: Restrict)
@@ -547,6 +557,8 @@ model TaxJob {
   timesheetEntries  TimesheetEntry[]
   checkIns          TaxJobCheckIn[]
 
+  timeBillings          TimeBilling[]
+  internalNotes         InternalNote[]
   @@unique([clientId, form, periodEnd, title])
   @@index([stage])
   @@index([dueDate])
@@ -821,6 +833,8 @@ model InternalNote {
   client    Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
   jobId     String?
   job       AuditJob? @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  taxJobId  String?
+  taxJob    TaxJob?   @relation(fields: [taxJobId], references: [id], onDelete: Restrict)
   authorId  String
   author    Staff     @relation(fields: [authorId], references: [id], onDelete: Restrict)
   body      String

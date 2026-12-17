@@ -3,7 +3,7 @@ import { daysSince } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
 import { SECRETARIAL_ROLES, SECRETARIAL_STEP_LABELS, closingStepsFor, openAuditJobWhere, pendingSecretarialSteps, stageLabel } from "@/lib/jobs/stages";
 import { auditWaiting, taxWaiting } from "@/lib/monitor/monitor";
-import { TAX_FORM_LABELS, openTaxJobWhere, taxStageLabelFor, hasClosingSteps } from "@/lib/tax/forms";
+import { TAX_FORM_LABELS, openTaxJobWhere, taxStageName } from "@/lib/tax/forms";
 
 export type WaitingItem = {
   key: string;
@@ -109,7 +109,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
       href: `/tax-jobs/${job.id}`,
       clientName: job.client.name,
       what: job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : `${TAX_FORM_LABELS[job.form]} ${job.periodEnd.getUTCFullYear()}`,
-      stage: taxStageLabelFor(job.stage, hasClosingSteps(job.form, job.client.entityType)),
+      stage: taxStageName(job.stage, job.form, job.client.entityType),
       days: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now),
     });
   }

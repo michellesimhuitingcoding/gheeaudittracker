@@ -79,7 +79,7 @@ describe("tax jobs (database)", () => {
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
     expect(job.periodEnd.toISOString().slice(0, 10)).toBe("2026-06-30");
     expect(job.dueDate?.toISOString().slice(0, 10)).toBe("2027-01-31");
-    expect(job.stage).toBe("DOCS_IN");
+    expect(job.stage).toBe("PREPARING");
 
     expect(await createTaxJob(manager, sdn.id, { form: "FORM_C", year: "2026" })).toMatchObject({ ok: false });
     expect(await createTaxJob(outsider, sdn.id, { form: "CP204", year: "2026" })).toMatchObject({ ok: false });
@@ -124,18 +124,27 @@ describe("tax jobs (database)", () => {
     await createTaxJob(manager, sdn.id, { form: "FORM_C", year: 2026 });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
 
-    expect(await move(outsider, job.id, "DOCS_IN")).toMatchObject({ ok: false });
-    expect(await move(manager, job.id, "DOCS_IN")).toMatchObject({ ok: false });
-    expect(await move(junior, job.id, "DOCS_IN")).toMatchObject({ ok: true });
-    expect(await move(junior, job.id, "DOCS_IN")).toMatchObject({ ok: false }); // stale
+    expect(await move(outsider, job.id, "PREPARING")).toMatchObject({ ok: false });
+    expect(await move(manager, job.id, "PREPARING")).toMatchObject({ ok: false });
     expect(await move(senior, job.id, "PREPARING")).toMatchObject({ ok: true });
     expect(await move(manager, job.id, "MANAGER_REVIEW")).toMatchObject({ ok: false }); // review note
     expect(await move(manager, job.id, "MANAGER_REVIEW", { reviewNote: "Checked" })).toMatchObject({ ok: true });
     expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage).toBe("PARTNER_REVIEW");
     expect(await move(manager, job.id, "PARTNER_REVIEW", { reviewNote: "x" })).toMatchObject({ ok: false });
     expect(await move(partner, job.id, "PARTNER_REVIEW", { reviewNote: "Signed off" })).toMatchObject({ ok: true });
+    expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage).toBe("FINALISATION");
+    expect(await move(junior, job.id, "PREPARING")).toMatchObject({ ok: false }); // stale
+    expect(await move(junior, job.id, "FINALISATION")).toMatchObject({ ok: false });
+    expect(await move(manager, job.id, "FINALISATION")).toMatchObject({ ok: true });
     expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage).toBe("CLIENT_OK");
     expect(await db.taxStageChange.count({ where: { jobId: job.id } })).toBe(4);
+
+    // While the year's audit is not past final review, its Form C cannot be opened by hand.
+    const audited = await client("SDN_BHD");
+    const audit = await db.auditJob.create({ data: { clientId: audited.id, year: 2026, stage: "FINAL_REVIEW", createdById: manager.id } });
+    expect(await createTaxJob(manager, audited.id, { form: "FORM_C", year: 2026 })).toMatchObject({ ok: false });
+    await db.auditJob.update({ where: { id: audit.id }, data: { stage: "PRINTING" } });
+    expect(await createTaxJob(manager, audited.id, { form: "FORM_C", year: 2026 })).toMatchObject({ ok: true });
 
     const ent = await client("ENTERPRISE");
     await createTaxJob(manager, ent.id, { form: "FORM_B", year: 2026 });

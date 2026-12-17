@@ -8,7 +8,7 @@ export const TAX_QUIET_MANAGER_EXTRA_DAYS = 7; // the Manager hears this much la
 
 // Stages where our own people are the ones who should be moving the job. Docs In and Client OK
 // wait on the client, so a quiet job there is not chased.
-const OUR_STAGES: readonly TaxStage[] = ["PREPARING", "MANAGER_REVIEW", "PARTNER_REVIEW"];
+const OUR_STAGES: readonly TaxStage[] = ["PREPARING", "MANAGER_REVIEW", "PARTNER_REVIEW", "FINALISATION"];
 
 // Days without activity (YYYY-MM-DD dates), or null when the job is not quiet enough to flag.
 export function taxQuietDays(

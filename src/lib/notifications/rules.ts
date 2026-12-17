@@ -44,7 +44,7 @@ export const KIND_TITLES: Record<NotificationKind, string> = {
 
 export const DEADLINE_KINDS: NotificationKind[] = ["DEADLINE_WEEK", "DEADLINE_DAY", "DEADLINE_OVERDUE"];
 // A tax return is chased until it is filed; a pre-audit deadline until fieldwork starts.
-export const TAX_UNFILED_STAGES: TaxStage[] = ["DOCS_IN", "PREPARING", "MANAGER_REVIEW", "PARTNER_REVIEW", "CLIENT_OK"];
+export const TAX_UNFILED_STAGES: TaxStage[] = ["DOCS_IN", "PREPARING", "MANAGER_REVIEW", "PARTNER_REVIEW", "FINALISATION", "CLIENT_OK"];
 export const PRE_FIELDWORK_STAGES: AuditStage[] = ["DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY"];
 
 // Which reminder is due with this many days left, if any.
@@ -83,7 +83,10 @@ type NotificationTarget = { kind: NotificationKind; clientId: string; jobId?: st
 
 // Where a notification is acted on: the page, and the card on it.
 export function notificationHref({ kind, clientId, jobId, taxJobId }: NotificationTarget): string {
-  if (taxJobId) return `/tax-jobs/${taxJobId}#${DEADLINE_KINDS.includes(kind) ? "due-date" : "action"}`;
+  if (taxJobId) {
+    const card: Partial<Record<NotificationKind, string>> = { NOTE_ADDED: "notes", TIME_TO_BILL: "timesheet" };
+    return `/tax-jobs/${taxJobId}#${DEADLINE_KINDS.includes(kind) ? "due-date" : (card[kind] ?? "action")}`;
+  }
   if (jobId) {
     const card: Partial<Record<NotificationKind, string>> = {
       XBRL_WAITING: "secretarial",

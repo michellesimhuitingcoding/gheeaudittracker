@@ -125,6 +125,11 @@ describe("tax stages", () => {
     expect(nextTaxStage("MANAGER_REVIEW", false)).toBe("PARTNER_REVIEW");
     expect(nextTaxStage("MANAGER_REVIEW", true)).toBe("CLIENT_OK");
     expect(nextTaxStage("DONE", false)).toBeNull();
+    // A Form C starts at drafting and has a Finalisation step; no other form does.
+    expect(stagesFor(false, false, true)).toEqual(["PREPARING", "MANAGER_REVIEW", "PARTNER_REVIEW", "FINALISATION", "CLIENT_OK", "FILED", "DONE"]);
+    expect(nextTaxStage("PARTNER_REVIEW", false, false, true)).toBe("FINALISATION");
+    expect(nextTaxStage("PARTNER_REVIEW", false)).toBe("CLIENT_OK");
+    expect(stagesFor(false)).not.toContain("FINALISATION");
   });
 
   it("ends an Enterprise Form B with printing and billing, then despatch, and other jobs at Done", () => {

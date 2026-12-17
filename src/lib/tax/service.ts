@@ -7,6 +7,7 @@ import type { FormState } from "@/lib/form-state";
 import {
   TAX_FORM_LABELS,
   TAX_STAGE_LABELS,
+  taxStageName,
   calculateDueDate,
   formEApplies,
   formEYearToOpen,
@@ -126,6 +127,8 @@ async function insertJob(
       periodEnd: asDate(periodEnd),
       noticeDate: noticeDate ? asDate(noticeDate) : null,
       createdById: actor.id,
+      // A Form C has no documents step: it starts at drafting.
+      ...(form === "FORM_C" && { stage: "PREPARING" as const }),
       eaStatus: form === "FORM_BE" ? "NOT_YET" : null,
       ...dueFields(form, periodEnd, noticeDate),
     },
@@ -161,6 +164,12 @@ export async function createTaxJob(actor: Actor, clientId: string, input: unknow
       }
       if (!client.services.includes("TAX")) {
         return { ok: false, error: "This client does not have the Tax service." };
+      }
+      if (form === "FORM_C") {
+        const audit = await tx.auditJob.findUnique({ where: { clientId_year: { clientId, year } }, select: { stage: true } });
+        if (audit && audit.stage !== "PRINTING" && audit.stage !== "DESPATCH") {
+          return { ok: false, error: "The Form C job opens by itself when the audit's final review and finalisation is done." };
+        }
       }
       const team = teamSchema.safeParse((input as { team?: unknown }).team);
       if (team.success) {
@@ -258,8 +267,9 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
       return { ok: false, fieldErrors: { reviewNote: ["A review note is required to complete a review stage."] } };
     }
 
-    const progressNote = change.progressNote ?? `Moved to ${TAX_STAGE_LABELS[check.to]}.`;
-    const nextAction = change.nextAction ?? `Continue at ${TAX_STAGE_LABELS[check.to]}`;
+    const stageName = (stage: typeof check.to) => taxStageName(stage, job.form, job.client.entityType);
+    const progressNote = change.progressNote ?? `Moved to ${stageName(check.to)}.`;
+    const nextAction = change.nextAction ?? `Continue at ${stageName(check.to)}`;
     await tx.taxStageChange.create({
       data: {
         jobId,
@@ -274,21 +284,24 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
     });
     await tx.taxJob.update({ where: { id: jobId }, data: { stage: check.to } });
     await recordWork(tx, actor, { taxJobId: jobId });
-    await notifyTaxStageChange(tx, actor.id, { ...taxJobRef(job), name: `${job.client.name}, ${taxJobRef(job).name}` }, team, check.to);
+    await notifyTaxStageChange(tx, actor.id, { ...taxJobRef(job), name: `${job.client.name}, ${taxJobRef(job).name}` }, team, check.to, {
+      name: stageName(check.to),
+      formC: job.form === "FORM_C",
+    });
     await recordAudit(tx, {
       action: "TAX_STAGE_CHANGED",
       actorId: actor.id,
       entityType: "TaxJob",
       entityId: jobId,
       changes: {
-        stage: { from: TAX_STAGE_LABELS[job.stage], to: TAX_STAGE_LABELS[check.to] },
+        stage: { from: stageName(job.stage), to: stageName(check.to) },
         hours: change.hours,
         progressNote,
         nextAction,
         ...(change.reviewNote ? { reviewNote: change.reviewNote } : {}),
       },
     });
-    return { ok: true, message: `Moved to ${TAX_STAGE_LABELS[check.to]}.` };
+    return { ok: true, message: `Moved to ${stageName(check.to)}.` };
   }, serializable);
 }
 

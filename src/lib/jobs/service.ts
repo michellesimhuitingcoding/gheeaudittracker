@@ -263,7 +263,9 @@ async function applyStageMove(actor: Actor, jobId: string, change: StageChange):
         job.stage,
         check.to,
       );
-      return { ok: true, message: `Moved to ${stageLabel(check.to)}.` };
+      // Final review and finalisation is done: the tax work for the year starts.
+      const openedFormC = check.to === "PRINTING" && (await openFormCForAudit(tx, actor.id, job.clientId, job.year));
+      return { ok: true, message: `Moved to ${stageLabel(check.to)}.${openedFormC ? " The Form C job has been opened." : ""}` };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );

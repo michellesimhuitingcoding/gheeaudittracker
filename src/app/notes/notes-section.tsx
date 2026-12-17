@@ -10,10 +10,13 @@ import { NoteForm } from "./note-form";
 export async function NotesSection({
   clientId,
   jobId,
+  taxJobId,
   canAdd = true,
 }: {
   clientId: string;
   jobId?: string;
+  // Notes written here are tied to this tax job; all the client's notes are still listed.
+  taxJobId?: string;
   canAdd?: boolean;
 }) {
   const notes = await db.internalNote.findMany({
@@ -27,7 +30,7 @@ export async function NotesSection({
       <p className="text-sm text-navy/70">
         For staff only. Notes cannot be edited or deleted.{!canAdd && " Only the client’s team can add notes."}
       </p>
-      {canAdd && <NoteForm action={addInternalNoteAction.bind(null, clientId, jobId ?? null)} />}
+      {canAdd && <NoteForm action={addInternalNoteAction.bind(null, clientId, jobId ?? null, taxJobId ?? null)} />}
       {notes.length === 0 && <p className="text-sm text-navy/70">No notes yet.</p>}
       <ul className="flex max-h-72 flex-col gap-3 overflow-y-auto">
         {notes.map((note) => (

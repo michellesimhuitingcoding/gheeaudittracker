@@ -33,7 +33,7 @@ import { stageTone } from "@/lib/status-tones";
 import { createAuditJobAction } from "../../jobs/actions";
 import { createTaxJobAction, setFormEFieldsAction } from "../../tax-jobs/actions";
 import { CreateTaxJobForm, FormEFieldsForm } from "../../tax-jobs/tax-forms";
-import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, TAX_STAGE_LABELS, mainFormFor } from "@/lib/tax/forms";
+import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, mainFormFor, taxStageName } from "@/lib/tax/forms";
 import { OpenJobButtons, openJobLinks } from "@/components/open-job-buttons";
 import { canRecordDocuments } from "@/lib/jobs/documents";
 import { isManagerRole } from "@/lib/roles";
@@ -201,7 +201,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
                   {job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form]} · {job.periodEnd.getUTCFullYear()}
                 </Link>
                 <StatusPill tone={job.stage === "DONE" ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
-                  {TAX_STAGE_LABELS[job.stage]}
+                  {taxStageName(job.stage, job.form, client.entityType)}
                 </StatusPill>
               </li>
             ))}

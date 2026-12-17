@@ -9,22 +9,19 @@ import { canCheckIn, lastActivity } from "@/lib/checkin/activity";
 import { canViewClient } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
-import { TAX_STAGE_LABELS, periodEndFor } from "@/lib/tax/forms";
+import { periodEndFor, taxStageName } from "@/lib/tax/forms";
 import { formatDate, isoDate } from "@/lib/deadlines";
 import { formatDateTime, todayInMyt } from "@/lib/format";
 import { canConfirmPreAuditDeadline, canSetPreAuditDeadline } from "@/lib/jobs/deadline";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { canCreateAuditJob } from "@/lib/jobs/service";
-import { canViewTimesheetOf } from "@/lib/timesheet/visibility";
+import { TeamCard, TimesheetCard } from "../job-cards";
 import { stageTone } from "@/lib/status-tones";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
 import { canRecordSecretarial } from "@/lib/jobs/secretarial";
 import { archiveBlockers, canArchive, canRecordXbrl } from "@/lib/jobs/completion";
 import { canRecordDocuments } from "@/lib/jobs/documents";
 import { primaryButtonClass } from "@/components/ui";
-import { canCreateTaxJob } from "@/lib/tax/permissions";
-import { createTaxJobAction } from "../../tax-jobs/actions";
-import { OpenFormCButton } from "../../tax-jobs/tax-forms";
 import { canAnswerQuery, canCloseQuery, canRaiseQuery } from "@/lib/jobs/queries";
 import {
   CLOSING_STEPS,
@@ -45,13 +42,10 @@ import { hasRole } from "@/lib/permissions";
 import { VIEW_TIMECOST, canSetJobBudget } from "@/lib/timecost/permissions";
 import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/timecost";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
-import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
 import {
   addAuditDocumentAction,
   advanceTimesheetLockAction,
   assignJobTeamAction,
-  markTimeBilledAction,
-  sendTimeForBillingAction,
   archiveAuditAction,
   recordXbrlAction,
   answerQueryAction,
@@ -71,9 +65,9 @@ import { AddDocumentForm, RemoveDocumentButton } from "../document-forms";
 import { CloseQueryButton, QueryTextForm } from "../query-forms";
 import { ArchiveButton, DatedForm } from "../completion-forms";
 import { NotesSection } from "../../notes/notes-section";
-import { CATEGORY_LABELS, timesheetCategories } from "@/lib/timesheet/permissions";
+import { timesheetCategories } from "@/lib/timesheet/permissions";
 import { CountsCard, ExtensionRequests } from "./job-batch";
-import { AdminStepButton, CheckInButton, DespatchForm, JobBudgetForm, JobTeamForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
+import { AdminStepButton, CheckInButton, DespatchForm, JobBudgetForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
 
 import { ScrollToHash } from "@/components/scroll-to-hash";
 
@@ -109,8 +103,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
     },
   });
   if (!job) notFound();
-  // The Form C job for the same year end, opened when the audit completes.
-  // The client's Manager may open it early, from any stage; it opens by itself when the audit completes.
+  // The Form C job for the same year end. It opens by itself when final review and finalisation is done.
   const formC =
     job.client.entityType === "SDN_BHD" && job.client.services.includes("TAX")
       ? {
@@ -131,7 +124,6 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     include: { staff: { select: { id: true, name: true, role: true } } },
   });
-  const visibleEntries = entries.filter((entry) => canViewTimesheetOf(viewer, entry.staff));
   const people = canCreateAuditJob(viewer, job.client)
     ? await clientPeopleOptions({ ...job.client, signingPartnerIds, assignedStaffIds })
     : null;
@@ -176,7 +168,6 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         })),
         budget,
       );
-  const lockTo = nextLock(job.timesheetLock);
   const showCost = hasRole(viewer.role, VIEW_TIMECOST);
   const activity = lastActivity([job.createdAt, job.checkIns[0]?.createdAt, last?.at]) ?? job.createdAt;
 
@@ -201,11 +192,6 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           {canRecordDocuments(viewer, job.client) && (
             <a href="#documents" className={primaryButtonClass}>
               Documents received
-            </a>
-          )}
-          {formC && !formC.job && job.client.managerId === viewer.id && (
-            <a href="#tax-job" className={primaryButtonClass}>
-              Open Tax Job
             </a>
           )}
         </div>
@@ -299,20 +285,12 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         <NotesSection clientId={job.client.id} jobId={job.id} canAdd={canWork} />
       </div>
 
-      <div id="people" className="scroll-mt-20">
-      <Card title="Who handles it">
-        {teamChoice ? (
-          <JobTeamForm action={assignJobTeamAction.bind(null, job.id)} team={teamChoice} />
-        ) : (
-          <p className="text-sm text-navy">
-            Person in charge: <span className="font-semibold">{job.client.senior?.name ?? "not assigned"}</span>
-            <span className="block">
-              Assisting staff: {job.client.assignedStaff.map((row) => row.staff.name).join(", ") || "none"}
-            </span>
-          </p>
-        )}
-      </Card>
-      </div>
+      <TeamCard
+        action={assignJobTeamAction.bind(null, job.id)}
+        choice={teamChoice}
+        senior={job.client.senior?.name ?? null}
+        assigned={job.client.assignedStaff.map((row) => row.staff.name)}
+      />
 
       <div id="documents" className="scroll-mt-20">
       <Card title="Documents received">
@@ -386,109 +364,33 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </Card>
       )}
 
-      <div id="timesheet" className="scroll-mt-20">
-      <Card title="Timesheet on this job">
-        {visibleEntries.length === 0 ? (
-          <p className="text-sm text-navy/70">{entries.length === 0 ? "No time logged yet." : "No entries you can read."}</p>
-        ) : (
-          <div className="max-h-80 overflow-auto">
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Who</th>
-                  <th>Category</th>
-                  <th>Hours</th>
-                  <th>What was done</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleEntries.map((entry) => (
-                  <tr key={entry.id}>
-                    <td className="whitespace-nowrap">{formatDate(entry.date)}</td>
-                    <td>{entry.staff.name}</td>
-                    <td>{CATEGORY_LABELS[entry.category]}</td>
-                    <td>{entry.hours.toString()}</td>
-                    <td className="whitespace-pre-wrap">{entry.note ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          </div>
-        )}
-        {entries.length > 0 && (
-          <p className="text-sm text-navy">
-            Total logged on this job: <strong>{Math.round(entries.reduce((sum, entry) => sum + Number(entry.hours), 0) * 100) / 100} h</strong>
-          </p>
-        )}
-        {job.timeBillings.length > 0 && (
-          <ul className="flex flex-col divide-y divide-line border-t border-line text-sm text-navy">
-            {job.timeBillings.map((row) => (
-              <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
-                <span>
-                  <span className="font-semibold">
-                    {Number(row.hours)} h up to {formatDate(row.upTo)}
-                  </span>
-                  <span className="text-navy/60"> · locked and sent by {row.sentBy.name}</span>
-                  <span className="block">
-                    {row.billedAt ? `Billed on ${formatDate(row.billedAt)}${row.billedBy ? ` by ${row.billedBy.name}` : ""}` : "Waiting for Admin to bill"}
-                  </span>
-                </span>
-                {!row.billedAt && canAdvanceLock(viewer, job.client, "BILLED") && (
-                  <TimesheetLockButton action={markTimeBilledAction.bind(null, row.id)} label="Mark billed" />
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {job.timesheetLock === "OPEN" && canAdvanceLock(viewer, job.client, "REVIEWED") && (
-          <>
-            <p className="text-sm text-navy/70">Locks time dated up to today and tells Admin to bill it. Time for later days can still be logged.</p>
-            <TimesheetLockButton action={sendTimeForBillingAction.bind(null, job.id)} label="Lock up to today and send to Admin" />
-          </>
-        )}
-
-        <div className="flex flex-col gap-2 border-t border-line pt-4">
-          <p className="text-sm text-navy">
-            Whole job: <strong>{LOCK_LABELS[job.timesheetLock]}</strong>
-            {job.timesheetLock === "OPEN" && <span className="text-navy/60"> · close it only when no more time will be logged</span>}
-          </p>
-          {job.timesheetReviewedBy && job.timesheetReviewedAt && (
-            <p className="text-sm text-navy/70">
-              Reviewed by {job.timesheetReviewedBy.name} at {formatDateTime(job.timesheetReviewedAt)}
-            </p>
-          )}
-          {job.timesheetBilledBy && job.timesheetBilledAt && (
-            <p className="text-sm text-navy/70">
-              Billed by {job.timesheetBilledBy.name} at {formatDateTime(job.timesheetBilledAt)}
-            </p>
-          )}
-          {lockTo && canAdvanceLock(viewer, job.client, lockTo) && (
-            <TimesheetLockButton
-              action={advanceTimesheetLockAction.bind(null, job.id)}
-              label={lockTo === "REVIEWED" ? "Close timesheet for the whole job" : "Mark whole job Billed"}
-            />
-          )}
-        </div>
-      </Card>
-      </div>
+      <TimesheetCard
+        viewer={viewer}
+        client={job.client}
+        entries={entries}
+        billings={job.timeBillings}
+        lock={job.timesheetLock}
+        reviewed={job.timesheetReviewedBy && job.timesheetReviewedAt ? { by: job.timesheetReviewedBy.name, at: job.timesheetReviewedAt } : null}
+        billed={job.timesheetBilledBy && job.timesheetBilledAt ? { by: job.timesheetBilledBy.name, at: job.timesheetBilledAt } : null}
+        target={{ jobId: job.id }}
+        lockedTo={job.timeLockedTo}
+        compare={{ budgetHours: budget.hours, budgetCost: budget.cost, hours: timecost.hours, cost: timecost.cost }}
+        advanceAction={advanceTimesheetLockAction.bind(null, job.id)}
+      />
 
       {formC && (
         <div id="tax-job">
-        <Card title="Open Tax Job">
+        <Card title="Tax job">
           <h3 className="text-sm font-semibold text-navy">Form C</h3>
           <p className="text-sm text-navy">
             {formC.job ? (
               <Link href={`/tax-jobs/${formC.job.id}`} className="font-semibold text-cobalt underline">
-                Open the Form C job for this year end ({TAX_STAGE_LABELS[formC.job.stage]})
+                Open the Form C job for this year end ({taxStageName(formC.job.stage, "FORM_C", job.client.entityType)})
               </Link>
             ) : (
-              "No Form C job for this year end yet. It opens by itself when the audit completes."
+              "No Form C job for this year end yet. It opens by itself when Final review and finalisation is done."
             )}
           </p>
-          {!formC.job && canCreateTaxJob(viewer, { ...job.client, assignedStaffIds: job.client.assignedStaff.map((row) => row.staffId) }) && (
-            <OpenFormCButton action={createTaxJobAction.bind(null, job.clientId)} year={job.year} />
-          )}
         </Card>
         </div>
       )}

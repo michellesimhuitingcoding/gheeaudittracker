@@ -15,7 +15,7 @@ import {
   TAX_FILTERS,
   TAX_FILTER_LABELS,
   TAX_FORM_LABELS,
-  TAX_STAGE_LABELS,
+  taxStageName,
   daysUntil,
   dueTone,
   inTaxFilter,
@@ -115,7 +115,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
                 </td>
                 <td>
                   <StatusPill tone={isTaxJobFinished(job) ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
-                    {TAX_STAGE_LABELS[job.stage]}
+                    {taxStageName(job.stage, job.form, job.client.entityType)}
                   </StatusPill>
                 </td>
                 <td>{job.client.manager?.name ?? "—"}</td>

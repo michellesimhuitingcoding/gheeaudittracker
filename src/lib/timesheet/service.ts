@@ -10,7 +10,7 @@ import { TAX_FORM_LABELS } from "@/lib/tax/forms";
 import { formatDate } from "@/lib/deadlines";
 import { jobTimecost } from "@/lib/timecost/timecost";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
-import { lockedUpTo } from "@/lib/timesheet/billing";
+import { type BillingTarget, lockedUpTo } from "@/lib/timesheet/billing";
 import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
 import {
   CATEGORY_LABELS,
@@ -33,10 +33,10 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
 const LOCKED = "This job's timesheet is locked.";
 
-// Says so if the day falls in time already sent to Admin for billing on this audit job.
-async function sentForBilling(tx: Tx, jobId: string, date: Date): Promise<string | null> {
-  const upTo = await lockedUpTo(tx, jobId);
-  return upTo && date <= upTo ? `Time up to ${formatDate(upTo)} on this job is locked for billing.` : null;
+// Says so if the day falls in time the Manager has locked on this job.
+async function sentForBilling(tx: Tx, target: BillingTarget, date: Date): Promise<string | null> {
+  const upTo = await lockedUpTo(tx, target);
+  return upTo && date <= upTo ? `Time up to ${formatDate(upTo)} on this job is locked. Ask the Manager to unlock it.` : null;
 }
 
 // The job's display name, or an error if the actor may not log time to it.
@@ -63,7 +63,7 @@ async function loggableJob(
     return { error: "You can only log Work or Overtime to jobs you are assigned to." };
   }
   if (job.timesheetLock !== "OPEN") return { error: LOCKED };
-  const sent = await sentForBilling(tx, jobId, date);
+  const sent = await sentForBilling(tx, { jobId }, date);
   if (sent) return { error: sent };
   return { name: `${job.client.name} · FY ${job.year}` };
 }
@@ -74,6 +74,7 @@ async function loggableTaxJob(
   actor: Actor,
   taxJobId: string,
   includeAllFirm: boolean,
+  date: Date,
 ): Promise<{ name: string } | { error: string }> {
   const job = await tx.taxJob.findUnique({
     where: { id: taxJobId },
@@ -89,6 +90,8 @@ async function loggableTaxJob(
     return { error: "You can only log Work or Overtime to jobs you are assigned to." };
   }
   if (job.timesheetLock !== "OPEN") return { error: LOCKED };
+  const sent = await sentForBilling(tx, { taxJobId }, date);
+  if (sent) return { error: sent };
   return { name: `${job.client.name} · ${taxJobName(job)}` };
 }
 
@@ -113,7 +116,7 @@ async function checkEntry(
     jobName = job.name;
   }
   if (entry.taxJobId && JOB_CATEGORIES.includes(entry.category)) {
-    const job = await loggableTaxJob(tx, actor, entry.taxJobId, entry.includeAllFirm);
+    const job = await loggableTaxJob(tx, actor, entry.taxJobId, entry.includeAllFirm, entry.date);
     if ("error" in job) return { ok: false, fieldErrors: { jobId: [job.error] } };
     jobName = job.name;
   }
@@ -191,7 +194,8 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
     }
     if (existing.job && existing.job.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
     if (existing.taxJob && existing.taxJob.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
-    const sent = existing.jobId ? await sentForBilling(tx, existing.jobId, existing.date) : null;
+    const target = existing.jobId ? { jobId: existing.jobId } : existing.taxJobId ? { taxJobId: existing.taxJobId } : null;
+    const sent = target ? await sentForBilling(tx, target, existing.date) : null;
     if (sent) return { ok: false, error: sent };
     const check = await checkEntry(tx, actor, entry, entryId);
     if ("ok" in check) return check;
@@ -245,7 +249,8 @@ export async function removeTimesheetEntry(actor: Actor, entryId: string): Promi
     }
     if (existing.job && existing.job.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
     if (existing.taxJob && existing.taxJob.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
-    const sent = existing.jobId ? await sentForBilling(tx, existing.jobId, existing.date) : null;
+    const target = existing.jobId ? { jobId: existing.jobId } : existing.taxJobId ? { taxJobId: existing.taxJobId } : null;
+    const sent = target ? await sentForBilling(tx, target, existing.date) : null;
     if (sent) return { ok: false, error: sent };
 
     await tx.timesheetEntry.delete({ where: { id: entryId } });
