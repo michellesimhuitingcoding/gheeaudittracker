@@ -122,6 +122,20 @@ export function CheckInButton({ action, checkedIn }: { action: Action; checkedIn
   );
 }
 
+export function JobTeamForm({ action, team }: { action: Action; team: TeamChoice }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-3">
+      <TeamFields team={team} />
+      <button type="submit" disabled={pending} className={`${primaryButtonClass} self-start`}>
+        {pending ? "Saving…" : "Save staff"}
+      </button>
+      <FormMessage state={state} />
+    </form>
+  );
+}
+
 export function TimesheetLockButton({ action, label }: { action: Action; label: string }) {
   const [state, onSubmit, pending] = useFormAction(action);
 
@@ -153,7 +167,7 @@ export function PreAuditDeadlineForm({ action, current }: { action: Action; curr
         disabled={pending}
         className="rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-50"
       >
-        {current ? "Update deadline" : "Confirm deadline"}
+        {current ? "Update deadline" : "Set deadline"}
       </button>
       <div className="w-full">
         <FieldError state={state} name="preAuditDeadline" />

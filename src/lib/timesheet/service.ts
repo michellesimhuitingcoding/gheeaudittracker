@@ -7,8 +7,10 @@ import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import type { TaxForm } from "@/generated/prisma/enums";
 import { TAX_FORM_LABELS } from "@/lib/tax/forms";
+import { formatDate } from "@/lib/deadlines";
 import { jobTimecost } from "@/lib/timecost/timecost";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
+import { lockedUpTo } from "@/lib/timesheet/billing";
 import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
 import {
   CATEGORY_LABELS,
@@ -31,6 +33,12 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
 const LOCKED = "This job's timesheet is locked.";
 
+// Says so if the day falls in time already sent to Admin for billing on this audit job.
+async function sentForBilling(tx: Tx, jobId: string, date: Date): Promise<string | null> {
+  const upTo = await lockedUpTo(tx, jobId);
+  return upTo && date <= upTo ? `Time up to ${formatDate(upTo)} on this job is locked for billing.` : null;
+}
+
 // The job's display name, or an error if the actor may not log time to it.
 // Work and Overtime go only to jobs the person is assigned to. Managers, Partners and
 // Admin may cover another file when they say so ("Include all firm jobs").
@@ -39,6 +47,7 @@ async function loggableJob(
   actor: Actor,
   jobId: string,
   includeAllFirm: boolean,
+  date: Date,
 ): Promise<{ name: string } | { error: string }> {
   const job = await tx.auditJob.findUnique({
     where: { id: jobId },
@@ -54,6 +63,8 @@ async function loggableJob(
     return { error: "You can only log Work or Overtime to jobs you are assigned to." };
   }
   if (job.timesheetLock !== "OPEN") return { error: LOCKED };
+  const sent = await sentForBilling(tx, jobId, date);
+  if (sent) return { error: sent };
   return { name: `${job.client.name} · FY ${job.year}` };
 }
 
@@ -97,7 +108,7 @@ async function checkEntry(
 
   let jobName: string | null = null;
   if (entry.jobId && JOB_CATEGORIES.includes(entry.category)) {
-    const job = await loggableJob(tx, actor, entry.jobId, entry.includeAllFirm);
+    const job = await loggableJob(tx, actor, entry.jobId, entry.includeAllFirm, entry.date);
     if ("error" in job) return { ok: false, fieldErrors: { jobId: [job.error] } };
     jobName = job.name;
   }
@@ -180,6 +191,8 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
     }
     if (existing.job && existing.job.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
     if (existing.taxJob && existing.taxJob.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
+    const sent = existing.jobId ? await sentForBilling(tx, existing.jobId, existing.date) : null;
+    if (sent) return { ok: false, error: sent };
     const check = await checkEntry(tx, actor, entry, entryId);
     if ("ok" in check) return check;
 
@@ -232,6 +245,8 @@ export async function removeTimesheetEntry(actor: Actor, entryId: string): Promi
     }
     if (existing.job && existing.job.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
     if (existing.taxJob && existing.taxJob.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
+    const sent = existing.jobId ? await sentForBilling(tx, existing.jobId, existing.date) : null;
+    if (sent) return { ok: false, error: sent };
 
     await tx.timesheetEntry.delete({ where: { id: entryId } });
     await recordAudit(tx, {

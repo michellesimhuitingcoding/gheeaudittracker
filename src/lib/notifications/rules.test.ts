@@ -78,7 +78,7 @@ describe("notificationHref", () => {
     expect(at("XBRL_WAITING", { jobId: "j" })).toBe("/jobs/j#secretarial");
     expect(at("PARTNER_QUERY", { jobId: "j" })).toBe("/jobs/j#queries");
     expect(at("DEADLINE_OVERDUE", { jobId: "j" })).toBe("/jobs/j#pre-audit");
-    expect(at("DOCS_RECEIVED", { jobId: "j" })).toBe("/clients/c1#people");
+    expect(at("DOCS_RECEIVED", { jobId: "j" })).toBe("/jobs/j#people");
     expect(at("DEADLINE_WEEK", { taxJobId: "t" })).toBe("/tax-jobs/t#due-date");
     expect(at("MANAGER_REVIEW", { taxJobId: "t" })).toBe("/tax-jobs/t#action");
     expect(at("REMARK_REQUESTED", {})).toBe("/clients/c1#remarks");

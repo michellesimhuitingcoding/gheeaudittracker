@@ -4,7 +4,7 @@ import { daysSince, lastActivity } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
 import { BILLING_ROLES, PRINTING_ROLES, SECRETARIAL_ROLES, stageLabel } from "@/lib/jobs/stages";
 import { availability } from "@/lib/away/status";
-import { ROLE_LABELS } from "@/lib/roles";
+import { ROLE_LABELS, isOperationalRole } from "@/lib/roles";
 import { DEADLINE_KINDS,
   type JobPeople,
   KINDS_BY_TAB,
@@ -84,6 +84,17 @@ export function closeNoUpdateAlerts(tx: Tx, jobId: string) {
   return close(tx, jobId, ["NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER"]);
 }
 
+// The client's Manager and the staff on the job.
+function jobTeam(people: JobPeople): string[] {
+  const staff = people.assignedStaff.filter((row) => isOperationalRole(row.role)).map((row) => row.staffId);
+  return [...new Set([people.managerId, people.seniorId, ...staff].filter((id): id is string => Boolean(id)))];
+}
+
+export async function notifyNote(tx: Tx, actorId: string, job: Job, people: JobPeople, author: string, body: string) {
+  const text = body.length > 120 ? `${body.slice(0, 117)}…` : body;
+  await notify(tx, job, "NOTE_ADDED", jobTeam(people).filter((id) => id !== actorId), `${jobName(job)} note from ${author}: ${text}`);
+}
+
 export async function notifyJobCreated(tx: Tx, actorId: string, job: Job, people: JobPeople) {
   const ids = turnRecipients(null, people).filter((id) => id !== actorId);
   await notify(tx, job, "YOUR_TURN", ids, `New audit job ${jobName(job)} — waiting for documents received.`);
@@ -128,6 +139,9 @@ export async function notifyStageChange(
   }
 
   const manager = people.managerId && people.managerId !== actorId && !turn.includes(people.managerId) ? [people.managerId] : [];
+  // The staff on the job hear of the move too, unless they have already been told it is their turn.
+  const others = jobTeam(people).filter((id) => id !== actorId && id !== people.managerId && !turn.includes(id) && !team.includes(id));
+  await notify(tx, job, "STAGE_CHANGED", others, `${jobName(job)} moved from ${stageLabel(from)} to ${stageLabel(to)}.`);
   // Documents in with nobody assigned yet is the Manager's cue to assign staff.
   const unassigned = !people.seniorId && people.assignedStaff.length === 0;
   if (to === "DOCUMENTS_RECEIVED" && unassigned) {

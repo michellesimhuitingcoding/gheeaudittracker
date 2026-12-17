@@ -140,13 +140,16 @@ describe("audit jobs (database)", () => {
 });
 
 describe("pre-audit deadline (database)", () => {
-  it("lets only the client's Partner confirm it, and logs the change", async () => {
+  it("lets the client's Manager or Partner set it, and logs the change", async () => {
     const { confirmPreAuditDeadline } = await import("@/lib/jobs/deadline");
     await createAuditJob(manager, clientId, { year: 2027 });
     const job = await db.auditJob.findFirstOrThrow({ where: { clientId, year: 2027 } });
 
-    expect(await confirmPreAuditDeadline(manager, job.id, { preAuditDeadline: "2027-03-31" })).toMatchObject({
+    expect(await confirmPreAuditDeadline(senior, job.id, { preAuditDeadline: "2027-03-31" })).toMatchObject({
       ok: false,
+    });
+    expect(await confirmPreAuditDeadline(manager, job.id, { preAuditDeadline: "2027-03-15" })).toMatchObject({
+      ok: true,
     });
     expect(await confirmPreAuditDeadline(partner, job.id, { preAuditDeadline: "2027-03-31" })).toMatchObject({
       ok: true,

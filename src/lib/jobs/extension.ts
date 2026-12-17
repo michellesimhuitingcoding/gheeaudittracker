@@ -37,7 +37,7 @@ export async function requestExtension(actor: Actor, jobId: string, input: unkno
     const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: jobWithPeople });
     if (!job) return { ok: false, error: "Audit job not found." };
     if (!canRequestExtension(actor, job.client)) return { ok: false, error: "Only the job's team or the client's Manager can ask for more time." };
-    if (!job.preAuditDeadline) return { ok: false, error: "The Partner has not set a pre-audit deadline yet." };
+    if (!job.preAuditDeadline) return { ok: false, error: "No pre-audit deadline has been set yet." };
     if (!extensionOpen(job.stage)) return { ok: false, error: "The pre-audit is already done." };
     if (wanted <= job.preAuditDeadline) return { ok: false, fieldErrors: { preAuditDeadline: ["Choose a date after the current deadline."] } };
     if (await tx.preAuditExtension.count({ where: { jobId, approved: null } })) {
