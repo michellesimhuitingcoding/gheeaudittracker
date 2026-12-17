@@ -158,6 +158,13 @@ export const taxStageLabelFor = (stage: TaxStage, closing: boolean): string =>
 // A company's Form C and a PLT's Form PT are each followed by a MITRS submission, which finishes the job.
 export const needsMitrs = (form: TaxForm): boolean => form === "FORM_C" || form === "FORM_PT";
 
+export const MITRS_DAYS = 30;
+
+// MITRS is due 30 days after the return's due date, as it stands on the job (with any grace or extension
+// entered there). Dates are YYYY-MM-DD.
+export const mitrsDueDate = (returnDue: string): string =>
+  new Date(Date.parse(`${returnDue}T00:00:00Z`) + MITRS_DAYS * 86_400_000).toISOString().slice(0, 10);
+
 // A Form C follows the audit: drafting, the two reviews, finalisation, client signature, submission
 // and then MITRS.
 const FORM_C_LABELS: Partial<Record<TaxStage, string>> = {

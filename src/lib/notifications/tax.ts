@@ -87,8 +87,8 @@ export async function notifyTaxStageChange(
   if (to === "CLIENT_OK" && stage.formC) {
     await notifyTax(tx, job, "YOUR_TURN", others(staffIds, actorId), `${job.name} is ready for the client's signature - your turn.`);
   }
-  // Filed: the due date has been met.
-  if (to === "FILED") {
+  // Filed: the return's due date has been met. Done: so has the MITRS date.
+  if (to === "FILED" || to === "DONE") {
     await tx.notification.updateMany({ where: { taxJobId: job.id, kind: { in: DEADLINE_KINDS }, closedAt: null }, data: { closedAt: new Date() } });
   }
   // The closing steps: Audit Admin prints, Admin bills, and the person in charge confirms the despatch.

@@ -9,6 +9,7 @@ import {
   isNilFormE,
   mainFormFor,
   needsMitrs,
+  mitrsDueDate,
   nextTaxStage,
   hasClosingSteps,
   isTaxJobFinished,
@@ -133,6 +134,7 @@ describe("tax stages", () => {
     expect(stagesFor(false)).not.toContain("FINALISATION");
     expect(needsMitrs("FORM_PT")).toBe(true);
     expect(needsMitrs("FORM_B")).toBe(false);
+    expect(mitrsDueDate("2027-07-31")).toBe("2027-08-30");
   });
 
   it("ends an Enterprise Form B with printing and billing, then despatch, and other jobs at Done", () => {

@@ -18,7 +18,7 @@ import {
   skipsPartnerReview,
   stagesFor,
 } from "@/lib/tax/forms";
-import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, needsMitrs, recordsTaxPaid, TAX_FORM_NAMES } from "@/lib/tax/forms";
+import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, needsMitrs, mitrsDueDate, MITRS_DAYS, recordsTaxPaid, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { teamOf } from "@/lib/tax/service";
 import { canViewClient } from "@/lib/clients/permissions";
 import { AdminStepButton, DespatchForm, JobBudgetForm, MitrsForm, StageMoveForm, SubmittedDateForm, TaxPaidForm } from "../../jobs/job-forms";
@@ -318,6 +318,11 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
           <p className="text-sm text-navy">
             MITRS submitted on {formatDate(job.mitrsUploadedAt)}
             {job.mitrsUploadedBy && <span className="text-navy/60"> · {job.mitrsUploadedBy.name}</span>}.
+          </p>
+        )}
+        {mitrsDue && due && (
+          <p className="text-sm font-semibold text-gold-ink">
+            Submit to MITRS by {formatDate(new Date(`${mitrsDueDate(due)}T00:00:00Z`))} ({MITRS_DAYS} days after the return is due).
           </p>
         )}
         {mitrsDue ? (

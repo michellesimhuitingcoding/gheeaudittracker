@@ -1,7 +1,7 @@
 import type { EntityType, Service, TaxForm } from "@/generated/prisma/enums";
 import { formCApplies, formatDate, isoDate } from "@/lib/deadlines";
 import { DEFAULT_SSM_RULES, type SsmKindName, type SsmRules, anniversaryIn, circulationDate, ssmDue } from "@/lib/ssm/dates";
-import { TAX_FORM_LABELS, calculateDueDate, periodEndFor, revisionWindows } from "@/lib/tax/forms";
+import { TAX_FORM_LABELS, mitrsDueDate, needsMitrs, calculateDueDate, periodEndFor, revisionWindows } from "@/lib/tax/forms";
 
 export type DeadlineKind = "AUDIT" | "TAX" | "CP204" | "SSM";
 // yearEnd is empty for the annual return, which follows the incorporation date.
@@ -73,7 +73,10 @@ export function statutoryDeadlines(
       const form: TaxForm = client.entityType === "PLT" ? "FORM_PT" : "FORM_C";
       // A job that exists shows its own due date below (it may have been extended).
       const returnDue = calculateDueDate(form, yearEnd);
-      if (returnDue && !byKey.has(jobKey(client.id, form, yearEnd))) add(returnDue, "TAX", TAX_FORM_LABELS[form], yearEnd);
+      if (returnDue && !byKey.has(jobKey(client.id, form, yearEnd))) {
+        add(returnDue, "TAX", TAX_FORM_LABELS[form], yearEnd);
+        add(mitrsDueDate(returnDue), "TAX", `MITRS (${TAX_FORM_LABELS[form]})`, yearEnd);
+      }
       const estimate = byKey.get(jobKey(client.id, "CP204", yearEnd));
       const estimateDue = calculateDueDate("CP204", yearEnd);
       if (estimateDue && !estimate) add(estimateDue, "CP204", "CP204 submission", yearEnd);
@@ -86,6 +89,7 @@ export function statutoryDeadlines(
   for (const job of jobs) {
     if (job.finished || !job.dueDate) continue;
     add(isoDate(job.dueDate), job.form === "CP204" ? "CP204" : "TAX", jobName(job), isoDate(job.periodEnd));
+    if (needsMitrs(job.form)) add(mitrsDueDate(isoDate(job.dueDate)), "TAX", `MITRS (${TAX_FORM_LABELS[job.form]})`, isoDate(job.periodEnd));
   }
   return [...found.values()].sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label) || (a.yearEnd ?? "").localeCompare(b.yearEnd ?? ""));
 }
