@@ -54,6 +54,11 @@ export function SettingsForm({ action, settings }: { action: Action; settings: S
       <Card title="Calendar">
         {number("otSubmissionDay")}
       </Card>
+      <Card title="SSM deadlines">
+        {number("ssmAnnualReturnDays")}
+        {number("ssmCircularMonths")}
+        {number("ssmLodgeDays")}
+      </Card>
       <Card title="How and when">
         {flag("popups")}
         {flag("skipNonWorkingDays")}

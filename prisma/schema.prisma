@@ -100,7 +100,10 @@ model Staff {
   createdLeaveEntries   LeaveEntry[]           @relation("LeaveCreatedBy")
   passwordResetTokens   PasswordResetToken[]
   passwordResetRequests PasswordResetRequest[] @relation("PasswordResetRequester")
-  resolvedResetRequests PasswordResetRequest[] @relation("PasswordResetResolver")
+  resolvedResetRequests PasswordResetRequest[] @relation("PasswordResetResolver")
+  extensionsRequested PreAuditExtension[] @relation("ExtensionRequester")
+  extensionsDecided   PreAuditExtension[] @relation("ExtensionDecider")
+  countsDone          AuditCount[]
 }
 
 // "Forgot password?" asks the Master Admin for a reset. Closed when the
@@ -245,7 +248,11 @@ model Client {
   @@index([partnerId])
   @@index([ownerId])
   @@index([seniorId])
-  @@index([auditFirmId])
+  @@index([auditFirmId])
+  needsStockCount  Boolean        @default(false)
+  needsCashCount   Boolean        @default(false)
+  needsPpeSighting Boolean        @default(false)
+  ssmExtensions    SsmExtension[]
 }
 
 // Firms that audit clients ("Audit by"). The firm's own practice is marked
@@ -390,7 +397,9 @@ model AuditJob {
 
   @@unique([clientId, year])
   @@index([stage])
-  @@index([preAuditDeadline])
+  @@index([preAuditDeadline])
+  preAuditExtensions PreAuditExtension[]
+  counts             AuditCount[]
 }
 
 enum TaxForm {
@@ -594,6 +603,9 @@ model AuditStageChange {
 enum TimesheetCategory {
   WORK
   OT
+  STOCK_COUNT
+  CASH_COUNT
+  PPE_SIGHTING
   TRAINING_CPD
   // AI and internal operations: never charged to a job.
   INTERNAL_AI_OPS
@@ -671,6 +683,8 @@ enum NotificationKind {
   PARTNER_QUERY
   QUERY_ANSWERED
   XBRL_WAITING
+  EXTENSION_REQUESTED
+  EXTENSION_DECIDED
 }
 
 model Notification {
@@ -799,6 +813,65 @@ enum ClosureStage {
 }
 
 // A client being struck off (Section 550, Companies Act 2016) or wound up. One case per client.
+enum SsmKind {
+  ANNUAL_RETURN
+  FINANCIAL_STATEMENTS
+}
+
+// SSM gave one client a later date. `forDate` says which filing: the year end, or the incorporation anniversary.
+model SsmExtension {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  kind        SsmKind
+  forDate     DateTime @db.Date
+  newDue      DateTime @db.Date
+  reason      String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@unique([clientId, kind, forDate])
+}
+
+// A request from the job's team for more time on the pre-audit, decided by the Partner.
+model PreAuditExtension {
+  id            String    @id @default(cuid())
+  jobId         String
+  job           AuditJob  @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  requestedDate DateTime  @db.Date
+  reason        String
+  requestedById String
+  requestedBy   Staff     @relation("ExtensionRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  requestedAt   DateTime  @default(now())
+  approved      Boolean?
+  decidedById   String?
+  decidedBy     Staff?    @relation("ExtensionDecider", fields: [decidedById], references: [id], onDelete: Restrict)
+  decidedAt     DateTime?
+  decisionNote  String?
+
+  @@index([jobId])
+}
+
+enum CountKind {
+  STOCK
+  CASH
+  PPE
+}
+
+// One count on one audit job: when it was done and by whom.
+model AuditCount {
+  id        String    @id @default(cuid())
+  jobId     String
+  job       AuditJob  @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  kind      CountKind
+  countedOn DateTime  @db.Date
+  doneById  String
+  doneBy    Staff     @relation(fields: [doneById], references: [id], onDelete: Restrict)
+  doneAt    DateTime  @default(now())
+
+  @@unique([jobId, kind])
+}
+
 model ClosureCase {
   // Set when the case is withdrawn and the client is active again. The history stays.
   withdrawnAt DateTime?

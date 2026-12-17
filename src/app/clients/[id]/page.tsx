@@ -21,6 +21,7 @@ import {
   canEditContacts,
   canViewClient,
 } from "@/lib/clients/permissions";
+import { CountsCard, SsmCard } from "./client-batch";
 import { auditFirmOptions } from "@/lib/audit-firms/service";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { requireStaff } from "@/lib/current-staff";
@@ -254,6 +255,9 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           />
         </Card>
       )}
+
+      <CountsCard client={client} editable={editable} />
+      <SsmCard client={client} role={viewer.role} />
 
       <Card title="External auditors">
         {client.externalAuditors.length === 0 && <p className="text-sm text-navy/70">None recorded.</p>}

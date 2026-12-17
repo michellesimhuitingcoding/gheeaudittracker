@@ -1,6 +1,7 @@
 import type { EntityType, Service, TaxForm } from "@/generated/prisma/enums";
 import { formCApplies, formatDate, isoDate } from "@/lib/deadlines";
-import { TAX_FORM_LABELS, addDays, calculateDueDate, periodEndFor, revisionWindows } from "@/lib/tax/forms";
+import { DEFAULT_SSM_RULES, type SsmKindName, type SsmRules, anniversaryIn, circulationDate, ssmDue } from "@/lib/ssm/dates";
+import { TAX_FORM_LABELS, calculateDueDate, periodEndFor, revisionWindows } from "@/lib/tax/forms";
 
 export type DeadlineKind = "AUDIT" | "TAX" | "CP204" | "SSM";
 // yearEnd is empty for the annual return, which follows the incorporation date.
@@ -15,6 +16,8 @@ export type DeadlineClient = {
   incorporationDate: Date | null;
   // Being struck off or wound up: no new statutory dates are worked out for it.
   closing: boolean;
+  // Later dates SSM has given this client.
+  extensions?: { kind: SsmKindName; forDate: Date; newDue: Date }[];
 };
 
 export type DeadlineTaxJob = {
@@ -30,18 +33,17 @@ export type DeadlineTaxJob = {
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const ORDINAL: Record<number, string> = { 6: "6th", 9: "9th", 11: "11th" };
 
-// The last day of the month six months after the year end: accounts must be audited and sent to members.
-const sixMonthsAfter = (yearEnd: string) => {
-  const year = Number(yearEnd.slice(0, 4));
-  const month = Number(yearEnd.slice(5, 7)) + 6;
-  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-};
-
 const jobName = (job: DeadlineTaxJob) =>
   job.form === "CP204" ? "CP204 submission" : job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form];
 
 // Every statutory date between `from` and `to`, each listed once however many clients share it.
-export function statutoryDeadlines(clients: readonly DeadlineClient[], jobs: readonly DeadlineTaxJob[], from: string, to: string): Due[] {
+export function statutoryDeadlines(
+  clients: readonly DeadlineClient[],
+  jobs: readonly DeadlineTaxJob[],
+  from: string,
+  to: string,
+  rules: SsmRules = DEFAULT_SSM_RULES,
+): Due[] {
   const found = new Map<string, Due>();
   const add = (date: string, kind: DeadlineKind, label: string, yearEnd: string | null) => {
     if (date >= from && date <= to) found.set(`${date}|${label}|${yearEnd}`, { date, kind, label, yearEnd });
@@ -55,14 +57,17 @@ export function statutoryDeadlines(clients: readonly DeadlineClient[], jobs: rea
     if (client.closing) continue;
     const company = client.entityType === "SDN_BHD";
     const taxed = formCApplies(client.entityType) && client.services.includes("TAX");
+    const ssm = (kind: SsmKindName, forDate: string, label: string, yearEnd: string | null) => {
+      const extended = client.extensions?.find((row) => row.kind === kind && isoDate(row.forDate) === forDate);
+      add(extended ? isoDate(extended.newDue) : ssmDue(kind, forDate, rules), "SSM", extended ? `${label} (extended)` : label, yearEnd);
+    };
     for (let year = firstYear; year <= lastYear; year++) {
       const yearEnd = periodEndFor("FORM_C", year, client);
-      if (company && client.services.includes("AUDIT")) add(sixMonthsAfter(yearEnd), "AUDIT", "Audit", yearEnd);
-      if (company) add(addDays(sixMonthsAfter(yearEnd), 30), "SSM", "SSM financial statements", yearEnd);
+      if (company && client.services.includes("AUDIT")) add(circulationDate(yearEnd, rules.ssmCircularMonths), "AUDIT", "Audit", yearEnd);
+      if (company) ssm("FINANCIAL_STATEMENTS", yearEnd, "SSM financial statements", yearEnd);
       if (company && client.incorporationDate && year > client.incorporationDate.getUTCFullYear()) {
         const month = client.incorporationDate.getUTCMonth();
-        const anniversary = new Date(Date.UTC(year, month, client.incorporationDate.getUTCDate())).toISOString().slice(0, 10);
-        add(addDays(anniversary, 30), "SSM", `SSM annual return (incorporated in ${MONTHS[month]})`, null);
+        ssm("ANNUAL_RETURN", anniversaryIn(client.incorporationDate, year), `SSM annual return (incorporated in ${MONTHS[month]})`, null);
       }
       if (!taxed) continue;
       const form: TaxForm = client.entityType === "PLT" ? "FORM_PT" : "FORM_C";
