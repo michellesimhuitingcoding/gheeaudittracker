@@ -32,6 +32,7 @@ function invalid(error: z.ZodError): Result {
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
 const LOCKED = "This job's timesheet is locked.";
+const NOT_ASSIGNED = "You can only log Work or Overtime to jobs you are assigned to.";
 
 // Says so if the day falls in time the Manager has locked on this job.
 async function sentForBilling(tx: Tx, target: BillingTarget, date: Date): Promise<string | null> {
@@ -60,7 +61,7 @@ async function loggableJob(
     signingPartnerIds: job.client.signingPartners.map((row) => row.partnerId),
   });
   if (!assigned && !(includeAllFirm && canCoverFirmJobs(actor.role))) {
-    return { error: "You can only log Work or Overtime to jobs you are assigned to." };
+    return { error: NOT_ASSIGNED };
   }
   if (job.timesheetLock !== "OPEN") return { error: LOCKED };
   const sent = await sentForBilling(tx, { jobId }, date);
@@ -87,7 +88,7 @@ async function loggableTaxJob(
     signingPartnerIds: job.client.signingPartners.map((row) => row.partnerId),
   });
   if (!assigned && !(includeAllFirm && canCoverFirmJobs(actor.role))) {
-    return { error: "You can only log Work or Overtime to jobs you are assigned to." };
+    return { error: NOT_ASSIGNED };
   }
   if (job.timesheetLock !== "OPEN") return { error: LOCKED };
   const sent = await sentForBilling(tx, { taxJobId }, date);
@@ -140,6 +141,47 @@ function columns(entry: TimesheetEntryInput) {
 }
 
 const serializable = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
+
+// Time typed while moving or submitting a job is put on the person's own timesheet, so it is entered once.
+// `error` stops the move before anything is saved. Someone who moves a job they are not assigned to (Audit
+// Admin at Documents received) still moves it, and `warning` says the hours are not on their timesheet.
+// Roles with no timesheet are left alone.
+export async function logTimeWithMove(
+  tx: Tx,
+  actor: Actor,
+  target: { jobId: string } | { taxJobId: string },
+  date: string,
+  hours: number,
+  note: string,
+): Promise<{ error?: string; warning: string }> {
+  if (!hours || !timesheetCategories(actor.role).includes("WORK")) return { warning: "" };
+  if (Math.round(hours * 100) % 25 !== 0) return { error: "Enter hours in quarters, such as 1.25.", warning: "" };
+  const entry: TimesheetEntryInput = {
+    date: new Date(`${date}T00:00:00Z`),
+    category: "WORK",
+    jobId: "jobId" in target ? target.jobId : null,
+    taxJobId: "taxJobId" in target ? target.taxJobId : null,
+    hours,
+    note,
+    aiAssisted: false,
+    includeAllFirm: false,
+  };
+  const check = await checkEntry(tx, actor, entry);
+  if ("ok" in check) {
+    const why = check.ok ? "" : (Object.values(check.fieldErrors ?? {}).flat()[0] ?? check.error ?? "The time could not be logged.");
+    if (why === NOT_ASSIGNED) return { warning: " The hours were not added to your timesheet: you are not assigned to this client." };
+    return { error: why, warning: "" };
+  }
+  const created = await tx.timesheetEntry.create({ data: { ...columns(entry), staffId: actor.id } });
+  await recordAudit(tx, {
+    action: "TIMESHEET_ENTRY_ADDED",
+    actorId: actor.id,
+    entityType: "TimesheetEntry",
+    entityId: created.id,
+    changes: { date, job: check.jobName, category: CATEGORY_LABELS.WORK, hours, note },
+  });
+  return { warning: "" };
+}
 
 export async function addTimesheetEntry(actor: Actor, input: unknown): Promise<Result> {
   if (timesheetCategories(actor.role).length === 0) {

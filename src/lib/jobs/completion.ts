@@ -1,3 +1,4 @@
+import { logTimeWithMove } from "@/lib/timesheet/service";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role, TaxStage } from "@/generated/prisma/enums";
@@ -61,7 +62,7 @@ export async function recordXbrl(actor: Actor, jobId: string, date: unknown): Pr
   }, serializable);
 }
 
-export async function recordMitrs(actor: Actor, taxJobId: string, date: unknown): Promise<Result> {
+export async function recordMitrs(actor: Actor, taxJobId: string, date: unknown, hours = 0, note = ""): Promise<Result> {
   const parsed = dateSchema.safeParse(date);
   if (!parsed.success) return { ok: false, fieldErrors: { date: [parsed.error.issues[0].message] } };
   const on = new Date(`${parsed.data}T00:00:00Z`);
@@ -72,6 +73,8 @@ export async function recordMitrs(actor: Actor, taxJobId: string, date: unknown)
     if (!canRecordMitrs(actor, job.client)) return { ok: false, error: "Only the person in charge or assigned staff record MITRS." };
     if (!MITRS_STAGES.includes(job.stage)) return { ok: false, error: "File the Form C first." };
     if (job.mitrsUploadedAt) return { ok: false, error: "MITRS is already recorded." };
+    const time = await logTimeWithMove(tx, actor, { taxJobId }, parsed.data, hours, note.trim().slice(0, 2000) || "MITRS submitted.");
+    if (time.error) return { ok: false, fieldErrors: { hours: [time.error] } };
     await tx.taxJob.update({ where: { id: taxJobId }, data: { mitrsUploadedAt: on, mitrsUploadedById: actor.id, stage: "DONE" } });
     // It is the last step: the job moves from Filed to Done with it.
     if (job.stage === "FILED") {
@@ -84,7 +87,7 @@ export async function recordMitrs(actor: Actor, taxJobId: string, date: unknown)
       await notifyTaxStageChange(tx, actor.id, { id: taxJobId, clientId: job.clientId, name: "Form C" }, people, "DONE");
     }
     await recordAudit(tx, { action: "TAX_MITRS_UPLOADED", actorId: actor.id, entityType: "TaxJob", entityId: taxJobId, changes: { submittedOn: parsed.data } });
-    return { ok: true, message: `MITRS submitted on ${formatDate(on)}.` };
+    return { ok: true, message: `MITRS submitted on ${formatDate(on)}.${time.warning}` };
   }, serializable);
 }
 

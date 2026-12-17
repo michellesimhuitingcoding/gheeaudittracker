@@ -18,6 +18,7 @@ import {
   setRevisionDueDate,
   setFormEFields,
   setTaxDocsReceived,
+  setSubmittedDate,
   setTaxDueDate,
   setTaxExtras,
   completeTaxAdminStep,
@@ -58,6 +59,8 @@ const move = (actor: Person, jobId: string, fromStage: string, extra: Record<str
     fromStage,
     progressNote: "Done",
     hours: "1",
+    // Only the submission move reads this.
+    submittedOn: "2026-01-05",
     nextAction: "Next",
     ...extra,
   });
@@ -426,5 +429,26 @@ describe("Enterprise closing steps (database)", () => {
     expect(await warnings()).toBe(1);
     await raiseTaxDespatchChecks(new Date(Date.now() + 60 * 86_400_000));
     expect(await warnings()).toBe(1);
+  });
+});
+
+describe("submitting a tax form (database)", () => {
+  it("records the date and puts the hours on the timesheet", async () => {
+    const sdn = await client("SDN_BHD");
+    await createTaxJob(manager, sdn.id, { form: "FORM_C", year: 2026 });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
+    await db.taxJob.update({ where: { id: job.id }, data: { stage: "CLIENT_OK" } });
+
+    expect(await move(senior, job.id, "CLIENT_OK", { submittedOn: "" })).toMatchObject({ ok: false, fieldErrors: { submittedOn: expect.anything() } });
+    expect(await move(senior, job.id, "CLIENT_OK", { submittedOn: "2026-01-05", hours: "1.5", progressNote: undefined })).toMatchObject({ ok: true });
+    const after = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
+    expect(after.submittedOn?.toISOString().slice(0, 10)).toBe("2026-01-05");
+    const logged = await db.timesheetEntry.findFirstOrThrow({ where: { taxJobId: job.id } });
+    expect(logged).toMatchObject({ staffId: senior.id, category: "WORK", note: "Form C submitted." });
+    expect(Number(logged.hours)).toBe(1.5);
+
+    expect(await setSubmittedDate(senior, job.id, "2026-01-06")).toMatchObject({ ok: false });
+    expect(await setSubmittedDate(manager, job.id, "2026-01-06")).toMatchObject({ ok: true });
+    expect(await db.timesheetEntry.count({ where: { taxJobId: job.id } })).toBe(1);
   });
 });

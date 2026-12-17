@@ -47,6 +47,9 @@ export const createTaxJobSchema = z
 
 export const taxStageChangeSchema = z.object({
   fromStage: z.enum(TaxStage, { error: "Refresh the page and try again." }),
+  // Asked for when the move is the submission of the form.
+  submittedOn: z.string().optional(),
+  mitrsOn: z.string().optional(),
   progressNote: optionalText("Progress note"),
   hours: optionalHours,
   nextAction: optionalText("Next action"),
@@ -108,6 +111,8 @@ export const taxStageFormValues = (formData: FormData) => ({
   hours: text(formData, "hours"),
   nextAction: text(formData, "nextAction"),
   reviewNote: text(formData, "reviewNote"),
+  submittedOn: text(formData, "submittedOn"),
+  mitrsOn: text(formData, "mitrsOn"),
 });
 
 export const createTaxJobFormValues = (formData: FormData) => ({

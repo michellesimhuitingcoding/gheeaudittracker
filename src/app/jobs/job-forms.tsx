@@ -23,11 +23,14 @@ export function StageMoveForm({
   fromStage,
   toLabel,
   needsReviewNote,
+  submission,
 }: {
   action: Action;
   fromStage: string;
   toLabel: string;
   needsReviewNote: boolean;
+  // Given when this move is the submission of a tax form: its date is recorded.
+  submission?: { today: string; mitrs: boolean };
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
   const ref = useResetOnSuccess(state);
@@ -40,9 +43,27 @@ export function StageMoveForm({
       className="grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-2"
     >
       <input type="hidden" name="fromStage" value={fromStage} />
+      {submission && (
+        <>
+          <label className={labelClass}>
+            Date submitted
+            <input name="submittedOn" type="date" required defaultValue={submission.today} max={submission.today} className={`${inputClass} !w-48`} />
+            <FieldError state={state} name="submittedOn" />
+          </label>
+          {submission.mitrs ? (
+            <label className={labelClass}>
+              MITRS date (only if submitted too)
+              <input name="mitrsOn" type="date" max={submission.today} className={`${inputClass} !w-48`} />
+              <FieldError state={state} name="mitrsOn" />
+            </label>
+          ) : (
+            <span />
+          )}
+        </>
+      )}
       <div className={`flex flex-col gap-2 ${span}`}>
         <label className={labelClass}>
-          Progress note (optional)
+          {submission ? "Note (optional)" : "Progress note (optional)"}
           <textarea
             name="progressNote"
             rows={2}
@@ -52,15 +73,17 @@ export function StageMoveForm({
         </label>
       </div>
       <label className={labelClass}>
-        Hours (optional)
+        Hours (optional, goes to your timesheet)
         <input name="hours" type="number" inputMode="decimal" step="0.25" min="0" className={`${inputClass} !w-32`} />
         <FieldError state={state} name="hours" />
       </label>
-      <label className={labelClass}>
-        Next action (optional)
-        <input name="nextAction" className={inputClass} />
-        <FieldError state={state} name="nextAction" />
-      </label>
+      {!submission && (
+        <label className={labelClass}>
+          Next action (optional)
+          <input name="nextAction" className={inputClass} />
+          <FieldError state={state} name="nextAction" />
+        </label>
+      )}
       {needsReviewNote && (
         <label className={`${labelClass} ${span}`}>
           Review note (required)
@@ -73,7 +96,7 @@ export function StageMoveForm({
       </div>
       <div className={`flex justify-end ${span}`}>
         <button type="submit" disabled={pending} className={primaryButtonClass}>
-          {pending ? "Saving…" : `Move to ${toLabel}`}
+          {pending ? "Saving…" : submission ? "Submitted" : `Move to ${toLabel}`}
         </button>
       </div>
     </form>
@@ -290,5 +313,57 @@ export function DespatchForm({ action, today }: { action: Action; today: string 
       </button>
       <FormMessage state={state} />
     </form>
+  );
+}
+
+export function MitrsForm({ action, today }: { action: Action; today: string }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+
+  return (
+    <form onSubmit={onSubmit} className="grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-2">
+      <label className={labelClass}>
+        Date of submission to MITRS
+        <input name="date" type="date" required defaultValue={today} max={today} className={`${inputClass} !w-48`} />
+        <FieldError state={state} name="date" />
+      </label>
+      <label className={labelClass}>
+        Hours (optional, goes to your timesheet)
+        <input name="hours" type="number" inputMode="decimal" step="0.25" min="0" className={`${inputClass} !w-32`} />
+        <FieldError state={state} name="hours" />
+      </label>
+      <label className={`${labelClass} md:col-span-2`}>
+        Note (optional)
+        <input name="note" className={inputClass} />
+      </label>
+      <div className="md:col-span-2">
+        <FormMessage state={state} />
+        <button type="submit" disabled={pending} className={primaryButtonClass}>
+          {pending ? "Saving…" : "MITRS submitted"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function SubmittedDateForm({ action, current, today }: { action: Action; current: string; today: string }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+
+  return (
+    <details className="text-sm text-navy">
+      <summary className="cursor-pointer underline">{current ? "Correct the date" : "Enter the date submitted"}</summary>
+      <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3 pt-2">
+        <label className={labelClass}>
+          Date submitted
+          <input name="date" type="date" required defaultValue={current} max={today} className={`${inputClass} !w-48`} />
+        </label>
+        <button type="submit" disabled={pending} className={primaryButtonClass}>
+          {pending ? "Saving…" : "Save date"}
+        </button>
+        <div className="w-full">
+          <FieldError state={state} name="date" />
+          <FormMessage state={state} />
+        </div>
+      </form>
+    </details>
   );
 }

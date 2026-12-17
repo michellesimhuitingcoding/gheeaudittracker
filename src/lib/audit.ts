@@ -33,6 +33,7 @@ export const AUDIT_ACTIONS = {
   AUDIT_QUERY_CLOSED: "Closed a Partner query",
   AUDIT_XBRL_GENERATED: "Recorded XBRL generated",
   TAX_MITRS_UPLOADED: "Recorded MITRS submitted",
+  TAX_SUBMISSION_DATE_SET: "Set tax submission date",
   AUDIT_ARCHIVED: "Archived the audit",
   SETTINGS_CHANGED: "Changed settings",
   BACKUP_CREATED: "Made a database backup",

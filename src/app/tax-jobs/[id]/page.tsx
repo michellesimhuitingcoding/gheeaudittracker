@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DatedForm } from "../../jobs/completion-forms";
 import { recordMitrsAction } from "../../jobs/actions";
 import { MITRS_STAGES, canRecordMitrs } from "@/lib/jobs/completion";
 import { notFound } from "next/navigation";
@@ -25,7 +24,7 @@ import {
 import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { teamOf } from "@/lib/tax/service";
 import { canViewClient } from "@/lib/clients/permissions";
-import { AdminStepButton, DespatchForm, JobBudgetForm, StageMoveForm } from "../../jobs/job-forms";
+import { AdminStepButton, DespatchForm, JobBudgetForm, MitrsForm, StageMoveForm, SubmittedDateForm } from "../../jobs/job-forms";
 import { daysSince } from "@/lib/checkin/activity";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, closingStepsFor } from "@/lib/jobs/stages";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
@@ -54,10 +53,11 @@ import {
   setRevisionDateAction,
   setTaxDueDateAction,
   setTaxExtrasAction,
+  setSubmittedDateAction,
 } from "../actions";
 import { DueDateForm, RevisionAnswerForm, RevisionDateForm, TaxExtrasForm } from "../tax-forms";
 import { canRecordDocuments } from "@/lib/jobs/documents";
-import { canSetFormEFields } from "@/lib/tax/permissions";
+import { SUBMITTED_STAGES, canSetFormEFields, canSetSubmittedDate } from "@/lib/tax/permissions";
 import { FormEFieldsForm } from "../tax-forms";
 import { AddDocumentForm, RemoveDocumentButton } from "../../jobs/document-forms";
 import { canAnswerRevision } from "@/lib/tax/permissions";
@@ -90,6 +90,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       },
       timeBillings: { orderBy: { upTo: "desc" }, include: { sentBy: { select: { name: true } }, billedBy: { select: { name: true } } } },
       despatchedBy: { select: { name: true } },
+      submittedBy: { select: { name: true } },
       dueDateEditedBy: { select: { name: true } },
       documents: { where: { removedAt: null }, orderBy: [{ receivedOn: "asc" }, { createdAt: "asc" }], include: { receivedBy: { select: { name: true } } } },
       timesheetReviewedBy: { select: { name: true } },
@@ -202,6 +203,28 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             </li>
           ))}
         </ol>
+        {SUBMITTED_STAGES.includes(job.stage) && (
+          <div className="flex flex-col gap-1">
+            <p className="text-sm text-navy">
+              {job.submittedOn ? (
+                <>
+                  Submitted on <strong>{formatDate(job.submittedOn)}</strong>
+                  {job.submittedBy && <span className="text-navy/60"> · recorded by {job.submittedBy.name}</span>}
+                </>
+              ) : (
+                "Submission date not recorded."
+              )}
+              {job.mitrsUploadedAt && (
+                <span className="block">
+                  MITRS on <strong>{formatDate(job.mitrsUploadedAt)}</strong>
+                </span>
+              )}
+            </p>
+            {canSetSubmittedDate(viewer, job.client) && (
+              <SubmittedDateForm action={setSubmittedDateAction.bind(null, job.id)} current={job.submittedOn ? job.submittedOn.toISOString().slice(0, 10) : ""} today={today} />
+            )}
+          </div>
+        )}
         {canWork && timesheetCategories(viewer.role).length > 0 && job.timesheetLock === "OPEN" && (
           <div>
             <Link href={`/timesheet?job=tax:${job.id}#log-entry`} className={primaryButtonClass}>
@@ -288,7 +311,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         )}
         {mitrsDue ? (
           canRecordMitrs(viewer, job.client) ? (
-            <DatedForm action={recordMitrsAction.bind(null, job.id)} label="Date of submission to MITRS" button="MITRS submitted" today={today} />
+            <MitrsForm action={recordMitrsAction.bind(null, job.id)} today={today} />
           ) : (
             <p className="text-sm text-navy/70">Waiting for the person in charge to submit to MITRS.</p>
           )
@@ -302,6 +325,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             fromStage={job.stage}
             toLabel={label(move.to)}
             needsReviewNote={needsTaxReviewNote(job.stage)}
+            submission={move.to === "FILED" ? { today, mitrs: formC && canRecordMitrs(viewer, job.client) } : undefined}
           />
         ) : (
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">{move.reason}</p>

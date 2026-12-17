@@ -131,7 +131,7 @@ export async function archiveAuditAction(jobId: string): Promise<FormState> {
 
 export async function recordMitrsAction(taxJobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  const result = await recordMitrs(actor, taxJobId, formText(formData, "date"));
+  const result = await recordMitrs(actor, taxJobId, formText(formData, "date"), Number(formData.get("hours") ?? 0) || 0, String(formData.get("note") ?? ""));
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

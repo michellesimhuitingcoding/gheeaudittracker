@@ -74,6 +74,7 @@ model Staff {
   taxTimesheetsBilled   TaxJob[]               @relation("TaxTimesheetBilledBy")
   confirmedDeadlines    AuditJob[]             @relation("PreAuditDeadlineConfirmedBy")
   reviewedTimesheets    AuditJob[]             @relation("TimesheetReviewedBy")
+  taxSubmitted          TaxJob[]               @relation("TaxSubmittedBy")
   timeSentToBill        TimeBilling[]          @relation("TimeBillingSentBy")
   timeMarkedBilled      TimeBilling[]          @relation("TimeBillingBilledBy")
   billedTimesheets      AuditJob[]             @relation("TimesheetBilledBy")
@@ -525,6 +526,10 @@ model TaxJob {
   // Budget, timesheet lock and frozen timecost work as on an audit job.
   budgetHours           Decimal?      @db.Decimal(8, 2)
   budgetCost            Decimal?      @db.Decimal(12, 2)
+  // The day the form was submitted, to tally with the form itself.
+  submittedOn   DateTime? @db.Date
+  submittedById String?
+  submittedBy   Staff?    @relation("TaxSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
   // Time dated up to this day is locked while the Manager settles the bill.
   timeLockedTo DateTime? @db.Date
   timesheetLock         TimesheetLock @default(OPEN)
