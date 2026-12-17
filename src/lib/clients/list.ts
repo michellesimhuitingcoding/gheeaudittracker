@@ -32,6 +32,8 @@ export type ClientListSearch = {
   picId?: string;
   // Who brought the client in.
   ownerId?: string;
+  // Only names starting with this letter ("#" for the rest).
+  letter?: string;
 };
 
 type RawSearch = Record<string, string | string[] | undefined>;
@@ -63,6 +65,7 @@ export function parseClientListSearch(raw: RawSearch): ClientListSearch {
     partnerId: id(raw.partnerId),
     picId: id(raw.picId),
     ownerId: id(raw.ownerId),
+    letter: oneOf(JUMP_LETTERS, first(raw.letter)),
   };
 }
 
@@ -109,7 +112,7 @@ export function clientListWhere(
   return { AND: and };
 }
 
-// The jump-bar letter for a client name; names not starting with A–Z go under "#".
+// The letter-bar letter for a client name; names not starting with A–Z go under "#".
 export function letterOf(name: string): string {
   const letter = name.trim().charAt(0).toUpperCase();
   return letter >= "A" && letter <= "Z" ? letter : "#";

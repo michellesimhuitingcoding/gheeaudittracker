@@ -12,6 +12,7 @@ import {
   CLIENT_STATE_LABELS,
   JUMP_LETTERS,
   clientListWhere,
+  letterOf,
   parseClientListSearch,
   updatedLabel,
   withLetterStarts,
@@ -151,8 +152,11 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
 
   const now = new Date();
   const today = todayInMyt();
-  const shown =
-    search.state === "backlog" ? clients.filter((client) => backlogYears(client, client.auditJobs, today).length > 0) : clients;
+  const shown = clients.filter(
+    (client) =>
+      (!search.letter || letterOf(client.name) === search.letter) &&
+      (search.state !== "backlog" || backlogYears(client, client.auditJobs, today).length > 0),
+  );
   const rows: ClientRow[] = withLetterStarts(shown).map((client) => {
     const job = client.auditJobs[0];
     const change = job?.stageChanges[0];
@@ -196,7 +200,14 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
     };
   });
 
-  const letters = new Set(rows.map((row) => row.startsLetter).filter(Boolean));
+  // The same filters with another letter, or none.
+  const letterHref = (letter?: string) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries({ ...search, state: search.state === "all" ? undefined : search.state, letter })) {
+      if (value) params.set(key, value);
+    }
+    return `/clients?${params.toString()}`;
+  };
   const personOptions = (people: { id: string; name: string }[]) => people.map((p) => ({ value: p.id, label: p.name }));
 
   const moreInUse = [search.service, search.entityType, search.managerId, search.partnerId, search.picId, search.ownerId, search.payment].some(Boolean);
@@ -273,22 +284,17 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         <p className="text-sm text-navy/70">
           {rows.length} {rows.length === 1 ? "client" : "clients"}
         </p>
-        <nav aria-label="Jump to letter" className="flex flex-wrap gap-0.5 text-xs font-semibold">
-          {JUMP_LETTERS.map((letter) =>
-            letters.has(letter) ? (
-              <a
-                key={letter}
-                href={`#letter-${letter === "#" ? "other" : letter}`}
-                className="rounded px-1.5 py-1 text-cobalt hover:bg-cobalt hover:text-white"
-              >
-                {letter}
-              </a>
-            ) : (
-              <span key={letter} className="px-1.5 py-1 text-navy/30">
-                {letter}
-              </span>
-            ),
-          )}
+        <nav aria-label="Filter by first letter" className="flex flex-wrap gap-0.5 text-xs font-semibold">
+          {[undefined, ...JUMP_LETTERS].map((letter) => (
+            <Link
+              key={letter ?? "all"}
+              href={letterHref(letter)}
+              aria-current={search.letter === letter ? "page" : undefined}
+              className={`rounded px-1.5 py-1 ${search.letter === letter ? "bg-cobalt text-white" : "text-cobalt hover:bg-cobalt hover:text-white"}`}
+            >
+              {letter ?? "All"}
+            </Link>
+          ))}
         </nav>
       </div>
 

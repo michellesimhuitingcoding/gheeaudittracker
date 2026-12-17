@@ -12,18 +12,11 @@ import { answerQuery, closeQuery, raiseQuery } from "@/lib/jobs/queries";
 import { archiveAudit, recordMitrs, recordXbrl } from "@/lib/jobs/completion";
 import { addAuditDocument, removeAuditDocument } from "@/lib/jobs/documents";
 import { completeSecretarialStep } from "@/lib/jobs/secretarial";
-import { completeAdminStep, createAuditJob, moveAuditStage } from "@/lib/jobs/service";
+import { completeAdminStep, moveAuditStage } from "@/lib/jobs/service";
 import { formText } from "@/lib/timecost/schema";
 import { setJobBudget } from "@/lib/timecost/service";
 import { assignJobTeam } from "@/lib/jobs/team";
 import { markTimeBilled, sendBillFigure, setTimeLock, type BillingTarget } from "@/lib/timesheet/billing";
-
-export async function createAuditJobAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requireStaff();
-  const result = await createAuditJob(actor, clientId, { year: formData.get("year"), ...teamFormValues(formData) });
-  if (result.ok) revalidatePath(`/clients/${clientId}`);
-  return result;
-}
 
 export async function moveAuditStageAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();

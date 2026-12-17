@@ -95,31 +95,6 @@ export function StageMoveForm({
   );
 }
 
-export function CreateJobForm({ action, defaultYear, team }: { action: Action; defaultYear: number; team?: TeamChoice }) {
-  const [state, onSubmit, pending] = useFormAction(action);
-
-  return (
-    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
-      <label className={labelClass}>
-        Financial year
-        <input name="year" type="number" defaultValue={defaultYear} required className={`${inputClass} !w-32`} />
-      </label>
-      {team && <TeamFields team={team} />}
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-50"
-      >
-        Open Audit Job
-      </button>
-      <div className="w-full">
-        <FieldError state={state} name="year" />
-        <FormMessage state={state} />
-      </div>
-    </form>
-  );
-}
-
 export function JobTeamForm({ action, team }: { action: Action; team: TeamChoice }) {
   const [state, onSubmit, pending] = useFormAction(action);
 
