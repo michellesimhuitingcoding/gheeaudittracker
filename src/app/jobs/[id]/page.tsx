@@ -16,6 +16,7 @@ import { canConfirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { stageTone } from "@/lib/status-tones";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
 import { canRecordSecretarial } from "@/lib/jobs/secretarial";
+import { canRecordDocuments } from "@/lib/jobs/documents";
 import {
   CLOSING_STEPS,
   CLOSING_STEP_LABELS,
@@ -37,7 +38,9 @@ import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/time
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
 import {
+  addAuditDocumentAction,
   advanceTimesheetLockAction,
+  removeAuditDocumentAction,
   checkInAction,
   completeAdminStepAction,
   completeSecretarialStepAction,
@@ -47,6 +50,7 @@ import {
   moveAuditStageAction,
   setJobBudgetAction,
 } from "../actions";
+import { AddDocumentForm, RemoveDocumentButton } from "../document-forms";
 import { NotesSection } from "../../notes/notes-section";
 import { quickUpdateAction } from "../../quick-update/actions";
 import { QuickUpdateForm } from "../../quick-update/quick-update-form";
@@ -70,6 +74,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       timesheetBilledBy: { select: { name: true } },
       stageChanges: { orderBy: { at: "desc" }, include: { by: { select: { name: true } } } },
       checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
+      documents: { where: { removedAt: null }, orderBy: [{ receivedOn: "asc" }, { createdAt: "asc" }], include: { receivedBy: { select: { name: true } } } },
     },
   });
   if (!job) notFound();
@@ -166,6 +171,30 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           ))}
         </ol>
       </section>
+
+      <Card title="Documents received">
+        {(!job.stage || job.stage === "DOCUMENTS_RECEIVED" || job.stage === "PRE_AUDIT") && !job.documents.some((row) => row.isAccounts) && (
+          <p className="text-sm font-semibold text-gold-ink">The accounts have not been received yet.</p>
+        )}
+        {job.documents.length === 0 ? (
+          <p className="text-sm text-navy/70">No documents recorded.</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-line">
+            {job.documents.map((row) => (
+              <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm text-navy">
+                <span>
+                  <span className="font-semibold">{row.name}</span>
+                  <span className="text-navy/60"> · received {formatDate(row.receivedOn)} by {row.receivedBy.name}</span>
+                </span>
+                {canRecordDocuments(viewer.role) && (
+                  <RemoveDocumentButton action={removeAuditDocumentAction.bind(null, row.id)} name={row.name} />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canRecordDocuments(viewer.role) && <AddDocumentForm action={addAuditDocumentAction.bind(null, job.id)} today={todayInMyt()} />}
+      </Card>
 
       {job.stage && SECRETARIAL_STAGES.includes(job.stage) && (
         <Card title="Secretarial">

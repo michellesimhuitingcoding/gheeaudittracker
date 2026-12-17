@@ -160,6 +160,8 @@ staff record.
 - Multiple entries per client
 - Flag: accountReceived (soft gate for Pre-audit)
 
+**Built.** Each audit job page has a "Documents received" card. Admin, Audit Admin Assistant and Audit Admin Manager add one line per document (name, date received, and whether it is the accounts); the person adding it is recorded as the receiver. A wrong line is removed from the list but kept in the database and the audit log. Everyone who can open the job can read the list. Until the accounts are recorded, a job at Documents received or Pre-audit says "The accounts have not been received yet." It is a warning only and blocks nothing.
+
 ## 7. Stage Change Gate
 Moving a stage is quick. The progress note, hours and next action are all optional: when they are left empty the history
 records "Moved to [stage]" and "Continue at [stage]" with no hours, and time is logged through the Quick update or the

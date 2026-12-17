@@ -28,6 +28,8 @@ export const AUDIT_ACTIONS = {
   TAX_JOB_DESPATCHED: "Recorded tax report despatch",
   AUDIT_REPORT_ACKNOWLEDGED: "Recorded audit report and XBRL acknowledged",
   AUDIT_MBRS_SUBMITTED: "Recorded MBRS submitted",
+  AUDIT_DOCUMENT_ADDED: "Recorded a document received",
+  AUDIT_DOCUMENT_REMOVED: "Removed a document received entry",
   PRE_AUDIT_DELEGATED: "Handed pre-audit approval to the Manager",
   PRE_AUDIT_DEADLINE_CONFIRMED: "Confirmed pre-audit deadline",
   TAX_JOB_CREATED: "Created tax job",

@@ -8,6 +8,7 @@ import { confirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { stageChangeFormValues } from "@/lib/jobs/schema";
 import { recordDespatch } from "@/lib/jobs/despatch";
 import { delegatePreAudit } from "@/lib/jobs/preaudit-delegation";
+import { addAuditDocument, removeAuditDocument } from "@/lib/jobs/documents";
 import { completeSecretarialStep } from "@/lib/jobs/secretarial";
 import { completeAdminStep, createAuditJob, moveAuditStage } from "@/lib/jobs/service";
 import { formText } from "@/lib/timecost/schema";
@@ -84,6 +85,24 @@ export async function completeAdminStepAction(
   const actor = await requireStaff();
   const date = formData.get("date");
   const result = await completeAdminStep(actor, jobId, fromStage, typeof date === "string" ? date : undefined);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function addAuditDocumentAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await addAuditDocument(actor, jobId, {
+    name: formText(formData, "name"),
+    receivedOn: formText(formData, "receivedOn"),
+    isAccounts: formData.get("isAccounts") !== null,
+  });
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function removeAuditDocumentAction(documentId: string): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await removeAuditDocument(actor, documentId);
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }
