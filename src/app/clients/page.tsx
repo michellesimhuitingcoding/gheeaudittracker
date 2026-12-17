@@ -58,6 +58,7 @@ function pageHref(search: ClientListSearch, show: Show, changes: Partial<Record<
     managerId: search.managerId,
     partnerId: search.partnerId,
     picId: search.picId,
+    ownerId: search.ownerId,
     show,
     ...changes,
   };
@@ -130,7 +131,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   const show: Show = requested === "mine" && !hasOwnList ? "all" : requested;
   const visible = (show === "mine" && clientListFilter(viewer, { mine: true })) || {};
 
-  const [clients, unassignedCount, managers, partners, seniors, handlers] = await Promise.all([
+  const [clients, unassignedCount, managers, partners, seniors, handlers, sourcers] = await Promise.all([
     db.client.findMany({
       where: clientListWhere(visible, { ...search, show, state: search.state === "removed" && !canRemoveClient(viewer.role) ? "all" : search.state }, { includeTin: true }),
       select: {
@@ -185,6 +186,8 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
+    // Only people who have brought a client in.
+    db.staff.findMany({ where: { ownedClients: { some: {} } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
 
   const now = new Date();
@@ -297,21 +300,30 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
             className={selectClass}
           />
         </label>
-        <Select
-          name="entityType"
-          label="Entity"
-          value={search.entityType}
-          options={ENTITY_TYPES.map((type) => ({ value: type, label: ENTITY_TYPE_LABELS[type] }))}
-        />
-        <Select name="managerId" label="Manager" value={search.managerId} options={personOptions(managers)} />
-        <Select name="partnerId" label="Partner" value={search.partnerId} options={personOptions(partners)} />
-        <Select name="picId" label="PIC / assisting" value={search.picId} options={personOptions(handlers)} />
-        <Select
-          name="payment"
-          label="Payment"
-          value={search.payment}
-          options={PAYMENT_STATUSES.map((status) => ({ value: status, label: PAYMENT_STATUS_LABELS[status] }))}
-        />
+        <details
+          open={Boolean(search.entityType || search.managerId || search.partnerId || search.picId || search.ownerId || search.payment)}
+          className="order-last w-full"
+        >
+          <summary className="cursor-pointer font-medium text-cobalt">More filters</summary>
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <Select
+              name="entityType"
+              label="Entity"
+              value={search.entityType}
+              options={ENTITY_TYPES.map((type) => ({ value: type, label: ENTITY_TYPE_LABELS[type] }))}
+            />
+            <Select name="managerId" label="Manager" value={search.managerId} options={personOptions(managers)} />
+            <Select name="partnerId" label="Partner" value={search.partnerId} options={personOptions(partners)} />
+            <Select name="picId" label="PIC / assisting" value={search.picId} options={personOptions(handlers)} />
+            <Select
+              name="payment"
+              label="Payment"
+              value={search.payment}
+              options={PAYMENT_STATUSES.map((status) => ({ value: status, label: PAYMENT_STATUS_LABELS[status] }))}
+            />
+            <Select name="ownerId" label="Sourced by" value={search.ownerId} options={personOptions(sourcers)} />
+          </div>
+        </details>
         <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           Apply
         </button>

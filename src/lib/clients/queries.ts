@@ -1,4 +1,4 @@
-import type { Role } from "@/generated/prisma/enums";
+import { Role } from "@/generated/prisma/enums";
 import { availability } from "@/lib/away/status";
 import { db } from "@/lib/db";
 import { MANAGER_ROLES, OPERATIONAL_ROLES, PIC_ROLES } from "@/lib/roles";
@@ -29,7 +29,7 @@ export async function clientPeopleOptions(current?: {
   assignedStaffIds: string[];
 }) {
   const [owners, managers, partners, signingPartners, seniors, assignable] = await Promise.all([
-    peopleWithRoles([...MANAGER_ROLES, "PARTNER"], [current?.ownerId]),
+    peopleWithRoles(Object.values(Role), [current?.ownerId]),
     peopleWithRoles(MANAGER_ROLES, [current?.managerId]),
     peopleWithRoles(["PARTNER"], [current?.partnerId]),
     peopleWithRoles(["PARTNER"], current?.signingPartnerIds ?? []),

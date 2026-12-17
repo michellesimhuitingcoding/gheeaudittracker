@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isAuditable } from "@/lib/jobs/service";
 import { Prisma } from "@/generated/prisma/client";
-import type { Role } from "@/generated/prisma/enums";
+import { Role } from "@/generated/prisma/enums";
 import { diffFields, recordAudit } from "@/lib/audit";
 import {
   CLIENT_STATUS_LABELS,
@@ -153,8 +153,8 @@ async function checkPeople(
     return Boolean(member && member.active && roles.includes(member.role));
   };
 
-  if (input.ownerId !== before?.ownerId && !isActive(input.ownerId, [...MANAGER_ROLES, "PARTNER"])) {
-    errors.ownerId = ["Sourced by must be an active Manager or Partner."];
+  if (input.ownerId !== before?.ownerId && !isActive(input.ownerId, Object.values(Role))) {
+    errors.ownerId = ["Sourced by must be an active staff member."];
   }
   if (input.managerId && input.managerId !== before?.managerId && !isActive(input.managerId, MANAGER_ROLES)) {
     errors.managerId = ["Manager must be an active Manager."];

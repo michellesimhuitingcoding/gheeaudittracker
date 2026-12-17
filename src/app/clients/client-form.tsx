@@ -215,7 +215,7 @@ export function ClientForm({
             className={inputClass}
           >
             <option value="" disabled>
-              Choose a Manager or Partner
+              Choose a staff member
             </option>
             {people.owners.map((person) => (
               <option key={person.id} value={person.id}>
