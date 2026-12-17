@@ -11,8 +11,8 @@ export const TAB_LABELS: Record<NotificationTab, string> = {
 };
 
 export const KINDS_BY_TAB: Record<NotificationTab, NotificationKind[]> = {
-  ACTION_REQUIRED: ["YOUR_TURN", "NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER", "NO_UPDATE_STAFF", "DESPATCH_CHECK", "DOCS_RECEIVED", "MANAGER_REVIEW", "PARTNER_REVIEW", "DEADLINE_WEEK", "DEADLINE_DAY", "DEADLINE_OVERDUE", "PARTNER_QUERY", "QUERY_ANSWERED", "XBRL_WAITING", "EXTENSION_REQUESTED", "REMARK_REQUESTED"],
-  FYI: ["STAGE_CHANGED", "JOB_ASSIGNED", "AWAY_CONFLICT", "EXTENSION_DECIDED", "REMARK_ADDED"],
+  ACTION_REQUIRED: ["YOUR_TURN", "NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER", "NO_UPDATE_STAFF", "DESPATCH_CHECK", "DOCS_RECEIVED", "MANAGER_REVIEW", "PARTNER_REVIEW", "DEADLINE_WEEK", "DEADLINE_DAY", "DEADLINE_OVERDUE", "PARTNER_QUERY", "QUERY_ANSWERED", "XBRL_WAITING", "EXTENSION_REQUESTED", "REMARK_REQUESTED", "TIME_TO_BILL"],
+  FYI: ["STAGE_CHANGED", "JOB_ASSIGNED", "AWAY_CONFLICT", "EXTENSION_DECIDED", "REMARK_ADDED", "NOTE_ADDED"],
 };
 
 // The heading of a popup.
@@ -38,6 +38,8 @@ export const KIND_TITLES: Record<NotificationKind, string> = {
   EXTENSION_DECIDED: "Extension decided",
   REMARK_REQUESTED: "Remark requested",
   REMARK_ADDED: "Remark added",
+  NOTE_ADDED: "New note",
+  TIME_TO_BILL: "Time to bill",
 };
 
 export const DEADLINE_KINDS: NotificationKind[] = ["DEADLINE_WEEK", "DEADLINE_DAY", "DEADLINE_OVERDUE"];
@@ -83,8 +85,6 @@ type NotificationTarget = { kind: NotificationKind; clientId: string; jobId?: st
 export function notificationHref({ kind, clientId, jobId, taxJobId }: NotificationTarget): string {
   if (taxJobId) return `/tax-jobs/${taxJobId}#${DEADLINE_KINDS.includes(kind) ? "due-date" : "action"}`;
   if (jobId) {
-    // The only audit notice of this kind asks the Manager to assign staff.
-    if (kind === "DOCS_RECEIVED") return `/clients/${clientId}#people`;
     const card: Partial<Record<NotificationKind, string>> = {
       XBRL_WAITING: "secretarial",
       PARTNER_QUERY: "queries",
@@ -95,6 +95,10 @@ export function notificationHref({ kind, clientId, jobId, taxJobId }: Notificati
       DEADLINE_DAY: "pre-audit",
       DEADLINE_OVERDUE: "pre-audit",
       DESPATCH_CHECK: "despatch",
+      // The only audit notice of this kind asks the Manager to assign staff.
+      DOCS_RECEIVED: "people",
+      NOTE_ADDED: "notes",
+      TIME_TO_BILL: "timesheet",
     };
     return `/jobs/${jobId}#${card[kind] ?? "action"}`;
   }

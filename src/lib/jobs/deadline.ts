@@ -5,6 +5,7 @@ import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { isoDate } from "@/lib/deadlines";
 import type { FormState } from "@/lib/form-state";
+import { isManagerRole } from "@/lib/roles";
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
@@ -15,6 +16,14 @@ export function canConfirmPreAuditDeadline(
   people: { partnerId: string | null; signingPartnerIds: string[] },
 ): boolean {
   return viewer.role === "PARTNER" && (people.partnerId === viewer.id || people.signingPartnerIds.includes(viewer.id));
+}
+
+// The deadline itself may also be set by the client's Manager; extensions and sign-off stay with the Partner.
+export function canSetPreAuditDeadline(
+  viewer: Actor,
+  people: { managerId: string | null; partnerId: string | null; signingPartnerIds: string[] },
+): boolean {
+  return canConfirmPreAuditDeadline(viewer, people) || (isManagerRole(viewer.role) && people.managerId === viewer.id);
 }
 
 export const preAuditDeadlineSchema = z.object({
@@ -44,8 +53,8 @@ export async function confirmPreAuditDeadline(actor: Actor, jobId: string, input
       });
       if (!job) return { ok: false, error: "Audit job not found." };
       const signingPartnerIds = job.client.signingPartners.map((row) => row.partnerId);
-      if (!canConfirmPreAuditDeadline(actor, { partnerId: job.client.partnerId, signingPartnerIds })) {
-        return { ok: false, error: "Only the client's Partner or a signing partner can confirm the pre-audit deadline." };
+      if (!canSetPreAuditDeadline(actor, { managerId: job.client.managerId, partnerId: job.client.partnerId, signingPartnerIds })) {
+        return { ok: false, error: "Only the client's Manager, Partner or a signing partner can set the pre-audit deadline." };
       }
 
       const before = job.preAuditDeadline ? isoDate(job.preAuditDeadline) : null;
@@ -67,7 +76,7 @@ export async function confirmPreAuditDeadline(actor: Actor, jobId: string, input
         entityId: jobId,
         changes: { preAuditDeadline: { from: before, to: after } },
       });
-      return { ok: true, message: "Pre-audit deadline confirmed." };
+      return { ok: true, message: "Pre-audit deadline saved." };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );

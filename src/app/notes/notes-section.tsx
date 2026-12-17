@@ -29,7 +29,7 @@ export async function NotesSection({
       </p>
       {canAdd && <NoteForm action={addInternalNoteAction.bind(null, clientId, jobId ?? null)} />}
       {notes.length === 0 && <p className="text-sm text-navy/70">No notes yet.</p>}
-      <ul className="flex flex-col gap-3">
+      <ul className="flex max-h-72 flex-col gap-3 overflow-y-auto">
         {notes.map((note) => (
           <li key={note.id} className="rounded-md border border-line bg-alabaster p-3 text-sm">
             <p className="text-xs text-navy/60">

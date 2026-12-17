@@ -74,6 +74,8 @@ model Staff {
   taxTimesheetsBilled   TaxJob[]               @relation("TaxTimesheetBilledBy")
   confirmedDeadlines    AuditJob[]             @relation("PreAuditDeadlineConfirmedBy")
   reviewedTimesheets    AuditJob[]             @relation("TimesheetReviewedBy")
+  timeSentToBill        TimeBilling[]          @relation("TimeBillingSentBy")
+  timeMarkedBilled      TimeBilling[]          @relation("TimeBillingBilledBy")
   billedTimesheets      AuditJob[]             @relation("TimesheetBilledBy")
   auditStageChanges     AuditStageChange[]
   timesheetEntries      TimesheetEntry[]
@@ -406,6 +408,24 @@ model AuditJob {
   @@index([preAuditDeadline])
   preAuditExtensions PreAuditExtension[]
   counts             AuditCount[]
+  timeBillings       TimeBilling[]
+}
+
+// Time on an audit job locked up to a day and passed to Admin for billing.
+model TimeBilling {
+  id         String    @id @default(cuid())
+  jobId      String
+  job        AuditJob  @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  upTo       DateTime  @db.Date
+  hours      Decimal   @db.Decimal(8, 2)
+  sentById   String
+  sentBy     Staff     @relation("TimeBillingSentBy", fields: [sentById], references: [id], onDelete: Restrict)
+  sentAt     DateTime  @default(now())
+  billedById String?
+  billedBy   Staff?    @relation("TimeBillingBilledBy", fields: [billedById], references: [id], onDelete: Restrict)
+  billedAt   DateTime?
+
+  @@index([jobId, upTo])
 }
 
 enum TaxForm {
@@ -737,6 +757,8 @@ enum NotificationKind {
   EXTENSION_DECIDED
   REMARK_REQUESTED
   REMARK_ADDED
+  NOTE_ADDED
+  TIME_TO_BILL
 }
 
 model Notification {
