@@ -134,7 +134,12 @@ describe("tax stages", () => {
     expect(stagesFor(false)).not.toContain("FINALISATION");
     expect(needsMitrs("FORM_PT")).toBe(true);
     expect(needsMitrs("FORM_B")).toBe(false);
-    expect(mitrsDueDate("2027-07-31")).toBe("2027-08-30");
+    // Statutory date, then e-filing cut-off a month later, then 30 days.
+    expect(mitrsDueDate("2026-07-31")).toBe("2026-09-30"); // cut-off 31 Aug 2026
+    expect(mitrsDueDate("2026-10-31")).toBe("2026-12-30"); // cut-off 30 Nov 2026
+    expect(mitrsDueDate("2027-01-31")).toBe("2027-03-30"); // cut-off 28 Feb 2027
+    expect(mitrsDueDate("2027-02-28")).toBe("2027-04-30"); // cut-off 31 Mar 2027
+    expect(mitrsDueDate("2027-05-15", true)).toBe("2027-06-14"); // an approved extension
   });
 
   it("ends an Enterprise Form B with printing and billing, then despatch, and other jobs at Done", () => {

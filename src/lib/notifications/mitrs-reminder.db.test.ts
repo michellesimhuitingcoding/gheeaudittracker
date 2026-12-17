@@ -19,8 +19,8 @@ describe("MITRS reminder (database)", () => {
       data: { clientId: client.id, form: "FORM_PT", periodEnd: new Date("2030-12-31"), dueDate: new Date("2031-07-31"), stage: "FILED", createdById: senior.id },
     });
 
-    // Due 30 August 2031; a week before that the first reminder goes out.
-    await raiseDeadlineReminders(new Date("2031-08-25T04:00:00Z"), DEFAULT_SETTINGS);
+    // E-filing cut-off 31 August 2031, so MITRS is due 30 September; a week before, the first reminder goes out.
+    await raiseDeadlineReminders(new Date("2031-09-25T04:00:00Z"), DEFAULT_SETTINGS);
     const rows = await db.notification.findMany({ where: { taxJobId: job.id } });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ recipientId: senior.id });

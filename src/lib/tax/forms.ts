@@ -160,10 +160,12 @@ export const needsMitrs = (form: TaxForm): boolean => form === "FORM_C" || form 
 
 export const MITRS_DAYS = 30;
 
-// MITRS is due 30 days after the return's due date, as it stands on the job (with any grace or extension
-// entered there). Dates are YYYY-MM-DD.
-export const mitrsDueDate = (returnDue: string): string =>
-  new Date(Date.parse(`${returnDue}T00:00:00Z`) + MITRS_DAYS * 86_400_000).toISOString().slice(0, 10);
+// MITRS is due 30 days after the return's due date, counting the e-filing grace of one calendar month
+// (to the month end). A date staff changed (an approved extension) is taken as the final date. YYYY-MM-DD.
+export const mitrsDueDate = (returnDue: string, changed = false): string => {
+  const last = changed ? returnDue : endOfMonthAfter(returnDue, 1);
+  return new Date(Date.parse(`${last}T00:00:00Z`) + MITRS_DAYS * 86_400_000).toISOString().slice(0, 10);
+};
 
 // A Form C follows the audit: drafting, the two reviews, finalisation, client signature, submission
 // and then MITRS.

@@ -322,7 +322,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         )}
         {mitrsDue && due && (
           <p className="text-sm font-semibold text-gold-ink">
-            Submit to MITRS by {formatDate(new Date(`${mitrsDueDate(due)}T00:00:00Z`))} ({MITRS_DAYS} days after the return is due).
+            Submit to MITRS by {formatDate(new Date(`${mitrsDueDate(due, edited)}T00:00:00Z`))} ({MITRS_DAYS} days after {edited ? "the changed due date" : "the e-filing grace cut-off"}).
           </p>
         )}
         {mitrsDue ? (

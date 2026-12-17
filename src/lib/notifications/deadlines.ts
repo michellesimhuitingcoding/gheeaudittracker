@@ -58,7 +58,7 @@ export async function raiseDeadlineReminders(now = new Date(), settings?: Settin
     // Returns that are in, with the MITRS submission still to make.
     db.taxJob.findMany({
       where: { stage: "FILED", form: { in: ["FORM_C", "FORM_PT"] }, mitrsUploadedAt: null, dueDate: { not: null } },
-      select: { id: true, form: true, dueDate: true, clientId: true, client: { select: clientSelect }, notifications: sent },
+      select: { id: true, form: true, dueDate: true, dueDateEditedAt: true, clientId: true, client: { select: clientSelect }, notifications: sent },
     }),
   ]);
   const pending: Pending[] = [
@@ -75,7 +75,7 @@ export async function raiseDeadlineReminders(now = new Date(), settings?: Settin
       clientId: job.clientId,
       client: job.client,
       what: `MITRS for ${TAX_FORM_LABELS[job.form]}`,
-      due: new Date(`${mitrsDueDate(iso(job.dueDate!))}T00:00:00Z`),
+      due: new Date(`${mitrsDueDate(iso(job.dueDate!), job.dueDateEditedAt !== null)}T00:00:00Z`),
       sent: job.notifications,
     })),
     ...auditJobs.map((job) => ({

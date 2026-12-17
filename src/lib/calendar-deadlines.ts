@@ -26,6 +26,8 @@ export type DeadlineTaxJob = {
   title: string;
   periodEnd: Date;
   dueDate: Date | null;
+  // Set when staff changed the due date.
+  dueDateEditedAt?: Date | null;
   finished: boolean;
   revisions: { month: number; dueOn: Date }[];
 };
@@ -89,7 +91,7 @@ export function statutoryDeadlines(
   for (const job of jobs) {
     if (job.finished || !job.dueDate) continue;
     add(isoDate(job.dueDate), job.form === "CP204" ? "CP204" : "TAX", jobName(job), isoDate(job.periodEnd));
-    if (needsMitrs(job.form)) add(mitrsDueDate(isoDate(job.dueDate)), "TAX", `MITRS (${TAX_FORM_LABELS[job.form]})`, isoDate(job.periodEnd));
+    if (needsMitrs(job.form)) add(mitrsDueDate(isoDate(job.dueDate), Boolean(job.dueDateEditedAt)), "TAX", `MITRS (${TAX_FORM_LABELS[job.form]})`, isoDate(job.periodEnd));
   }
   return [...found.values()].sort((a, b) => a.date.localeCompare(b.date) || a.label.localeCompare(b.label) || (a.yearEnd ?? "").localeCompare(b.yearEnd ?? ""));
 }
