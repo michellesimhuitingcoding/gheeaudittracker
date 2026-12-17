@@ -39,7 +39,7 @@ import { setFormEFieldsAction } from "../../tax-jobs/actions";
 import { FormEFieldsForm } from "../../tax-jobs/tax-forms";
 import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, mainFormFor, needsMitrs, taxStageName } from "@/lib/tax/forms";
 import { isManagerRole } from "@/lib/roles";
-import { canCreateTaxJob, canSetFormEFields } from "@/lib/tax/permissions";
+import { canCreateTaxJob } from "@/lib/tax/permissions";
 import { canAskRemark, canWriteRemark } from "@/lib/remarks/service";
 import { RemarkBlock, remarkInclude } from "../../remarks/remark-block";
 import { openJobsAction } from "../actions";
@@ -271,7 +271,6 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
         <FormEFieldsForm
           action={setFormEFieldsAction.bind(null, client.id)}
           defaults={{ hasEmployees: client.hasEmployees, employerENo: client.employerENo ?? "", formEService: client.formEService ?? "" }}
-          canEdit={canSetFormEFields(viewer, { ...team, signingPartnerIds })}
         />
       </Card>
       <SsmCard client={client} role={viewer.role} />

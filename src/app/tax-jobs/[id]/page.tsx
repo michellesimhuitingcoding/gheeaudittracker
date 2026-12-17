@@ -53,7 +53,7 @@ import {
 } from "../actions";
 import { DueDateForm, NoChangeForm, RevisedForm, TaxExtrasForm } from "../tax-forms";
 import { canRecordDocuments } from "@/lib/jobs/documents";
-import { SUBMITTED_STAGES, canSetFormEFields, canChangeDueDate, canSetSubmittedDate } from "@/lib/tax/permissions";
+import { SUBMITTED_STAGES, canChangeDueDate, canSetSubmittedDate } from "@/lib/tax/permissions";
 import { FormEFieldsForm } from "../tax-forms";
 import { AddDocumentForm, RemoveDocumentButton } from "../../jobs/document-forms";
 import { canAnswerRevision } from "@/lib/tax/permissions";
@@ -470,7 +470,6 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
           <FormEFieldsForm
             action={setFormEFieldsAction.bind(null, job.client.id)}
             defaults={{ hasEmployees: job.client.hasEmployees, employerENo: job.client.employerENo ?? "", formEService: job.client.formEService ?? "" }}
-            canEdit={canSetFormEFields(viewer, team)}
           />
         </Card>
       )}

@@ -103,18 +103,16 @@ export function TaxExtrasForm({
 export function FormEFieldsForm({
   action,
   defaults,
-  canEdit,
 }: {
   action: Action;
   defaults: { hasEmployees: string; employerENo: string; formEService: string };
-  canEdit: boolean;
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
   return (
     <form onSubmit={onSubmit} className="flex max-w-3xl flex-wrap items-end gap-3">
       <label className={labelClass}>
         Has employees
-        <select name="hasEmployees" defaultValue={defaults.hasEmployees} disabled={!canEdit} className={inputClass}>
+        <select name="hasEmployees" defaultValue={defaults.hasEmployees} className={inputClass}>
           <option value="NOT_CHECKED">Not checked</option>
           <option value="YES">Yes</option>
           <option value="NO">No</option>
@@ -123,23 +121,21 @@ export function FormEFieldsForm({
       </label>
       <label className={labelClass}>
         E number
-        <input name="employerENo" defaultValue={defaults.employerENo} disabled={!canEdit} placeholder="Employer E number" className={inputClass} />
+        <input name="employerENo" defaultValue={defaults.employerENo} placeholder="Employer E number" className={inputClass} />
         <FieldError state={state} name="employerENo" />
       </label>
       <label className={labelClass}>
         Form E service
-        <select name="formEService" defaultValue={defaults.formEService} disabled={!canEdit} className={inputClass}>
+        <select name="formEService" defaultValue={defaults.formEService} className={inputClass}>
           <option value="">Not set (ours if there is an E number)</option>
           <option value="OURS">Ours</option>
           <option value="CLIENT">Client does it</option>
         </select>
         <FieldError state={state} name="formEService" />
       </label>
-      {canEdit && (
         <button type="submit" disabled={pending} className={primaryButtonClass}>
           {pending ? "Saving…" : "Save"}
         </button>
-      )}
       <div className="basis-full">
         <FormMessage state={state} />
       </div>
