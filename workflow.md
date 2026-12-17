@@ -513,6 +513,9 @@ jobs on the client page, and the staff questions (has employees, E number, who f
 **Windows pop-ups (2026-12-17).** A person who turns them on beside the bell also gets each new notification as a Windows pop-up
 when the app is not the window in front. It stays until clicked or closed (SERVER-SETUP.md has the office setup).
 
+**Client page tabs (2026-12-17).** The client page is split into Jobs (opens first), Details, Deadlines and Notes (with
+external auditors). Switching tabs keeps what has been typed, and Save changes stays in view on Details.
+
 **Audit Administrative (2026-12-17).** The Audit Admin Manager and Audit Administrative are one person, so both roles have the
 same access, and only Audit Administrative is offered when adding staff. "Audit admin" means the Audit Admin Assistant. Admin is
 billing.
