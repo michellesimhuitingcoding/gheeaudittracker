@@ -1,5 +1,4 @@
 import type { AuditStage, NotificationKind, Role, TaxStage } from "@/generated/prisma/enums";
-import { drawerHref } from "@/lib/jobs/drawer";
 import { stageWorker } from "@/lib/jobs/stages";
 import { isOperationalRole } from "@/lib/roles";
 import { DEFAULT_SETTINGS } from "@/lib/settings/schema";
@@ -71,25 +70,45 @@ export type PopupRow = {
   kind: NotificationKind;
   message: string;
   clientId: string;
+  jobId?: string | null;
   createdAt: Date;
   client: { name: string };
   job: { year: number } | null;
   taxJob?: { id: string } | null;
 };
 
-// What the browser shows for a notification: a heading, the client and message, and a link
-// that opens the client in the progress drawer.
+type NotificationTarget = { kind: NotificationKind; clientId: string; jobId?: string | null; taxJobId?: string | null };
+
+// Where a notification is acted on: the page, and the card on it.
+export function notificationHref({ kind, clientId, jobId, taxJobId }: NotificationTarget): string {
+  if (taxJobId) return `/tax-jobs/${taxJobId}#${DEADLINE_KINDS.includes(kind) ? "due-date" : "action"}`;
+  if (jobId) {
+    // The only audit notice of this kind asks the Manager to assign staff.
+    if (kind === "DOCS_RECEIVED") return `/clients/${clientId}#people`;
+    const card: Partial<Record<NotificationKind, string>> = {
+      XBRL_WAITING: "secretarial",
+      PARTNER_QUERY: "queries",
+      QUERY_ANSWERED: "queries",
+      EXTENSION_REQUESTED: "pre-audit",
+      EXTENSION_DECIDED: "pre-audit",
+      DEADLINE_WEEK: "pre-audit",
+      DEADLINE_DAY: "pre-audit",
+      DEADLINE_OVERDUE: "pre-audit",
+      DESPATCH_CHECK: "despatch",
+    };
+    return `/jobs/${jobId}#${card[kind] ?? "action"}`;
+  }
+  return kind === "REMARK_REQUESTED" || kind === "REMARK_ADDED" ? `/clients/${clientId}#remarks` : `/clients/${clientId}`;
+}
+
+// What the browser shows for a notification: a heading, the client and message, and the link.
 export function popupFor(row: PopupRow) {
   return {
     id: row.id,
     kind: row.kind,
     title: KIND_TITLES[row.kind],
     message: row.message.includes(row.client.name) ? row.message : `${row.client.name}: ${row.message}`,
-    href: row.taxJob
-      ? `/tax-jobs/${row.taxJob.id}`
-      : row.kind === "REMARK_REQUESTED" || row.kind === "REMARK_ADDED"
-        ? `/clients/${row.clientId}`
-        : drawerHref("/clients", {}, { clientId: row.clientId, year: row.job?.year }),
+    href: notificationHref({ kind: row.kind, clientId: row.clientId, jobId: row.jobId, taxJobId: row.taxJob?.id }),
     createdAt: row.createdAt.toISOString(),
   };
 }

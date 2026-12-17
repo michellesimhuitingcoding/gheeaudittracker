@@ -118,7 +118,7 @@ export function SideNav({ items, user }: { items: NavItem[]; user: User }) {
   return (
     <>
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 flex-col bg-navy transition-[width] duration-200 md:flex ${
+        className={`sticky top-0 z-40 hidden h-screen shrink-0 flex-col bg-navy transition-[width] duration-200 md:flex ${
           collapsed ? "w-16" : "w-60"
         }`}
       >
@@ -131,10 +131,10 @@ export function SideNav({ items, user }: { items: NavItem[]; user: User }) {
           type="button"
           onClick={toggleSidebar}
           aria-label={collapsed ? "Extend sidebar" : "Minimise sidebar"}
-          title={collapsed ? "Extend" : undefined}
-          className="border-t border-white/15 py-2.5 text-sm text-white/80 hover:bg-cobalt/60 hover:text-white"
+          title={collapsed ? "Extend" : "Minimise"}
+          className="absolute -right-3 top-16 flex h-6 w-6 items-center justify-center rounded-full border border-line bg-white text-sm font-bold leading-none text-navy shadow hover:bg-cobalt hover:text-white"
         >
-          {collapsed ? "»" : "« Minimise"}
+          {collapsed ? "›" : "‹"}
         </button>
       </aside>
 

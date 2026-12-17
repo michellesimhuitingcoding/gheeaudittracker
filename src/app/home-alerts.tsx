@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatDateTime } from "@/lib/format";
+import { notificationHref } from "@/lib/notifications/rules";
 import { openCounts, openNotifications } from "@/lib/notifications/service";
 import { openResetRequests } from "@/lib/password-reset/service";
 import type { Role } from "@/generated/prisma/enums";
@@ -39,7 +40,7 @@ export async function HomeAlerts({ viewer }: { viewer: { id: string; role: Role 
         {items.slice(0, SHOWN).map((item) => (
           <li key={item.id} className="flex items-baseline justify-between gap-4 p-3">
             <Link
-              href={item.jobId ? `/jobs/${item.jobId}` : item.taxJobId ? `/tax-jobs/${item.taxJobId}` : `/clients/${item.clientId}`}
+              href={notificationHref(item)}
               className="text-navy hover:underline"
             >
               <span className="font-semibold">{item.clientName}</span> · {item.message}

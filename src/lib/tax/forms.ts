@@ -235,9 +235,20 @@ export type TaxMoveCheck = { ok: true; to: TaxStage } | { ok: false; reason: str
 // Only the people who do the job move it: the client's own Junior/Senior staff at the
 // working stages, the client's Manager at Manager Review, and the client's Partner or a
 // signing partner at Partner Review.
-export function checkTaxMove(viewer: Viewer, current: TaxStage, people: People, skipPartner: boolean, closing = false): TaxMoveCheck {
+export function checkTaxMove(
+  viewer: Viewer,
+  current: TaxStage,
+  people: People,
+  skipPartner: boolean,
+  closing = false,
+  endsWithMitrs = false,
+): TaxMoveCheck {
   const to = nextTaxStage(current, skipPartner, closing);
   if (!to) return { ok: false, reason: "This tax job is done." };
+  // A Form C is finished by recording the MITRS submission, not by moving it on.
+  if (endsWithMitrs && current === "FILED") {
+    return { ok: false, reason: "Record the MITRS submission date to finish this job." };
+  }
   // Printing and billing are finished one by one (Audit Admin, Admin); the job moves on by itself.
   if (current === "PRINTING") {
     return { ok: false, reason: "Audit Admin finishes the printing and Admin the billing. The job moves on when both are done." };

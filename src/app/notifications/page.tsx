@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
 import { requireStaff } from "@/lib/current-staff";
 import { formatDateTime } from "@/lib/format";
-import { type NotificationTab, TAB_LABELS } from "@/lib/notifications/rules";
+import { type NotificationTab, TAB_LABELS, notificationHref } from "@/lib/notifications/rules";
 import { openCounts, openNotifications } from "@/lib/notifications/service";
 import { openResetRequests } from "@/lib/password-reset/service";
 import { markAllReadAction, markClientReadAction } from "./actions";
@@ -100,17 +100,9 @@ async function Notifications({ searchParams }: { searchParams: Promise<{ tab?: s
             {group.items.map((item) => (
               <li key={item.id} className="flex items-baseline justify-between gap-4 p-3">
                 <span className="text-navy">
-                  {item.jobId ? (
-                    <Link href={`/jobs/${item.jobId}`} className="underline">
-                      {item.message}
-                    </Link>
-                  ) : item.taxJobId ? (
-                    <Link href={`/tax-jobs/${item.taxJobId}`} className="underline">
-                      {item.message}
-                    </Link>
-                  ) : (
-                    item.message
-                  )}
+                  <Link href={notificationHref(item)} className="underline">
+                    {item.message}
+                  </Link>
                 </span>
                 <span className="whitespace-nowrap text-xs text-navy/60">{formatDateTime(item.createdAt)}</span>
               </li>

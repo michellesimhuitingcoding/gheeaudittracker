@@ -180,6 +180,7 @@ export function ClientForm({
         {contactsLocked && <p className="text-xs text-navy/60 md:col-span-2">Only Admin can change the contact details.</p>}
       </FormSection>
 
+      <div id="people" className="scroll-mt-20">
       <FormSection title="People">
         {!showPickers && (
           <div className="flex flex-col items-start gap-3 md:col-span-2">
@@ -271,6 +272,7 @@ export function ClientForm({
         </div>
         </div>
       </FormSection>
+      </div>
 
       <FormSection title="Work">
         <div className={groupClass}>
