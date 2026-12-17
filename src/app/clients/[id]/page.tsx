@@ -237,12 +237,8 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
               defaultYear={new Date().getFullYear()}
             />
           )}
-        </Card>
-        </div>
-      )}
-
-      {client.services.includes("TAX") && (
-        <Card title="Form E (employer's return)">
+          <div className="flex flex-col gap-3 border-t border-line pt-4">
+          <h3 className="text-sm font-semibold text-navy">Form E (employer&rsquo;s return)</h3>
           <p className="text-sm text-navy/80">
             Say whether the company has staff. If it has staff, or has an E number (an empty return is still due), and we file
             for it, the Form E job opens by itself every year from 1 February (it is due 30 April). No staff and no E number means no Form E.
@@ -253,7 +249,9 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
             defaults={{ hasEmployees: client.hasEmployees, employerENo: client.employerENo ?? "", formEService: client.formEService ?? "" }}
             canEdit={canSetFormEFields(viewer, { ...team, signingPartnerIds })}
           />
+          </div>
         </Card>
+        </div>
       )}
 
       <CountsCard client={client} editable={editable} />

@@ -506,6 +506,10 @@ them; the team records the date each was done. The timesheet has a category for 
 **Log time (2026-12-17).** Time is logged on the Timesheet only. Audit and tax job pages have a Log time button that opens it
 with the job chosen, and keep the daily check-in button. The Quick update box was removed; notes go in Internal notes.
 
+**Tax documents and Form E (2026-12-17).** Tax jobs list each document received with its date and who received it, the same
+people recording as for audit jobs; the first one marks the job's documents received and tells the Manager. Form E is under Tax
+jobs on the client page, and the staff questions (has employees, E number, who files) are also on the Form E job.
+
 **Audit Administrative (2026-12-17).** The Audit Admin Manager and Audit Administrative are one person, so both roles have the
 same access, and only Audit Administrative is offered when adding staff. "Audit admin" means the Audit Admin Assistant. Admin is
 billing.

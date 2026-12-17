@@ -44,7 +44,9 @@ import { canCheckIn } from "@/lib/checkin/activity";
 import { timesheetCategories } from "@/lib/timesheet/permissions";
 import {
   advanceTaxTimesheetLockAction,
-  setTaxDocsReceivedAction,
+  addTaxDocumentAction,
+  removeTaxDocumentAction,
+  setFormEFieldsAction,
   setTaxJobBudgetAction,
   answerRevisionAction,
   moveTaxStageAction,
@@ -57,7 +59,12 @@ import {
 } from "../actions";
 import { DueDateForm, RevisionAnswerForm, RevisionDateForm, TaxExtrasForm } from "../tax-forms";
 import { canRecordDocuments } from "@/lib/jobs/documents";
+import { canSetFormEFields } from "@/lib/tax/permissions";
+import { FormEFieldsForm } from "../tax-forms";
+import { AddDocumentForm, RemoveDocumentButton } from "../../jobs/document-forms";
 import { canAnswerRevision } from "@/lib/tax/permissions";
+
+const TAX_DOCUMENTS = ["Accounts", "Tax computation schedules", "EA forms", "Payroll summary", "Fixed asset schedule", "CP204 estimate", "Dividend vouchers"];
 
 export const metadata: Metadata = { title: "Tax job" };
 
@@ -84,7 +91,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       checkIns: { orderBy: { date: "desc" }, take: 20, include: { staff: { select: { name: true } } } },
       despatchedBy: { select: { name: true } },
       dueDateEditedBy: { select: { name: true } },
-      docsReceivedBy: { select: { name: true } },
+      documents: { where: { removedAt: null }, orderBy: [{ receivedOn: "asc" }, { createdAt: "asc" }], include: { receivedBy: { select: { name: true } } } },
       timesheetReviewedBy: { select: { name: true } },
       timesheetBilledBy: { select: { name: true } },
       mitrsUploadedBy: { select: { name: true } },
@@ -151,7 +158,11 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             <span className="text-sm text-navy/70">
               {TAX_FORM_NAMES[job.form]}
               {job.noticeDate && ` · notice dated ${formatDate(job.noticeDate)}`}
-              {job.form === "FORM_E" && isNilFormE(job.client) && " · nil return (no employees, but the company has an E number)"}
+              {job.form === "FORM_E" &&
+                isNilFormE(job.client) &&
+                (job.client.hasEmployees === "NO"
+                  ? " · nil return (no employees, but the company has an E number)"
+                  : " · please confirm whether the company has staff")}
             </span>
             <span className="text-sm text-navy/70">
               Manager {job.client.manager?.name ?? "—"} · PIC {job.client.senior?.name ?? "—"}
@@ -303,21 +314,39 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         </Card>
       )}
 
+      {job.form === "FORM_E" && (
+        <Card title="Company staff">
+          <FormEFieldsForm
+            action={setFormEFieldsAction.bind(null, job.client.id)}
+            defaults={{ hasEmployees: job.client.hasEmployees, employerENo: job.client.employerENo ?? "", formEService: job.client.formEService ?? "" }}
+            canEdit={canSetFormEFields(viewer, team)}
+          />
+        </Card>
+      )}
+
       <div id="documents">
       <Card title="Documents received">
-        {job.docsReceivedAt ? (
-          <p className="text-sm text-navy">
-            Received {formatDate(job.docsReceivedAt)}
-            {job.docsReceivedBy && <span className="text-navy/70"> · marked by {job.docsReceivedBy.name}</span>}
+        {job.documents.length === 0 ? (
+          <p className="text-sm text-navy/70">
+            {job.docsReceivedAt ? `Marked received ${formatDate(job.docsReceivedAt)}. No documents listed.` : "No documents recorded."}
           </p>
         ) : (
-          <p className="text-sm text-navy/70">Not marked received yet.</p>
+          <ul className="flex flex-col divide-y divide-line">
+            {job.documents.map((row) => (
+              <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm text-navy">
+                <span>
+                  <span className="font-semibold">{row.name}</span>
+                  <span className="text-navy/60"> · received {formatDate(row.receivedOn)} by {row.receivedBy.name}</span>
+                </span>
+                {canRecordDocuments(viewer, job.client) && (
+                  <RemoveDocumentButton action={removeTaxDocumentAction.bind(null, row.id)} name={row.name} />
+                )}
+              </li>
+            ))}
+          </ul>
         )}
         {canRecordDocuments(viewer, job.client) && (
-          <TimesheetLockButton
-            action={setTaxDocsReceivedAction.bind(null, job.id, !job.docsReceivedAt)}
-            label={job.docsReceivedAt ? "Take the tick off" : "Mark documents received (tells the Manager)"}
-          />
+          <AddDocumentForm action={addTaxDocumentAction.bind(null, job.id)} today={today} accounts={false} suggestions={TAX_DOCUMENTS} />
         )}
       </Card>
       </div>

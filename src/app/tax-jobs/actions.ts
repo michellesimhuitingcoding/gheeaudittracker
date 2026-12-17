@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/current-staff";
+import { addTaxDocument, removeTaxDocument } from "@/lib/tax/documents";
 import { recordTaxDespatch } from "@/lib/jobs/despatch";
 import { setTaxJobBudget } from "@/lib/timecost/service";
 import { advanceTaxTimesheetLock } from "@/lib/timesheet/service";
@@ -140,6 +141,21 @@ export async function recordTaxDespatchAction(jobId: string, _prev: FormState, f
   const actor = await requireStaff();
   const date = formData.get("date");
   const result = await recordTaxDespatch(actor, jobId, { date: typeof date === "string" ? date : undefined });
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function addTaxDocumentAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const input = { name: formData.get("name") ?? undefined, receivedOn: formData.get("receivedOn") ?? undefined };
+  const result = await addTaxDocument(actor, jobId, input);
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function removeTaxDocumentAction(documentId: string): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await removeTaxDocument(actor, documentId);
   if (result.ok) refresh();
   return result;
 }

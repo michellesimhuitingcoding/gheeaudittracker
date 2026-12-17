@@ -103,7 +103,9 @@ model Staff {
   resolvedResetRequests PasswordResetRequest[] @relation("PasswordResetResolver")
   extensionsRequested PreAuditExtension[] @relation("ExtensionRequester")
   extensionsDecided   PreAuditExtension[] @relation("ExtensionDecider")
-  countsDone          AuditCount[]
+  countsDone          AuditCount[]
+  taxDocumentsReceived TaxDocument[] @relation("TaxDocumentReceivedBy")
+  taxDocumentsRemoved  TaxDocument[] @relation("TaxDocumentRemovedBy")
 }
 
 // "Forgot password?" asks the Master Admin for a reset. Closed when the
@@ -523,7 +525,8 @@ model TaxJob {
 
   @@unique([clientId, form, periodEnd, title])
   @@index([stage])
-  @@index([dueDate])
+  @@index([dueDate])
+  documents TaxDocument[]
 }
 
 model TaxStageChange {
@@ -560,6 +563,23 @@ model AuditDocument {
   removedBy    Staff?    @relation("AuditDocumentRemovedBy", fields: [removedById], references: [id], onDelete: SetNull)
 
   @@index([jobId])
+}
+
+// One document received for a tax job. A wrong entry is marked removed, not deleted.
+model TaxDocument {
+  id           String    @id @default(cuid())
+  taxJobId     String
+  taxJob       TaxJob    @relation(fields: [taxJobId], references: [id], onDelete: Restrict)
+  name         String
+  receivedOn   DateTime  @db.Date
+  receivedById String
+  receivedBy   Staff     @relation("TaxDocumentReceivedBy", fields: [receivedById], references: [id], onDelete: Restrict)
+  createdAt    DateTime  @default(now())
+  removedAt    DateTime?
+  removedById  String?
+  removedBy    Staff?    @relation("TaxDocumentRemovedBy", fields: [removedById], references: [id], onDelete: SetNull)
+
+  @@index([taxJobId])
 }
 
 // A Partner's question on an audit job, the team's answer, and the closing.
