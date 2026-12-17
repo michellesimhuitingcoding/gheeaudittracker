@@ -34,6 +34,7 @@ export type ClientRow = {
   services: string;
   payment: { label: string; tone: Tone } | null;
   status: { label: string; tone: Tone };
+  dormant: boolean;
   // Whether the viewer may change this client, so it can be ticked for bulk assign.
   editable: boolean;
 };
@@ -101,7 +102,7 @@ export function ClientTable({
                 onClick={(event) => {
                   if (!(event.target as HTMLElement).closest("a, input, button")) router.push(row.drawerHref);
                 }}
-                className={`cursor-pointer ${row.closure ? "!bg-line text-navy/60" : ""}`}
+                className={`cursor-pointer ${row.closure ? "!bg-line text-navy/60" : row.dormant ? "!bg-navy/15" : ""}`}
                 id={row.startsLetter ? `letter-${row.startsLetter === "#" ? "other" : row.startsLetter}` : undefined}>
                 {canSelect && (
                   <td>

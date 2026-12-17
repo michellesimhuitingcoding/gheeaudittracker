@@ -3,7 +3,7 @@ import { isTaxJobFinished } from "@/lib/tax/forms";
 import type { ReactNode } from "react";
 import { ClosureBadge } from "@/components/closure-badge";
 import { StatusPill, secondaryButtonClass } from "@/components/ui";
-import type { Role } from "@/generated/prisma/enums";
+import type { Role, TaxStage } from "@/generated/prisma/enums";
 import { daysSince } from "@/lib/checkin/activity";
 import { CLIENT_STATUS_LABELS, ENTITY_TYPE_LABELS, PAYMENT_STATUS_LABELS, SERVICE_LABELS, formatFye } from "@/lib/clients/options";
 import { updatedLabel } from "@/lib/clients/list";
@@ -16,7 +16,7 @@ import { DRAWER_TABS, DRAWER_TAB_LABELS, drawerHref, parseDrawer, type DrawerTab
 import { canCreateAuditJob, isAuditable } from "@/lib/jobs/service";
 import { canRecordDocuments } from "@/lib/jobs/documents";
 import { canCreateTaxJob } from "@/lib/tax/permissions";
-import { OpenJobButtons } from "@/components/open-job-buttons";
+import { OpenJobButtons, openJobLinks } from "@/components/open-job-buttons";
 import { formatDate } from "@/lib/deadlines";
 import { TAX_STAGE_LABELS, daysUntil, dueTone } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
@@ -52,6 +52,7 @@ function DrawerActions({
     seniorId: string | null;
     assignedStaff: { staffId: string }[];
     auditJobs: { id: string }[];
+    taxJobs: { id: string; stage: TaxStage; despatchedAt: Date | null }[];
   };
   viewer: { id: string; role: Role };
 }) {
@@ -60,10 +61,17 @@ function DrawerActions({
   const tax = client.services.includes("TAX") && canCreateTaxJob(viewer, team);
   const latest = client.auditJobs[0];
   const documents = latest && canRecordDocuments(viewer, client);
-  if (!audit && !tax && !documents) return null;
+  const links = openJobLinks({
+    clientId: client.id,
+    auditJobId: isAuditable(client) ? (latest?.id ?? null) : null,
+    canOpenAudit: audit,
+    openTaxJobIds: client.services.includes("TAX") ? client.taxJobs.filter((row) => !isTaxJobFinished(row)).map((row) => row.id) : [],
+    canOpenTax: tax,
+  });
+  if (!links.audit && !links.tax && !documents) return null;
   return (
     <div className="flex flex-wrap gap-3 border-b border-line px-5 py-3">
-      <OpenJobButtons clientId={client.id} audit={audit} tax={tax} />
+      <OpenJobButtons {...links} />
       {documents && (
         <Link href={`/jobs/${latest.id}#documents`} className={secondaryButtonClass}>
           Documents received
@@ -205,9 +213,6 @@ export async function ClientDrawer({
           })}
         </ul>
       )}
-      <Link href={`/clients/${client.id}`} className="self-start text-sm text-cobalt underline">
-        Open the client page for all tax jobs
-      </Link>
     </section>
   );
 
@@ -227,9 +232,6 @@ export async function ClientDrawer({
       progress = (
         <div className="flex flex-col gap-3 p-5 text-sm text-navy">
           <p>No audit job has been started for this client yet.</p>
-          <Link href={`/clients/${client.id}`} className="self-start text-cobalt underline">
-            Open the client page to start one
-          </Link>
           {taxSection}
         </div>
       );
@@ -286,9 +288,6 @@ export async function ClientDrawer({
             </ol>
           </section>
 
-          <Link href={`/jobs/${job.id}`} className="self-start text-sm text-cobalt underline">
-            Open the job to update it or move it on
-          </Link>
           {taxSection}
         </div>
       );

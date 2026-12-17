@@ -34,11 +34,13 @@ import { createAuditJobAction } from "../../jobs/actions";
 import { createTaxJobAction, setFormEFieldsAction } from "../../tax-jobs/actions";
 import { CreateTaxJobForm, FormEFieldsForm } from "../../tax-jobs/tax-forms";
 import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, TAX_STAGE_LABELS, mainFormFor } from "@/lib/tax/forms";
-import { OpenJobButtons } from "@/components/open-job-buttons";
+import { OpenJobButtons, openJobLinks } from "@/components/open-job-buttons";
 import { canRecordDocuments } from "@/lib/jobs/documents";
 import { isManagerRole } from "@/lib/roles";
 import { canCreateTaxJob, canSetFormEFields } from "@/lib/tax/permissions";
 import { NotesSection } from "../../notes/notes-section";
+import { canAskRemark, canWriteRemark } from "@/lib/remarks/service";
+import { RemarkBlock, remarkInclude } from "../../remarks/remark-block";
 import { CreateJobForm } from "../../jobs/job-forms";
 import {
   addExternalAuditorAction,
@@ -77,6 +79,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       signingPartners: { include: { partner: { select: { name: true } } } },
       assignedStaff: { include: { staff: { select: { name: true } } } },
       externalAuditors: { orderBy: { createdAt: "asc" } },
+      ...remarkInclude,
       taxJobs: { orderBy: [{ periodEnd: "desc" }, { form: "asc" }], select: { id: true, form: true, title: true, periodEnd: true, stage: true, dueDate: true } },
       auditJobs: {
         orderBy: { year: "desc" },
@@ -104,6 +107,17 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   });
   const signingPartnerIds = client.signingPartners.map((row) => row.partnerId);
   const editable = canEditClient(viewer, client);
+  const canOpenAudit = isAuditable(client) && canCreateAuditJob(viewer, client);
+  const canOpenTax = client.services.includes("TAX") && canCreateTaxJob(viewer, { ...team, signingPartnerIds });
+  const people = editable || canOpenAudit || canOpenTax ? await clientPeopleOptions({ ...client, signingPartnerIds, assignedStaffIds }) : null;
+  const choice = people ? { seniors: people.seniors, assignable: people.assignable, seniorId: client.seniorId, assignedStaffIds } : undefined;
+  const links = openJobLinks({
+    clientId: client.id,
+    auditJobId: isAuditable(client) ? (client.auditJobs[0]?.id ?? null) : null,
+    canOpenAudit,
+    openTaxJobIds: client.services.includes("TAX") ? client.taxJobs.filter((job) => job.stage !== "DONE").map((job) => job.id) : [],
+    canOpenTax,
+  });
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -116,11 +130,16 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
         </p>
       )}
 
-      <OpenJobButtons
-        clientId={client.id}
-        audit={isAuditable(client) && canCreateAuditJob(viewer, client)}
-        tax={client.services.includes("TAX") && canCreateTaxJob(viewer, { ...team, signingPartnerIds })}
-      />
+      <OpenJobButtons {...links} />
+            <Card title="Remark">
+              <RemarkBlock
+                clientId={client.id}
+                latest={client.remarks[0] ?? null}
+                asked={client.remarkRequests[0] ?? null}
+                canAsk={canAskRemark(viewer, client)}
+                canWrite={canWriteRemark(viewer, client)}
+              />
+            </Card>
       {isManagerRole(viewer.role) && !client.managerId && (
         <p className="text-sm font-semibold text-gold-ink">No Manager is set, so no job can be opened yet.</p>
       )}
@@ -162,6 +181,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
             <CreateJobForm
               action={createAuditJobAction.bind(null, client.id)}
               defaultYear={new Date().getFullYear()}
+              team={choice}
             />
           )}
         </Card>
@@ -195,6 +215,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
                 })),
               }))}
               ideas={OTHER_SERVICE_IDEAS}
+              team={choice}
               defaultForm={mainFormFor(client.entityType)}
               defaultYear={new Date().getFullYear()}
             />
@@ -230,7 +251,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
             signingPartnerIds,
             assignedStaffIds,
           }}
-          people={await clientPeopleOptions({ ...client, signingPartnerIds, assignedStaffIds })}
+          people={people!}
           auditFirms={await auditFirmOptions(client.auditFirmId)}
           ownerLocked={!canChangeOwner(viewer)}
           leadsLocked={!canChangeClientLeads(viewer)}

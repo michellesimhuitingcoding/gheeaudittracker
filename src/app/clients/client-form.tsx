@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { FieldError, FormMessage } from "@/components/form-message";
-import { FormSection, inputClass, labelClass, primaryButtonClass } from "@/components/ui";
+import { FormSection, inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
 import type {
   ClientStatus,
@@ -80,6 +81,12 @@ export function ClientForm({
   submitLabel: string;
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
+  // An existing client shows just the names; the choices open on Change, or when one of them is wrong.
+  const [changing, setChanging] = useState(!values);
+  const peopleWrong = Boolean(state && !state.ok && ["ownerId", "managerId", "partnerId", "seniorId", "assignedStaffIds"].some((field) => state.fieldErrors?.[field]));
+  const showPickers = changing || peopleWrong;
+  const nameOf = (id: string | null | undefined, list: PersonOption[]) => list.find((person) => person.id === id)?.name ?? "—";
+  const assistants = people.assignable.filter((person) => values?.assignedStaffIds.includes(person.id)).map((person) => person.name);
 
   return (
     <form onSubmit={onSubmit} className="flex max-w-5xl flex-col gap-6">
@@ -174,6 +181,28 @@ export function ClientForm({
       </FormSection>
 
       <FormSection title="People">
+        {!showPickers && (
+          <div className="flex flex-col items-start gap-3 md:col-span-2">
+            <dl className="grid w-full grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                ["Manager", nameOf(values?.managerId, people.managers)],
+                ["Partner", nameOf(values?.partnerId, people.partners)],
+                ["Person in charge", nameOf(values?.seniorId, people.seniors)],
+                ["Assisting staff", assistants.join(", ") || "—"],
+                ["Sourced by", nameOf(values?.ownerId, people.owners)],
+              ].map(([label, name]) => (
+                <div key={label} className="flex flex-col">
+                  <dt className="text-xs text-navy/60">{label}</dt>
+                  <dd className="text-navy">{name}</dd>
+                </div>
+              ))}
+            </dl>
+            <button type="button" onClick={() => setChanging(true)} className={secondaryButtonClass}>
+              Change
+            </button>
+          </div>
+        )}
+        <div className={showPickers ? "contents" : "hidden"}>
         <label className={labelClass}>
           Sourced by (owner)
           <select
@@ -239,6 +268,7 @@ export function ClientForm({
           Assigned staff (on the job or assisting)
           <StaffPicker name="assignedStaffIds" people={people.assignable} selected={values?.assignedStaffIds ?? []} />
           <FieldError state={state} name="assignedStaffIds" />
+        </div>
         </div>
       </FormSection>
 

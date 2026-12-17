@@ -21,6 +21,7 @@ import {
   skipsPartnerReview,
 } from "@/lib/tax/forms";
 import { recordWork } from "@/lib/checkin/auto";
+import { saveTeam, teamProblem, teamSchema } from "@/lib/clients/team";
 import { canRecordDocuments } from "@/lib/jobs/documents";
 import { closeTaxClosingTurns, notifyTaxDocsReceived, notifyTaxJobCreated, notifyTaxStageChange, type TaxJobRef } from "@/lib/notifications/tax";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, closingStepDone } from "@/lib/jobs/stages";
@@ -161,8 +162,15 @@ export async function createTaxJob(actor: Actor, clientId: string, input: unknow
       if (!client.services.includes("TAX")) {
         return { ok: false, error: "This client does not have the Tax service." };
       }
+      const team = teamSchema.safeParse((input as { team?: unknown }).team);
+      if (team.success) {
+        const problem = await teamProblem(tx, team.data, client);
+        if (problem) return { ok: false, error: problem };
+      }
       const made = await insertJob(tx, actor, client, form, year, title, noticeDate);
-      await notifyTaxJobCreated(tx, actor.id, { ...taxJobRef(made), name: `${client.name}, ${taxJobRef(made).name}` }, teamOf(client));
+      if (team.success) await saveTeam(tx, actor.id, clientId, team.data, client);
+      const people = await tx.client.findUniqueOrThrow({ where: { id: clientId }, select: teamSelect });
+      await notifyTaxJobCreated(tx, actor.id, { ...taxJobRef(made), name: `${client.name}, ${taxJobRef(made).name}` }, teamOf(people));
       return { ok: true, message: `${TAX_FORM_LABELS[form]} for ${year} created.` };
     });
   } catch (error) {
@@ -387,7 +395,6 @@ async function createFormEJobs(tx: Tx, year: number, only: { clientId?: string; 
       closureCase: { isNot: { withdrawnAt: null } },
       OR: [{ hasEmployees: "YES" }, { employerENo: { not: null } }],
       status: "ACTIVE",
-      dormant: false,
     },
     select: { ...teamSelect, hasEmployees: true, employerENo: true },
   });

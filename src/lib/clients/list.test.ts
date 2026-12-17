@@ -48,8 +48,8 @@ describe("clientListWhere", () => {
     expect(clientListWhere(visible, { state: "all" })).toEqual({ AND: [visible] });
   });
 
-  it("hides dormant and inactive clients by default", () => {
-    expect(clientListWhere({}, active).AND).toContainEqual({ status: "ACTIVE", dormant: false });
+  it("shows dormant clients and hides inactive ones by default", () => {
+    expect(clientListWhere({}, active).AND).toContainEqual({ status: "ACTIVE" });
     expect(clientListWhere({}, { state: "dormant" }).AND).toContainEqual({ dormant: true });
     expect(clientListWhere({}, { state: "inactive" }).AND).toContainEqual({ status: "INACTIVE", dormant: false });
   });

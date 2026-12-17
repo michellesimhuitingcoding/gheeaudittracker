@@ -60,7 +60,8 @@ export function parseClientListSearch(raw: RawSearch): ClientListSearch {
 }
 
 const STATE_WHERE: Record<ClientState, Prisma.ClientWhereInput | null> = {
-  active: { status: "ACTIVE", dormant: false },
+  // Dormant companies still file, so they stay in the usual view (shaded).
+  active: { status: "ACTIVE" },
   dormant: { dormant: true },
   inactive: { status: "INACTIVE", dormant: false },
   all: null,

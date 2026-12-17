@@ -17,7 +17,9 @@ export function CreateTaxJobForm({
   defaultForm,
   defaultYear,
   ideas,
+  team,
 }: {
+  team?: TeamChoice;
   action: Action;
   groups: FormGroup[];
   defaultForm: string;
@@ -69,6 +71,7 @@ export function CreateTaxJobForm({
           <FieldError state={state} name="noticeDate" />
         </label>
       )}
+      {team && <TeamFields team={team} />}
       <button type="submit" disabled={pending} className={primaryButtonClass}>
         {pending ? "Creating…" : "New tax job"}
       </button>
@@ -277,3 +280,4 @@ export function OpenFormCButton({ action, year }: { action: Action; year: number
     </form>
   );
 }
+import { TeamFields, type TeamChoice } from "../jobs/team-fields";

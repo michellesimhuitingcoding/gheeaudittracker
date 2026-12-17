@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/current-staff";
+import { teamFormValues } from "@/lib/clients/team";
 import { addTaxDocument, removeTaxDocument } from "@/lib/tax/documents";
 import { recordTaxDespatch } from "@/lib/jobs/despatch";
 import { setTaxJobBudget } from "@/lib/timecost/service";
@@ -34,7 +35,7 @@ const refresh = () => revalidatePath("/", "layout");
 
 export async function createTaxJobAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  const result = await createTaxJob(actor, clientId, createTaxJobFormValues(formData));
+  const result = await createTaxJob(actor, clientId, { ...createTaxJobFormValues(formData), ...teamFormValues(formData) });
   if (result.ok) refresh();
   return result;
 }

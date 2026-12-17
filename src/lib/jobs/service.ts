@@ -7,6 +7,7 @@ import { todayInMyt } from "@/lib/format";
 import { canViewClient } from "@/lib/clients/permissions";
 import { isManagerRole } from "@/lib/roles";
 import { db } from "@/lib/db";
+import { saveTeam, teamProblem, teamSchema } from "@/lib/clients/team";
 import type { FormState } from "@/lib/form-state";
 import { createJobSchema, stageChangeSchema } from "@/lib/jobs/schema";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, checkStageMove, closingStepDone, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
@@ -74,6 +75,11 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
       if (!isAuditable(client)) {
         return { ok: false, error: "Audit jobs are only for Sdn Bhd clients with the Audit service." };
       }
+      const team = teamSchema.safeParse((input as { team?: unknown }).team);
+      if (team.success) {
+        const problem = await teamProblem(tx, team.data, client);
+        if (problem) return { ok: false, error: problem };
+      }
 
       const job = await tx.auditJob.create({ data: { clientId, year, createdById: actor.id } });
       await recordAudit(tx, {
@@ -83,12 +89,18 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
         entityId: job.id,
         changes: { year },
       });
-      await notifyJobCreated(
-        tx,
-        actor.id,
-        { id: job.id, year, clientId, clientName: client.name },
-        jobPeople(client),
-      );
+      if (team.success) await saveTeam(tx, actor.id, clientId, team.data, client);
+      const people = await tx.client.findUniqueOrThrow({
+        where: { id: clientId },
+        select: {
+          managerId: true,
+          partnerId: true,
+          seniorId: true,
+          signingPartners: { select: { partnerId: true } },
+          assignedStaff: { select: { staffId: true, staff: { select: { role: true } } } },
+        },
+      });
+      await notifyJobCreated(tx, actor.id, { id: job.id, year, clientId, clientName: client.name }, jobPeople(people));
       return { ok: true, message: `Audit for ${year} created.` };
     });
   } catch (error) {
