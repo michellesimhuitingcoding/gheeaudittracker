@@ -189,7 +189,9 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
 
   const now = new Date();
   const today = todayInMyt();
-  const rows: ClientRow[] = withLetterStarts(clients).map((client) => {
+  const shown =
+    search.state === "backlog" ? clients.filter((client) => backlogYears(client, client.auditJobs, today).length > 0) : clients;
+  const rows: ClientRow[] = withLetterStarts(shown).map((client) => {
     const job = client.auditJobs[0];
     const change = job?.stageChanges[0];
     const dormant = client.dormant;

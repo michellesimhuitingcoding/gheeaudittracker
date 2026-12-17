@@ -4,12 +4,13 @@ import { EntityType, PaymentStatus, Service } from "@/generated/prisma/enums";
 export type Show = "all" | "mine" | "unassigned";
 
 // Which clients by life-cycle: everything is listed until a filter is chosen.
-export const CLIENT_STATES = ["all", "active", "dormant", "inactive", "strike-off", "winding-up", "removed"] as const;
+export const CLIENT_STATES = ["all", "active", "dormant", "backlog", "inactive", "strike-off", "winding-up", "removed"] as const;
 export type ClientState = (typeof CLIENT_STATES)[number];
 
 export const CLIENT_STATE_LABELS: Record<ClientState, string> = {
   active: "Active",
   dormant: "Dormant",
+  backlog: "Backlog",
   inactive: "Change of auditor",
   "strike-off": "Strike off",
   "winding-up": "Winding up",
@@ -68,6 +69,8 @@ const STATE_WHERE: Record<ClientState, Prisma.ClientWhereInput | null> = {
   // Dormant companies still file, so they stay in the usual view (shaded).
   active: { status: "ACTIVE", closureCase: { isNot: { withdrawnAt: null } } },
   dormant: { dormant: true },
+  // Which years are behind is worked out from the jobs, so the page narrows this one further.
+  backlog: { closureCase: { isNot: { withdrawnAt: null } } },
   inactive: { status: "INACTIVE" },
   "strike-off": { closureCase: { is: { type: "STRIKE_OFF", withdrawnAt: null } } },
   "winding-up": { closureCase: { is: { type: "WINDING_UP", withdrawnAt: null } } },
