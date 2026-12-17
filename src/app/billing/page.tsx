@@ -1,0 +1,93 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { NoPermission } from "@/components/no-permission";
+import { PageShell } from "@/components/page-shell";
+import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
+import { requireStaff } from "@/lib/current-staff";
+import { db } from "@/lib/db";
+import { canViewBilling } from "@/lib/timesheet/lock";
+import { BillingTab } from "./billing-tab";
+
+export const metadata: Metadata = { title: "Budget & billing" };
+
+async function Billing({ searchParams }: { searchParams: Promise<{ client?: string | string[] }> }) {
+  const viewer = await requireStaff();
+  if (!canViewBilling(viewer.role)) return <NoPermission />;
+  const raw = (await searchParams).client;
+  const chosen = typeof raw === "string" ? raw : null;
+  const admin = viewer.role === "ADMIN";
+
+  // Managers and Partners choose from their own companies; Admin from those with a bill.
+  const billed = { timeBillings: { some: {} } };
+  const companies = await db.client.findMany({
+    where: admin
+      ? { OR: [{ auditJobs: { some: billed } }, { taxJobs: { some: billed } }] }
+      : { removedAt: null, OR: [{ managerId: viewer.id }, { partnerId: viewer.id }] },
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      name: true,
+      managerId: true,
+      partnerId: true,
+      auditJobs: { select: { timeBillings: { where: { billedAt: null }, select: { id: true } } } },
+      taxJobs: { select: { timeBillings: { where: { billedAt: null }, select: { id: true } } } },
+    },
+  });
+  const client = companies.find((company) => company.id === chosen);
+  const waiting = companies.filter((company) => [...company.auditJobs, ...company.taxJobs].some((job) => job.timeBillings.length > 0));
+
+  return (
+    <div className="flex max-w-5xl flex-col gap-6">
+      <form className="flex flex-wrap items-end gap-3 text-sm">
+        <label className={labelClass}>
+          Company
+          <select key={chosen} name="client" defaultValue={client?.id ?? ""} required className={`${inputClass} !w-80`}>
+            <option value="" disabled>
+              Choose a company
+            </option>
+            {companies.map((company) => (
+              <option key={company.id} value={company.id}>
+                {company.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className={primaryButtonClass}>
+          Show
+        </button>
+      </form>
+
+      {client ? (
+        <>
+          <h2 className="text-xl font-semibold text-navy">{client.name}</h2>
+          <BillingTab key={client.id} viewer={viewer} client={client} />
+        </>
+      ) : (
+        <div className="flex flex-col gap-2 text-sm text-navy">
+          <h2 className="font-semibold">Waiting for Admin to bill</h2>
+          {waiting.length === 0 && <p className="text-navy/70">Nothing is waiting.</p>}
+          <ul className="flex flex-col gap-1">
+            {waiting.map((company) => (
+              <li key={company.id}>
+                <Link href={`/billing?client=${company.id}`} className="underline">
+                  {company.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function BillingPage({ searchParams }: PageProps<"/billing">) {
+  return (
+    <PageShell title="Budget & billing">
+      <Suspense fallback={null}>
+        <Billing searchParams={searchParams} />
+      </Suspense>
+    </PageShell>
+  );
+}

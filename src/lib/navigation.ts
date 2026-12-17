@@ -5,6 +5,7 @@ import { MANAGE_AUDIT_FIRMS } from "@/lib/audit-firms/schema";
 import { VIEW_STAFF_DIRECTORY } from "@/lib/away/schema";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { canViewMonitor } from "@/lib/monitor/monitor";
+import { canViewBilling } from "@/lib/timesheet/lock";
 import { canViewClosures } from "@/lib/closures/permissions";
 import { canViewWorkload } from "@/lib/workload/workload";
 import { hasRole } from "@/lib/permissions";
@@ -20,6 +21,7 @@ export type NavKey =
   | "workload"
   | "closures"
   | "monitor"
+  | "billing"
   | "calendar"
   | "dashboard"
   | "timesheet"
@@ -49,6 +51,7 @@ const GROUP_OF: Record<NavKey, NavGroup | undefined> = {
   timesheet: "work",
   notifications: "work",
   monitor: "monitor",
+  billing: "monitor",
   dashboard: "monitor",
   staff: "admin",
   rates: "admin",
@@ -71,6 +74,7 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
     );
   }
   if (canViewMonitor(staff.role)) items.push({ key: "monitor", label: "Portfolio monitor", href: "/monitor" });
+  if (canViewBilling(staff.role)) items.push({ key: "billing", label: "Budget & billing", href: "/billing" });
   if (canViewWorkload(staff.role)) {
     items.push({ key: "workload", label: "Job Allocation Listing", href: "/workload" });
   }

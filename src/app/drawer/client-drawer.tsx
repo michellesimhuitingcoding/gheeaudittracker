@@ -2,7 +2,7 @@ import Link from "next/link";
 import { isTaxJobFinished } from "@/lib/tax/forms";
 import type { ReactNode } from "react";
 import { ClosureBadge } from "@/components/closure-badge";
-import { StatusPill, secondaryButtonClass } from "@/components/ui";
+import { StatusPill, primaryButtonClass } from "@/components/ui";
 import type { Role, TaxStage } from "@/generated/prisma/enums";
 import { daysSince } from "@/lib/checkin/activity";
 import { CLIENT_STATUS_LABELS, ENTITY_TYPE_LABELS, PAYMENT_STATUS_LABELS, SERVICE_LABELS, formatFye } from "@/lib/clients/options";
@@ -14,7 +14,6 @@ import { formatDateTime, todayInMyt } from "@/lib/format";
 import { daysInStageTone } from "@/lib/jobs/board";
 import { DRAWER_TABS, DRAWER_TAB_LABELS, drawerHref, parseDrawer, type DrawerTab } from "@/lib/jobs/drawer";
 import { canCreateAuditJob, isAuditable } from "@/lib/jobs/service";
-import { canRecordDocuments } from "@/lib/jobs/documents";
 import { canCreateTaxJob } from "@/lib/tax/permissions";
 import { OpenJobButtons, openJobLinks } from "@/components/open-job-buttons";
 import { formatDate } from "@/lib/deadlines";
@@ -37,7 +36,7 @@ function Detail({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
-// The quick actions at the top: open a job (the client's Manager) and record documents.
+// The actions at the top: go to a job, or to the company page to open jobs or edit the client.
 function DrawerActions({
   client,
   viewer,
@@ -57,26 +56,30 @@ function DrawerActions({
   viewer: { id: string; role: Role };
 }) {
   const team = { ...client, assignedStaffIds: client.assignedStaff.map((row) => row.staffId) };
-  const audit = isAuditable(client) && canCreateAuditJob(viewer, client);
-  const tax = client.services.includes("TAX") && canCreateTaxJob(viewer, team);
+  const opens = (isAuditable(client) && canCreateAuditJob(viewer, client)) || (client.services.includes("TAX") && canCreateTaxJob(viewer, team));
   const latest = client.auditJobs[0];
-  const documents = latest && canRecordDocuments(viewer, client);
+  // Links to jobs that exist; opening new ones is done on the company page.
   const links = openJobLinks({
     clientId: client.id,
     auditJobId: isAuditable(client) ? (latest?.id ?? null) : null,
-    canOpenAudit: audit,
+    canOpenAudit: false,
     openTaxJobIds: client.services.includes("TAX") ? client.taxJobs.filter((row) => !isTaxJobFinished(row)).map((row) => row.id) : [],
-    canOpenTax: tax,
+    canOpenTax: false,
   });
-  if (!links.audit && !links.tax && !documents) return null;
+  const page = opens
+    ? { href: `/clients/${client.id}#open-jobs`, label: "Open jobs" }
+    : canEditClient(viewer, client)
+      ? { href: `/clients/${client.id}#people`, label: "Edit client" }
+      : null;
+  if (!links.audit && !links.tax && !page) return null;
   return (
     <div className="flex flex-wrap gap-3 border-b border-line px-5 py-3">
-      <OpenJobButtons {...links} />
-      {documents && (
-        <Link href={`/jobs/${latest.id}#documents`} className={secondaryButtonClass}>
-          Documents received
+      {page && (
+        <Link href={page.href} className={primaryButtonClass}>
+          {page.label}
         </Link>
       )}
+      <OpenJobButtons {...links} />
     </div>
   );
 }
@@ -328,9 +331,6 @@ export async function ClientDrawer({
             <Detail label="Address" value={client.address} />
           </dl>
         </section>
-        <Link href={`/clients/${client.id}`} className="self-start text-sm text-cobalt underline">
-          {canEditClient(viewer, client) ? "Open the client page to edit" : "Open the client page"}
-        </Link>
       </div>
     ) : null;
 

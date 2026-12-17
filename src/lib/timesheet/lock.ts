@@ -18,6 +18,9 @@ function isClientManagerOrPartner(viewer: Viewer, client: ClientPeople): boolean
   );
 }
 
+// Who has Budget & billing in the menu. Each company is still checked against its own Manager and Partner.
+export const canViewBilling = (role: Role): boolean => isManagerRole(role) || role === "PARTNER" || role === "ADMIN";
+
 // Reviewed: the client's Manager or Partner. Billed: they or any Admin.
 export function canAdvanceLock(viewer: Viewer, client: ClientPeople, to: TimesheetLock): boolean {
   if (to === "REVIEWED") return isClientManagerOrPartner(viewer, client);

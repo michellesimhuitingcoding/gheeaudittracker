@@ -6,10 +6,10 @@ import { canSeeRate } from "@/lib/timecost/permissions";
 import { formatRinggit } from "@/lib/timecost/timecost";
 import { companyBudget } from "@/lib/timesheet/company-budget";
 import { canAdvanceLock } from "@/lib/timesheet/lock";
-import { setJobBudgetAction, markTimeBilledAction } from "../../jobs/actions";
-import { JobBudgetForm, TimesheetLockButton } from "../../jobs/job-forms";
-import { setTaxJobBudgetAction } from "../../tax-jobs/actions";
-import { sendCompanyBillAction } from "../actions";
+import { setJobBudgetAction, markTimeBilledAction } from "../jobs/actions";
+import { JobBudgetForm, TimesheetLockButton } from "../jobs/job-forms";
+import { setTaxJobBudgetAction } from "../tax-jobs/actions";
+import { sendCompanyBillAction } from "../clients/actions";
 import { CompanyBillForm } from "./bill-form";
 
 type Viewer = { id: string; role: Role };

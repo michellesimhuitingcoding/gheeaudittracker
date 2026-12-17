@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { primaryButtonClass } from "@/components/ui";
+import { secondaryButtonClass } from "@/components/ui";
 
 type Jobs = { clientId: string; auditJobId: string | null; canOpenAudit: boolean; openTaxJobIds: string[]; canOpenTax: boolean };
 
@@ -17,13 +17,13 @@ export function OpenJobButtons({ audit, tax }: { audit: string | null; tax: stri
   return (
     <div className="flex flex-wrap gap-3">
       {audit && (
-        <Link href={audit} className={primaryButtonClass}>
-          Open Audit Job
+        <Link href={audit} className={secondaryButtonClass}>
+          View audit job
         </Link>
       )}
       {tax && (
-        <Link href={tax} className={primaryButtonClass}>
-          Open Tax Job
+        <Link href={tax} className={secondaryButtonClass}>
+          View tax job
         </Link>
       )}
     </div>
