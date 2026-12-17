@@ -101,7 +101,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
   const listed = [
     ...due.map((row) => ({ date: asDate(row.date), kind: row.kind as CalendarEvent["kind"], label: row.label, yearEnd: row.yearEnd ? yearEndText(row.yearEnd) : null })),
     ...firmDeadlines.map((row) => ({ date: row.date, kind: "FIRM" as const, label: row.title, yearEnd: null })),
-    ...(otDay ? [{ date: new Date(Date.UTC(month.year, month.month - 1, otDay)), kind: "OT" as const, label: "Overtime claims close", yearEnd: null }] : []),
+    ...(otDay ? [{ date: new Date(Date.UTC(month.year, month.month - 1, otDay)), kind: "OT" as const, label: "Overtime submission", yearEnd: null }] : []),
     ...holidays.map((row) => ({ date: row.date, kind: "HOLIDAY" as const, label: row.name, yearEnd: null })),
   ].sort((a, b) => a.date.getTime() - b.date.getTime());
 

@@ -17,7 +17,6 @@ const PATHS: Record<NavKey | "logout", string[]> = {
   audit: ["M6 3h9l4 4v14H6z", "M14 3v5h5", "M9 13h7M9 17h7"],
   backup: ["M4 7c0-2 4-3 8-3s8 1 8 3-4 3-8 3-8-1-8-3z", "M4 7v10c0 2 4 3 8 3s8-1 8-3V7", "M4 12c0 2 4 3 8 3s8-1 8-3"],
   settings: ["M4 7h10M18 7h2M4 17h2M10 17h10", "M14 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0", "M6 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"],
-  overtime: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M12 8v8M8 12h8"],
   password: ["M6 11h12v10H6z", "M9 11V7a3 3 0 0 1 6 0v4"],
   logout: ["M15 4h4v16h-4", "M10 8l-4 4 4 4", "M6 12h10"],
 };

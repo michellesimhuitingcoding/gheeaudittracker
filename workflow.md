@@ -485,16 +485,8 @@ portfolios, jobs (includes progress), timesheet, staff, settings, billing, payme
 listed once with the year end it is for: statutory audit (6 months after the year end, Sdn Bhd with Audit), tax returns (the job's
 own due date where a job exists), CP204 submission (30 days before the basis period) and revision (15th of the 6th, 9th and 11th
 month), SSM financial statements (30 days after the 6 months) and annual return (30 days after the incorporation anniversary),
-firm deadlines (added on the Calendar by Admin roles and Managers), the overtime claim closing date, holidays and who is away.
+firm deadlines (added on the Calendar by Admin roles and Managers), the overtime submission date (the 6th by default, set by the Master Admin; claims themselves are handled outside the app), holidays and who is away.
 Pre-audit deadlines are not on the Calendar. Per-client SSM extensions are not built yet.
-
-**Overtime claims (2026-12-17).** Overtime is logged on the timesheet against a client's job. Staff (Juniors, Seniors, Audit
-Administrative, Admin and the Audit Admin roles) send a month with one click on the Overtime claims page; the Manager offered
-first is the one whose clients took most of the hours. The Manager approves, then any Partner approves; either can return it with a
-reason. A month can be sent during the month and up to the closing day of the next month (6th by default, the Master Admin
-changes it in Settings); a returned claim can be sent again after that. The claim keeps a copy of the entries as sent. Admin
-(billing and payroll), Partners and the Master Admin see approved claims and download them by month as a CSV file for Excel.
-Hours only, no money. Managers and Partners claim none.
 
 **Grouped sidebar.** The menu has Home on top, then four headings: Clients (Master Listing, Strike off & winding up), Work (Jobs, Calendar,
 Job Allocation Listing, Timesheet), Monitor (Portfolio monitor) and Admin (Staff, Rates & holidays,
