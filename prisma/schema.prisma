@@ -883,6 +883,8 @@ model TaxRevisionReminder {
   calculatedDueOn DateTime          @db.Date
   dueOn           DateTime          @db.Date
   status          TaxReminderStatus @default(OPEN)
+  // The day the revision was submitted, when the estimate was revised.
+  submittedOn     DateTime?         @db.Date
   answeredById    String?
   answeredBy      Staff?            @relation("TaxRevisionAnsweredBy", fields: [answeredById], references: [id], onDelete: Restrict)
   answeredAt      DateTime?

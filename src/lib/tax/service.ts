@@ -578,47 +578,65 @@ export async function openRevisionReminders(viewer: { id: string; role: Role }, 
   return rows.filter((row) => endOfMonthOf(isoDate(row.calculatedDueOn)) >= today);
 }
 
-// Records the client's answer. "Revised" opens a CP204A job for that month.
+// Records what happened in a revision month: no change, or revised and the day it was submitted. A revision
+// is kept as a submitted CP204A job, so it is listed with the other submissions.
 export async function answerRevisionReminder(actor: Actor, reminderId: string, input: unknown): Promise<Result> {
   const parsed = revisionAnswerSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { answer } = parsed.data;
   if (!canAnswerRevision(actor.role)) return { ok: false, error: "You cannot answer this reminder." };
+  const revised = answer === "REVISED";
+  const submittedOn = revised ? (parsed.data.submittedOn ?? "") : "";
+  if (revised && !(/^\d{4}-\d{2}-\d{2}$/.test(submittedOn) && !Number.isNaN(Date.parse(submittedOn)) && submittedOn <= todayInMyt())) {
+    return { ok: false, fieldErrors: { submittedOn: ["Enter the date it was submitted, not in the future."] } };
+  }
+  const hours = revised ? Number(parsed.data.hours || 0) : 0;
+  if (!Number.isFinite(hours) || hours < 0 || hours > 24) return { ok: false, fieldErrors: { hours: ["Enter the hours spent."] } };
 
-  return db.$transaction(async (tx) => {
+  return db.$transaction(async (tx): Promise<Result> => {
     const reminder = await tx.taxRevisionReminder.findUnique({
       where: { id: reminderId },
       include: { taxJob: { include: { client: { select: teamSelect } } } },
     });
     if (!reminder) return { ok: false, error: "Reminder not found." };
-    if (reminder.status !== "OPEN") return { ok: false, error: "This reminder has already been answered." };
+    // One marked revised before dates were kept can still have its date typed in.
+    const undated = reminder.status === "REVISED" && !reminder.submittedOn && revised;
+    if (reminder.status !== "OPEN" && !undated) return { ok: false, error: "This reminder has already been answered." };
 
-    await tx.taxRevisionReminder.update({
-      where: { id: reminderId },
-      data: { status: answer, answeredById: actor.id, answeredAt: new Date() },
-    });
-    let opened = false;
-    if (answer === "REVISED") {
+    let warning = "";
+    if (revised) {
       const title = `${ordinalMonth(reminder.month)} revision`;
       const have = await tx.taxJob.findFirst({
         where: { clientId: reminder.taxJob.clientId, form: "CP204A", periodEnd: reminder.taxJob.periodEnd, title },
         select: { id: true },
       });
-      if (!have) {
-        await insertJob(tx, actor, reminder.taxJob.client, "CP204A", reminder.taxJob.periodEnd.getUTCFullYear(), title);
-        opened = true;
-      }
+      const revision =
+        have ?? (await insertJob(tx, actor, reminder.taxJob.client, "CP204A", reminder.taxJob.periodEnd.getUTCFullYear(), title));
+      const time = await logTimeWithMove(tx, actor, { taxJobId: revision.id }, submittedOn, hours, "CP204 revision submitted.");
+      // Thrown, so the job just opened is not kept without its date.
+      if (time.error) throw new RefusedTime(time.error);
+      warning = time.warning;
+      await tx.taxJob.update({ where: { id: revision.id }, data: { stage: "DONE", submittedOn: asDate(submittedOn), submittedById: actor.id } });
     }
+    await tx.taxRevisionReminder.update({
+      where: { id: reminderId },
+      data: { status: answer, answeredById: actor.id, answeredAt: new Date(), ...(revised && { submittedOn: asDate(submittedOn) }) },
+    });
     await recordAudit(tx, {
       action: "CP204_REMINDER_ANSWERED",
       actorId: actor.id,
       entityType: "TaxJob",
       entityId: reminder.taxJobId,
-      changes: { month: reminder.month, answer, openedCp204a: opened },
+      changes: { month: reminder.month, answer, ...(revised && { submittedOn }) },
     });
-    return { ok: true, message: answer === "REVISED" ? "Marked as revised." + (opened ? " A CP204A job was opened." : "") : "Marked as no change." };
-  }, serializable);
+    return { ok: true, message: revised ? `Revision recorded for ${formatDate(asDate(submittedOn))}.${warning}` : "Marked as no change." };
+  }, serializable).catch((error: unknown): Result => {
+    if (error instanceof RefusedTime) return { ok: false, fieldErrors: { hours: [error.message] } };
+    throw error;
+  });
 }
+
+class RefusedTime extends Error {}
 
 // The date the firm wants the client's answer by. Staff may move it; it never changes the LHDN window.
 export async function setRevisionDueDate(actor: Actor, reminderId: string, input: unknown): Promise<Result> {

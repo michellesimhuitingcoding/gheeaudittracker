@@ -284,7 +284,11 @@ describe("CP204 revise reminders", () => {
     expect((await openRevisionReminders(manager, "2099-06-20")).filter((row) => row.taxJobId === job.id)).toHaveLength(1); // still open to month end
     expect((await openRevisionReminders(manager, "2099-07-01")).filter((row) => row.taxJobId === job.id)).toHaveLength(0); // month passed
     expect(await answerRevisionReminder(partner, reminders[0].id, { answer: "REVISED" })).toMatchObject({ ok: false });
-    expect(await answerRevisionReminder(manager, reminders[0].id, { answer: "REVISED" })).toMatchObject({ ok: true });
+    expect(await answerRevisionReminder(manager, reminders[0].id, { answer: "REVISED" })).toMatchObject({ ok: false }); // needs the date
+    expect(await answerRevisionReminder(manager, reminders[0].id, { answer: "REVISED", submittedOn: "2026-01-05", hours: "2" })).toMatchObject({ ok: true });
+    const revision = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204A" } });
+    expect(revision.stage).toBe("DONE");
+    expect(revision.submittedOn?.toISOString().slice(0, 10)).toBe("2026-01-05");
     expect(await answerRevisionReminder(manager, reminders[0].id, { answer: "NO_CHANGE" })).toMatchObject({ ok: false });
     expect(await db.taxJob.count({ where: { clientId: sdn.id, form: "CP204A", title: "6th month revision" } })).toBe(1);
     expect((await openRevisionReminders(manager, "2099-05-01")).filter((row) => row.taxJobId === job.id)).toHaveLength(0);

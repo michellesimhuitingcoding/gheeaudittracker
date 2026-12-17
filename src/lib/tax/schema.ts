@@ -92,6 +92,9 @@ export const formESchema = z.object({
 
 export const revisionAnswerSchema = z.object({
   answer: z.enum(["REVISED", "NO_CHANGE"], { error: "Choose an answer." }),
+  // A revision is recorded with the day it was submitted, and any time spent on it.
+  submittedOn: z.string().optional(),
+  hours: z.string().optional(),
 });
 
 export const revisionDateSchema = z.object({
@@ -102,7 +105,11 @@ export const revisionDateSchema = z.object({
     }),
 });
 
-export const revisionAnswerFormValues = (formData: FormData) => ({ answer: text(formData, "answer") });
+export const revisionAnswerFormValues = (formData: FormData) => ({
+  answer: text(formData, "answer"),
+  submittedOn: text(formData, "submittedOn"),
+  hours: text(formData, "hours"),
+});
 export const revisionDateFormValues = (formData: FormData) => ({ dueOn: text(formData, "dueOn") });
 
 export const taxStageFormValues = (formData: FormData) => ({

@@ -13,9 +13,6 @@ import { formatDateTime, todayInMyt } from "@/lib/format";
 import {
   TAX_FORM_LABELS,
   checkTaxMove,
-  daysUntil,
-  dueTone,
-  endOfMonthOf,
   needsTaxReviewNote,
   ordinalMonth,
   skipsPartnerReview,
@@ -50,12 +47,11 @@ import {
   completeTaxAdminStepAction,
   recordTaxDespatchAction,
   resetTaxDueDateAction,
-  setRevisionDateAction,
   setTaxDueDateAction,
   setTaxExtrasAction,
   setSubmittedDateAction,
 } from "../actions";
-import { DueDateForm, RevisionAnswerForm, RevisionDateForm, TaxExtrasForm } from "../tax-forms";
+import { DueDateForm, NoChangeForm, RevisedForm, TaxExtrasForm } from "../tax-forms";
 import { canRecordDocuments } from "@/lib/jobs/documents";
 import { SUBMITTED_STAGES, canSetFormEFields, canSetSubmittedDate } from "@/lib/tax/permissions";
 import { FormEFieldsForm } from "../tax-forms";
@@ -91,7 +87,6 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       timeBillings: { orderBy: { upTo: "desc" }, include: { sentBy: { select: { name: true } }, billedBy: { select: { name: true } } } },
       despatchedBy: { select: { name: true } },
       submittedBy: { select: { name: true } },
-      dueDateEditedBy: { select: { name: true } },
       documents: { where: { removedAt: null }, orderBy: [{ receivedOn: "asc" }, { createdAt: "asc" }], include: { receivedBy: { select: { name: true } } } },
       timesheetReviewedBy: { select: { name: true } },
       timesheetBilledBy: { select: { name: true } },
@@ -128,8 +123,6 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
   const currentIndex = stages.indexOf(job.stage);
   const today = todayInMyt();
   const due = job.dueDate ? job.dueDate.toISOString().slice(0, 10) : null;
-  const days = due ? daysUntil(due, today) : null;
-  const calculated = job.calculatedDueDate ? job.calculatedDueDate.toISOString().slice(0, 10) : null;
   const edited = Boolean(job.dueDateEditedAt);
   const formName = job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form];
 
@@ -225,6 +218,17 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             )}
           </div>
         )}
+        <details id="due-date" className="scroll-mt-20 text-sm text-navy">
+          <summary className="cursor-pointer underline">Change reminder date</summary>
+          <div className="pt-2">
+            <DueDateForm
+              action={setTaxDueDateAction.bind(null, job.id)}
+              reset={resetTaxDueDateAction.bind(null, job.id)}
+              current={due ?? ""}
+              canReset={edited && Boolean(job.calculatedDueDate)}
+            />
+          </div>
+        </details>
         {canWork && timesheetCategories(viewer.role).length > 0 && job.timesheetLock === "OPEN" && (
           <div>
             <Link href={`/timesheet?job=tax:${job.id}#log-entry`} className={primaryButtonClass}>
@@ -372,33 +376,6 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       </Card>
       </div>
 
-      <div id="due-date" className="scroll-mt-20">
-      <Card title="Due date">
-        {due && job.dueDate ? (
-          <p className="flex flex-wrap items-center gap-3 text-sm text-navy">
-            <strong>{formatDate(job.dueDate)}</strong>
-            {!finished && days !== null && (
-              <StatusPill tone={dueTone(days)}>{days < 0 ? `${-days} days overdue` : `${days} days left`}</StatusPill>
-            )}
-            {edited && <span className="text-navy/70">edited by {job.dueDateEditedBy?.name ?? "—"}</span>}
-          </p>
-        ) : (
-          <p className="text-sm text-navy/70">No due date yet. The system cannot calculate one for this form.</p>
-        )}
-        {edited && (
-          <p className="text-sm text-navy/70">
-            The system calculated {calculated ? formatDate(job.calculatedDueDate!) : "no date"}. Reason: {job.dueDateReason}
-          </p>
-        )}
-        <DueDateForm
-          action={setTaxDueDateAction.bind(null, job.id)}
-          reset={resetTaxDueDateAction.bind(null, job.id)}
-          current={due ?? ""}
-          canReset={edited && Boolean(calculated)}
-        />
-      </Card>
-      </div>
-
       <TimesheetCard
         viewer={viewer}
         client={job.client}
@@ -414,48 +391,52 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       />
 
       {job.form === "CP204" && (
-        <Card title="Revise the estimate?">
-          <p className="mb-3 text-sm text-navy/70">
-            A CP204 estimate can be revised in the 6th, 9th and 11th month of the basis period. Ask the client before each one,
-            then record the answer. Set the date you want their answer by.
-          </p>
-          <ul className="flex flex-col gap-4">
-            {job.revisionReminders.map((reminder) => {
-              const dueOn = reminder.dueOn.toISOString().slice(0, 10);
-              const left = daysUntil(dueOn, today);
-              const passed = endOfMonthOf(reminder.calculatedDueOn.toISOString().slice(0, 10)) < today;
-              const notYet = reminder.opensOn.toISOString().slice(0, 10) > today;
-              return (
-                <li key={reminder.id} className="flex flex-col gap-2 border-b border-line pb-4 last:border-0 last:pb-0">
-                  <div className="flex flex-wrap items-center gap-3 text-sm text-navy">
-                    <strong>{ordinalMonth(reminder.month)}</strong>
-                    <span>answer wanted by {formatDate(reminder.dueOn)}</span>
-                    {reminder.status === "OPEN" && passed ? (
-                      <StatusPill tone="muted">Month passed</StatusPill>
-                    ) : reminder.status === "OPEN" && notYet ? (
-                      <StatusPill tone="muted">Opens {formatDate(reminder.opensOn)}</StatusPill>
-                    ) : reminder.status === "OPEN" ? (
-                      <StatusPill tone={dueTone(left)}>{left < 0 ? `${-left} days overdue` : `${left} days left`}</StatusPill>
-                    ) : (
-                      <StatusPill tone="cobalt">{reminder.status === "REVISED" ? "Revised" : "No change"}</StatusPill>
-                    )}
-                    {reminder.answeredBy && <span className="text-navy/70">by {reminder.answeredBy.name}</span>}
-                  </div>
-                  {reminder.status === "OPEN" && !passed && canAnswerRevision(viewer.role) && (
-                    <div className="flex flex-wrap items-end gap-4">
-                      <RevisionDateForm action={setRevisionDateAction.bind(null, reminder.id)} current={dueOn} />
-                      {!notYet && (
-                        <>
-                          <RevisionAnswerForm action={answerRevisionAction.bind(null, reminder.id)} answer="REVISED" label="Client will revise" />
-                          <RevisionAnswerForm action={answerRevisionAction.bind(null, reminder.id)} answer="NO_CHANGE" label="No change" />
-                        </>
+        <Card title="CP204 submissions">
+          <DataTable>
+            <thead>
+              <tr>
+                <th>CP204</th>
+                <th>Submitted</th>
+                <th>Recorded by</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="font-semibold">Original estimate</td>
+                <td>{job.submittedOn ? formatDate(job.submittedOn) : "Not submitted yet"}</td>
+                <td>{job.submittedBy?.name ?? "—"}</td>
+              </tr>
+              {job.revisionReminders.map((reminder) => {
+                const notYet = reminder.opensOn.toISOString().slice(0, 10) > today;
+                const undated = reminder.status === "REVISED" && !reminder.submittedOn;
+                const action = answerRevisionAction.bind(null, reminder.id);
+                return (
+                  <tr key={reminder.id}>
+                    <td className="font-semibold">{ordinalMonth(reminder.month)}</td>
+                    <td>
+                      {reminder.submittedOn ? (
+                        `Revised, ${formatDate(reminder.submittedOn)}`
+                      ) : reminder.status === "NO_CHANGE" ? (
+                        "No change"
+                      ) : notYet ? (
+                        <span className="text-navy/60">Not open yet</span>
+                      ) : canAnswerRevision(viewer.role) ? (
+                        <div className="flex flex-wrap items-end gap-4">
+                          {!undated && <NoChangeForm action={action} />}
+                          <RevisedForm action={action} today={today} />
+                        </div>
+                      ) : undated ? (
+                        "Revised, date not recorded"
+                      ) : (
+                        "Not recorded"
                       )}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                    </td>
+                    <td>{reminder.answeredBy?.name ?? "—"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </DataTable>
         </Card>
       )}
 

@@ -99,7 +99,7 @@ export function DueDateForm({
     <div className="flex flex-col gap-3">
       <form onSubmit={onSubmit} className="flex max-w-3xl flex-wrap items-end gap-3">
         <label className={labelClass}>
-          Due date
+          Reminder date
           <input name="dueDate" type="date" required defaultValue={current} className={inputClass} />
           <FieldError state={state} name="dueDate" />
         </label>
@@ -109,7 +109,7 @@ export function DueDateForm({
           <FieldError state={state} name="reason" />
         </label>
         <button type="submit" disabled={pending} className={primaryButtonClass}>
-          {pending ? "Saving…" : "Change due date"}
+          {pending ? "Saving…" : "Save reminder date"}
         </button>
         {canReset && (
           <button
@@ -236,34 +236,42 @@ export function OpenFormEForm({ action, defaultYear }: { action: Action; default
   );
 }
 
-export function RevisionDateForm({ action, current }: { action: Action; current: string }) {
-  const [state, onSubmit, pending] = useFormAction(action);
-  return (
-    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
-      <label className={labelClass}>
-        Answer wanted by
-        <input name="dueOn" type="date" required defaultValue={current} className={`${inputClass} w-44`} />
-      </label>
-      <button type="submit" disabled={pending} className={secondaryButtonClass}>
-        {pending ? "Saving…" : "Save date"}
-      </button>
-      <FieldError state={state} name="dueOn" />
-    </form>
-  );
-}
-
-export function RevisionAnswerForm({ action, answer, label }: { action: Action; answer: "REVISED" | "NO_CHANGE"; label: string }) {
+export function NoChangeForm({ action }: { action: Action }) {
   const [state, onSubmit, pending] = useFormAction(action);
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-1">
-      <input type="hidden" name="answer" value={answer} />
-      <button type="submit" disabled={pending} className={answer === "REVISED" ? primaryButtonClass : secondaryButtonClass}>
-        {pending ? "Saving…" : label}
+      <input type="hidden" name="answer" value="NO_CHANGE" />
+      <button type="submit" disabled={pending} className={secondaryButtonClass}>
+        {pending ? "Saving…" : "No change"}
       </button>
       <FormMessage state={state} />
     </form>
   );
 }
 
-// One click opens the Form C job for the audit's own year, whatever stage the audit is at.
+export function RevisedForm({ action, today }: { action: Action; today: string }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+  return (
+    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
+      <input type="hidden" name="answer" value="REVISED" />
+      <label className={labelClass}>
+        Date submitted
+        <input name="submittedOn" type="date" required defaultValue={today} max={today} className={`${inputClass} !w-44`} />
+      </label>
+      <label className={labelClass}>
+        Hours (optional)
+        <input name="hours" type="number" inputMode="decimal" step="0.25" min="0" className={`${inputClass} !w-24`} />
+      </label>
+      <button type="submit" disabled={pending} className={primaryButtonClass}>
+        {pending ? "Saving…" : "Revised"}
+      </button>
+      <div className="w-full">
+        <FieldError state={state} name="submittedOn" />
+        <FieldError state={state} name="hours" />
+        <FormMessage state={state} />
+      </div>
+    </form>
+  );
+}
+
 import { TeamFields, type TeamChoice } from "../jobs/team-fields";
