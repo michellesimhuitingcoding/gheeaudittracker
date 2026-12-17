@@ -62,7 +62,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
           select: {
             id: true,
             name: true,
-            closureCase: { select: { type: true, stage: true } },
+            closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } },
             ownerId: true,
             managerId: true,
             partnerId: true,

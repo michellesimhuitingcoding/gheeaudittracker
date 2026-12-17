@@ -131,14 +131,15 @@ staff record.
 - Audit Admin Manager/Assistant, Secretarial: none
 
 **Hourly rate visibility:**
-- Editable: Admin, Master Admin, Audit Admin Manager
-- Manager/Partner: view only
-- Junior/Senior/Secretarial: none
+- Editable: Audit Administrative and Master Admin (changed 2026-12-17)
+- Manager/Partner: view only, and not one another's (each sees their own)
+- Everyone else: none
+- Timecost on jobs: Managers and Partners only
 
 **Settings edit:**
 - Master Admin: all
-- Admin: hourly rates, salaries, OT pay fields
-- Audit Admin Manager: hourly rates only
+- Admin: salaries, OT pay fields
+- Audit Administrative: hourly rates
 - Others: view only
 
 ## 5. Client Fields
@@ -194,7 +195,7 @@ Retention: 7 years (MIA minimum is 6)
 - Lock status: Open → Reviewed → Billed (billing lock)
 
 **Timecost:**
-- hours × hourly rate (manual estimate set by Admin/MA/AAM)
+- hours × hourly rate (manual estimate set by Audit Administrative or the Master Admin)
 - Budget hours + budget cost per job
 - Variance visible
 - Frozen when timesheet locked
@@ -344,9 +345,11 @@ Manager or Partner; freezes the timecost at current rates), then Billed (they or
 add, change or remove time on that tax job, and it leaves the timesheet job list.
 
 **Strike Off & Winding Up (built).** Strike Off & Winding Up is a menu page (/closures) for Secretarial, Secretarial Assistant,
-Partners, Managers (Assistant, Manager, Senior), Admin, Audit Admin Manager and Master Admin to view. Only Secretarial,
-Partners, Managers and Admin open a case, change its details or move its stage (Secretarial Assistant, Audit Admin Manager
-and Master Admin view only). A client has at most one case, of type Strike off (Section 550, Companies Act 2016) or Winding
+Partners, Managers (Assistant, Manager, Senior), Audit Administrative, Admin, Audit Admin Manager and Master Admin to view.
+Managers, Audit Administrative and Admin update a case at any stage. Secretarial and Secretarial Assistant open a case, change
+its details (not the LHDN clearance) and move it to their own stages (SSM lodgement, gazette, struck off), not to final accounts
+and tax clearance. Partners, Audit Admin Manager and Master Admin view only. A case that is not yet struck off or dissolved can be
+withdrawn with a reason by Managers, Audit Administrative or Admin: the client is active again and the history stays. A client has at most one case, of type Strike off (Section 550, Companies Act 2016) or Winding
 up (members' voluntary, creditors' or court; say which in the notes). The case moves one stage at a time through five
 stages with a different name on each track: 1 Directors' and members' resolution, cessation of business; 2 Final accounts
 and LHDN tax clearance; 3 SSM Section 550 application lodged (Strike off) / Liquidator appointed and lodged (Winding up);
@@ -488,13 +491,22 @@ month), SSM financial statements (30 days after the 6 months) and annual return 
 firm deadlines (added on the Calendar by Admin roles and Managers), the overtime submission date (the 6th by default, set by the Master Admin; claims themselves are handled outside the app), holidays and who is away.
 Pre-audit deadlines are not on the Calendar. Per-client SSM extensions are not built yet.
 
+**Audit Administrative (2026-12-17).** The Audit Admin Manager and Audit Administrative are one person, so both roles have the
+same access, and only Audit Administrative is offered when adding staff. "Audit admin" means the Audit Admin Assistant. Admin is
+billing.
+
+**Access (2026-12-17).** Only Admin, Audit Admin Assistant, Audit Admin Manager and Master Admin mark staff away. Staff have an
+office extension, set by the Master Admin. Everyone opens the Audit log; only the Master Admin, Partners and Managers see other
+people's timesheet, log-in and password entries, and money is left out for those who may not see it. Only the Master Admin sets or
+changes passwords: there is no Change password for others and nobody is made to change one. The Master Listing marks a client
+`BACKLOG · FY …` when accounts of years older than the latest year end passed are still being audited.
+
 **Grouped sidebar.** The menu has Home on top, then four headings: Clients (Master Listing, Strike off & winding up), Work (Jobs, Calendar,
 Job Allocation Listing, Timesheet), Monitor (Portfolio monitor) and Admin (Staff, Rates & holidays,
 Auditors, Audit log, Change password). A person sees only the links their role allows, and a heading appears only above a link they can see.
 
 **Nothing repeated or empty.** The Jobs page no longer carries its own Calendar and Master Listing buttons (they are in the sidebar), Home no
-longer has a welcome card (only the morning briefing), and Change password opens inside the normal page layout with no Back link (only a
-person on a temporary password sees the plain card with Log out). The Calendar shows every open tax job on its due date (the date the team
+longer has a welcome card (only the morning briefing), and Change password (Master Admin only) opens inside the normal page layout with no Back link. The Calendar shows every open tax job on its due date (the date the team
 set, if it was changed), the pre-audit deadlines, and the statutory Form C date only where there is no Form C job for it yet.
 
 **Home: waiting on you.** Below the morning briefing, Home lists every open audit and tax job whose turn it is on the signed-in person,

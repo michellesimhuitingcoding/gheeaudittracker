@@ -13,7 +13,7 @@ describe("who may read whose timesheet", () => {
   });
 
   it("keeps Juniors, Admin and Audit Admin Assistant to their own", () => {
-    for (const viewer of ["JUNIOR_1", "JUNIOR_2", "ADMIN", "AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"] as Role[]) {
+    for (const viewer of ["JUNIOR_1", "JUNIOR_2", "ADMIN", "AUDIT_ADMIN_ASSISTANT"] as Role[]) {
       for (const subject of ["JUNIOR_1", "SENIOR_1", "MANAGER", "PARTNER"] as Role[]) {
         expect(sees(viewer, subject)).toBe(false);
       }
@@ -36,7 +36,7 @@ describe("who may read whose timesheet", () => {
   });
 
   it("lets Partner, Audit Administrative and Master Admin read everyone", () => {
-    for (const viewer of ["PARTNER", "AUDIT_ADMINISTRATIVE", "MASTER_ADMIN"] as Role[]) {
+    for (const viewer of ["PARTNER", "AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_MANAGER", "MASTER_ADMIN"] as Role[]) {
       for (const subject of ["JUNIOR_1", "SENIOR_2", "MANAGER", "PARTNER", "ADMIN"] as Role[]) expect(sees(viewer, subject)).toBe(true);
       expect(canViewOthersTimesheets(viewer)).toBe(true);
     }

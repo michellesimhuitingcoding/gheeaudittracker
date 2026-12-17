@@ -34,7 +34,7 @@ export function ResetPasswordForm({ action }: { action: Action }) {
   return (
     <form action={formAction} className="flex max-w-md flex-col gap-2">
       <label className="flex flex-col gap-1.5 text-sm font-medium text-navy">
-        Temporary password
+        New password
         <input
           name="password"
           type="password"

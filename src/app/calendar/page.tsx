@@ -66,7 +66,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
     db.firmDeadline.findMany({ where: { date: { gte: from, lte: to } }, orderBy: [{ date: "asc" }, { title: "asc" }] }),
     db.client.findMany({
       where: { status: "ACTIVE" },
-      select: { id: true, entityType: true, services: true, fyeDay: true, fyeMonth: true, incorporationDate: true, closureCase: { select: { id: true } } },
+      select: { id: true, entityType: true, services: true, fyeDay: true, fyeMonth: true, incorporationDate: true, closureCase: { where: { withdrawnAt: null }, select: { id: true } } },
     }),
     db.taxJob.findMany({
       where: { client: { status: "ACTIVE" } },

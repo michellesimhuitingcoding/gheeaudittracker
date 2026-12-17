@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { isoDate } from "@/lib/deadlines";
 import type { Role } from "@/generated/prisma/enums";
-import { MANAGER_ROLES } from "@/lib/roles";
+import { ADMIN_ROLES, MANAGER_ROLES } from "@/lib/roles";
 
 // Who sees the staff directory, and who may mark someone away.
-export const VIEW_STAFF_DIRECTORY: readonly Role[] = ["ADMIN", "MASTER_ADMIN", "PARTNER", ...MANAGER_ROLES];
-export const SET_AWAY: readonly Role[] = VIEW_STAFF_DIRECTORY;
+export const VIEW_STAFF_DIRECTORY: readonly Role[] = [...ADMIN_ROLES, "PARTNER", ...MANAGER_ROLES];
+export const SET_AWAY: readonly Role[] = ADMIN_ROLES;
 
 export const MAX_REASON_LENGTH = 60;
 

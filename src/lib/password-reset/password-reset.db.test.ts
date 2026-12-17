@@ -65,7 +65,7 @@ describe("password reset requests (database)", () => {
     expect(await openResetRequests("MANAGER")).toEqual([]);
   });
 
-  it("closes the request when the Master Admin sets a temporary password", async () => {
+  it("closes the request when the Master Admin sets a new password", async () => {
     const member = await staff();
     await requestPasswordReset(member.email);
     expect(await resetStaffPassword(masterAdminId, member.id, TEMP_PASSWORD)).toMatchObject({ ok: true });
@@ -74,12 +74,15 @@ describe("password reset requests (database)", () => {
     expect(request).toMatchObject({ resolvedById: masterAdminId });
     expect(request.resolvedAt).not.toBeNull();
     const updated = await db.staff.findUniqueOrThrow({ where: { id: member.id } });
-    expect(updated.mustChangePassword).toBe(true);
+    expect(updated.mustChangePassword).toBe(false);
     expect(await verifyPassword(TEMP_PASSWORD, updated.passwordHash)).toBe(true);
   });
 
-  it("lets staff replace a temporary password with their own and logs it", async () => {
-    const member = await staff();
+  it("lets only the Master Admin change their own password, and logs it", async () => {
+    const other = await staff();
+    const tried = await changeOwnPassword(other.id, { currentPassword: OLD_PASSWORD, password: NEW_PASSWORD, confirm: NEW_PASSWORD });
+    expect(tried).toMatchObject({ ok: false });
+    const member = await staff("MASTER_ADMIN");
     await resetStaffPassword(masterAdminId, member.id, TEMP_PASSWORD);
     const input = { currentPassword: TEMP_PASSWORD, password: NEW_PASSWORD, confirm: NEW_PASSWORD };
     expect(await changeOwnPassword(member.id, input)).toEqual({ ok: true, message: "Password changed." });
@@ -92,7 +95,7 @@ describe("password reset requests (database)", () => {
   });
 
   it("refuses a wrong current password or the same password", async () => {
-    const member = await staff();
+    const member = await staff("MASTER_ADMIN");
     expect(
       await changeOwnPassword(member.id, { currentPassword: "wrong password", password: NEW_PASSWORD, confirm: NEW_PASSWORD }),
     ).toEqual({ ok: false, fieldErrors: { currentPassword: ["Current password is incorrect."] } });

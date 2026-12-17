@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
 import { hasRole } from "@/lib/permissions";
 import { ROLE_LABELS, MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
-import { EDIT_HOURLY_RATES, MANAGE_PUBLIC_HOLIDAYS, VIEW_HOURLY_RATES } from "@/lib/timecost/permissions";
+import { EDIT_HOURLY_RATES, MANAGE_PUBLIC_HOLIDAYS, VIEW_HOURLY_RATES, canSeeRate } from "@/lib/timecost/permissions";
 import { formatRinggit } from "@/lib/timecost/timecost";
 import { STANDARD_HOURS_PER_DAY } from "@/lib/timecost/utilisation";
 import { addPublicHolidayAction, removePublicHolidayAction, setHourlyRateAction } from "./actions";
@@ -62,6 +62,8 @@ async function Rates() {
                       action={setHourlyRateAction.bind(null, member.id)}
                       current={member.hourlyRate?.toFixed(2) ?? ""}
                     />
+                  ) : !canSeeRate(viewer, member) ? (
+                    <span className="text-navy/60">Private</span>
                   ) : member.hourlyRate ? (
                     formatRinggit(Number(member.hourlyRate))
                   ) : (

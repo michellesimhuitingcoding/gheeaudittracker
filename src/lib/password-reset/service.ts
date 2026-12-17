@@ -50,8 +50,9 @@ export async function changeOwnPassword(staffId: string, input: unknown): Promis
   if (!parsed.success) return { ok: false, fieldErrors: z.flattenError(parsed.error).fieldErrors };
   const { currentPassword, password } = parsed.data;
 
-  const staff = await db.staff.findUnique({ where: { id: staffId }, select: { passwordHash: true } });
+  const staff = await db.staff.findUnique({ where: { id: staffId }, select: { passwordHash: true, role: true } });
   if (!staff) return { ok: false, error: "Staff member not found." };
+  if (staff.role !== "MASTER_ADMIN") return { ok: false, error: "Only the Master Admin sets and changes passwords." };
   if (!(await verifyPassword(currentPassword, staff.passwordHash))) {
     return { ok: false, fieldErrors: { currentPassword: ["Current password is incorrect."] } };
   }

@@ -5,9 +5,10 @@ import { navItemsFor } from "@/lib/navigation";
 const keys = (role: Role) => navItemsFor({ id: "s1", role }).map((item) => item.key);
 
 describe("navItemsFor", () => {
-  it("gives everyone home and change password, with no separate Notifications or Dashboard", () => {
+  it("gives everyone home and the audit log, and only the Master Admin a password page, with no separate Notifications or Dashboard", () => {
     for (const role of ["JUNIOR_1", "MANAGER", "SECRETARIAL", "MASTER_ADMIN"] as Role[]) {
-      expect(keys(role)).toEqual(expect.arrayContaining(["home", "password"]));
+      expect(keys(role)).toEqual(expect.arrayContaining(["home", "audit"]));
+      expect(keys(role).includes("password")).toBe(role === "MASTER_ADMIN");
       expect(keys(role)).not.toContain("notifications");
       expect(keys(role)).not.toContain("dashboard");
     }
@@ -53,7 +54,7 @@ describe("Workload link", () => {
     expect(items[0]).toMatchObject({ key: "home", group: undefined });
     const order = items.map((item) => item.group).filter((group, index, all) => group !== all[index - 1]);
     expect(order).toEqual(["clients", "work", "monitor", "admin"]);
-    expect(items.find((item) => item.key === "password")?.group).toBe("admin");
+    expect(items.find((item) => item.key === "audit")?.group).toBe("admin");
     expect(items.find((item) => item.key === "timesheet")?.group).toBe("work");
   });
 });

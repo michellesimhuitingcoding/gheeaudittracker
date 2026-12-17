@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { DataTable } from "@/components/ui";
 import { AUDIT_ACTIONS, isAuditAction } from "@/lib/audit";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { describeChanges, formatDateTime } from "@/lib/format";
-import { hasRole } from "@/lib/permissions";
-import { VIEW_AUDIT_LOG } from "@/lib/roles";
+import { auditScope, visibleChanges } from "@/lib/audit-visibility";
 
 export const metadata: Metadata = { title: "Audit log" };
 
@@ -31,8 +29,6 @@ function pageHref(search: { actor?: string; action?: string }, page: number) {
 
 async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
   const viewer = await requireStaff();
-  if (!hasRole(viewer.role, VIEW_AUDIT_LOG)) return <NoPermission />;
-
   const raw = await searchParams;
   const actor = first(raw.actor) || undefined;
   const actionParam = first(raw.action);
@@ -40,9 +36,9 @@ async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
   const page = Math.max(1, Number.parseInt(first(raw.page) ?? "1", 10) || 1);
 
   const [staff, entries] = await Promise.all([
-    db.staff.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.staff.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, role: true } }),
     db.auditLog.findMany({
-      where: { actorId: actor, action },
+      where: { AND: [{ actorId: actor, action }, auditScope(viewer)] },
       orderBy: [{ at: "desc" }, { id: "desc" }],
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE + 1,
@@ -51,6 +47,7 @@ async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
   ]);
   const hasOlder = entries.length > PAGE_SIZE;
   const names = new Map(staff.map((member) => [member.id, member.name]));
+  const people = new Map(staff.map((member) => [member.id, member]));
   const clientIds = [...new Set(entries.filter((entry) => entry.entityType === "Client").map((entry) => entry.entityId))];
   const clients = await db.client.findMany({
     where: { id: { in: clientIds.filter((id): id is string => Boolean(id)) } },
@@ -121,7 +118,7 @@ async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
                 {recordName(entry.entityType, entry.entityId)}
               </td>
               <td>
-                {describeChanges(entry.changes).map((line) => (
+                {describeChanges(visibleChanges(viewer, entry.changes, entry.entityType === "Staff" ? people.get(entry.entityId ?? "") : undefined)).map((line) => (
                   <div key={line}>{line}</div>
                 ))}
                 {entry.detail && <div>{entry.detail}</div>}

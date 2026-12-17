@@ -24,7 +24,7 @@ export function uniqueConflict(error: unknown): FormState {
 }
 
 // Fields recorded in the audit trail. Never include passwordHash.
-const AUDITED_FIELDS = ["staffId", "name", "email", "role"] as const;
+const AUDITED_FIELDS = ["staffId", "name", "email", "role", "officeExtension"] as const;
 
 function invalid(error: z.ZodError): FormState {
   return { ok: false, fieldErrors: z.flattenError(error).fieldErrors };
@@ -130,8 +130,7 @@ export async function resetStaffPassword(actorId: string, id: string, password: 
   const passwordHash = await hashPassword(parsed.data);
 
   return db.$transaction(async (tx) => {
-    // A temporary password: the staff member must choose their own at next login.
-    const result = await tx.staff.updateMany({ where: { id }, data: { passwordHash, mustChangePassword: true } });
+    const result = await tx.staff.updateMany({ where: { id }, data: { passwordHash, mustChangePassword: false } });
     if (result.count === 0) return { ok: false, error: "Staff member not found." };
     await tx.passwordResetRequest.updateMany({
       where: { staffId: id, resolvedAt: null },
@@ -140,7 +139,7 @@ export async function resetStaffPassword(actorId: string, id: string, password: 
     await recordAudit(tx, { action: "STAFF_PASSWORD_RESET", actorId, entityType: "Staff", entityId: id });
     return {
       ok: true,
-      message: "Password reset. Give the temporary password to the staff member — they will choose their own when they log in.",
+      message: "Password set. Give it to the staff member.",
     };
   });
 }

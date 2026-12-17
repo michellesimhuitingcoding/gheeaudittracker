@@ -384,7 +384,7 @@ async function createFormEJobs(tx: Tx, year: number, only: { clientId?: string; 
       ...(only.clientId ? { id: only.clientId } : {}),
       formEService: "OURS",
       // A client being struck off or wound up gets no new jobs on its own.
-      closureCase: { is: null },
+      closureCase: { isNot: { withdrawnAt: null } },
       OR: [{ hasEmployees: "YES" }, { employerENo: { not: null } }],
       status: "ACTIVE",
       dormant: false,
@@ -409,7 +409,7 @@ async function createFormEJobs(tx: Tx, year: number, only: { clientId?: string; 
 // Sdn Bhd we do tax for, with no closure case, and never a second one. Returns true when a job was opened.
 export async function openFormCForAudit(tx: Tx, actorId: string, clientId: string, year: number): Promise<boolean> {
   const client = await tx.client.findFirst({
-    where: { id: clientId, entityType: "SDN_BHD", services: { has: "TAX" }, closureCase: { is: null } },
+    where: { id: clientId, entityType: "SDN_BHD", services: { has: "TAX" }, closureCase: { isNot: { withdrawnAt: null } } },
     select: teamSelect,
   });
   if (!client) return false;
@@ -495,7 +495,7 @@ export async function openDueFormEJobs(today = todayInMyt()): Promise<number> {
 // reminders existed, for example). Returns how many were added.
 export async function raiseRevisionReminders(today = todayInMyt()): Promise<number> {
   const jobs = await db.taxJob.findMany({
-    where: { form: "CP204", periodEnd: { gte: asDate(today) }, client: { status: "ACTIVE", closureCase: { is: null } } },
+    where: { form: "CP204", periodEnd: { gte: asDate(today) }, client: { status: "ACTIVE", closureCase: { isNot: { withdrawnAt: null } } } },
     select: { id: true, periodEnd: true },
   });
   let added = 0;
@@ -513,7 +513,7 @@ export async function openRevisionReminders(viewer: { id: string; role: Role }, 
       status: "OPEN",
       opensOn: { lte: asDate(today) },
       calculatedDueOn: { gte: asDate(addDays(today, -31)) },
-      taxJob: { periodEnd: { gte: asDate(today) }, client: { AND: [filter, { closureCase: { is: null } }] } },
+      taxJob: { periodEnd: { gte: asDate(today) }, client: { AND: [filter, { closureCase: { isNot: { withdrawnAt: null } } }] } },
     },
     orderBy: { dueOn: "asc" },
     select: {

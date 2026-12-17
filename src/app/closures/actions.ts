@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/current-staff";
 import type { FormState } from "@/lib/form-state";
 import { closureDetailsFormValues, closureMoveFormValues, createClosureFormValues } from "@/lib/closures/schema";
-import { createClosureCase, moveClosureStage, updateClosureDetails } from "@/lib/closures/service";
+import { createClosureCase, moveClosureStage, updateClosureDetails, withdrawClosure } from "@/lib/closures/service";
 
 const refresh = () => revalidatePath("/", "layout");
 
@@ -25,6 +25,13 @@ export async function updateClosureDetailsAction(caseId: string, _prev: FormStat
 export async function moveClosureStageAction(caseId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   const result = await moveClosureStage(actor, caseId, closureMoveFormValues(formData));
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function withdrawClosureAction(caseId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await withdrawClosure(actor, caseId, formData.get("reason"));
   if (result.ok) refresh();
   return result;
 }

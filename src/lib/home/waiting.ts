@@ -122,7 +122,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
         xbrlGeneratedAt: { not: null },
         stage: { in: ["PRINTING", "BILL", "DESPATCH"] },
         OR: [{ reportAcknowledgedAt: null }, { mbrsSubmittedAt: null }],
-        client: { closureCase: { is: null } },
+        client: { closureCase: { isNot: { withdrawnAt: null } } },
       },
       select: { id: true, year: true, printedAt: true, reportAcknowledgedAt: true, mbrsSubmittedAt: true, client: { select: { name: true } } },
     });

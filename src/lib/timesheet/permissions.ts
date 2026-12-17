@@ -1,5 +1,5 @@
 import type { Role, TimesheetCategory } from "@/generated/prisma/enums";
-import { MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
+import { MANAGER_ROLES, OPERATIONAL_ROLES, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
 
 export const CATEGORY_LABELS: Record<TimesheetCategory, string> = {
   WORK: "Work",
@@ -37,7 +37,7 @@ export function canUseTimesheet(role: Role): boolean {
 }
 
 // Roles that may cover another team's file: they can tick "Include all firm jobs".
-export const COVER_ROLES: readonly Role[] = [...MANAGER_ROLES, "PARTNER", "ADMIN", "AUDIT_ADMIN_MANAGER"];
+export const COVER_ROLES: readonly Role[] = [...MANAGER_ROLES, "PARTNER", "ADMIN", ...AUDIT_ADMINISTRATIVE_ROLES];
 
 export const canCoverFirmJobs = (role: Role): boolean => COVER_ROLES.includes(role);
 

@@ -62,7 +62,7 @@ export const isActiveClosure = (stage: ClosureStage): boolean => stage !== "DISS
 export const closureBadgeLabel = (type: ClosureType, stage: ClosureStage): string =>
   isActiveClosure(stage) ? CLOSURE_BADGE_LABELS[type] : type === "STRIKE_OFF" ? "STRUCK OFF" : "DISSOLVED";
 
-export const CLOSURE_FILTERS = ["active", "strike-off", "winding-up", "finished"] as const;
+export const CLOSURE_FILTERS = ["active", "strike-off", "winding-up", "finished", "withdrawn"] as const;
 export type ClosureFilter = (typeof CLOSURE_FILTERS)[number];
 
 export const CLOSURE_FILTER_LABELS: Record<ClosureFilter, string> = {
@@ -70,13 +70,16 @@ export const CLOSURE_FILTER_LABELS: Record<ClosureFilter, string> = {
   "strike-off": "Strike off",
   "winding-up": "Winding up",
   finished: "Struck off / dissolved",
+  withdrawn: "Withdrawn",
 };
 
 export function parseClosureFilter(value: string | undefined): ClosureFilter {
   return (CLOSURE_FILTERS as readonly string[]).includes(value ?? "") ? (value as ClosureFilter) : "active";
 }
 
-export function inClosureFilter(filter: ClosureFilter, row: { type: ClosureType; stage: ClosureStage }): boolean {
+export function inClosureFilter(filter: ClosureFilter, row: { type: ClosureType; stage: ClosureStage; withdrawnAt?: Date | null }): boolean {
+  if (filter === "withdrawn") return Boolean(row.withdrawnAt);
+  if (row.withdrawnAt) return false;
   if (filter === "finished") return !isActiveClosure(row.stage);
   if (!isActiveClosure(row.stage)) return false;
   if (filter === "strike-off") return row.type === "STRIKE_OFF";

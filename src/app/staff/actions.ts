@@ -17,6 +17,7 @@ function details(formData: FormData) {
     name: formData.get("name"),
     email: formData.get("email"),
     role: formData.get("role"),
+    officeExtension: formData.get("officeExtension") ?? undefined,
   };
 }
 
