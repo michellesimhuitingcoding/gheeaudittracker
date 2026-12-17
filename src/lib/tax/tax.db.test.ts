@@ -160,7 +160,7 @@ describe("tax jobs (database)", () => {
     expect((await db.taxJob.findUniqueOrThrow({ where: { id: bJob.id } })).stage).toBe("CLIENT_OK");
   });
 
-  it("lets any staff change a due date, and keeps the calculated one", async () => {
+  it("lets only the Master Admin change a due date, and keeps the calculated one", async () => {
     const sdn = await client("SDN_BHD");
     await createTaxJob(manager, sdn.id, { form: "FORM_C", year: 2026 });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
@@ -172,7 +172,11 @@ describe("tax jobs (database)", () => {
     expect(after.calculatedDueDate?.toISOString().slice(0, 10)).toBe("2027-07-31");
     expect(after).toMatchObject({ dueDateReason: "LHDN extension notice", dueDateEditedById: master.id });
 
-    expect(await resetTaxDueDate(admin, job.id)).toMatchObject({ ok: true });
+    for (const other of [admin, manager, senior]) {
+      expect(await setTaxDueDate(other, job.id, { dueDate: "2027-10-30", reason: "r" })).toMatchObject({ ok: false });
+      expect(await resetTaxDueDate(other, job.id)).toMatchObject({ ok: false });
+    }
+    expect(await resetTaxDueDate(master, job.id)).toMatchObject({ ok: true });
     after = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
     expect(after.dueDate?.toISOString().slice(0, 10)).toBe("2027-07-31");
     expect(after.dueDateReason).toBeNull();
@@ -188,8 +192,8 @@ describe("tax jobs (database)", () => {
     await createTaxJob(manager, sdn.id, { form: "CP204A", year: 2026, title: "" });
     const cp = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204A" } });
     expect(cp.dueDate).toBeNull();
-    expect(await resetTaxDueDate(admin, cp.id)).toMatchObject({ ok: false });
-    expect(await setTaxDueDate(admin, cp.id, { dueDate: "2026-11-30", reason: "Firm rule" })).toMatchObject({ ok: true });
+    expect(await resetTaxDueDate(master, cp.id)).toMatchObject({ ok: false });
+    expect(await setTaxDueDate(master, cp.id, { dueDate: "2026-11-30", reason: "Firm rule" })).toMatchObject({ ok: true });
   });
 
   it("tracks the EA statement and rental income on a Form BE job", async () => {

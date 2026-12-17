@@ -4,6 +4,7 @@ import type { Role } from "@/generated/prisma/enums";
 import { diffFields, recordAudit } from "@/lib/audit";
 import { recordWork } from "@/lib/checkin/auto";
 import { db } from "@/lib/db";
+import { COUNTS } from "@/lib/counts/kinds";
 import type { FormState } from "@/lib/form-state";
 import type { TaxForm } from "@/generated/prisma/enums";
 import { TAX_FORM_LABELS } from "@/lib/tax/forms";
@@ -49,6 +50,7 @@ async function loggableJob(
   jobId: string,
   includeAllFirm: boolean,
   date: Date,
+  category: TimesheetEntryInput["category"],
 ): Promise<{ name: string } | { error: string }> {
   const job = await tx.auditJob.findUnique({
     where: { id: jobId },
@@ -63,6 +65,8 @@ async function loggableJob(
   if (!assigned && !(includeAllFirm && canCoverFirmJobs(actor.role))) {
     return { error: NOT_ASSIGNED };
   }
+  const count = COUNTS.find((item) => item.category === category);
+  if (count && !job.client[count.flag]) return { error: `This client does not need a ${count.label.toLowerCase()}.` };
   if (job.timesheetLock !== "OPEN") return { error: LOCKED };
   const sent = await sentForBilling(tx, { jobId }, date);
   if (sent) return { error: sent };
@@ -112,7 +116,7 @@ async function checkEntry(
 
   let jobName: string | null = null;
   if (entry.jobId && JOB_CATEGORIES.includes(entry.category)) {
-    const job = await loggableJob(tx, actor, entry.jobId, entry.includeAllFirm, entry.date);
+    const job = await loggableJob(tx, actor, entry.jobId, entry.includeAllFirm, entry.date, entry.category);
     if ("error" in job) return { ok: false, fieldErrors: { jobId: [job.error] } };
     jobName = job.name;
   }

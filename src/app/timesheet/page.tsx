@@ -6,6 +6,7 @@ import { PageShell } from "@/components/page-shell";
 import { Card, DataTable } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
+import { COUNTS } from "@/lib/counts/kinds";
 import { todayInMyt } from "@/lib/format";
 import { monthToDateUtilisation } from "@/lib/timecost/service";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -60,7 +61,11 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
 
   const today = todayInMyt();
   const date = parseDate(search.date, today);
-  const jobSelect = { id: true, year: true, client: { select: { name: true } } } as const;
+  const jobSelect = {
+    id: true,
+    year: true,
+    client: { select: { name: true, needsStockCount: true, needsCashCount: true, needsPpeSighting: true } },
+  } as const;
   const jobOrder = [{ client: { name: "asc" } }, { year: "desc" }] as const;
   const canCover = isOwn && canCoverFirmJobs(viewer.role);
   const staffQuery = isOwn ? "" : `&staff=${subject.id}`;
@@ -142,6 +147,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
     value: job.id,
     label: `${job.client.name} · FY ${job.year}`,
     group: "Audit Jobs",
+    counts: COUNTS.filter((count) => job.client[count.flag]).map((count) => count.category as string),
   });
   const taxOption = (job: (typeof taxJobs)[number]) => ({
     value: `tax:${job.id}`,

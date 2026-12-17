@@ -35,6 +35,8 @@ export const AUDIT_ACTIONS = {
   TAX_MITRS_UPLOADED: "Recorded MITRS submitted",
   TAX_SUBMISSION_DATE_SET: "Set tax submission date",
   TAX_PAID_DATE_SET: "Set tax paid date",
+  TAX_EXTENSION_SET: "Set tax due date extension",
+  TAX_EXTENSION_REMOVED: "Removed tax due date extension",
   AUDIT_ARCHIVED: "Archived the audit",
   SETTINGS_CHANGED: "Changed settings",
   BACKUP_CREATED: "Made a database backup",

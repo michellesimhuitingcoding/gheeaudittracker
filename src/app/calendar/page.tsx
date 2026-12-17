@@ -61,7 +61,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
 
   const canSet = hasRole(viewer.role, MANAGE_PUBLIC_HOLIDAYS) && canSetFirmDeadlines(viewer.role);
   // The overview covers the whole firm and names no client, so everyone sees the same dates.
-  const [holidays, firmDeadlines, clients, taxJobs, away, settings] = await Promise.all([
+  const [holidays, firmDeadlines, clients, taxJobs, away, settings, extensions] = await Promise.all([
     db.publicHoliday.findMany({ where: { date: { gte: from, lte: to } }, orderBy: { date: "asc" } }),
     db.firmDeadline.findMany({ where: { date: { gte: from, lte: to } }, orderBy: [{ date: "asc" }, { title: "asc" }] }),
     db.client.findMany({
@@ -87,6 +87,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
       select: { name: true, unavailableFrom: true, unavailableTo: true },
     }),
     getSettings(),
+    db.taxExtension.findMany(),
   ]);
 
   const due = statutoryDeadlines(
@@ -94,6 +95,8 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
     taxJobs.map((job) => ({ ...job, finished: isTaxJobFinished(job), revisions: job.revisionReminders })),
     isoDate(from),
     isoDate(to),
+    settings,
+    new Map(extensions.map((row) => [`${row.form}|${isoDate(row.originalDue)}`, isoDate(row.newDue)])),
   );
   const asDate = (value: string) => new Date(`${value}T00:00:00Z`);
   const otDay = settings.otSubmissionDay ? Math.min(settings.otSubmissionDay, to.getUTCDate()) : 0;

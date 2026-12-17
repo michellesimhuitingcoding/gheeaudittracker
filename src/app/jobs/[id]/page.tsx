@@ -132,6 +132,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   const move = checkStageMove(viewer, job.stage, {
     ...job.client,
     signingPartnerIds,
+    assignedStaffIds,
     preAuditDelegated: job.preAuditDelegatedAt !== null,
   });
   const currentIndex = job.stage ? STAGES.indexOf(job.stage) : -1;

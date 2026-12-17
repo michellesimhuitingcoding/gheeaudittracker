@@ -45,6 +45,8 @@ export function statutoryDeadlines(
   from: string,
   to: string,
   rules: SsmRules = DEFAULT_SSM_RULES,
+  // Government extensions, keyed "FORM|usual date", giving the new date.
+  extended: ReadonlyMap<string, string> = new Map(),
 ): Due[] {
   const found = new Map<string, Due>();
   const add = (date: string, kind: DeadlineKind, label: string, yearEnd: string | null) => {
@@ -74,13 +76,16 @@ export function statutoryDeadlines(
       if (!taxed) continue;
       const form: TaxForm = client.entityType === "PLT" ? "FORM_PT" : "FORM_C";
       // A job that exists shows its own due date below (it may have been extended).
-      const returnDue = calculateDueDate(form, yearEnd);
+      const usual = calculateDueDate(form, yearEnd);
+      const later = extended.get(`${form}|${usual}`);
+      const returnDue = later ?? usual;
       if (returnDue && !byKey.has(jobKey(client.id, form, yearEnd))) {
         add(returnDue, "TAX", TAX_FORM_LABELS[form], yearEnd);
-        add(mitrsDueDate(returnDue), "TAX", `MITRS (${TAX_FORM_LABELS[form]})`, yearEnd);
+        add(mitrsDueDate(returnDue, Boolean(later)), "TAX", `MITRS (${TAX_FORM_LABELS[form]})`, yearEnd);
       }
       const estimate = byKey.get(jobKey(client.id, "CP204", yearEnd));
-      const estimateDue = calculateDueDate("CP204", yearEnd);
+      const usualEstimate = calculateDueDate("CP204", yearEnd);
+      const estimateDue = extended.get(`CP204|${usualEstimate}`) ?? usualEstimate;
       if (estimateDue && !estimate) add(estimateDue, "CP204", "CP204 submission", yearEnd);
       const revisions = estimate?.revisions.length
         ? estimate.revisions.map((row) => ({ month: row.month, dueOn: isoDate(row.dueOn) }))
