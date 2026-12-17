@@ -53,23 +53,24 @@ beforeAll(async () => {
 describe("audit jobs (database)", () => {
   it("creates one job per client per year, only for audit clients", async () => {
     expect(await createAuditJob(otherManager, clientId, { year: 2024 })).toMatchObject({ ok: false });
+    expect(await createAuditJob(admin, clientId, { year: 2024 })).toMatchObject({ ok: false });
     expect(await createAuditJob(manager, clientId, { year: 2024 })).toMatchObject({ ok: true });
-    expect(await createAuditJob(admin, clientId, { year: 2024 })).toMatchObject({
+    expect(await createAuditJob(manager, clientId, { year: 2024 })).toMatchObject({
       ok: false,
       fieldErrors: { year: ["An audit for 2024 already exists for this client."] },
     });
 
     const taxOnly = await db.client.create({
-      data: { name: `Tax Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, services: ["TAX"] },
+      data: { name: `Tax Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, services: ["TAX"] },
     });
-    expect(await createAuditJob(admin, taxOnly.id, { year: 2024 })).toMatchObject({
+    expect(await createAuditJob(manager, taxOnly.id, { year: 2024 })).toMatchObject({
       ok: false,
       error: "Audit jobs are only for Sdn Bhd clients with the Audit service.",
     });
   });
 
   it("moves through the stages with the right people, logging each change", async () => {
-    await createAuditJob(admin, clientId, { year: 2025 });
+    await createAuditJob(manager, clientId, { year: 2025 });
     const job = await db.auditJob.findFirstOrThrow({ where: { clientId, year: 2025 } });
 
     expect(await moveAuditStage(auditAdmin, job.id, gate(""))).toMatchObject({ ok: true });
@@ -82,7 +83,7 @@ describe("audit jobs (database)", () => {
     expect(await moveAuditStage(partner, job.id, gate("PRE_AUDIT"))).toMatchObject({ ok: true });
 
     // When the Partner would rather not look at one job, they hand it to the client's Manager, who approves it.
-    await createAuditJob(admin, clientId, { year: 2023 });
+    await createAuditJob(manager, clientId, { year: 2023 });
     const second = await db.auditJob.findFirstOrThrow({ where: { clientId, year: 2023 } });
     await db.auditJob.update({ where: { id: second.id }, data: { stage: "PRE_AUDIT" } });
     expect(await delegatePreAudit(manager, second.id)).toMatchObject({ ok: false });
@@ -128,7 +129,7 @@ describe("audit jobs (database)", () => {
   });
 
   it("rejects a move based on a stale stage", async () => {
-    await createAuditJob(admin, clientId, { year: 2026 });
+    await createAuditJob(manager, clientId, { year: 2026 });
     const job = await db.auditJob.findFirstOrThrow({ where: { clientId, year: 2026 } });
     expect(await moveAuditStage(senior, job.id, gate(""))).toMatchObject({ ok: true });
     expect(await moveAuditStage(senior, job.id, gate(""))).toEqual({
@@ -141,7 +142,7 @@ describe("audit jobs (database)", () => {
 describe("pre-audit deadline (database)", () => {
   it("lets only the client's Partner confirm it, and logs the change", async () => {
     const { confirmPreAuditDeadline } = await import("@/lib/jobs/deadline");
-    await createAuditJob(admin, clientId, { year: 2027 });
+    await createAuditJob(manager, clientId, { year: 2027 });
     const job = await db.auditJob.findFirstOrThrow({ where: { clientId, year: 2027 } });
 
     expect(await confirmPreAuditDeadline(manager, job.id, { preAuditDeadline: "2027-03-31" })).toMatchObject({

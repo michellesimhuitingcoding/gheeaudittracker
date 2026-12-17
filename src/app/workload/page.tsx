@@ -17,28 +17,61 @@ import type { Role } from "@/generated/prisma/enums";
 import { openAuditJobWhere, stageLabel } from "@/lib/jobs/stages";
 import { stageTone } from "@/lib/status-tones";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
+import { hasClosingSteps, openTaxJobWhere, taxStageLabelFor } from "@/lib/tax/forms";
+import { taxFormName } from "@/lib/tax/summary";
 import { drawerHref } from "@/lib/jobs/drawer";
 import { MANAGER_ROLES, ROLE_LABELS, isLeadershipRole } from "@/lib/roles";
 import { buildWorkload, canViewWorkload, type WorkloadJob } from "@/lib/workload/workload";
 
-export const metadata: Metadata = { title: "Active Portfolio" };
+export const metadata: Metadata = { title: "Job Allocation Listing" };
 
-const OVERSEERS: readonly Role[] = ["PARTNER", ...MANAGER_ROLES];
+const OVERSEERS: readonly Role[] = MANAGER_ROLES;
 
 function JobChip({ job, href }: { job: WorkloadJob; href: string }) {
-  const body = (
-    <>
-      <span className="font-medium text-navy">{job.clientName}</span>
-      <span className="rounded border border-line bg-white px-1.5 text-xs text-navy/70">FY {job.year}</span>
-      <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
-      <StatusPill tone={daysInStageTone(job.daysInStage)}>{job.daysInStage}d</StatusPill>
-    </>
-  );
-  const className = "inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-alabaster px-2.5 py-1.5 text-sm";
   return (
-    <Link href={href} className={`${className} hover:border-cobalt`}>
-      {body}
+    <Link href={href} className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-alabaster px-2.5 py-1.5 text-sm hover:border-cobalt">
+      <span className="font-medium text-navy">{job.clientName}</span>
+      <span className="text-xs text-navy/70">{job.tax ? job.tax.name : `Audit FY ${job.year}`}</span>
     </Link>
+  );
+}
+
+function JobTable({ personId, jobs, hrefOf }: { personId: string; jobs: WorkloadJob[]; hrefOf: (job: WorkloadJob) => string }) {
+  return (
+    <div className="min-w-0 flex-1 overflow-x-auto">
+      <table className="data-table">
+        <thead>
+          <tr>
+            <th>Client</th>
+            <th>Job</th>
+            <th>Stage</th>
+            <th>Days</th>
+            <th>Manager</th>
+            <th>Allocated by</th>
+          </tr>
+        </thead>
+        <tbody>
+          {jobs.map((job) => (
+            <tr key={job.id}>
+              <td>
+                <Link href={hrefOf(job)} className="font-medium underline">
+                  {job.clientName}
+                </Link>
+              </td>
+              <td className="whitespace-nowrap">{job.tax ? job.tax.name : `Audit FY ${job.year}`}</td>
+              <td>
+                <StatusPill tone={job.tax ? "muted" : stageTone(job.stage)}>{job.tax ? job.tax.stage : stageLabel(job.stage)}</StatusPill>
+              </td>
+              <td>
+                <StatusPill tone={daysInStageTone(job.daysInStage)}>{job.daysInStage}d</StatusPill>
+              </td>
+              <td className="whitespace-nowrap">{job.managerName ?? "—"}</td>
+              <td className="whitespace-nowrap">{job.allocatedBy?.[personId] ?? "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -55,7 +88,18 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
   const teamFigures = isLeadershipRole(viewer.role)
     ? new Map((await teamOverview(viewer, now)).map((member) => [member.id, member]))
     : new Map<string, TeamMember>();
-  const [staff, rows] = await Promise.all([
+  const clientPeople = {
+    id: true,
+    name: true,
+    ownerId: true,
+    managerId: true,
+    partnerId: true,
+    seniorId: true,
+    manager: { select: { name: true } },
+    seniorAllocatedBy: { select: { name: true } },
+    assignedStaff: { select: { staffId: true, allocatedBy: { select: { name: true } } } },
+  } as const;
+  const [staff, rows, taxRows] = await Promise.all([
     db.staff.findMany({
       where: { active: true },
       select: { id: true, name: true, role: true, unavailableFrom: true, unavailableTo: true, unavailableReason: true },
@@ -67,37 +111,59 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
         year: true,
         stage: true,
         createdAt: true,
-        client: {
-          select: {
-            id: true,
-            name: true,
-            ownerId: true,
-            managerId: true,
-            partnerId: true,
-            seniorId: true,
-            assignedStaff: { select: { staffId: true } },
-          },
-        },
+        client: { select: clientPeople },
+        stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
+      },
+    }),
+    db.taxJob.findMany({
+      where: showFinalised ? {} : openTaxJobWhere,
+      select: {
+        id: true,
+        form: true,
+        title: true,
+        stage: true,
+        periodEnd: true,
+        createdAt: true,
+        client: { select: { ...clientPeople, entityType: true } },
         stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
       },
     }),
   ]);
 
-  const jobs: WorkloadJob[] = rows.map((row) => {
-    return {
+  const peopleOf = (client: (typeof rows)[number]["client"]) => ({
+    clientId: client.id,
+    clientName: client.name,
+    ownerId: client.ownerId,
+    managerId: client.managerId,
+    partnerId: client.partnerId,
+    seniorId: client.seniorId,
+    assignedStaffIds: client.assignedStaff.map((entry) => entry.staffId),
+    managerName: client.manager?.name ?? null,
+    allocatedBy: Object.fromEntries([
+      ...client.assignedStaff.flatMap((entry) => (entry.allocatedBy ? [[entry.staffId, entry.allocatedBy.name]] : [])),
+      ...(client.seniorId && client.seniorAllocatedBy ? [[client.seniorId, client.seniorAllocatedBy.name]] : []),
+    ]),
+  });
+  const jobs: WorkloadJob[] = [
+    ...rows.map((row) => ({
+      ...peopleOf(row.client),
       id: row.id,
-      clientId: row.client.id,
-      clientName: row.client.name,
       year: row.year,
       stage: row.stage,
       daysInStage: daysSince(row.stageChanges[0]?.at ?? row.createdAt, now),
-      ownerId: row.client.ownerId,
-      managerId: row.client.managerId,
-      partnerId: row.client.partnerId,
-      seniorId: row.client.seniorId,
-      assignedStaffIds: row.client.assignedStaff.map((entry) => entry.staffId),
-    };
-  });
+    })),
+    ...taxRows.map((row) => ({
+      ...peopleOf(row.client),
+      id: row.id,
+      year: row.periodEnd.getUTCFullYear(),
+      stage: null,
+      daysInStage: daysSince(row.stageChanges[0]?.at ?? row.createdAt, now),
+      tax: {
+        name: `${taxFormName(row)} ${row.periodEnd.getUTCFullYear()}`,
+        stage: taxStageLabelFor(row.stage, hasClosingSteps(row.form, row.client.entityType)),
+      },
+    })),
+  ];
   const { groups, unassigned, totals } = buildWorkload(staff, jobs);
   const awayOf = new Map(staff.map((person) => [person.id, availability(person, now)]));
 
@@ -184,13 +250,11 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
                       </dl>
                     )}
                   </div>
-                  <div className="flex flex-1 flex-wrap content-start gap-2">
-                    {handled.length === 0 ? (
-                      <span className="text-sm text-navy/60">No open jobs</span>
-                    ) : (
-                      handled.map((job) => <JobChip key={job.id} job={job} href={chipHref(job)} />)
-                    )}
-                  </div>
+                  {handled.length === 0 ? (
+                    <span className="flex-1 text-sm text-navy/60">No open jobs</span>
+                  ) : (
+                    <JobTable personId={person.id} jobs={handled} hrefOf={chipHref} />
+                  )}
                 </li>
               );
             })}
@@ -203,7 +267,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
 
 export default function WorkloadPage({ searchParams }: PageProps<"/workload">) {
   return (
-    <PageShell title="Active Portfolio">
+    <PageShell title="Job Allocation Listing">
       <Suspense fallback={null}>
         <Workload searchParams={searchParams} />
       </Suspense>

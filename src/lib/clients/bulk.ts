@@ -73,7 +73,11 @@ export async function bulkAssignClients(actor: Actor, input: unknown): Promise<R
         changes.manager = { from: client.managerId, to: managerId };
       }
       if (Object.keys(data).length === 0) continue;
-      await tx.client.update({ where: { id: client.id }, data });
+      const allocation =
+        data.seniorId === undefined
+          ? {}
+          : { seniorAllocatedById: data.seniorId ? actor.id : null, seniorAllocatedAt: data.seniorId ? new Date() : null };
+      await tx.client.update({ where: { id: client.id }, data: { ...data, ...allocation } });
       await recordAudit(tx, {
         action: "CLIENT_UPDATED",
         actorId: actor.id,

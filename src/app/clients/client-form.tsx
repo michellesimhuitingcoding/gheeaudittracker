@@ -64,6 +64,7 @@ export function ClientForm({
   auditFirms,
   ownerLocked,
   leadsLocked = false,
+  contactsLocked = false,
   canEditPayment,
   submitLabel,
 }: {
@@ -74,6 +75,7 @@ export function ClientForm({
   ownerLocked: boolean;
   // The Manager and Partner can only be changed by Admin or a Partner.
   leadsLocked?: boolean;
+  contactsLocked?: boolean;
   canEditPayment: boolean;
   submitLabel: string;
 }) {
@@ -151,6 +153,24 @@ export function ClientForm({
           />
           <FieldError state={state} name="incorporationDate" />
         </label>
+        <label className={labelClass}>
+          Contact name
+          <input name="contactName" readOnly={contactsLocked} defaultValue={values?.contactName ?? ""} className={`${inputClass} read-only:bg-alabaster`} />
+        </label>
+        <label className={labelClass}>
+          Contact phone
+          <input name="contactPhone" readOnly={contactsLocked} defaultValue={values?.contactPhone ?? ""} className={`${inputClass} read-only:bg-alabaster`} />
+        </label>
+        <label className={wideLabelClass}>
+          Contact email
+          <input name="contactEmail" readOnly={contactsLocked} type="email" defaultValue={values?.contactEmail ?? ""} className={`${inputClass} read-only:bg-alabaster`} />
+          <FieldError state={state} name="contactEmail" />
+        </label>
+        <label className={wideLabelClass}>
+          Address
+          <textarea name="address" readOnly={contactsLocked} defaultValue={values?.address ?? ""} rows={3} className={`${inputClass} read-only:bg-alabaster`} />
+        </label>
+        {contactsLocked && <p className="text-xs text-navy/60 md:col-span-2">Only Admin can change the contact details.</p>}
       </FormSection>
 
       <FormSection title="People">
@@ -307,26 +327,6 @@ export function ClientForm({
           </div>
           <FieldError state={state} name="signingPartnerIds" />
         </div>
-      </FormSection>
-
-      <FormSection title="Contact">
-        <label className={labelClass}>
-          Contact name
-          <input name="contactName" defaultValue={values?.contactName ?? ""} className={inputClass} />
-        </label>
-        <label className={labelClass}>
-          Contact phone
-          <input name="contactPhone" defaultValue={values?.contactPhone ?? ""} className={inputClass} />
-        </label>
-        <label className={wideLabelClass}>
-          Contact email
-          <input name="contactEmail" type="email" defaultValue={values?.contactEmail ?? ""} className={inputClass} />
-          <FieldError state={state} name="contactEmail" />
-        </label>
-        <label className={wideLabelClass}>
-          Address
-          <textarea name="address" defaultValue={values?.address ?? ""} rows={3} className={inputClass} />
-        </label>
       </FormSection>
 
       <FormMessage state={state} />

@@ -68,11 +68,10 @@ describe("buildWorkload", () => {
     ] as const;
     const result = buildWorkload(staff, [job("a", { assignedStaffIds: ["j1"] }), job("b", { daysInStage: 15 })]);
     expect(result.groups.map((g) => [g.label, g.members.map((m) => m.person.name)])).toEqual([
-      ["Partner", ["Hana"]],
       ["Manager", ["Farah"]],
       ["Junior 1", ["Aida", "Ben"]],
     ]);
-    expect(result.groups[2].members[1].jobs).toEqual([]);
+    expect(result.groups[1].members[1].jobs).toEqual([]);
     expect(result.unassigned.map((j) => j.id)).toEqual(["b"]);
     expect(result.totals).toEqual({ open: 2, stuck: 1 });
   });

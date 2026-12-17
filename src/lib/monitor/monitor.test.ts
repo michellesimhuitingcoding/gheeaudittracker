@@ -105,7 +105,7 @@ describe("who it is waiting on", () => {
   it("says it in words", () => {
     const audit = { stage: "MANAGER_REVIEW" as const, daysInStage: 1, preAuditDeadline: null };
     const tax = [{ form: "FORM_B" as const, title: "", stage: "CLIENT_OK" as const, dueDate: "2027-06-30" }];
-    expect(waitingText(audit, tax, people)).toBe("Audit: Manager · Tax: Client (Client OK)");
+    expect(waitingText(audit, tax, people)).toBe("Audit: Manager · Tax: Client");
     expect(waitingText(null, [], people)).toBe("—");
   });
 });

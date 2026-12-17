@@ -1,5 +1,4 @@
 import type { Role } from "@/generated/prisma/enums";
-import { CLIENT_INTAKE_ROLES, canViewClient } from "@/lib/clients/permissions";
 import { MANAGER_ROLES, OPERATIONAL_ROLES, isManagerRole } from "@/lib/roles";
 import { isAssignedToClient } from "@/lib/timesheet/permissions";
 
@@ -13,13 +12,12 @@ type ClientTeam = {
   signingPartnerIds?: string[];
 };
 
-// Anyone who works on the client, and the intake roles, may open a tax job for it.
+// Only the client's own Manager opens a tax job. (Form C after an audit and Form E still open by themselves.)
 export const canCreateTaxJob = (viewer: Viewer, client: ClientTeam): boolean =>
-  CLIENT_INTAKE_ROLES.includes(viewer.role) || canViewClient(viewer, client);
+  isManagerRole(viewer.role) && client.managerId === viewer.id;
 
-// Marking a tax job's documents received: the same people who record documents received on audit jobs.
+// Who may archive a finished audit. (Recording documents received has its own wider rule in lib/jobs/documents.)
 export const DOCS_RECEIVED_ROLES: readonly Role[] = ["ADMIN", "AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"];
-export const canMarkTaxDocsReceived = (role: Role): boolean => DOCS_RECEIVED_ROLES.includes(role);
 
 // Form E fields on the client: the client's team, Admin and Master Admin, and any Manager.
 export const canSetFormEFields = (viewer: Viewer, client: ClientTeam): boolean =>

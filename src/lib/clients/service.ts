@@ -10,7 +10,7 @@ import {
   SERVICE_LABELS,
   formatFye,
 } from "@/lib/clients/options";
-import { canChangeClientLeads, canChangeOwner, canChangePaymentStatus, canEditClient } from "@/lib/clients/permissions";
+import { canChangeClientLeads, canChangeOwner, canChangePaymentStatus, canEditClient, canEditContacts } from "@/lib/clients/permissions";
 import {
   clientSchema,
   externalAuditorSchema,
@@ -204,7 +204,8 @@ export async function createClient(actor: Actor, input: unknown): Promise<Result
           ...fields,
           paymentStatus: paymentStatus ?? "NOT_INVOICED",
           signingPartners: { create: signingPartnerIds.map((partnerId) => ({ partnerId })) },
-          assignedStaff: { create: assignedStaffIds.map((staffId) => ({ staffId })) },
+          assignedStaff: { create: assignedStaffIds.map((staffId) => ({ staffId, allocatedById: actor.id, allocatedAt: new Date() })) },
+          ...(fields.seniorId ? { seniorAllocatedById: actor.id, seniorAllocatedAt: new Date() } : {}),
         },
       });
       await recordAudit(tx, {
@@ -272,6 +273,13 @@ export async function updateClient(actor: Actor, id: string, input: unknown): Pr
           };
         }
       }
+      // Only the Admin roles change contact details; anyone else's save keeps what is there.
+      if (!canEditContacts(actor)) {
+        data.contactName = current.contactName;
+        data.contactPhone = current.contactPhone;
+        data.contactEmail = current.contactEmail;
+        data.address = current.address;
+      }
       const paymentStatus = data.paymentStatus ?? current.paymentStatus;
       if (paymentStatus !== current.paymentStatus && !canChangePaymentStatus(actor)) {
         return { ok: false, fieldErrors: { paymentStatus: ["Only Admin can change the payment status."] } };
@@ -302,10 +310,16 @@ export async function updateClient(actor: Actor, id: string, input: unknown): Pr
             deleteMany: {},
             create: signingPartnerIds.map((partnerId) => ({ partnerId })),
           },
+          // People who stay keep the record of who allocated them.
           assignedStaff: {
-            deleteMany: {},
-            create: assignedStaffIds.map((staffId) => ({ staffId })),
+            deleteMany: { staffId: { notIn: assignedStaffIds } },
+            create: assignedStaffIds
+              .filter((staffId) => !before.assignedStaffIds.includes(staffId))
+              .map((staffId) => ({ staffId, allocatedById: actor.id, allocatedAt: new Date() })),
           },
+          ...(fields.seniorId !== current.seniorId
+            ? { seniorAllocatedById: fields.seniorId ? actor.id : null, seniorAllocatedAt: fields.seniorId ? new Date() : null }
+            : {}),
         },
       });
       await recordAudit(tx, { action: "CLIENT_UPDATED", actorId: actor.id, entityType: "Client", entityId: id, changes });

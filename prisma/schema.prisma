@@ -57,6 +57,8 @@ model Staff {
   partneredClients      Client[]               @relation("ClientPartner")
   signingPartnerClients ClientSigningPartner[]
   seniorClients         Client[]               @relation("ClientSenior")
+  seniorAllocations     Client[]               @relation("ClientSeniorAllocatedBy")
+  staffAllocations      ClientAssignedStaff[]  @relation("AssignmentAllocatedBy")
   assignedClients       ClientAssignedStaff[]
   createdAuditJobs      AuditJob[]
   createdTaxJobs        TaxJob[]               @relation("TaxJobCreatedBy")
@@ -201,6 +203,10 @@ model Client {
   partner           Staff?        @relation("ClientPartner", fields: [partnerId], references: [id], onDelete: Restrict)
   seniorId          String?
   senior            Staff?        @relation("ClientSenior", fields: [seniorId], references: [id], onDelete: Restrict)
+  // Who put the PIC on this client, and when. Empty for assignments made before this was recorded.
+  seniorAllocatedById String?
+  seniorAllocatedBy   Staff?      @relation("ClientSeniorAllocatedBy", fields: [seniorAllocatedById], references: [id], onDelete: SetNull)
+  seniorAllocatedAt   DateTime?
   services          Service[]
   dormant           Boolean       @default(false)
   status            ClientStatus  @default(ACTIVE)
@@ -269,6 +275,10 @@ model ClientAssignedStaff {
   client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
   staffId  String
   staff    Staff  @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  // Who assigned this person, and when.
+  allocatedById String?
+  allocatedBy   Staff?    @relation("AssignmentAllocatedBy", fields: [allocatedById], references: [id], onDelete: SetNull)
+  allocatedAt   DateTime?
 
   @@id([clientId, staffId])
   @@index([staffId])

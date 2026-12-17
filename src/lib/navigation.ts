@@ -8,7 +8,7 @@ import { canViewMonitor } from "@/lib/monitor/monitor";
 import { canViewClosures } from "@/lib/closures/permissions";
 import { canViewWorkload } from "@/lib/workload/workload";
 import { hasRole } from "@/lib/permissions";
-import { VIEW_AUDIT_LOG, isLeadershipRole } from "@/lib/roles";
+import { VIEW_AUDIT_LOG } from "@/lib/roles";
 import { VIEW_HOURLY_RATES } from "@/lib/timecost/permissions";
 import { canUseTimesheet } from "@/lib/timesheet/permissions";
 import { canViewOthersTimesheets } from "@/lib/timesheet/visibility";
@@ -72,19 +72,13 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   }
   if (canViewMonitor(staff.role)) items.push({ key: "monitor", label: "Portfolio monitor", href: "/monitor" });
   if (canViewWorkload(staff.role)) {
-    items.push({ key: "workload", label: "Active Portfolio", href: "/workload" });
+    items.push({ key: "workload", label: "Job Allocation Listing", href: "/workload" });
   }
   if (canViewClosures(staff.role)) items.push({ key: "closures", label: "Strike off & winding up", href: "/closures" });
-  if (isLeadershipRole(staff.role)) {
-    items.push(
-      { key: "dashboard", label: "Dashboard", href: "/dashboard" },
-    );
-  }
   // Only people who keep a timesheet, or may read others', see the link.
   if (canUseTimesheet(staff.role) || canViewOthersTimesheets(staff.role)) {
     items.push({ key: "timesheet", label: "Timesheet", href: "/timesheet" });
   }
-  items.push({ key: "notifications", label: "Notifications", href: "/notifications" });
   if (hasRole(staff.role, VIEW_STAFF_DIRECTORY)) items.push({ key: "staff", label: "Staff", href: "/staff" });
   if (hasRole(staff.role, VIEW_HOURLY_RATES)) items.push({ key: "rates", label: "Rates & holidays", href: "/rates" });
   if (hasRole(staff.role, MANAGE_AUDIT_FIRMS)) items.push({ key: "auditors", label: "Auditors", href: "/auditors" });

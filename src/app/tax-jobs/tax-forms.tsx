@@ -261,3 +261,19 @@ export function RevisionAnswerForm({ action, answer, label }: { action: Action; 
     </form>
   );
 }
+
+// One click opens the Form C job for the audit's own year, whatever stage the audit is at.
+export function OpenFormCButton({ action, year }: { action: Action; year: number }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-2">
+      <input type="hidden" name="form" value="FORM_C" />
+      <input type="hidden" name="year" value={year} />
+      <button type="submit" disabled={pending} className={`self-start ${primaryButtonClass}`}>
+        Open Tax Job
+      </button>
+      <FieldError state={state} name="year" />
+      <FormMessage state={state} />
+    </form>
+  );
+}

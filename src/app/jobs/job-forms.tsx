@@ -93,7 +93,7 @@ export function CreateJobForm({ action, defaultYear }: { action: Action; default
         disabled={pending}
         className="rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-50"
       >
-        Create audit job
+        Open Audit Job
       </button>
       <div className="w-full">
         <FieldError state={state} name="year" />

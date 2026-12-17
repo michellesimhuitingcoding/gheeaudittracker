@@ -75,45 +75,45 @@ beforeAll(async () => {
 describe("tax jobs (database)", () => {
   it("creates a job with the due date worked out from the year end", async () => {
     const sdn = await client("SDN_BHD", { fyeDay: 30, fyeMonth: 6 });
-    expect(await createTaxJob(senior, sdn.id, { form: "FORM_C", year: "2026" })).toMatchObject({ ok: true });
+    expect(await createTaxJob(manager, sdn.id, { form: "FORM_C", year: "2026" })).toMatchObject({ ok: true });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
     expect(job.periodEnd.toISOString().slice(0, 10)).toBe("2026-06-30");
     expect(job.dueDate?.toISOString().slice(0, 10)).toBe("2027-01-31");
     expect(job.stage).toBe("DOCS_IN");
 
-    expect(await createTaxJob(senior, sdn.id, { form: "FORM_C", year: "2026" })).toMatchObject({ ok: false });
+    expect(await createTaxJob(manager, sdn.id, { form: "FORM_C", year: "2026" })).toMatchObject({ ok: false });
     expect(await createTaxJob(outsider, sdn.id, { form: "CP204", year: "2026" })).toMatchObject({ ok: false });
-    expect(await createTaxJob(senior, sdn.id, { form: "OTHER", year: "2026" })).toMatchObject({
+    expect(await createTaxJob(manager, sdn.id, { form: "OTHER", year: "2026" })).toMatchObject({
       ok: false,
       fieldErrors: { title: ["Name the tax service."] },
     });
-    expect(await createTaxJob(senior, sdn.id, { form: "OTHER", year: "2026", title: "RPGT" })).toMatchObject({ ok: true });
+    expect(await createTaxJob(manager, sdn.id, { form: "OTHER", year: "2026", title: "RPGT" })).toMatchObject({ ok: true });
     const audit = await db.auditLog.findFirst({ where: { action: "TAX_JOB_CREATED", entityId: job.id } });
     expect(audit).not.toBeNull();
   });
 
   it("opens a Form PT for a PLT and an appeal due 30 days after the notice", async () => {
     const plt = await client("PLT", { fyeDay: 31, fyeMonth: 3 });
-    expect(await createTaxJob(senior, plt.id, { form: "FORM_PT", year: 2026 })).toMatchObject({ ok: true });
+    expect(await createTaxJob(manager, plt.id, { form: "FORM_PT", year: 2026 })).toMatchObject({ ok: true });
     const pt = await db.taxJob.findFirstOrThrow({ where: { clientId: plt.id, form: "FORM_PT" } });
     expect(pt.dueDate?.toISOString().slice(0, 10)).toBe("2026-10-31");
 
-    expect(await createTaxJob(senior, plt.id, { form: "FORM_Q", year: 2025 })).toMatchObject({
+    expect(await createTaxJob(manager, plt.id, { form: "FORM_Q", year: 2025 })).toMatchObject({
       ok: false,
       fieldErrors: { noticeDate: ["Enter the date on the assessment notice."] },
     });
-    expect(await createTaxJob(senior, plt.id, { form: "FORM_Q", year: 2025, noticeDate: "2026-12-01" })).toMatchObject({ ok: true });
+    expect(await createTaxJob(manager, plt.id, { form: "FORM_Q", year: 2025, noticeDate: "2026-12-01" })).toMatchObject({ ok: true });
     const q = await db.taxJob.findFirstOrThrow({ where: { clientId: plt.id, form: "FORM_Q" } });
     expect(q.dueDate?.toISOString().slice(0, 10)).toBe("2026-12-31");
     expect(q.noticeDate?.toISOString().slice(0, 10)).toBe("2026-12-01");
     for (const form of ["CP37", "FORM_TA", "CP22"] as const) {
-      expect(await createTaxJob(senior, plt.id, { form, year: 2026 })).toMatchObject({ ok: true });
+      expect(await createTaxJob(manager, plt.id, { form, year: 2026 })).toMatchObject({ ok: true });
     }
   });
 
   it("refuses a client without the Tax service", async () => {
     const noTax = await client("SDN_BHD", { services: ["AUDIT"] });
-    expect(await createTaxJob(senior, noTax.id, { form: "FORM_C", year: 2026 })).toMatchObject({
+    expect(await createTaxJob(manager, noTax.id, { form: "FORM_C", year: 2026 })).toMatchObject({
       ok: false,
       error: "This client does not have the Tax service.",
     });
@@ -121,7 +121,7 @@ describe("tax jobs (database)", () => {
 
   it("moves a company through Partner Review, and an enterprise straight past it", async () => {
     const sdn = await client("SDN_BHD");
-    await createTaxJob(senior, sdn.id, { form: "FORM_C", year: 2026 });
+    await createTaxJob(manager, sdn.id, { form: "FORM_C", year: 2026 });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
 
     expect(await move(outsider, job.id, "DOCS_IN")).toMatchObject({ ok: false });
@@ -138,7 +138,7 @@ describe("tax jobs (database)", () => {
     expect(await db.taxStageChange.count({ where: { jobId: job.id } })).toBe(4);
 
     const ent = await client("ENTERPRISE");
-    await createTaxJob(senior, ent.id, { form: "FORM_B", year: 2026 });
+    await createTaxJob(manager, ent.id, { form: "FORM_B", year: 2026 });
     const bJob = await db.taxJob.findFirstOrThrow({ where: { clientId: ent.id } });
     expect(bJob.dueDate?.toISOString().slice(0, 10)).toBe("2027-06-30");
     await move(senior, bJob.id, "DOCS_IN");
@@ -149,7 +149,7 @@ describe("tax jobs (database)", () => {
 
   it("lets any staff change a due date, and keeps the calculated one", async () => {
     const sdn = await client("SDN_BHD");
-    await createTaxJob(senior, sdn.id, { form: "FORM_C", year: 2026 });
+    await createTaxJob(manager, sdn.id, { form: "FORM_C", year: 2026 });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
 
     expect(await setTaxDueDate(master, job.id, { dueDate: "2027-09-30", reason: "" })).toMatchObject({ ok: false });
@@ -166,13 +166,13 @@ describe("tax jobs (database)", () => {
     expect(await db.auditLog.count({ where: { action: "TAX_DUE_DATE_CHANGED", entityId: job.id } })).toBe(2);
 
     // CP204 is due 30 days before its basis period starts.
-    await createTaxJob(senior, sdn.id, { form: "CP204", year: 2026 });
+    await createTaxJob(manager, sdn.id, { form: "CP204", year: 2026 });
     expect((await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204" } })).dueDate?.toISOString().slice(0, 10)).toBe(
       "2025-12-02",
     );
 
     // A form the system cannot calculate starts blank and staff set it.
-    await createTaxJob(senior, sdn.id, { form: "CP204A", year: 2026, title: "" });
+    await createTaxJob(manager, sdn.id, { form: "CP204A", year: 2026, title: "" });
     const cp = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204A" } });
     expect(cp.dueDate).toBeNull();
     expect(await resetTaxDueDate(admin, cp.id)).toMatchObject({ ok: false });
@@ -181,7 +181,7 @@ describe("tax jobs (database)", () => {
 
   it("tracks the EA statement and rental income on a Form BE job", async () => {
     const person = await client("INDIVIDUAL");
-    await createTaxJob(senior, person.id, { form: "FORM_BE", year: 2026 });
+    await createTaxJob(manager, person.id, { form: "FORM_BE", year: 2026 });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: person.id } });
     expect(job.eaStatus).toBe("NOT_YET");
     expect(job.dueDate?.toISOString().slice(0, 10)).toBe("2027-04-30");
@@ -199,7 +199,7 @@ describe("tax jobs (database)", () => {
     expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).rentalStatementDone).toBe(false);
 
     const sdn = await client("SDN_BHD");
-    await createTaxJob(senior, sdn.id, { form: "FORM_C", year: 2026 });
+    await createTaxJob(manager, sdn.id, { form: "FORM_C", year: 2026 });
     const cJob = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
     expect(await setTaxExtras(senior, cJob.id, ok)).toMatchObject({ ok: false });
   });
@@ -250,7 +250,7 @@ describe("tax jobs (database)", () => {
 describe("CP204 revise reminders", () => {
   it("opens three reminders, lets staff move the date and records the client's answer", async () => {
     const sdn = await client("SDN_BHD");
-    await createTaxJob(senior, sdn.id, { form: "CP204", year: 2099 });
+    await createTaxJob(manager, sdn.id, { form: "CP204", year: 2099 });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204" } });
     const reminders = await db.taxRevisionReminder.findMany({ where: { taxJobId: job.id }, orderBy: { month: "asc" } });
     expect(reminders.map((row) => row.month)).toEqual([6, 9, 11]);
@@ -283,7 +283,7 @@ describe("CP204 revise reminders", () => {
 
   it("adds reminders to a CP204 job that has none", async () => {
     const sdn = await client("SDN_BHD");
-    await createTaxJob(senior, sdn.id, { form: "CP204", year: 2098 });
+    await createTaxJob(manager, sdn.id, { form: "CP204", year: 2098 });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204" } });
     await db.taxRevisionReminder.deleteMany({ where: { taxJobId: job.id } });
     expect(await raiseRevisionReminders("2097-01-01")).toBeGreaterThanOrEqual(3);
@@ -304,9 +304,9 @@ describe("tax job notifications, documents received and timesheet lock", () => {
 
   it("lets Admin mark documents received and tells the Manager", async () => {
     const sdn = await client("SDN_BHD");
-    await createTaxJob(senior, sdn.id, { form: "FORM_C", year: 2026 });
+    await createTaxJob(manager, sdn.id, { form: "FORM_C", year: 2026 });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
-    expect(await setTaxDocsReceived(junior, job.id, true)).toMatchObject({ ok: false });
+    expect(await setTaxDocsReceived(outsider, job.id, true)).toMatchObject({ ok: false });
     expect(await setTaxDocsReceived(admin, job.id, true)).toMatchObject({ ok: true });
     expect(await setTaxDocsReceived(admin, job.id, true)).toMatchObject({ ok: true, message: "Already marked received." });
     const told = await notes(job.id, "DOCS_RECEIVED");
@@ -320,7 +320,7 @@ describe("tax job notifications, documents received and timesheet lock", () => {
 
   it("tells the Manager at Manager Review and the Partner at Partner Review, and closes the turn after", async () => {
     const sdn = await client("SDN_BHD");
-    await createTaxJob(senior, sdn.id, { form: "FORM_C", year: 2026 });
+    await createTaxJob(manager, sdn.id, { form: "FORM_C", year: 2026 });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
     await move(senior, job.id, "DOCS_IN");
     await move(senior, job.id, "PREPARING");
@@ -334,7 +334,7 @@ describe("tax job notifications, documents received and timesheet lock", () => {
 
   it("budgets, locks and freezes the timecost like an audit job", async () => {
     const sdn = await client("SDN_BHD");
-    await createTaxJob(senior, sdn.id, { form: "FORM_C", year: 2026 });
+    await createTaxJob(manager, sdn.id, { form: "FORM_C", year: 2026 });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id } });
     const log = (hours: string) =>
       addTimesheetEntry(senior, { date: "2026-01-05", category: "WORK", jobId: "", taxJobId: job.id, hours, note: "Computation" });
@@ -365,7 +365,7 @@ describe("Enterprise closing steps (database)", () => {
     const auditAdmin = await staff("AUDIT_ADMIN_ASSISTANT", "Tax Audit Admin");
     const biller = await staff("ADMIN", "Tax Biller");
     const ent = await client("ENTERPRISE");
-    expect(await createTaxJob(senior, ent.id, { form: "FORM_B", year: "2026" })).toMatchObject({ ok: true });
+    expect(await createTaxJob(manager, ent.id, { form: "FORM_B", year: "2026" })).toMatchObject({ ok: true });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: ent.id } });
     await db.taxJob.update({ where: { id: job.id }, data: { stage: "FILED" } });
 

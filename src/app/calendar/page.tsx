@@ -16,7 +16,12 @@ import { clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { TAX_FORM_LABELS, openTaxJobWhere } from "@/lib/tax/forms";
-import { formCApplies, formCDuesBetween, isoDate, todayDate } from "@/lib/deadlines";
+import { formCApplies, formCDuesBetween, formatDate, isoDate, todayDate } from "@/lib/deadlines";
+import { addPublicHolidayAction, removePublicHolidayAction } from "@/app/rates/actions";
+import { PublicHolidayForm, RemoveHolidayButton } from "@/app/rates/rate-forms";
+import { primaryButtonClass } from "@/components/ui";
+import { hasRole } from "@/lib/permissions";
+import { MANAGE_PUBLIC_HOLIDAYS } from "@/lib/timecost/permissions";
 
 export const metadata: Metadata = { title: "Calendar" };
 
@@ -27,6 +32,7 @@ const EVENT_STYLES: Record<CalendarEvent["kind"], string> = {
   FORM_C: "border-navy bg-navy text-gold",
   PRE_AUDIT: "border-cobalt/30 bg-cobalt/10 text-cobalt",
   TAX_DUE: "border-gold bg-gold/15 text-gold-ink",
+  HOLIDAY: "border-line bg-line text-navy font-semibold",
 };
 
 async function Calendar({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -39,7 +45,9 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
   const month = parseMonth(Array.isArray(raw) ? raw[0] : raw, today);
   const { from, to } = monthRange(month);
 
-  const [clients, jobs, taxJobs] = await Promise.all([
+  const canSetHolidays = hasRole(viewer.role, MANAGE_PUBLIC_HOLIDAYS);
+  const [holidays, clients, jobs, taxJobs] = await Promise.all([
+    db.publicHoliday.findMany({ where: { date: { gte: from, lte: to } }, orderBy: { date: "asc" } }),
     db.client.findMany({
       where: { AND: [visible, { status: "ACTIVE", entityType: { in: ["SDN_BHD", "PLT"] } }] },
       select: { id: true, name: true, entityType: true, fyeDay: true, fyeMonth: true },
@@ -58,6 +66,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
   const formCJobDays = new Set(taxJobs.filter((job) => job.form === "FORM_C").map((job) => `${job.clientId}|${isoDate(job.dueDate!)}`));
 
   const events: CalendarEvent[] = [
+    ...holidays.map((holiday) => ({ date: holiday.date, kind: "HOLIDAY" as const, label: holiday.name })),
     ...clients
       .filter((client) => formCApplies(client.entityType))
       .flatMap((client) =>
@@ -100,11 +109,35 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
           Today
         </Link>
         <div className="ml-auto flex gap-3 text-xs">
+          <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${EVENT_STYLES.HOLIDAY}`}>Holiday</span>
           <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${EVENT_STYLES.TAX_DUE}`}>Tax job due</span>
           <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${EVENT_STYLES.FORM_C}`}>Form C due (statutory)</span>
           <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${EVENT_STYLES.PRE_AUDIT}`}>Pre-audit deadline</span>
         </div>
       </div>
+
+      {canSetHolidays && (
+        <details className="rounded-lg border border-line bg-white">
+          <summary className={`m-3 inline-block cursor-pointer list-none ${primaryButtonClass}`}>Set holidays</summary>
+          <div className="flex flex-col gap-3 border-t border-line p-4">
+            <PublicHolidayForm action={addPublicHolidayAction} />
+            {holidays.length === 0 ? (
+              <p className="text-sm text-navy/70">No holidays set in this month.</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-line text-sm">
+                {holidays.map((holiday) => (
+                  <li key={holiday.id} className="flex items-center justify-between gap-3 py-2">
+                    <span>
+                      {formatDate(holiday.date)} · {holiday.name}
+                    </span>
+                    <RemoveHolidayButton action={removePublicHolidayAction.bind(null, holiday.id)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </details>
+      )}
 
       <div className="grid grid-cols-7 border-l border-t border-line bg-white text-sm">
         {WEEKDAYS.map((day) => (

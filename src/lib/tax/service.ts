@@ -21,10 +21,11 @@ import {
   skipsPartnerReview,
 } from "@/lib/tax/forms";
 import { recordWork } from "@/lib/checkin/auto";
+import { canRecordDocuments } from "@/lib/jobs/documents";
 import { closeTaxClosingTurns, notifyTaxDocsReceived, notifyTaxJobCreated, notifyTaxStageChange, type TaxJobRef } from "@/lib/notifications/tax";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, closingStepDone } from "@/lib/jobs/stages";
 import { formatDate } from "@/lib/deadlines";
-import { canMarkTaxDocsReceived, canAnswerRevision, canCreateTaxJob, canOpenFormEJobs, canSetFormEFields } from "@/lib/tax/permissions";
+import { canAnswerRevision, canCreateTaxJob, canOpenFormEJobs, canSetFormEFields } from "@/lib/tax/permissions";
 import {
   createTaxJobSchema,
   dueDateSchema,
@@ -155,7 +156,7 @@ export async function createTaxJob(actor: Actor, clientId: string, input: unknow
       const client = await tx.client.findUnique({ where: { id: clientId }, select: teamSelect });
       if (!client) return { ok: false, error: "Client not found." };
       if (!canCreateTaxJob(actor, teamOf(client))) {
-        return { ok: false, error: "You do not have permission to create tax jobs for this client." };
+        return { ok: false, error: "Only the client's Manager can open a tax job." };
       }
       if (!client.services.includes("TAX")) {
         return { ok: false, error: "This client does not have the Tax service." };
@@ -598,15 +599,15 @@ export async function setRevisionDueDate(actor: Actor, reminderId: string, input
 
 // ---- Documents received ----
 
-// Admin (or an Audit Admin) ticks that the client's documents are in; the supervising Manager is told.
+// Whoever records documents received ticks that the client's documents are in; the supervising Manager is told.
 // Taking the tick off is allowed too, in case it was ticked by mistake, and tells no one.
 export async function setTaxDocsReceived(actor: Actor, jobId: string, received: boolean): Promise<Result> {
-  if (!canMarkTaxDocsReceived(actor.role)) {
-    return { ok: false, error: "Only Admin or an Audit Admin can mark documents received." };
-  }
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
     if (!job) return { ok: false, error: "Tax job not found." };
+    if (!canRecordDocuments(actor, job.client)) {
+      return { ok: false, error: "Only the client's Manager, person in charge, assigned staff and Admin roles record documents received." };
+    }
     if (received === Boolean(job.docsReceivedAt)) {
       return { ok: true, message: received ? "Already marked received." : "Already not marked received." };
     }

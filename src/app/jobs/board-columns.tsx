@@ -21,6 +21,8 @@ export type BoardCard = {
   updated: string;
   // Whether the viewer may reassign this client, so the card can be ticked.
   editable: boolean;
+  // Sourced by the viewer but managed by someone else.
+  sourced: boolean;
 };
 
 export type BoardColumnData = { key: string; label: string; cards: BoardCard[] };
@@ -72,45 +74,56 @@ export function BoardColumns({
         </div>
       )}
 
-      <div className="flex gap-3 overflow-x-auto pb-2">
+      <nav aria-label="Stages" className="flex flex-wrap gap-2 text-xs">
         {columns.map((column) => (
-          <section
+          <a
             key={column.key}
-            aria-label={column.label}
-            className="flex max-h-[calc(100vh-220px)] w-64 shrink-0 flex-col overflow-y-auto rounded-lg border border-line bg-white"
+            href={`#stage-${column.key}`}
+            className={`rounded-full border px-3 py-1 font-medium ${column.cards.length > 0 ? "border-navy bg-white text-navy" : "border-line text-navy/50"}`}
           >
-            <h2 className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-navy px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-white">
-              <span className="truncate">{column.label}</span>
+            {column.label} · {column.cards.length}
+          </a>
+        ))}
+      </nav>
+
+      <div className="flex flex-col gap-3">
+        {columns.map((column) => (
+          <details
+            key={column.key}
+            id={`stage-${column.key}`}
+            aria-label={column.label}
+            open={column.cards.length > 0}
+            className="overflow-hidden rounded-lg border border-line bg-white"
+          >
+            <summary className="flex cursor-pointer items-center justify-between gap-2 bg-navy px-3 py-2.5 text-xs font-bold uppercase tracking-wider text-white">
+              <span>{column.label}</span>
               <span className="rounded-full bg-gold px-2 text-navy">{column.cards.length}</span>
-            </h2>
-            <div className="flex flex-col gap-1.5 p-2">
+            </summary>
+            <div className="flex flex-col divide-y divide-line">
+              {column.cards.length === 0 && <p className="p-3 text-sm text-navy/60">No jobs at this stage.</p>}
               {column.cards.map((card) => {
                 const body = (
                   <>
-                    <span className="flex items-start justify-between gap-2">
-                      <span className="font-medium text-navy">
-                        {card.name} <ClosureBadge closure={card.closure} />
-                      </span>
-                      <span className="shrink-0 rounded border border-line bg-white px-1.5 text-xs text-navy/70">FY {card.year}</span>
+                    <span className="min-w-56 flex-1 font-medium text-navy">
+                      {card.name} <ClosureBadge closure={card.closure} />
+                      {card.sourced && <span className="ml-2 text-xs font-semibold text-gold-ink">Sourced by you</span>}
                     </span>
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-navy/70">
-                      <span>{card.people}</span>
-                      <StatusPill tone={card.tone}>{card.days}d</StatusPill>
-                      <span>{card.updated}</span>
-                    </span>
+                    <span className="rounded border border-line bg-white px-1.5 text-xs text-navy/70">FY {card.year}</span>
+                    <span className="w-56 text-xs text-navy/70">{card.people}</span>
+                    <StatusPill tone={card.tone}>{card.days}d</StatusPill>
+                    <span className="w-56 text-xs text-navy/70">{card.updated}</span>
                   </>
                 );
-                const cardClass = "flex flex-col gap-1 rounded-md border bg-alabaster p-2 text-sm";
+                const rowClass = "flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2.5 text-sm";
                 if (selecting) {
                   const checked = selected.has(card.clientId);
                   return (
                     <label
                       key={card.id}
-                      className={`${cardClass} ${card.editable ? "cursor-pointer" : "opacity-50"} ${checked ? "border-cobalt" : "border-line"}`}
+                      className={`${rowClass} ${card.editable ? "cursor-pointer" : "opacity-50"} ${checked ? "bg-alabaster" : ""}`}
                     >
                       <input
                         type="checkbox"
-                        className="sr-only"
                         aria-label={`Select ${card.name}`}
                         disabled={!card.editable}
                         checked={checked}
@@ -121,13 +134,13 @@ export function BoardColumns({
                   );
                 }
                 return (
-                  <Link key={card.id} href={card.href} className={`${cardClass} border-line hover:border-cobalt`}>
+                  <Link key={card.id} href={card.href} className={`${rowClass} hover:bg-alabaster`}>
                     {body}
                   </Link>
                 );
               })}
             </div>
-          </section>
+          </details>
         ))}
       </div>
 

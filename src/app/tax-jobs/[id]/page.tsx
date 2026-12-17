@@ -54,7 +54,8 @@ import {
   setTaxExtrasAction,
 } from "../actions";
 import { DueDateForm, RevisionAnswerForm, RevisionDateForm, TaxExtrasForm } from "../tax-forms";
-import { canAnswerRevision, canMarkTaxDocsReceived } from "@/lib/tax/permissions";
+import { canRecordDocuments } from "@/lib/jobs/documents";
+import { canAnswerRevision } from "@/lib/tax/permissions";
 
 export const metadata: Metadata = { title: "Tax job" };
 
@@ -292,6 +293,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         </Card>
       )}
 
+      <div id="documents">
       <Card title="Documents received">
         {job.docsReceivedAt ? (
           <p className="text-sm text-navy">
@@ -301,13 +303,14 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         ) : (
           <p className="text-sm text-navy/70">Not marked received yet.</p>
         )}
-        {canMarkTaxDocsReceived(viewer.role) && (
+        {canRecordDocuments(viewer, job.client) && (
           <TimesheetLockButton
             action={setTaxDocsReceivedAction.bind(null, job.id, !job.docsReceivedAt)}
             label={job.docsReceivedAt ? "Take the tick off" : "Mark documents received (tells the Manager)"}
           />
         )}
       </Card>
+      </div>
 
       <Card title="Timesheet lock">
         <p className="text-sm text-navy">

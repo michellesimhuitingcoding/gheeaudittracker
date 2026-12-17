@@ -48,9 +48,8 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
 
   const filter = parseMonitorFilter(first(raw.filter));
   const pic = first(raw.pic)?.slice(0, 40) || undefined;
-  // Managers see their own clients and Partners start with theirs; Admin and Master Admin see all.
-  const wholeFirm = viewer.role === "PARTNER" && first(raw.scope) === "firm";
-  const visible = clientListFilter(viewer, { mine: viewer.role === "PARTNER" && !wholeFirm }) ?? { id: "none" };
+  // Managers and Partners see their own portfolio. Admin and Master Admin have none, so they see all.
+  const visible = clientListFilter(viewer, { mine: viewer.role === "PARTNER" }) ?? { id: "none" };
 
   const now = new Date();
   const today = todayInMyt(now);
@@ -146,7 +145,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
     .filter((row) => matchesMonitorFilter(filter, row))
     .sort((a, b) => byUrgency({ ...a, name: a.client.name, daysInStage: a.audit?.daysInStage ?? 0 }, { ...b, name: b.client.name, daysInStage: b.audit?.daysInStage ?? 0 }));
   const count = (key: (typeof MONITOR_FILTERS)[number]) => inPic.filter((row) => matchesMonitorFilter(key, row)).length;
-  const href = (key: string) => `/monitor?filter=${key}${pic ? `&pic=${pic}` : ""}${wholeFirm ? "&scope=firm" : ""}`;
+  const href = (key: string) => `/monitor?filter=${key}${pic ? `&pic=${pic}` : ""}`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -166,7 +165,6 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
 
       <form className="flex flex-wrap items-end gap-3 text-sm" aria-label="Filter by person in charge">
         <input type="hidden" name="filter" value={filter} />
-        {wholeFirm && <input type="hidden" name="scope" value="firm" />}
         <label className="flex flex-col gap-1 text-navy">
           Person in charge
           <select name="pic" defaultValue={pic ?? ""} className={`${inputClass} !w-56`}>
@@ -181,11 +179,6 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
         <button type="submit" className={secondaryButtonClass}>
           Apply
         </button>
-        {viewer.role === "PARTNER" && (
-          <Link href={wholeFirm ? `/monitor?filter=${filter}` : `/monitor?filter=${filter}&scope=firm`} className="text-navy underline">
-            {wholeFirm ? "Show only my clients" : "Show the whole firm"}
-          </Link>
-        )}
       </form>
 
       <DataTable>
@@ -248,7 +241,15 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
                   "—"
                 )}
               </td>
-              <td className="align-top text-sm">{row.waiting}</td>
+              <td className="align-top text-sm">
+                <div className="flex flex-col items-start gap-1">
+                  {row.waiting.split(" · ").map((part) => (
+                    <span key={part} className="whitespace-nowrap">
+                      {part}
+                    </span>
+                  ))}
+                </div>
+              </td>
             </tr>
           ))}
           {rows.length === 0 && (
