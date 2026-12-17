@@ -83,8 +83,10 @@ type NotificationTarget = { kind: NotificationKind; clientId: string; jobId?: st
 
 // Where a notification is acted on: the page, and the card on it.
 export function notificationHref({ kind, clientId, jobId, taxJobId }: NotificationTarget): string {
+  // Bills are settled on the company's page, whichever job raised the alert.
+  if (kind === "TIME_TO_BILL") return `/clients/${clientId}#billing`;
   if (taxJobId) {
-    const card: Partial<Record<NotificationKind, string>> = { NOTE_ADDED: "notes", TIME_TO_BILL: "timesheet" };
+    const card: Partial<Record<NotificationKind, string>> = { NOTE_ADDED: "notes" };
     return `/tax-jobs/${taxJobId}#${DEADLINE_KINDS.includes(kind) ? "due-date" : (card[kind] ?? "action")}`;
   }
   if (jobId) {
@@ -101,7 +103,6 @@ export function notificationHref({ kind, clientId, jobId, taxJobId }: Notificati
       // The only audit notice of this kind asks the Manager to assign staff.
       DOCS_RECEIVED: "people",
       NOTE_ADDED: "notes",
-      TIME_TO_BILL: "timesheet",
     };
     return `/jobs/${jobId}#${card[kind] ?? "action"}`;
   }

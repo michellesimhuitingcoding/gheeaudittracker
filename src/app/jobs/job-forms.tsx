@@ -95,31 +95,6 @@ export function StageMoveForm({
   );
 }
 
-export function CreateJobForm({ action, defaultYear, team }: { action: Action; defaultYear: number; team?: TeamChoice }) {
-  const [state, onSubmit, pending] = useFormAction(action);
-
-  return (
-    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
-      <label className={labelClass}>
-        Financial year
-        <input name="year" type="number" defaultValue={defaultYear} required className={`${inputClass} !w-32`} />
-      </label>
-      {team && <TeamFields team={team} />}
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-50"
-      >
-        Open Audit Job
-      </button>
-      <div className="w-full">
-        <FieldError state={state} name="year" />
-        <FormMessage state={state} />
-      </div>
-    </form>
-  );
-}
-
 export function JobTeamForm({ action, team }: { action: Action; team: TeamChoice }) {
   const [state, onSubmit, pending] = useFormAction(action);
 
@@ -130,26 +105,6 @@ export function JobTeamForm({ action, team }: { action: Action; team: TeamChoice
         {pending ? "Saving…" : "Save staff"}
       </button>
       <FormMessage state={state} />
-    </form>
-  );
-}
-
-export function BillFigureForm({ action, current }: { action: Action; current: string }) {
-  const [state, onSubmit, pending] = useFormAction(action);
-
-  return (
-    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
-      <label className={labelClass}>
-        Final amount to bill (RM)
-        <input name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" required defaultValue={current} className={`${inputClass} !w-48`} />
-      </label>
-      <button type="submit" disabled={pending} className={primaryButtonClass}>
-        {pending ? "Saving…" : "Send to Admin to bill"}
-      </button>
-      <div className="w-full">
-        <FieldError state={state} name="amount" />
-        <FormMessage state={state} />
-      </div>
     </form>
   );
 }

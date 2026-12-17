@@ -65,7 +65,7 @@ export function ClientForm({
   auditFirms,
   ownerLocked,
   leadsLocked = false,
-  contactsLocked = false,
+  identityLocked = false,
   canEditPayment,
   submitLabel,
 }: {
@@ -76,7 +76,7 @@ export function ClientForm({
   ownerLocked: boolean;
   // The Manager and Partner can only be changed by Admin or a Partner.
   leadsLocked?: boolean;
-  contactsLocked?: boolean;
+  identityLocked?: boolean;
   canEditPayment: boolean;
   submitLabel: string;
 }) {
@@ -91,95 +91,122 @@ export function ClientForm({
 
   return (
     <form onSubmit={onSubmit} className="flex max-w-5xl flex-col gap-6">
-      <FormSection title="Identity">
-        <label className={wideLabelClass}>
-          Client name
-          <input name="name" defaultValue={values?.name} required className={inputClass} />
-          <FieldError state={state} name="name" />
-        </label>
-        <label className={labelClass}>
-          Entity type
-          <select name="entityType" defaultValue={values?.entityType ?? ""} required className={inputClass}>
-            <option value="" disabled>
-              Choose an entity type
-            </option>
-            {ENTITY_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {ENTITY_TYPE_LABELS[type]}
-              </option>
+      {identityLocked && values ? (
+        <FormSection title="Identity">
+          <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 md:col-span-2 lg:grid-cols-3">
+            {[
+              ["Client name", values.name],
+              ["Entity type", ENTITY_TYPE_LABELS[values.entityType as keyof typeof ENTITY_TYPE_LABELS]],
+              ["Registration no.", values.regNo],
+              ["TIN", values.tin],
+              ["Financial year end", `${values.fyeDay} ${MONTHS[Number(values.fyeMonth) - 1]}`],
+              ["Incorporation date", values.incorporationDate],
+              ["Contact name", values.contactName],
+              ["Contact phone", values.contactPhone],
+              ["Contact email", values.contactEmail],
+              ["Address", values.address],
+            ].map(([label, value]) => (
+              <div key={label} className="flex flex-col">
+                <dt className="text-xs text-navy/60">{label}</dt>
+                <dd className="text-navy">{value || "—"}</dd>
+              </div>
             ))}
-          </select>
-          <FieldError state={state} name="entityType" />
-        </label>
-        <label className={labelClass}>
-          Registration no.
-          <input name="regNo" defaultValue={values?.regNo ?? ""} className={inputClass} />
-          <FieldError state={state} name="regNo" />
-        </label>
-        <label className={labelClass}>
-          TIN
-          <input name="tin" defaultValue={values?.tin ?? ""} className={inputClass} />
-          <FieldError state={state} name="tin" />
-        </label>
-        <div className="grid grid-cols-2 gap-4">
+          </dl>
+          {(["name", "entityType", "regNo", "tin", "fyeDay", "fyeMonth", "incorporationDate", "contactName", "contactPhone", "contactEmail", "address"] as const).map((field) => (
+            <input key={field} type="hidden" name={field} value={values[field] ?? ""} />
+          ))}
+          <p className="text-xs text-navy/60 md:col-span-2">Only Audit Administrative, its assistant and Master Admin change these.</p>
+        </FormSection>
+      ) : (
+        <FormSection title="Identity">
+          <label className={wideLabelClass}>
+            Client name
+            <input name="name" defaultValue={values?.name} required className={inputClass} />
+            <FieldError state={state} name="name" />
+          </label>
           <label className={labelClass}>
-            FYE day
-            <select name="fyeDay" defaultValue={values?.fyeDay ?? ""} required className={inputClass}>
+            Entity type
+            <select name="entityType" defaultValue={values?.entityType ?? ""} required className={inputClass}>
               <option value="" disabled>
-                Day
+                Choose an entity type
               </option>
-              {DAYS.map((day) => (
-                <option key={day} value={day}>
-                  {day}
+              {ENTITY_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {ENTITY_TYPE_LABELS[type]}
                 </option>
               ))}
             </select>
-            <FieldError state={state} name="fyeDay" />
+            <FieldError state={state} name="entityType" />
           </label>
           <label className={labelClass}>
-            FYE month
-            <select name="fyeMonth" defaultValue={values?.fyeMonth ?? ""} required className={inputClass}>
-              <option value="" disabled>
-                Month
-              </option>
-              {MONTHS.map((month, index) => (
-                <option key={month} value={index + 1}>
-                  {month}
-                </option>
-              ))}
-            </select>
-            <FieldError state={state} name="fyeMonth" />
+            Registration no.
+            <input name="regNo" defaultValue={values?.regNo ?? ""} className={inputClass} />
+            <FieldError state={state} name="regNo" />
           </label>
-        </div>
-        <label className={labelClass}>
-          Incorporation date
-          <input
-            name="incorporationDate"
-            type="date"
-            defaultValue={values?.incorporationDate ?? ""}
-            className={inputClass}
-          />
-          <FieldError state={state} name="incorporationDate" />
-        </label>
-        <label className={labelClass}>
-          Contact name
-          <input name="contactName" readOnly={contactsLocked} defaultValue={values?.contactName ?? ""} className={`${inputClass} read-only:bg-alabaster`} />
-        </label>
-        <label className={labelClass}>
-          Contact phone
-          <input name="contactPhone" readOnly={contactsLocked} defaultValue={values?.contactPhone ?? ""} className={`${inputClass} read-only:bg-alabaster`} />
-        </label>
-        <label className={wideLabelClass}>
-          Contact email
-          <input name="contactEmail" readOnly={contactsLocked} type="email" defaultValue={values?.contactEmail ?? ""} className={`${inputClass} read-only:bg-alabaster`} />
-          <FieldError state={state} name="contactEmail" />
-        </label>
-        <label className={wideLabelClass}>
-          Address
-          <textarea name="address" readOnly={contactsLocked} defaultValue={values?.address ?? ""} rows={3} className={`${inputClass} read-only:bg-alabaster`} />
-        </label>
-        {contactsLocked && <p className="text-xs text-navy/60 md:col-span-2">Only Admin can change the contact details.</p>}
-      </FormSection>
+          <label className={labelClass}>
+            TIN
+            <input name="tin" defaultValue={values?.tin ?? ""} className={inputClass} />
+            <FieldError state={state} name="tin" />
+          </label>
+          <div className="grid grid-cols-2 gap-4">
+            <label className={labelClass}>
+              FYE day
+              <select name="fyeDay" defaultValue={values?.fyeDay ?? ""} required className={inputClass}>
+                <option value="" disabled>
+                  Day
+                </option>
+                {DAYS.map((day) => (
+                  <option key={day} value={day}>
+                    {day}
+                  </option>
+                ))}
+              </select>
+              <FieldError state={state} name="fyeDay" />
+            </label>
+            <label className={labelClass}>
+              FYE month
+              <select name="fyeMonth" defaultValue={values?.fyeMonth ?? ""} required className={inputClass}>
+                <option value="" disabled>
+                  Month
+                </option>
+                {MONTHS.map((month, index) => (
+                  <option key={month} value={index + 1}>
+                    {month}
+                  </option>
+                ))}
+              </select>
+              <FieldError state={state} name="fyeMonth" />
+            </label>
+          </div>
+          <label className={labelClass}>
+            Incorporation date
+            <input
+              name="incorporationDate"
+              type="date"
+              defaultValue={values?.incorporationDate ?? ""}
+              className={inputClass}
+            />
+            <FieldError state={state} name="incorporationDate" />
+          </label>
+          <label className={labelClass}>
+            Contact name
+            <input name="contactName" defaultValue={values?.contactName ?? ""} className={inputClass} />
+          </label>
+          <label className={labelClass}>
+            Contact phone
+            <input name="contactPhone" defaultValue={values?.contactPhone ?? ""} className={inputClass} />
+          </label>
+          <label className={wideLabelClass}>
+            Contact email
+            <input name="contactEmail" type="email" defaultValue={values?.contactEmail ?? ""} className={inputClass} />
+            <FieldError state={state} name="contactEmail" />
+          </label>
+          <label className={wideLabelClass}>
+            Address
+            <textarea name="address" defaultValue={values?.address ?? ""} rows={3} className={inputClass} />
+          </label>
+        </FormSection>
+      )}
 
       <div id="people" className="scroll-mt-20">
       <FormSection title="People">

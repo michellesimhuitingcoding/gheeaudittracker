@@ -11,7 +11,7 @@ import {
   formatFye,
 } from "@/lib/clients/options";
 import { canChangeClientLeads, canChangeOwner, canChangePaymentStatus,
-  canCreateClient, canEditClient, canEditContacts } from "@/lib/clients/permissions";
+  canCreateClient, canEditClient, canEditIdentity } from "@/lib/clients/permissions";
 import {
   clientSchema,
   externalAuditorSchema,
@@ -245,6 +245,11 @@ export async function updateClient(actor: Actor, id: string, input: unknown): Pr
       });
       if (!current) return { ok: false, error: "Client not found." };
       if (!canEditClient(actor, current)) return { ok: false, error: "You do not have permission to edit this client." };
+      // Only some roles change the identity; anyone else's save keeps what is there.
+      if (!canEditIdentity(actor)) {
+        const { name, entityType, regNo, tin, fyeDay, fyeMonth, incorporationDate, contactName, contactPhone, contactEmail, address } = current;
+        Object.assign(data, { name, entityType, regNo, tin, fyeDay, fyeMonth, incorporationDate, contactName, contactPhone, contactEmail, address });
+      }
 
       if (data.ownerId !== current.ownerId && !canChangeOwner(actor)) {
         return { ok: false, fieldErrors: { ownerId: ["Sourced by is locked after intake. Ask Admin to change it."] } };
@@ -274,13 +279,6 @@ export async function updateClient(actor: Actor, id: string, input: unknown): Pr
             fieldErrors: data.entityType !== current.entityType ? { entityType: message } : { services: message },
           };
         }
-      }
-      // Only the Admin roles change contact details; anyone else's save keeps what is there.
-      if (!canEditContacts(actor)) {
-        data.contactName = current.contactName;
-        data.contactPhone = current.contactPhone;
-        data.contactEmail = current.contactEmail;
-        data.address = current.address;
       }
       const paymentStatus = data.paymentStatus ?? current.paymentStatus;
       if (paymentStatus !== current.paymentStatus && !canChangePaymentStatus(actor)) {

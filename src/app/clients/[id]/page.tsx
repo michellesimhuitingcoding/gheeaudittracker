@@ -21,30 +21,29 @@ import {
   canChangeOwner,
   canChangePaymentStatus,
   canEditClient,
-  canEditContacts,
-  canViewClient,
+  canEditIdentity,
 } from "@/lib/clients/permissions";
 import { CountsCard, SsmCard } from "./client-batch";
 import { auditFirmOptions } from "@/lib/audit-firms/service";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { requireStaff } from "@/lib/current-staff";
+import { COUNTS } from "@/lib/counts/kinds";
 import { db } from "@/lib/db";
+import type { TaxForm } from "@/generated/prisma/enums";
 import { formatDate } from "@/lib/deadlines";
 import { formatDateTime } from "@/lib/format";
 import { stageLabel } from "@/lib/jobs/stages";
 import { canCreateAuditJob, isAuditable } from "@/lib/jobs/service";
 import { stageTone } from "@/lib/status-tones";
-import { createAuditJobAction } from "../../jobs/actions";
-import { createTaxJobAction, setFormEFieldsAction } from "../../tax-jobs/actions";
-import { CreateTaxJobForm, FormEFieldsForm } from "../../tax-jobs/tax-forms";
+import { setFormEFieldsAction } from "../../tax-jobs/actions";
+import { FormEFieldsForm } from "../../tax-jobs/tax-forms";
 import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, mainFormFor, needsMitrs, taxStageName } from "@/lib/tax/forms";
-import { OpenJobButtons, openJobLinks } from "@/components/open-job-buttons";
 import { isManagerRole } from "@/lib/roles";
-import { canCreateTaxJob, canSetFormEFields } from "@/lib/tax/permissions";
-import { NotesSection } from "../../notes/notes-section";
+import { canCreateTaxJob } from "@/lib/tax/permissions";
 import { canAskRemark, canWriteRemark } from "@/lib/remarks/service";
 import { RemarkBlock, remarkInclude } from "../../remarks/remark-block";
-import { CreateJobForm } from "../../jobs/job-forms";
+import { openJobsAction } from "../actions";
+import { OpenJobsForm } from "./open-jobs";
 import {
   addExternalAuditorAction,
   removeExternalAuditorAction,
@@ -52,6 +51,8 @@ import {
   updateExternalAuditorAction,
 } from "../actions";
 import { ClientForm } from "../client-form";
+import { BillingTab } from "./billing-tab";
+import { canAdvanceLock } from "@/lib/timesheet/lock";
 import { ClientTabs } from "./client-tabs";
 import { AddExternalAuditor, ExternalAuditorRow } from "../external-auditors";
 
@@ -99,9 +100,8 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   });
   if (!client) notFound();
   const assignedStaffIds = client.assignedStaff.map((row) => row.staffId);
-  // Everyone sees every client in full, read-only. Only the client's team works on its jobs and notes.
+  // Everyone sees every client in full, read-only. Only the client's team works on its jobs.
   const team = { ...client, assignedStaffIds };
-  const canWork = canViewClient(viewer, team);
 
   const lastChange = await db.auditLog.findFirst({
     where: { entityType: "Client", entityId: client.id },
@@ -114,26 +114,36 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   const canOpenTax = client.services.includes("TAX") && canCreateTaxJob(viewer, { ...team, signingPartnerIds });
   const people = editable || canOpenAudit || canOpenTax ? await clientPeopleOptions({ ...client, signingPartnerIds, assignedStaffIds }) : null;
   const choice = people ? { seniors: people.seniors, assignable: people.assignable, seniorId: client.seniorId, assignedStaffIds } : undefined;
-  const links = openJobLinks({
-    clientId: client.id,
-    auditJobId: isAuditable(client) ? (client.auditJobs[0]?.id ?? null) : null,
-    canOpenAudit,
-    openTaxJobIds: client.services.includes("TAX") ? client.taxJobs.filter((job) => job.stage !== "DONE").map((job) => job.id) : [],
-    canOpenTax,
-  });
+  const thisYear = new Date().getFullYear();
+  const formCByItself = isAuditable(client);
+  const mainForm = mainFormFor(client.entityType);
+  // The forms opened with most years' work are ticked; every other one is in the list beside them.
+  const advance: TaxForm = client.entityType === "SDN_BHD" || client.entityType === "PLT" ? "CP204" : "CP500";
+  const ticks: TaxForm[] = [...(formCByItself ? [] : [mainForm]), advance, "FORM_E"];
+  const formLabel = (form: TaxForm) => (form === "OTHER" ? TAX_FORM_LABELS[form] : `${TAX_FORM_LABELS[form]} — ${TAX_FORM_NAMES[form]}`);
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
       <ClientTabs
         above={
           <>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-xl font-semibold text-navy">{client.name}</h2>
+        <p className="text-sm text-navy/70">
+          {[ENTITY_TYPE_LABELS[client.entityType], client.regNo, `FYE ${formatFye(client.fyeDay, client.fyeMonth)}`, client.dormant && client.status === "ACTIVE" ? "Dormant" : CLIENT_STATUS_LABELS[client.status]]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+        <p className="text-sm text-navy/70">
+          Manager: {client.manager?.name ?? "—"} · Partner: {client.partner?.name ?? "—"} · Person in charge: {client.senior?.name ?? "—"}
+        </p>
+      </div>
       {lastChange && (
         <p className="text-sm text-navy/70">
           Last updated by {lastChange.actor?.name ?? "—"} at {formatDateTime(lastChange.at)}
         </p>
       )}
 
-      <OpenJobButtons {...links} />
             {client.status === "INACTIVE" && canRemoveClient(viewer.role) && (
               <div className="flex flex-col items-start gap-2 rounded-lg border border-line bg-white p-4 text-sm text-navy">
                 <p>
@@ -147,27 +157,149 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
                 />
               </div>
             )}
-            <div id="remarks" className="scroll-mt-20">
-            <Card title="Remark">
-              <RemarkBlock
-                clientId={client.id}
-                latest={client.remarks[0] ?? null}
-                asked={client.remarkRequests[0] ?? null}
-                canAsk={canAskRemark(viewer, client)}
-                canWrite={canWriteRemark(viewer, client)}
-              />
-            </Card>
-            </div>
       {isManagerRole(viewer.role) && !client.managerId && (
         <p className="text-sm font-semibold text-gold-ink">No Manager is set, so no job can be opened yet.</p>
       )}
           </>
         }
         tabs={[
-          { key: "jobs", label: "Jobs", content: <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          { key: "jobs", label: "Jobs", content: <div className="flex flex-col gap-6">
+      {(canOpenAudit || canOpenTax) && (
+        <div id="open-jobs" className="scroll-mt-20">
+          <Card title="Open jobs">
+            <OpenJobsForm
+              action={openJobsAction.bind(null, client.id)}
+              year={thisYear}
+              audit={canOpenAudit ? { ticked: !client.auditJobs.some((job) => job.year === thisYear) } : undefined}
+              tax={
+                canOpenTax
+                  ? {
+                      ticks: ticks.map((form) => ({ value: form, label: TAX_FORM_LABELS[form] })),
+                      groups: TAX_FORM_GROUPS.map((group) => ({
+                        label: group.label,
+                        options: group.forms.filter((form) => !ticks.includes(form)).map((form) => ({ value: form, label: formLabel(form) })),
+                      })).filter((group) => group.options.length > 0),
+                      ideas: OTHER_SERVICE_IDEAS,
+                    }
+                  : undefined
+              }
+              counts={
+                canOpenAudit && client.services.includes("AUDIT")
+                  ? COUNTS.map((count) => ({ value: count.kind, label: count.label, needed: client[count.flag] }))
+                  : undefined
+              }
+              team={choice}
+            />
+            {canOpenTax && formCByItself && <p className="text-sm text-navy/70">Form C opens by itself once the audit is finalised.</p>}
+            {!client.services.includes("TAX") && <p className="text-sm text-navy/70">To open tax jobs, tick the Tax service under Client details.</p>}
+          </Card>
+        </div>
+      )}
       {!isAuditable(client) && client.auditJobs.length === 0 && !client.services.includes("TAX") && (
         <p className="text-sm text-navy/70">This client has no audit or tax service.</p>
       )}
+      {!(canOpenAudit || canOpenTax) && <CountsCard client={client} editable={editable} />}
+      <div id="remarks" className="scroll-mt-20">
+        <Card title="Remark">
+          <RemarkBlock
+            clientId={client.id}
+            latest={client.remarks[0] ?? null}
+            asked={client.remarkRequests[0] ?? null}
+            canAsk={canAskRemark(viewer, client)}
+            canWrite={canWriteRemark(viewer, client)}
+          />
+        </Card>
+      </div>
+</div> },
+          {
+            key: "details",
+            label: "Client details",
+            content: (
+              <>
+{editable ? (
+        <ClientForm
+          action={updateClientAction.bind(null, client.id)}
+          values={{
+            ...client,
+            incorporationDate: dateOnly(client.incorporationDate),
+            signingPartnerIds,
+            assignedStaffIds,
+          }}
+          people={people!}
+          auditFirms={await auditFirmOptions(client.auditFirmId)}
+          ownerLocked={!canChangeOwner(viewer)}
+          leadsLocked={!canChangeClientLeads(viewer)}
+          identityLocked={!canEditIdentity(viewer)}
+          canEditPayment={canChangePaymentStatus(viewer)}
+          submitLabel="Save changes"
+        />
+      ) : (
+        <div id="people" className="scroll-mt-20">
+        <Card title="Client details">
+          <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          <Detail label="Entity type" value={ENTITY_TYPE_LABELS[client.entityType]} />
+          <Detail label="Registration no." value={client.regNo} />
+          <Detail label="TIN" value={client.tin} />
+          <Detail label="FYE" value={formatFye(client.fyeDay, client.fyeMonth)} />
+          <Detail label="Incorporation date" value={dateOnly(client.incorporationDate)} />
+          <Detail label="Sourced by" value={client.owner.name} />
+          <Detail label="Manager" value={client.manager?.name} />
+          <Detail label="Partner" value={client.partner?.name} />
+          <Detail label="Person in charge" value={client.senior?.name} />
+          <Detail label="Assigned staff" value={client.assignedStaff.map((row) => row.staff.name).join(", ")} />
+          <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
+          <Detail label="Status" value={CLIENT_STATUS_LABELS[client.status]} />
+          <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
+          <Detail label="Dormant" value={client.dormant ? "Yes" : "No"} />
+          <Detail label="Audit by" value={client.auditFirm?.name} />
+          <Detail
+            label="Signing partners"
+            value={client.signingPartners.map((row) => row.partner.name).join(", ")}
+          />
+          <Detail label="Contact name" value={client.contactName} />
+          <Detail label="Contact phone" value={client.contactPhone} />
+          <Detail label="Contact email" value={client.contactEmail} />
+          <Detail label="Address" value={client.address} />
+          </dl>
+        </Card>
+        </div>
+      )}
+      <div className="mt-6 flex flex-col gap-6">
+      <Card title="Form E (employer’s return)">
+        <p className="mb-3 text-sm text-navy/80">
+          Enter the E number and Form E is ours: its job opens by itself each year from 1 February (due 30 April). Choose
+          &ldquo;Client does it&rdquo; if the company files its own.
+        </p>
+        <FormEFieldsForm
+          action={setFormEFieldsAction.bind(null, client.id)}
+          defaults={{ hasEmployees: client.hasEmployees, employerENo: client.employerENo ?? "", formEService: client.formEService ?? "" }}
+        />
+      </Card>
+      <SsmCard client={client} role={viewer.role} />
+      <Card title="External auditors">
+        {client.externalAuditors.length === 0 && <p className="text-sm text-navy/70">None recorded.</p>}
+        {client.externalAuditors.map((auditor) =>
+          editable ? (
+            <ExternalAuditorRow
+              key={auditor.id}
+              values={{ ...auditor, auditDeadline: dateOnly(auditor.auditDeadline) }}
+              updateAction={updateExternalAuditorAction.bind(null, auditor.id)}
+              removeAction={removeExternalAuditorAction.bind(null, auditor.id)}
+            />
+          ) : (
+            <dl key={auditor.id} className="grid grid-cols-2 gap-3 rounded-md border border-line bg-alabaster p-4 text-sm">
+              <Detail label="Firm" value={auditor.firmName} />
+              <Detail label="Contact" value={auditor.contact} />
+              <Detail label="Audit deadline" value={dateOnly(auditor.auditDeadline)} />
+              <Detail label="Status" value={auditor.status} />
+            </dl>
+          ),
+        )}
+        {editable && <AddExternalAuditor action={addExternalAuditorAction.bind(null, client.id)} />}
+      </Card>
+      <details>
+        <summary className="cursor-pointer text-sm font-semibold text-cobalt">Job history</summary>
+        <div className="mt-3 flex flex-col gap-6">
       {(isAuditable(client) || client.auditJobs.length > 0) && (
         <div id="audit-jobs">
         <Card title="Audit jobs">
@@ -190,19 +322,12 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
               </li>
             ))}
           </ul>
-          {isAuditable(client) && canCreateAuditJob(viewer, client) && (
-            <CreateJobForm
-              action={createAuditJobAction.bind(null, client.id)}
-              defaultYear={new Date().getFullYear()}
-              team={choice}
-            />
-          )}
         </Card>
         </div>
       )}
 
       {client.services.includes("TAX") && (
-        <div id="tax-jobs" className="lg:col-span-2">
+        <div id="tax-jobs" className="scroll-mt-20">
         <Card title="Tax jobs">
           {client.taxJobs.length === 0 && <p className="text-sm text-navy/70">No tax jobs yet.</p>}
           {client.taxJobs.length > 0 && (
@@ -256,129 +381,18 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
               </tbody>
             </DataTable>
           )}
-          {canCreateTaxJob(viewer, { ...team, signingPartnerIds }) && (
-            <CreateTaxJobForm
-              action={createTaxJobAction.bind(null, client.id)}
-              groups={TAX_FORM_GROUPS.map((group) => ({
-                label: group.label,
-                options: group.forms.map((form) => ({
-                  value: form,
-                  label: form === "OTHER" ? TAX_FORM_LABELS[form] : `${TAX_FORM_LABELS[form]} — ${TAX_FORM_NAMES[form]}`,
-                })),
-              }))}
-              ideas={OTHER_SERVICE_IDEAS}
-              team={choice}
-              defaultForm={mainFormFor(client.entityType)}
-              defaultYear={new Date().getFullYear()}
-            />
-          )}
-          <div className="flex flex-col gap-3 border-t border-line pt-4">
-          <h3 className="text-sm font-semibold text-navy">Form E (employer&rsquo;s return)</h3>
-          <p className="text-sm text-navy/80">
-            Say whether the company has staff. If it has staff, or has an E number (an empty return is still due), and we file
-            for it, the Form E job opens by itself every year from 1 February (it is due 30 April). No staff and no E number means no Form E.
-            Choose &ldquo;Client does it&rdquo; if the company files its own.
-          </p>
-          <FormEFieldsForm
-            action={setFormEFieldsAction.bind(null, client.id)}
-            defaults={{ hasEmployees: client.hasEmployees, employerENo: client.employerENo ?? "", formEService: client.formEService ?? "" }}
-            canEdit={canSetFormEFields(viewer, { ...team, signingPartnerIds })}
-          />
-          </div>
         </Card>
         </div>
       )}
-</div> },
-          {
-            key: "details",
-            label: "Details",
-            content: (
-              <>
-{editable ? (
-        <ClientForm
-          action={updateClientAction.bind(null, client.id)}
-          values={{
-            ...client,
-            incorporationDate: dateOnly(client.incorporationDate),
-            signingPartnerIds,
-            assignedStaffIds,
-          }}
-          people={people!}
-          auditFirms={await auditFirmOptions(client.auditFirmId)}
-          ownerLocked={!canChangeOwner(viewer)}
-          leadsLocked={!canChangeClientLeads(viewer)}
-          contactsLocked={!canEditContacts(viewer)}
-          canEditPayment={canChangePaymentStatus(viewer)}
-          submitLabel="Save changes"
-        />
-      ) : (
-        <div id="people" className="scroll-mt-20">
-        <Card title="Client details">
-          <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          <Detail label="Entity type" value={ENTITY_TYPE_LABELS[client.entityType]} />
-          <Detail label="Registration no." value={client.regNo} />
-          <Detail label="TIN" value={client.tin} />
-          <Detail label="FYE" value={formatFye(client.fyeDay, client.fyeMonth)} />
-          <Detail label="Incorporation date" value={dateOnly(client.incorporationDate)} />
-          <Detail label="Sourced by" value={client.owner.name} />
-          <Detail label="Manager" value={client.manager?.name} />
-          <Detail label="Partner" value={client.partner?.name} />
-          <Detail label="Person in charge" value={client.senior?.name} />
-          <Detail label="Assigned staff" value={client.assignedStaff.map((row) => row.staff.name).join(", ")} />
-          <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
-          <Detail label="Status" value={CLIENT_STATUS_LABELS[client.status]} />
-          <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
-          <Detail label="Dormant" value={client.dormant ? "Yes" : "No"} />
-          <Detail label="Audit by" value={client.auditFirm?.name} />
-          <Detail
-            label="Signing partners"
-            value={client.signingPartners.map((row) => row.partner.name).join(", ")}
-          />
-          <Detail label="Contact name" value={client.contactName} />
-          <Detail label="Contact phone" value={client.contactPhone} />
-          <Detail label="Contact email" value={client.contactEmail} />
-          <Detail label="Address" value={client.address} />
-          </dl>
-        </Card>
         </div>
-      )}
+      </details>
+      </div>
               </>
             ),
           },
-          { key: "deadlines", label: "Deadlines", content: <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-      <CountsCard client={client} editable={editable} />
-      <SsmCard client={client} role={viewer.role} />
-</div> },
-          {
-            key: "notes",
-            label: "Notes",
-            content: (
-              <div className="flex flex-col gap-6">
-                <NotesSection clientId={client.id} canAdd={canWork} />
-      <Card title="External auditors">
-        {client.externalAuditors.length === 0 && <p className="text-sm text-navy/70">None recorded.</p>}
-        {client.externalAuditors.map((auditor) =>
-          editable ? (
-            <ExternalAuditorRow
-              key={auditor.id}
-              values={{ ...auditor, auditDeadline: dateOnly(auditor.auditDeadline) }}
-              updateAction={updateExternalAuditorAction.bind(null, auditor.id)}
-              removeAction={removeExternalAuditorAction.bind(null, auditor.id)}
-            />
-          ) : (
-            <dl key={auditor.id} className="grid grid-cols-2 gap-3 rounded-md border border-line bg-alabaster p-4 text-sm">
-              <Detail label="Firm" value={auditor.firmName} />
-              <Detail label="Contact" value={auditor.contact} />
-              <Detail label="Audit deadline" value={dateOnly(auditor.auditDeadline)} />
-              <Detail label="Status" value={auditor.status} />
-            </dl>
-          ),
-        )}
-        {editable && <AddExternalAuditor action={addExternalAuditorAction.bind(null, client.id)} />}
-      </Card>
-              </div>
-            ),
-          },
+          ...(canAdvanceLock(viewer, client, "BILLED")
+            ? [{ key: "billing", label: "Budget & billing", content: <BillingTab viewer={viewer} client={client} /> }]
+            : []),
         ]}
       />
     </div>

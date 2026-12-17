@@ -102,6 +102,14 @@ describe("clients (database)", () => {
     expect(await createClient(intake, clientInput({ ownerId: junior.id }))).toMatchObject({ ok: true });
   });
 
+  it("keeps the identity as it is when saved by someone who may not change it", async () => {
+    const { id, input } = await newClient();
+    expect(await updateClient(manager, id, { ...input, name: "Renamed", contactPhone: "082-999000" })).toMatchObject({ ok: true });
+    const row = await db.client.findUniqueOrThrow({ where: { id } });
+    expect([row.name, row.contactPhone]).not.toContain("Renamed");
+    expect(row.contactPhone).not.toBe("082-999000");
+  });
+
   it("rejects a duplicate registration no. and logs nothing", async () => {
     const { input } = await newClient();
     const before = await db.auditLog.count();
@@ -302,7 +310,7 @@ describe("turning audit off", () => {
       ok: false,
       fieldErrors: { services: ["Finalise the open audit job first, then turn audit off."] },
     });
-    expect(await updateClient(admin, id, { ...input, entityType: "PLT" })).toMatchObject({
+    expect(await updateClient(intake, id, { ...input, entityType: "PLT" })).toMatchObject({
       ok: false,
       fieldErrors: { entityType: ["Finalise the open audit job first, then turn audit off."] },
     });

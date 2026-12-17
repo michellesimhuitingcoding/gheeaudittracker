@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
@@ -74,78 +75,123 @@ export async function setTimeLock(actor: Actor, target: BillingTarget, locked: b
 
 const MAX_AMOUNT = 100_000_000;
 
-// The client's Manager or Partner compares budget with actual and sends Admin the figure to bill.
-// Sending again before Admin has billed replaces the figure.
-export async function sendBillFigure(actor: Actor, target: BillingTarget, input: unknown, now = new Date()): Promise<Result> {
-  const amount = typeof input === "string" && input.trim() ? Number(input) : NaN;
-  if (!Number.isFinite(amount) || amount <= 0 || amount >= MAX_AMOUNT) {
-    return { ok: false, fieldErrors: { amount: ["Enter the amount to bill."] } };
-  }
-  const rounded = Math.round(amount * 100) / 100;
+// The forms most often billed for first: the year's tax amount is held against one of them.
+const MAIN_TAX_FORMS = ["FORM_C", "FORM_PT", "FORM_B", "FORM_BE"];
+
+// An amount left blank means that part is not billed; anything else must be a sensible figure.
+function billAmount(input: unknown): number | null | false {
+  if (typeof input !== "string" || !input.trim()) return null;
+  const amount = Number(input);
+  return Number.isFinite(amount) && amount > 0 && amount < MAX_AMOUNT ? Math.round(amount * 100) / 100 : false;
+}
+
+// The client's Manager or Partner sends Admin one bill for the company's year: an amount for the audit
+// and one for the tax services. Sending again before Admin has billed replaces it.
+export async function sendCompanyBill(
+  actor: Actor,
+  clientId: string,
+  year: number,
+  input: { audit?: unknown; tax?: unknown },
+  now = new Date(),
+): Promise<Result> {
+  const audit = billAmount(input.audit);
+  const tax = billAmount(input.tax);
+  if (audit === false) return { ok: false, fieldErrors: { audit: ["Enter a valid amount."] } };
+  if (tax === false) return { ok: false, fieldErrors: { tax: ["Enter a valid amount."] } };
+  if (audit === null && tax === null) return { ok: false, error: "Enter the amount to bill." };
 
   return db.$transaction(async (tx) => {
-    const job = await findJob(tx, target);
-    if (!job) return { ok: false, error: "Job not found." };
-    if (!canAdvanceLock(actor, job.client, "REVIEWED")) {
-      return { ok: false, error: "Only the client's Manager or Partner can send the figure to Admin." };
+    const client = await tx.client.findUnique({
+      where: { id: clientId },
+      select: {
+        name: true,
+        managerId: true,
+        partnerId: true,
+        auditJobs: { where: { year }, select: { id: true } },
+        taxJobs: {
+          where: { periodEnd: { gte: new Date(`${year}-01-01`), lte: new Date(`${year}-12-31`) } },
+          orderBy: { createdAt: "asc" },
+          select: { id: true, form: true },
+        },
+      },
+    });
+    if (!client) return { ok: false, error: "Client not found." };
+    if (!canAdvanceLock(actor, client, "REVIEWED")) {
+      return { ok: false, error: "Only the client's Manager or Partner can send the bill to Admin." };
     }
+    const auditJob = client.auditJobs[0];
+    const taxJob = client.taxJobs.find((job) => MAIN_TAX_FORMS.includes(job.form)) ?? client.taxJobs[0];
+    if (audit !== null && !auditJob) return { ok: false, error: `There is no audit job for ${year}.` };
+    if (tax !== null && !taxJob) return { ok: false, error: `There is no tax job for ${year}.` };
+
+    const ofYear = [
+      ...client.auditJobs.map((job) => ({ jobId: job.id })),
+      ...client.taxJobs.map((job) => ({ taxJobId: job.id })),
+    ];
+    // A bill Admin has not raised yet is replaced.
+    await tx.timeBilling.deleteMany({ where: { billedAt: null, OR: ofYear } });
 
     const today = new Date(`${todayInMyt(now)}T00:00:00Z`);
-    const sum = await tx.timesheetEntry.aggregate({
-      where: { ...target, category: { in: [...BILLABLE_CATEGORIES] } },
-      _sum: { hours: true },
-    });
-    const figure = { upTo: today, hours: Number(sum._sum.hours ?? 0).toFixed(2), amount: rounded.toFixed(2), sentById: actor.id, sentAt: now };
-    const waiting = await tx.timeBilling.findFirst({ where: { ...target, billedAt: null }, select: { id: true } });
-    if (waiting) await tx.timeBilling.update({ where: { id: waiting.id }, data: figure });
-    else await tx.timeBilling.create({ data: { ...target, ...figure } });
+    const groupId = randomUUID();
+    const hoursOf = async (where: Prisma.TimesheetEntryWhereInput) => {
+      const sum = await tx.timesheetEntry.aggregate({ where: { ...where, category: { in: [...BILLABLE_CATEGORIES] } }, _sum: { hours: true } });
+      return Number(sum._sum.hours ?? 0).toFixed(2);
+    };
+    const base = { upTo: today, sentById: actor.id, sentAt: now, groupId };
+    if (audit !== null) {
+      await tx.timeBilling.create({ data: { ...base, jobId: auditJob!.id, amount: audit.toFixed(2), hours: await hoursOf({ jobId: auditJob!.id }) } });
+    }
+    if (tax !== null) {
+      const hours = await hoursOf({ taxJobId: { in: client.taxJobs.map((job) => job.id) } });
+      await tx.timeBilling.create({ data: { ...base, taxJobId: taxJob!.id, amount: tax.toFixed(2), hours } });
+    }
 
-    await tx.notification.updateMany({ where: { ...target, kind: "TIME_TO_BILL", closedAt: null }, data: { closedAt: now } });
+    const total = (audit ?? 0) + (tax ?? 0);
+    await tx.notification.updateMany({ where: { clientId, kind: "TIME_TO_BILL", closedAt: null }, data: { closedAt: now } });
     const admins = await tx.staff.findMany({ where: { active: true, role: { in: [...BILLING_ROLES] } }, select: { id: true } });
     await tx.notification.createMany({
       data: admins.map((admin) => ({
         recipientId: admin.id,
-        clientId: job.clientId,
-        ...target,
+        clientId,
         kind: "TIME_TO_BILL" as const,
-        message: `${job.name}: ${formatRinggit(rounded)} is ready to bill.`,
+        message: `${client.name}, ${year}: ${formatRinggit(total)} is ready to bill.`,
       })),
     });
     await recordAudit(tx, {
       action: "TIMESHEET_SENT_TO_BILL",
       actorId: actor.id,
-      ...entityOf(target),
-      changes: { amount: figure.amount, hours: figure.hours },
+      entityType: "Client",
+      entityId: clientId,
+      changes: { year, amount: total.toFixed(2), audit: audit?.toFixed(2) ?? null, tax: tax?.toFixed(2) ?? null },
     });
-    return { ok: true, message: `${formatRinggit(rounded)} sent to Admin to bill.` };
+    return { ok: true, message: `${formatRinggit(total)} sent to Admin to bill.` };
   }, serializable);
 }
 
-// Admin records that the bill has been raised.
+// Only Admin records that the bill has been raised.
 export async function markTimeBilled(actor: Actor, billingId: string): Promise<Result> {
   return db.$transaction(async (tx) => {
     const row = await tx.timeBilling.findUnique({
       where: { id: billingId },
       include: {
-        job: { select: { client: { select: { managerId: true, partnerId: true } } } },
-        taxJob: { select: { client: { select: { managerId: true, partnerId: true } } } },
+        job: { select: { clientId: true, client: { select: { managerId: true, partnerId: true } } } },
+        taxJob: { select: { clientId: true, client: { select: { managerId: true, partnerId: true } } } },
       },
     });
     const owner = row?.job ?? row?.taxJob;
     if (!row || !owner) return { ok: false, error: "Nothing to bill was found." };
-    if (!canAdvanceLock(actor, owner.client, "BILLED")) {
-      return { ok: false, error: "Only Admin, or the client's Manager or Partner, can mark this billed." };
-    }
+    if (!BILLING_ROLES.includes(actor.role)) return { ok: false, error: "Only Admin can mark this billed." };
     if (row.billedAt) return { ok: false, error: "This is already marked billed." };
 
-    const target: BillingTarget = row.jobId ? { jobId: row.jobId } : { taxJobId: row.taxJobId! };
-    await tx.timeBilling.update({ where: { id: billingId }, data: { billedById: actor.id, billedAt: new Date() } });
-    await tx.notification.updateMany({ where: { ...target, kind: "TIME_TO_BILL", closedAt: null }, data: { closedAt: new Date() } });
+    const parts = row.groupId ? await tx.timeBilling.findMany({ where: { groupId: row.groupId, billedAt: null } }) : [row];
+    await tx.timeBilling.updateMany({ where: { id: { in: parts.map((part) => part.id) } }, data: { billedById: actor.id, billedAt: new Date() } });
+    await tx.notification.updateMany({ where: { clientId: owner.clientId, kind: "TIME_TO_BILL", closedAt: null }, data: { closedAt: new Date() } });
     await recordAudit(tx, {
       action: "TIMESHEET_TIME_BILLED",
       actorId: actor.id,
-      ...entityOf(target),
-      changes: { amount: row.amount.toString() },
+      entityType: "Client",
+      entityId: owner.clientId,
+      changes: { amount: parts.reduce((sum, part) => sum + Number(part.amount), 0).toFixed(2) },
     });
     return { ok: true, message: "Marked billed." };
   }, serializable);

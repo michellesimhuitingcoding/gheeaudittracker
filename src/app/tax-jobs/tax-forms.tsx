@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useId, useState } from "react";
+import { startTransition, useActionState } from "react";
 import { FieldError, FormMessage } from "@/components/form-message";
 import { inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
@@ -9,78 +9,7 @@ import type { FormState } from "@/lib/form-state";
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 type Option = { value: string; label: string };
 
-type FormGroup = { label: string; options: Option[] };
 
-export function CreateTaxJobForm({
-  action,
-  groups,
-  defaultForm,
-  defaultYear,
-  ideas,
-  team,
-}: {
-  team?: TeamChoice;
-  action: Action;
-  groups: FormGroup[];
-  defaultForm: string;
-  defaultYear: number;
-  ideas: readonly string[];
-}) {
-  const [state, onSubmit, pending] = useFormAction(action);
-  const [form, setForm] = useState(defaultForm);
-  const listId = useId();
-  const isAppeal = form === "FORM_Q" || form === "FORM_N";
-  return (
-    <form onSubmit={onSubmit} className="flex max-w-4xl flex-wrap items-end gap-3">
-      <label className={`${labelClass} min-w-72`}>
-        Form or service
-        <select name="form" value={form} onChange={(event) => setForm(event.target.value)} className={inputClass}>
-          {groups.map((group) => (
-            <optgroup key={group.label} label={group.label}>
-              {group.options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        <FieldError state={state} name="form" />
-      </label>
-      <label className={labelClass}>
-        Year
-        <input name="year" type="number" min="2000" max="2100" required defaultValue={defaultYear} className={`${inputClass} w-28`} />
-        <FieldError state={state} name="year" />
-      </label>
-      {form === "OTHER" && (
-        <label className={labelClass}>
-          Service name
-          <input name="title" list={listId} placeholder="e.g. RPGT: disposal of property" className={inputClass} />
-          <datalist id={listId}>
-            {ideas.map((idea) => (
-              <option key={idea} value={idea} />
-            ))}
-          </datalist>
-          <FieldError state={state} name="title" />
-        </label>
-      )}
-      {isAppeal && (
-        <label className={labelClass}>
-          Date on the assessment notice
-          <input name="noticeDate" type="date" required={form === "FORM_Q"} className={inputClass} />
-          <FieldError state={state} name="noticeDate" />
-        </label>
-      )}
-      {team && <TeamFields team={team} />}
-      <button type="submit" disabled={pending} className={primaryButtonClass}>
-        {pending ? "Creating…" : "New tax job"}
-      </button>
-      <div className="basis-full">
-        <FormMessage state={state} />
-      </div>
-    </form>
-  );
-}
 
 export function DueDateForm({
   action,
@@ -174,18 +103,16 @@ export function TaxExtrasForm({
 export function FormEFieldsForm({
   action,
   defaults,
-  canEdit,
 }: {
   action: Action;
   defaults: { hasEmployees: string; employerENo: string; formEService: string };
-  canEdit: boolean;
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
   return (
     <form onSubmit={onSubmit} className="flex max-w-3xl flex-wrap items-end gap-3">
       <label className={labelClass}>
         Has employees
-        <select name="hasEmployees" defaultValue={defaults.hasEmployees} disabled={!canEdit} className={inputClass}>
+        <select name="hasEmployees" defaultValue={defaults.hasEmployees} className={inputClass}>
           <option value="NOT_CHECKED">Not checked</option>
           <option value="YES">Yes</option>
           <option value="NO">No</option>
@@ -194,23 +121,21 @@ export function FormEFieldsForm({
       </label>
       <label className={labelClass}>
         E number
-        <input name="employerENo" defaultValue={defaults.employerENo} disabled={!canEdit} placeholder="Employer E number" className={inputClass} />
+        <input name="employerENo" defaultValue={defaults.employerENo} placeholder="Employer E number" className={inputClass} />
         <FieldError state={state} name="employerENo" />
       </label>
       <label className={labelClass}>
         Form E service
-        <select name="formEService" defaultValue={defaults.formEService} disabled={!canEdit} className={inputClass}>
-          <option value="">Not set</option>
+        <select name="formEService" defaultValue={defaults.formEService} className={inputClass}>
+          <option value="">Not set (ours if there is an E number)</option>
           <option value="OURS">Ours</option>
           <option value="CLIENT">Client does it</option>
         </select>
         <FieldError state={state} name="formEService" />
       </label>
-      {canEdit && (
         <button type="submit" disabled={pending} className={primaryButtonClass}>
           {pending ? "Saving…" : "Save"}
         </button>
-      )}
       <div className="basis-full">
         <FormMessage state={state} />
       </div>
@@ -274,4 +199,3 @@ export function RevisedForm({ action, today }: { action: Action; today: string }
   );
 }
 
-import { TeamFields, type TeamChoice } from "../jobs/team-fields";

@@ -21,15 +21,11 @@ import {
 import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, needsMitrs, mitrsDueDate, MITRS_DAYS, recordsTaxPaid, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { teamOf } from "@/lib/tax/service";
 import { canViewClient } from "@/lib/clients/permissions";
-import { AdminStepButton, DespatchForm, JobBudgetForm, MitrsForm, StageMoveForm, SubmittedDateForm, TaxPaidForm } from "../../jobs/job-forms";
+import { AdminStepButton, DespatchForm, MitrsForm, StageMoveForm, SubmittedDateForm, TaxPaidForm } from "../../jobs/job-forms";
 import { daysSince } from "@/lib/checkin/activity";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, closingStepsFor } from "@/lib/jobs/stages";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
 import type { TaxStage } from "@/generated/prisma/enums";
-import { hasRole } from "@/lib/permissions";
-import { VIEW_TIMECOST, canSetJobBudget } from "@/lib/timecost/permissions";
-import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/timecost";
-import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import { TeamCard, TimesheetCard } from "../../jobs/job-cards";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { canCreateAuditJob } from "@/lib/jobs/service";
@@ -40,7 +36,6 @@ import {
   addTaxDocumentAction,
   removeTaxDocumentAction,
   setFormEFieldsAction,
-  setTaxJobBudgetAction,
   answerRevisionAction,
   moveTaxStageAction,
   completeTaxAdminStepAction,
@@ -53,7 +48,7 @@ import {
 } from "../actions";
 import { DueDateForm, NoChangeForm, RevisedForm, TaxExtrasForm } from "../tax-forms";
 import { canRecordDocuments } from "@/lib/jobs/documents";
-import { SUBMITTED_STAGES, canSetFormEFields, canChangeDueDate, canSetSubmittedDate } from "@/lib/tax/permissions";
+import { SUBMITTED_STAGES, canChangeDueDate, canSetSubmittedDate } from "@/lib/tax/permissions";
 import { FormEFieldsForm } from "../tax-forms";
 import { AddDocumentForm, RemoveDocumentButton } from "../../jobs/document-forms";
 import { canAnswerRevision } from "@/lib/tax/permissions";
@@ -84,7 +79,6 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
           senior: { select: { name: true } },
         },
       },
-      timeBillings: { orderBy: { upTo: "desc" }, include: { sentBy: { select: { name: true } }, billedBy: { select: { name: true } } } },
       despatchedBy: { select: { name: true } },
       submittedBy: { select: { name: true } },
       documents: { where: { removedAt: null }, orderBy: [{ receivedOn: "asc" }, { createdAt: "asc" }], include: { receivedBy: { select: { name: true } } } },
@@ -126,30 +120,6 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
   const edited = Boolean(job.dueDateEditedAt);
   const formName = job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form];
 
-  const budget = {
-    hours: job.budgetHours === null ? null : Number(job.budgetHours),
-    cost: job.budgetCost === null ? null : Number(job.budgetCost),
-  };
-  // Rates are live until the timesheet is reviewed, which freezes the timecost.
-  const frozen = job.timesheetLock !== "OPEN" && job.frozenHours !== null && job.frozenCost !== null;
-  const timecost = frozen
-    ? compareToBudget(
-        { hours: Number(job.frozenHours), cost: Number(job.frozenCost), unratedHours: Number(job.frozenUnratedHours ?? 0) },
-        budget,
-      )
-    : jobTimecost(
-        (
-          await db.timesheetEntry.findMany({
-            where: { taxJobId: job.id, category: { in: [...BILLABLE_CATEGORIES] } },
-            select: { hours: true, staff: { select: { hourlyRate: true } } },
-          })
-        ).map((row) => ({
-          hours: Number(row.hours),
-          rate: row.staff.hourlyRate === null ? null : Number(row.staff.hourlyRate),
-        })),
-        budget,
-      );
-  const showCost = hasRole(viewer.role, VIEW_TIMECOST);
 
   return (
     <div className="flex flex-col gap-8">
@@ -393,11 +363,9 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         viewer={viewer}
         client={job.client}
         entries={entries}
-        billings={job.timeBillings}
         lock={job.timesheetLock}
         target={{ taxJobId: job.id }}
         lockedTo={job.timeLockedTo}
-        compare={{ budgetHours: budget.hours, budgetCost: budget.cost, hours: timecost.hours, cost: timecost.cost }}
       />
 
       {job.form === "CP204" && (
@@ -470,60 +438,9 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
           <FormEFieldsForm
             action={setFormEFieldsAction.bind(null, job.client.id)}
             defaults={{ hasEmployees: job.client.hasEmployees, employerENo: job.client.employerENo ?? "", formEService: job.client.formEService ?? "" }}
-            canEdit={canSetFormEFields(viewer, team)}
           />
         </Card>
       )}
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Budget vs actual</h2>
-        <DataTable className="max-w-2xl">
-          <thead>
-            <tr>
-              <th />
-              <th>Budget</th>
-              <th>Actual</th>
-              <th>Variance</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className="text-navy/70">Hours</td>
-              <td>{timecost.budgetHours ?? "—"}</td>
-              <td>{timecost.hours}</td>
-              <td>
-                <Variance value={timecost.hoursVariance} format={(hours) => `${hours} h`} />
-              </td>
-            </tr>
-            {showCost && (
-              <tr>
-                <td className="text-navy/70">Timecost</td>
-                <td>{timecost.budgetCost === null ? "—" : formatRinggit(timecost.budgetCost)}</td>
-                <td>{formatRinggit(timecost.cost)}</td>
-                <td>
-                  <Variance value={timecost.costVariance} format={formatRinggit} />
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </DataTable>
-        <p className="text-sm text-navy/70">
-          Actual is Work and Overtime logged to this tax job. Training/CPD is excluded.
-          {frozen && " Frozen when the timesheet was reviewed."}
-        </p>
-        {showCost && timecost.unratedHours > 0 && (
-          <p className="self-start rounded-md border border-gold/40 bg-gold/15 px-3 py-2 text-sm font-medium text-gold-ink">
-            {timecost.unratedHours} hours are from staff with no hourly rate and are not in the timecost.
-          </p>
-        )}
-        {canSetJobBudget(viewer, job.client) && (
-          <JobBudgetForm
-            action={setTaxJobBudgetAction.bind(null, job.id)}
-            budgetHours={job.budgetHours?.toString() ?? ""}
-            budgetCost={job.budgetCost?.toFixed(2) ?? ""}
-          />
-        )}
-      </section>
 
       <ScrollToHash />
 
@@ -567,13 +484,6 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       </section>
     </div>
   );
-}
-
-function Variance({ value, format }: { value: number | null; format: (value: number) => string }) {
-  if (value === null) return <span className="text-navy/60">No budget</span>;
-  if (value > 0) return <StatusPill tone="alert">{format(value)} over</StatusPill>;
-  if (value < 0) return <StatusPill tone="cobalt">{format(-value)} under</StatusPill>;
-  return <StatusPill tone="cobalt">On budget</StatusPill>;
 }
 
 export default function TaxJobPage({ params }: PageProps<"/tax-jobs/[id]">) {

@@ -31,7 +31,7 @@ import { canRecordDocuments } from "@/lib/jobs/documents";
 import { closeTaxClosingTurns, notifyTaxDocsReceived, notifyTaxJobCreated, notifyTaxStageChange, type TaxJobRef } from "@/lib/notifications/tax";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, closingStepDone } from "@/lib/jobs/stages";
 import { formatDate } from "@/lib/deadlines";
-import { canAnswerRevision, canCreateTaxJob, canOpenFormEJobs, canSetFormEFields } from "@/lib/tax/permissions";
+import { canAnswerRevision, canCreateTaxJob, canOpenFormEJobs } from "@/lib/tax/permissions";
 import {
   createTaxJobSchema,
   dueDateSchema,
@@ -307,6 +307,18 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
       data: { stage: check.to, ...(submitting && { submittedOn: asDate(submittedOn), submittedById: actor.id }) },
     });
     await recordWork(tx, actor, { taxJobId: jobId });
+    const billTo = team.managerId ?? team.partnerId;
+    if (submitting && job.form === "FORM_E" && billTo && !(await tx.timeBilling.findFirst({ where: { taxJobId: jobId }, select: { id: true } }))) {
+      await tx.notification.create({
+        data: {
+          recipientId: billTo,
+          clientId: job.clientId,
+          taxJobId: jobId,
+          kind: "TIME_TO_BILL",
+          message: `${job.client.name}, ${taxJobRef(job).name} is submitted. Include it in the bill.`,
+        },
+      });
+    }
     await notifyTaxStageChange(tx, actor.id, { ...taxJobRef(job), name: `${job.client.name}, ${taxJobRef(job).name}` }, team, check.to, {
       name: stageName(check.to),
       formC: job.form === "FORM_C",
@@ -432,10 +444,13 @@ async function createFormEJobs(tx: Tx, year: number, only: { clientId?: string; 
   const clients = await tx.client.findMany({
     where: {
       ...(only.clientId ? { id: only.clientId } : {}),
-      formEService: "OURS",
       // A client being struck off or wound up gets no new jobs on its own.
       closureCase: { isNot: { withdrawnAt: null } },
-      OR: [{ hasEmployees: "YES" }, { employerENo: { not: null } }],
+      // An E number means we file, unless the client does it; staff without one need us to be chosen.
+      OR: [
+        { employerENo: { not: null }, OR: [{ formEService: null }, { formEService: "OURS" }] },
+        { hasEmployees: "YES", formEService: "OURS" },
+      ],
       status: "ACTIVE",
     },
     select: { ...teamSelect, hasEmployees: true, employerENo: true },
@@ -474,7 +489,8 @@ export async function openFormCForAudit(tx: Tx, actorId: string, clientId: strin
 export async function setFormEFields(actor: Actor, clientId: string, input: unknown): Promise<Result> {
   const parsed = formESchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const next = parsed.data;
+  // An E number means we file Form E, unless the client is marked as filing it.
+  const next = { ...parsed.data, formEService: parsed.data.formEService ?? (parsed.data.employerENo ? ("OURS" as const) : null) };
 
   return db.$transaction(async (tx) => {
     const client = await tx.client.findUnique({
@@ -482,9 +498,6 @@ export async function setFormEFields(actor: Actor, clientId: string, input: unkn
       select: { ...teamSelect, hasEmployees: true, formEService: true, employerENo: true },
     });
     if (!client) return { ok: false, error: "Client not found." };
-    if (!canSetFormEFields(actor, teamOf(client))) {
-      return { ok: false, error: "Only the client's team, a Manager or an Admin can change this." };
-    }
     if (next.formEService && !formEApplies({ hasEmployees: next.hasEmployees, employerENo: next.employerENo })) {
       return {
         ok: false,

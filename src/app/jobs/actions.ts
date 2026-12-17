@@ -12,18 +12,11 @@ import { answerQuery, closeQuery, raiseQuery } from "@/lib/jobs/queries";
 import { archiveAudit, recordMitrs, recordXbrl } from "@/lib/jobs/completion";
 import { addAuditDocument, removeAuditDocument } from "@/lib/jobs/documents";
 import { completeSecretarialStep } from "@/lib/jobs/secretarial";
-import { completeAdminStep, createAuditJob, moveAuditStage } from "@/lib/jobs/service";
+import { completeAdminStep, moveAuditStage } from "@/lib/jobs/service";
 import { formText } from "@/lib/timecost/schema";
 import { setJobBudget } from "@/lib/timecost/service";
 import { assignJobTeam } from "@/lib/jobs/team";
-import { markTimeBilled, sendBillFigure, setTimeLock, type BillingTarget } from "@/lib/timesheet/billing";
-
-export async function createAuditJobAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requireStaff();
-  const result = await createAuditJob(actor, clientId, { year: formData.get("year"), ...teamFormValues(formData) });
-  if (result.ok) revalidatePath(`/clients/${clientId}`);
-  return result;
-}
+import { markTimeBilled, setTimeLock, type BillingTarget } from "@/lib/timesheet/billing";
 
 export async function moveAuditStageAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
@@ -185,13 +178,6 @@ export async function assignTaxJobTeamAction(taxJobId: string, _prev: FormState,
 export async function setTimeLockAction(target: BillingTarget, locked: boolean): Promise<FormState> {
   const actor = await requireStaff();
   const result = await setTimeLock(actor, target, locked);
-  if (result.ok) revalidatePath("/", "layout");
-  return result;
-}
-
-export async function sendBillFigureAction(target: BillingTarget, _prev: FormState, formData: FormData): Promise<FormState> {
-  const actor = await requireStaff();
-  const result = await sendBillFigure(actor, target, formData.get("amount"));
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

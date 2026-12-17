@@ -2,13 +2,12 @@ import { Card, DataTable } from "@/components/ui";
 import type { Role, TimesheetCategory, TimesheetLock } from "@/generated/prisma/enums";
 import { formatDate } from "@/lib/deadlines";
 import type { FormState } from "@/lib/form-state";
-import { formatRinggit } from "@/lib/timecost/timecost";
 import type { BillingTarget } from "@/lib/timesheet/billing";
 import { canAdvanceLock } from "@/lib/timesheet/lock";
 import { CATEGORY_LABELS } from "@/lib/timesheet/permissions";
 import { canViewTimesheetOf } from "@/lib/timesheet/visibility";
-import { markTimeBilledAction, sendBillFigureAction, setTimeLockAction } from "./actions";
-import { BillFigureForm, JobTeamForm, TimesheetLockButton } from "./job-forms";
+import { setTimeLockAction } from "./actions";
+import { JobTeamForm, TimesheetLockButton } from "./job-forms";
 import type { TeamChoice } from "./team-fields";
 
 // Cards the audit job page and the tax job page both show.
@@ -52,41 +51,26 @@ type Entry = {
   staff: { id: string; name: string; role: Role };
 };
 
-type Billing = {
-  id: string;
-  upTo: Date;
-  hours: { toString(): string };
-  amount: { toString(): string };
-  billedAt: Date | null;
-  sentBy: { name: string };
-  billedBy: { name: string } | null;
-};
 
 export function TimesheetCard({
   viewer,
   client,
   entries,
-  billings,
   lock,
   target,
   lockedTo,
-  compare,
 }: {
   viewer: { id: string; role: Role };
   client: { managerId: string | null; partnerId: string | null };
   entries: Entry[];
-  billings: Billing[];
   lock: TimesheetLock;
   target: BillingTarget;
   lockedTo: Date | null;
-  compare: { budgetHours: number | null; budgetCost: number | null; hours: number; cost: number };
 }) {
   const visible = entries.filter((entry) => canViewTimesheetOf(viewer, entry.staff));
   const total = Math.round(entries.reduce((sum, entry) => sum + Number(entry.hours), 0) * 100) / 100;
-  // The Manager and Partner settle the figure; they and Admin are the only ones who see amounts.
+  // The Manager and Partner lock the time.
   const settles = canAdvanceLock(viewer, client, "REVIEWED");
-  const seesAmount = canAdvanceLock(viewer, client, "BILLED");
-  const waiting = billings.find((row) => !row.billedAt);
 
   return (
     <div id="timesheet" className="scroll-mt-20">
@@ -144,40 +128,6 @@ export function TimesheetCard({
                 {(lockedTo || lock !== "OPEN") && <TimesheetLockButton action={setTimeLockAction.bind(null, target, false)} label="Unlock" />}
               </div>
             )}
-          </div>
-        )}
-        {(settles || (seesAmount && billings.length > 0)) && (
-          <div className="flex flex-col gap-3 border-t border-line pt-4">
-            <h3 className="text-sm font-semibold text-navy">Bill</h3>
-            {settles && (
-              <p className="text-sm text-navy">
-                Budget: <strong>{compare.budgetHours === null ? "no hours set" : `${compare.budgetHours} h`}</strong>
-                {compare.budgetCost !== null && <> · <strong>{formatRinggit(compare.budgetCost)}</strong></>}
-                <span className="block">
-                  Actual: <strong>{compare.hours} h</strong> · <strong>{formatRinggit(compare.cost)}</strong>
-                </span>
-              </p>
-            )}
-            {billings.length > 0 && (
-              <ul className="flex flex-col divide-y divide-line text-sm text-navy">
-                {billings.map((row) => (
-                  <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
-                    <span>
-                      <span className="font-semibold">{formatRinggit(Number(row.amount))}</span>
-                      <span className="text-navy/60">
-                        {" "}
-                        · sent by {row.sentBy.name} on {formatDate(row.upTo)}
-                      </span>
-                      <span className="block">
-                        {row.billedAt ? `Billed on ${formatDate(row.billedAt)}${row.billedBy ? ` by ${row.billedBy.name}` : ""}` : "Waiting for Admin to bill"}
-                      </span>
-                    </span>
-                    {!row.billedAt && seesAmount && <TimesheetLockButton action={markTimeBilledAction.bind(null, row.id)} label="Mark billed" />}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {settles && <BillFigureForm action={sendBillFigureAction.bind(null, target)} current={waiting ? Number(waiting.amount).toFixed(2) : ""} />}
           </div>
         )}
       </Card>

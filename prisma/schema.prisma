@@ -434,7 +434,10 @@ model TimeBilling {
   billedById String?
   billedBy   Staff?    @relation("TimeBillingBilledBy", fields: [billedById], references: [id], onDelete: Restrict)
   billedAt   DateTime?
+  // Rows sent together as one bill for the company (audit and tax services) share this.
+  groupId    String?
 
+  @@index([groupId])
   @@index([jobId, upTo])
   @@index([taxJobId, upTo])
 }

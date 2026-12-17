@@ -4,6 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { CLIENT_CREATE_ROLES } from "@/lib/clients/permissions";
 import { setClientRemoved } from "@/lib/clients/remove";
+import { teamFormValues } from "@/lib/clients/team";
+import { openJobs } from "@/lib/jobs/open";
+import { sendCompanyBill } from "@/lib/timesheet/billing";
 import { bulkAssignClients } from "@/lib/clients/bulk";
 import { clientFormValues, externalAuditorFormValues } from "@/lib/clients/schema";
 import {
@@ -70,6 +73,28 @@ export async function setClientRemovedAction(clientId: string, removed: boolean)
     revalidatePath("/clients");
     revalidatePath(`/clients/${clientId}`);
   }
+  return result;
+}
+
+export async function sendCompanyBillAction(clientId: string, year: number, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await sendCompanyBill(actor, clientId, year, { audit: formData.get("audit") ?? undefined, tax: formData.get("tax") ?? undefined });
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function openJobsAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await openJobs(actor, clientId, {
+    year: formData.get("year"),
+    audit: formData.get("audit") === "on",
+    forms: formData.getAll("forms").map(String),
+    title: String(formData.get("title") ?? ""),
+    noticeDate: String(formData.get("noticeDate") ?? ""),
+    ...(formData.has("askCounts") && { counts: formData.getAll("counts").map(String) }),
+    ...teamFormValues(formData),
+  });
+  if (result.ok) revalidatePath("/", "layout");
   return result;
 }
 

@@ -227,7 +227,7 @@ describe("tax jobs (database)", () => {
     const theirs = await client("SDN_BHD");
     const nobody = await client("SDN_BHD");
     const nilReturn = await client("SDN_BHD");
-    expect(await setFormEFields(outsider, withStaff.id, { hasEmployees: "YES", formEService: "OURS" })).toMatchObject({ ok: false });
+    expect(await setFormEFields(outsider, withStaff.id, { hasEmployees: "YES", formEService: "OURS" })).toMatchObject({ ok: true });
     expect(await setFormEFields(junior, withStaff.id, { hasEmployees: "YES", formEService: "OURS" })).toMatchObject({ ok: true });
     expect(await setFormEFields(admin, theirs.id, { hasEmployees: "YES", formEService: "CLIENT" })).toMatchObject({ ok: true });
     // No staff and no E number: nothing to file, so we cannot be set to file it.
@@ -249,6 +249,11 @@ describe("tax jobs (database)", () => {
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: withStaff.id, ...year2026 } });
     expect(job.dueDate?.toISOString().slice(0, 10)).toBe("2027-04-30");
     expect(await openFormEJobs(manager, 2026)).toMatchObject({ ok: true, message: "Every Form E job for 2026 is already open." });
+
+    // Submitting a Form E we file asks the Manager for the amount to bill.
+    await db.taxJob.update({ where: { id: job.id }, data: { stage: "CLIENT_OK" } });
+    expect(await moveTaxStage(junior, job.id, { fromStage: "CLIENT_OK", submittedOn: "2026-03-02" })).toMatchObject({ ok: true });
+    expect(await db.notification.count({ where: { taxJobId: job.id, kind: "TIME_TO_BILL", recipientId: manager.id } })).toBe(1);
   });
 
   it("opens Form E by itself: when the fields are saved, and in the daily job", async () => {

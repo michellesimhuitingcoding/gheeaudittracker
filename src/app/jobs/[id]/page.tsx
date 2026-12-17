@@ -36,10 +36,6 @@ import {
   secretarialStepDone,
   stageLabel,
 } from "@/lib/jobs/stages";
-import { hasRole } from "@/lib/permissions";
-import { VIEW_TIMECOST, canSetJobBudget } from "@/lib/timecost/permissions";
-import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/timecost";
-import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import {
   addAuditDocumentAction,
   assignJobTeamAction,
@@ -55,7 +51,6 @@ import {
   recordDespatchAction,
   confirmPreAuditDeadlineAction,
   moveAuditStageAction,
-  setJobBudgetAction,
 } from "../actions";
 import { AddDocumentForm, RemoveDocumentButton } from "../document-forms";
 import { CloseQueryButton, QueryTextForm } from "../query-forms";
@@ -63,7 +58,7 @@ import { ArchiveButton, DatedForm } from "../completion-forms";
 import { NotesSection } from "../../notes/notes-section";
 import { timesheetCategories } from "@/lib/timesheet/permissions";
 import { CountsCard, ExtensionRequests } from "./job-batch";
-import { AdminStepButton, DespatchForm, JobBudgetForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
+import { AdminStepButton, DespatchForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
 
 import { ScrollToHash } from "@/components/scroll-to-hash";
 
@@ -82,7 +77,6 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           assignedStaff: { include: { staff: { select: { name: true } } } },
         },
       },
-      timeBillings: { orderBy: { upTo: "desc" }, include: { sentBy: { select: { name: true } }, billedBy: { select: { name: true } } } },
       preAuditDeadlineConfirmedBy: { select: { name: true } },
       preAuditDelegatedBy: { select: { name: true } },
       despatchedBy: { select: { name: true } },
@@ -132,34 +126,6 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   });
   const currentIndex = job.stage ? STAGES.indexOf(job.stage) : -1;
   const last = job.stageChanges[0];
-  const budget = {
-    hours: job.budgetHours === null ? null : Number(job.budgetHours),
-    cost: job.budgetCost === null ? null : Number(job.budgetCost),
-  };
-  // Rates are live until the timesheet is reviewed, which freezes the timecost (WORKFLOW.md §10).
-  const frozen = job.timesheetLock !== "OPEN" && job.frozenHours !== null && job.frozenCost !== null;
-  const timecost = frozen
-    ? compareToBudget(
-        {
-          hours: Number(job.frozenHours),
-          cost: Number(job.frozenCost),
-          unratedHours: Number(job.frozenUnratedHours ?? 0),
-        },
-        budget,
-      )
-    : jobTimecost(
-        (
-          await db.timesheetEntry.findMany({
-            where: { jobId: job.id, category: { in: [...BILLABLE_CATEGORIES] } },
-            select: { hours: true, staff: { select: { hourlyRate: true } } },
-          })
-        ).map((row) => ({
-          hours: Number(row.hours),
-          rate: row.staff.hourlyRate === null ? null : Number(row.staff.hourlyRate),
-        })),
-        budget,
-      );
-  const showCost = hasRole(viewer.role, VIEW_TIMECOST);
 
 
   return (
@@ -359,11 +325,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         viewer={viewer}
         client={job.client}
         entries={entries}
-        billings={job.timeBillings}
         lock={job.timesheetLock}
         target={{ jobId: job.id }}
         lockedTo={job.timeLockedTo}
-        compare={{ budgetHours: budget.hours, budgetCost: budget.cost, hours: timecost.hours, cost: timecost.cost }}
       />
 
       {formC && (
@@ -512,56 +476,6 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
 
       <CountsCard job={job} viewer={viewer} />
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Budget vs actual</h2>
-        <DataTable className="max-w-2xl">
-          <thead>
-            <tr>
-              <th />
-              <th>Budget</th>
-              <th>Actual</th>
-              <th>Variance</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className="text-navy/70">Hours</td>
-              <td>{timecost.budgetHours ?? "—"}</td>
-              <td>{timecost.hours}</td>
-              <td>
-                <Variance value={timecost.hoursVariance} format={(hours) => `${hours} h`} />
-              </td>
-            </tr>
-            {showCost && (
-              <tr>
-                <td className="text-navy/70">Timecost</td>
-                <td>{timecost.budgetCost === null ? "—" : formatRinggit(timecost.budgetCost)}</td>
-                <td>{formatRinggit(timecost.cost)}</td>
-                <td>
-                  <Variance value={timecost.costVariance} format={formatRinggit} />
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </DataTable>
-        <p className="text-sm text-navy/70">
-          Actual is Work, Overtime and count time logged to this job. Training/CPD is excluded.
-          {frozen && " Frozen when the timesheet was reviewed."}
-        </p>
-        {showCost && timecost.unratedHours > 0 && (
-          <p className="self-start rounded-md border border-gold/40 bg-gold/15 px-3 py-2 text-sm font-medium text-gold-ink">
-            {timecost.unratedHours} hours are from staff with no hourly rate and are not in the timecost.
-          </p>
-        )}
-        {canSetJobBudget(viewer, job.client) && (
-          <JobBudgetForm
-            action={setJobBudgetAction.bind(null, job.id)}
-            budgetHours={job.budgetHours?.toString() ?? ""}
-            budgetCost={job.budgetCost?.toFixed(2) ?? ""}
-          />
-        )}
-      </section>
-
       <ScrollToHash />
 
       <section className="flex flex-col gap-3">
@@ -604,13 +518,6 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       </section>
     </div>
   );
-}
-
-function Variance({ value, format }: { value: number | null; format: (value: number) => string }) {
-  if (value === null) return <span className="text-navy/60">No budget</span>;
-  if (value > 0) return <StatusPill tone="alert">{format(value)} over</StatusPill>;
-  if (value < 0) return <StatusPill tone="cobalt">{format(-value)} under</StatusPill>;
-  return <StatusPill tone="cobalt">On budget</StatusPill>;
 }
 
 export default function JobPage({ params }: PageProps<"/jobs/[id]">) {
