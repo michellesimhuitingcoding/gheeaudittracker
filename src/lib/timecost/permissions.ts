@@ -2,8 +2,16 @@ import type { Role } from "@/generated/prisma/enums";
 import { ADMIN_ROLES, isManagerRole, MANAGER_ROLES } from "@/lib/roles";
 
 // WORKFLOW.md §4 hourly rate visibility.
-export const EDIT_HOURLY_RATES: readonly Role[] = ["ADMIN", "MASTER_ADMIN", "AUDIT_ADMIN_MANAGER"];
-export const VIEW_HOURLY_RATES: readonly Role[] = [...EDIT_HOURLY_RATES, ...MANAGER_ROLES, "PARTNER"];
+export const EDIT_HOURLY_RATES: readonly Role[] = ["AUDIT_ADMINISTRATIVE", "MASTER_ADMIN"];
+// Timecost (hours × rate) on jobs is for Managers and Partners only.
+export const VIEW_TIMECOST: readonly Role[] = [...MANAGER_ROLES, "PARTNER"];
+export const VIEW_HOURLY_RATES: readonly Role[] = [...EDIT_HOURLY_RATES, ...VIEW_TIMECOST];
+
+// Managers and Partners see the rates of staff, but not one another's: only their own.
+export function canSeeRate(viewer: { id: string; role: Role }, member: { id: string; role: Role }): boolean {
+  if (EDIT_HOURLY_RATES.includes(viewer.role)) return true;
+  return VIEW_TIMECOST.includes(viewer.role) && (member.id === viewer.id || !VIEW_TIMECOST.includes(member.role));
+}
 
 // Holidays are set on the Calendar by the Admin roles and Managers.
 export const MANAGE_PUBLIC_HOLIDAYS: readonly Role[] = [...ADMIN_ROLES, ...MANAGER_ROLES];

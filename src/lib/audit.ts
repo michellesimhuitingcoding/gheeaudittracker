@@ -49,6 +49,7 @@ export const AUDIT_ACTIONS = {
   TAX_JOB_BUDGET_CHANGED: "Changed tax job budget",
   CLOSURE_OPENED: "Opened strike off / winding up case",
   CLOSURE_UPDATED: "Changed strike off / winding up details",
+  CLOSURE_WITHDRAWN: "Withdrew strike off / winding up",
   CLOSURE_STAGE_CHANGED: "Moved strike off / winding up stage",
   CP204_REMINDER_ANSWERED: "Answered CP204 revise reminder",
   CP204_REMINDER_DATE_CHANGED: "Changed CP204 reminder date",

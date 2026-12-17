@@ -32,7 +32,7 @@ import { CLOSING_STEPS, CLOSING_STEP_LABELS, closingStepsFor } from "@/lib/jobs/
 import { canRecordDespatch } from "@/lib/jobs/despatch";
 import type { TaxStage } from "@/generated/prisma/enums";
 import { hasRole } from "@/lib/permissions";
-import { VIEW_HOURLY_RATES, canSetJobBudget } from "@/lib/timecost/permissions";
+import { VIEW_TIMECOST, canSetJobBudget } from "@/lib/timecost/permissions";
 import { compareToBudget, formatRinggit, jobTimecost } from "@/lib/timecost/timecost";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import { LOCK_LABELS, canAdvanceLock, nextLock } from "@/lib/timesheet/lock";
@@ -133,7 +133,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         budget,
       );
   const lockTo = nextLock(job.timesheetLock);
-  const showCost = hasRole(viewer.role, VIEW_HOURLY_RATES);
+  const showCost = hasRole(viewer.role, VIEW_TIMECOST);
 
   return (
     <div className="flex flex-col gap-8">

@@ -66,15 +66,9 @@ describe("requireStaff", () => {
     await expect(requireStaff(["MANAGER", "PARTNER"])).resolves.toEqual(manager);
   });
 
-  it("sends staff on a temporary password to choose their own", async () => {
+  it("does not make anyone change a password set by the Master Admin", async () => {
     getServerSession.mockResolvedValue({ staffId: "s1" });
     findUnique.mockResolvedValue({ ...manager, mustChangePassword: true });
-    await expect(requireStaff()).rejects.toThrow("REDIRECT /account/password");
-  });
-
-  it("lets staff on a temporary password open the change-password page", async () => {
-    getServerSession.mockResolvedValue({ staffId: "s1" });
-    findUnique.mockResolvedValue({ ...manager, mustChangePassword: true });
-    await expect(requireStaff(undefined, { passwordChange: true })).resolves.toMatchObject({ id: "s1" });
+    await expect(requireStaff()).resolves.toMatchObject({ id: "s1" });
   });
 });

@@ -32,7 +32,7 @@ async function EditStaff({ params }: { params: Promise<{ id: string }> }) {
       role: true,
       active: true,
       lastDay: true,
-      mustChangePassword: true,
+      officeExtension: true,
       passwordResetRequests: { where: { resolvedAt: null }, take: 1, select: { createdAt: true } },
     },
   });
@@ -79,8 +79,7 @@ async function EditStaff({ params }: { params: Promise<{ id: string }> }) {
               </p>
             )}
             <p className="text-sm text-navy/70">
-              Set a temporary password and give it to the staff member. They must choose their own when they log in.
-              {staff.mustChangePassword && " They have not chosen their own password yet."}
+              Set a password and give it to the staff member. Only the Master Admin can set or change it.
             </p>
             <ResetPasswordForm action={resetPasswordAction.bind(null, staff.id)} />
           </Card>

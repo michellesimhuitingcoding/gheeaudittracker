@@ -7,7 +7,7 @@ import type { Role } from "@/generated/prisma/enums";
 import { ROLE_LABELS, ROLES } from "@/lib/roles";
 import type { FormState } from "@/lib/form-state";
 
-type StaffValues = { staffId: string; name: string; email: string; role: Role };
+type StaffValues = { staffId: string; name: string; email: string; role: Role; officeExtension: string | null };
 
 export function StaffForm({
   action,
@@ -53,6 +53,11 @@ export function StaffForm({
             ))}
           </select>
           <FieldError state={state} name="role" />
+        </label>
+        <label className={labelClass}>
+          Office extension (optional)
+          <input name="officeExtension" inputMode="numeric" maxLength={10} defaultValue={values?.officeExtension ?? ""} className={inputClass} />
+          <FieldError state={state} name="officeExtension" />
         </label>
         {withPassword && (
           <label className={labelClass}>

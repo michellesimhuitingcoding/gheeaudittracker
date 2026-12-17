@@ -14,6 +14,7 @@ export type StaffRow = {
   staffId: string;
   name: string;
   email: string;
+  extension: string | null;
   role: Role;
   roleLabel: string;
   active: boolean;
@@ -33,6 +34,7 @@ export function StaffTable({ rows, canOpen, onSetAway }: { rows: StaffRow[] } & 
         <col className="w-36" />
         <col className="w-52" />
         <col className="w-44" />
+        <col className="w-20" />
         <col />
         {onSetAway && <col className="w-32" />}
       </colgroup>
@@ -42,6 +44,7 @@ export function StaffTable({ rows, canOpen, onSetAway }: { rows: StaffRow[] } & 
           <th>Name</th>
           <th>Email</th>
           <th>Role</th>
+          <th>Ext.</th>
           <th>Status</th>
           {onSetAway && <th>Action</th>}
         </tr>
@@ -61,6 +64,7 @@ export function StaffTable({ rows, canOpen, onSetAway }: { rows: StaffRow[] } & 
             </td>
             <td className="break-words">{row.email}</td>
             <td>{row.roleLabel}</td>
+            <td>{row.extension ?? "—"}</td>
             <td>
               <span className="flex flex-wrap items-start gap-2">
                 {row.active ? <AvailabilityBadge {...row.availability} /> : <StatusPill tone="muted">Inactive</StatusPill>}

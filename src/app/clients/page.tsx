@@ -35,6 +35,7 @@ import { isAuditable } from "@/lib/jobs/service";
 import { stageLabel } from "@/lib/jobs/stages";
 import { nextTaxDue } from "@/lib/tax/summary";
 import { todayInMyt } from "@/lib/format";
+import { backlogYears } from "@/lib/jobs/backlog";
 import { MANAGER_ROLES, SENIOR_ROLES, isManagerRole, isOperationalRole } from "@/lib/roles";
 import { clientStatusTone, paymentTone, stageTone } from "@/lib/status-tones";
 
@@ -140,7 +141,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         paymentStatus: true,
         status: true,
         dormant: true,
-        closureCase: { select: { type: true, stage: true } },
+        closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } },
         ownerId: true,
         managerId: true,
         partnerId: true,
@@ -155,8 +156,8 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         },
         auditJobs: {
           orderBy: { year: "desc" },
-          take: 1,
           select: {
+            year: true,
             stage: true,
             createdAt: true,
             stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true, by: { select: { name: true } } } },
@@ -189,6 +190,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       name: client.name,
       startsLetter: client.startsLetter,
       closure: client.closureCase,
+      backlog: client.closureCase ? [] : backlogYears(client, client.auditJobs, today),
       drawerHref: drawerHref("/clients", rawParams, { clientId: client.id }),
       entity: ENTITY_TYPE_LABELS[client.entityType],
       regNo: client.regNo,

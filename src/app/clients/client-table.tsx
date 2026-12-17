@@ -14,6 +14,7 @@ export type ClientRow = {
   startsLetter: string | null;
   // Strike off or winding up, if the client has a case.
   closure: { type: ClosureType; stage: ClosureStage } | null;
+  backlog: number[];
   // Opens the progress drawer over the list.
   drawerHref: string;
   entity: string;
@@ -119,6 +120,9 @@ export function ClientTable({
                     {row.name}
                   </Link>{" "}
                   <ClosureBadge closure={row.closure} />
+                  {row.backlog.length > 0 && (
+                    <span className="mt-1 block text-xs font-semibold text-gold-ink">BACKLOG · FY {row.backlog.join(", ")}</span>
+                  )}
                 </td>
                 <td className="whitespace-nowrap">{row.entity}</td>
                 <td className="whitespace-nowrap">{row.regNo ?? "—"}</td>

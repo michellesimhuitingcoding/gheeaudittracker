@@ -65,7 +65,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       seniorId: true,
       manager: { select: { name: true } },
       senior: { select: { name: true } },
-      closureCase: { select: { type: true, stage: true } },
+      closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } },
       assignedStaff: { select: { staffId: true } },
       signingPartners: { select: { partnerId: true } },
       auditJobs: {

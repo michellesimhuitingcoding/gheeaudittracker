@@ -61,6 +61,7 @@ const FIELD_LABELS: Record<string, string> = {
   job: "Job",
   category: "Category",
   note: "Note",
+  officeExtension: "Office extension",
   hourlyRate: "Hourly rate",
   budgetHours: "Budget hours",
   budgetCost: "Budget cost",

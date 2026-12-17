@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import type { ClosureStage, ClosureType, Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
-import { canManageClosures } from "@/lib/closures/permissions";
+import { canManageClosures, canMoveClosureTo, canWithdrawClosure, isSecretarial } from "@/lib/closures/permissions";
 import { closureDetailsSchema, closureMoveSchema, createClosureSchema } from "@/lib/closures/schema";
 import { CLOSURE_TYPE_LABELS, closureStageLabel, nextClosureStage } from "@/lib/closures/stages";
 import { db } from "@/lib/db";
@@ -19,7 +19,7 @@ function invalid(error: z.ZodError): Result {
   return { ok: false, fieldErrors: z.flattenError(error).fieldErrors };
 }
 
-const NOT_ALLOWED = "Only Secretarial, Partners, Managers and Admin can change strike off and winding up cases.";
+const NOT_ALLOWED = "Only Secretarial, Managers, Audit Administrative and Admin can change strike off and winding up cases.";
 
 // Opens a case for a client. One case per client.
 export async function createClosureCase(actor: Actor, input: unknown): Promise<Result> {
@@ -30,24 +30,30 @@ export async function createClosureCase(actor: Actor, input: unknown): Promise<R
 
   try {
     return await db.$transaction(async (tx) => {
-      const client = await tx.client.findUnique({ where: { id: clientId }, select: { name: true, closureCase: { select: { id: true } } } });
+      const client = await tx.client.findUnique({ where: { id: clientId }, select: { name: true, closureCase: { select: { id: true, withdrawnAt: true } } } });
       if (!client) return { ok: false, error: "Client not found." };
-      if (client.closureCase) return { ok: false, error: "This client already has a strike off or winding up case." };
+      const old = client.closureCase;
+      if (old && !old.withdrawnAt) return { ok: false, error: "This client already has a strike off or winding up case." };
 
-      const made = await tx.closureCase.create({
-        data: {
-          clientId,
-          type,
-          applicationDate: asDate(applicationDate),
-          cessationDate: cessationDate ? asDate(cessationDate) : null,
-          notes,
-          initiatedById: actor.id,
-          updatedById: actor.id,
-          updates: {
-            create: { byId: actor.id, toStage: "RESOLUTION_CESSATION", summary: `${CLOSURE_TYPE_LABELS[type]} case opened.` },
-          },
+      // A withdrawn case is opened afresh on the same record, so its history stays with it.
+      const data = {
+        type,
+        stage: "RESOLUTION_CESSATION" as const,
+        applicationDate: asDate(applicationDate),
+        cessationDate: cessationDate ? asDate(cessationDate) : null,
+        notes,
+        initiatedById: actor.id,
+        updatedById: actor.id,
+        updates: {
+          create: { byId: actor.id, toStage: "RESOLUTION_CESSATION" as const, summary: `${CLOSURE_TYPE_LABELS[type]} case opened.` },
         },
-      });
+      };
+      const made = old
+        ? await tx.closureCase.update({
+            where: { id: old.id },
+            data: { ...data, withdrawnAt: null, ssmReference: null, lhdnClearanceRef: null, gazetteDate: null, liquidatorName: null },
+          })
+        : await tx.closureCase.create({ data: { ...data, clientId } });
       await recordAudit(tx, {
         action: "CLOSURE_OPENED",
         actorId: actor.id,
@@ -74,7 +80,7 @@ export async function updateClosureDetails(actor: Actor, caseId: string, input: 
 
   return db.$transaction(async (tx) => {
     const current = await tx.closureCase.findUnique({ where: { id: caseId } });
-    if (!current) return { ok: false, error: "Case not found." };
+    if (!current || current.withdrawnAt) return { ok: false, error: "Case not found." };
 
     // The liquidator belongs to winding up only.
     const liquidatorName = current.type === "WINDING_UP" ? next.liquidatorName : null;
@@ -82,7 +88,8 @@ export async function updateClosureDetails(actor: Actor, caseId: string, input: 
       applicationDate: next.applicationDate,
       cessationDate: next.cessationDate,
       ssmReference: next.ssmReference,
-      lhdnClearanceRef: next.lhdnClearanceRef,
+      // The LHDN clearance is not Secretarial's part, so theirs leaves it as it is.
+      lhdnClearanceRef: isSecretarial(actor.role) ? current.lhdnClearanceRef : next.lhdnClearanceRef,
       gazetteDate: next.gazetteDate,
       liquidatorName,
       notes: next.notes,
@@ -145,12 +152,13 @@ export async function moveClosureStage(actor: Actor, caseId: string, input: unkn
 
   return db.$transaction(async (tx) => {
     const current = await tx.closureCase.findUnique({ where: { id: caseId } });
-    if (!current) return { ok: false, error: "Case not found." };
+    if (!current || current.withdrawnAt) return { ok: false, error: "Case not found." };
     if (current.stage !== fromStage) {
       return { ok: false, error: "Someone else has moved this case. Refresh to see the latest stage." };
     }
     const to = nextClosureStage(current.stage);
     if (!to) return { ok: false, error: "This case is already finished." };
+    if (!canMoveClosureTo(actor.role, to)) return { ok: false, error: "That stage is not Secretarial's part." };
 
     await tx.closureCase.update({ where: { id: caseId }, data: { stage: to, updatedById: actor.id } });
     await tx.closureUpdate.create({
@@ -173,13 +181,37 @@ export async function moveClosureStage(actor: Actor, caseId: string, input: unkn
   }, serializable);
 }
 
+// Takes a client out of strike off or winding up before the company is gone.
+export async function withdrawClosure(actor: Actor, caseId: string, reason: unknown): Promise<Result> {
+  if (!canWithdrawClosure(actor.role)) return { ok: false, error: "Only Managers, Audit Administrative and Admin can withdraw a case." };
+  const why = typeof reason === "string" ? reason.trim().slice(0, 500) : "";
+  if (!why) return { ok: false, fieldErrors: { reason: ["Say why the case is withdrawn."] } };
+
+  return db.$transaction(async (tx) => {
+    const current = await tx.closureCase.findUnique({ where: { id: caseId }, include: { client: { select: { name: true } } } });
+    if (!current || current.withdrawnAt) return { ok: false, error: "Case not found." };
+    if (current.stage === "DISSOLVED_STRUCK_OFF") return { ok: false, error: "The company is already gone, so the case cannot be withdrawn." };
+
+    await tx.closureCase.update({ where: { id: caseId }, data: { withdrawnAt: new Date(), updatedById: actor.id } });
+    await tx.closureUpdate.create({ data: { caseId, byId: actor.id, toStage: current.stage, summary: `Withdrawn. ${why}` } });
+    await recordAudit(tx, {
+      action: "CLOSURE_WITHDRAWN",
+      actorId: actor.id,
+      entityType: "ClosureCase",
+      entityId: caseId,
+      changes: { client: current.client.name, note: why },
+    });
+    return { ok: true, message: `${current.client.name} is active again.` };
+  }, serializable);
+}
+
 // The case of each client that has one, for the badge beside the client's name.
 export type ClosureBadgeData = { type: ClosureType; stage: ClosureStage };
 
 export async function closureBadges(clientIds: readonly string[]): Promise<Map<string, ClosureBadgeData>> {
   if (clientIds.length === 0) return new Map();
   const rows = await db.closureCase.findMany({
-    where: { clientId: { in: [...clientIds] } },
+    where: { clientId: { in: [...clientIds] }, withdrawnAt: null },
     select: { clientId: true, type: true, stage: true },
   });
   return new Map(rows.map((row) => [row.clientId, { type: row.type, stage: row.stage }]));

@@ -19,6 +19,13 @@ export const staffDetailsSchema = z.object({
     .pipe(z.email({ error: "Enter a valid email address." }))
     .transform(normaliseEmail),
   role: z.enum(Role, { error: "Choose a role." }),
+  officeExtension: z
+    .string()
+    .trim()
+    .max(10, { error: "Extension is too long." })
+    .regex(/^[0-9]*$/, { error: "Use digits only." })
+    .transform((value) => value || null)
+    .optional(),
 });
 
 export const createStaffSchema = staffDetailsSchema.extend({ password: passwordSchema });

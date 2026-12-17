@@ -1,7 +1,7 @@
 "use client";
 
 import { FieldError, FormMessage } from "@/components/form-message";
-import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
+import { inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
 import type { FormState } from "@/lib/form-state";
 
@@ -164,6 +164,25 @@ export function ClosureMoveForm({ action, fromStage, toLabel }: { action: Action
         {pending ? "Moving…" : `Move to ${toLabel}`}
       </button>
       <div className="basis-full">
+        <FormMessage state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function WithdrawClosureForm({ action }: { action: Action }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+  return (
+    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
+      <label className={`${labelClass} min-w-64 flex-1`}>
+        Reason
+        <input name="reason" required maxLength={500} className={inputClass} />
+        <FieldError state={state} name="reason" />
+      </label>
+      <button type="submit" disabled={pending} className={secondaryButtonClass}>
+        Withdraw case
+      </button>
+      <div className="w-full">
         <FormMessage state={state} />
       </div>
     </form>

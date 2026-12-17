@@ -41,7 +41,7 @@ async function Closures({ searchParams }: { searchParams: Promise<Search> }) {
 
   const free = canManage
     ? await db.client.findMany({
-        where: { closureCase: { is: null } },
+        where: { closureCase: { isNot: { withdrawnAt: null } } },
         orderBy: { name: "asc" },
         select: { id: true, name: true, regNo: true },
       })
@@ -77,15 +77,15 @@ async function Closures({ searchParams }: { searchParams: Promise<Search> }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id}>
+            <tr key={row.id} className={row.withdrawnAt || row.stage === "DISSOLVED_STRUCK_OFF" ? "!bg-line text-navy/60" : ""}>
               <td>
                 <Link href={`/closures/${row.id}`} className="font-medium underline">
                   {row.client.name}
                 </Link>{" "}
-                <ClosureBadge closure={row} />
+                {!row.withdrawnAt && <ClosureBadge closure={row} />}
               </td>
               <td>{CLOSURE_TYPE_LABELS[row.type]}</td>
-              <td>{closureStageLabel(row.type, row.stage)}</td>
+              <td>{row.withdrawnAt ? "Withdrawn" : closureStageLabel(row.type, row.stage)}</td>
               <td className="whitespace-nowrap">{formatDate(row.applicationDate)}</td>
               <td>{row.ssmReference ?? "—"}</td>
               <td>{row.lhdnClearanceRef ?? "—"}</td>

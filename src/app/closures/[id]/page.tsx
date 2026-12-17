@@ -5,15 +5,15 @@ import { Suspense } from "react";
 import { ClosureBadge } from "@/components/closure-badge";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
-import { Card, DataTable } from "@/components/ui";
-import { canManageClosures, canViewClosures } from "@/lib/closures/permissions";
+import { Card, DataTable, StatusPill } from "@/components/ui";
+import { canManageClosures, canMoveClosureTo, canViewClosures, canWithdrawClosure } from "@/lib/closures/permissions";
 import { CLOSURE_STAGES, CLOSURE_TYPE_NAMES, closureStageLabel, nextClosureStage } from "@/lib/closures/stages";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
 import { formatDateTime } from "@/lib/format";
-import { moveClosureStageAction, updateClosureDetailsAction } from "../actions";
-import { ClosureDetailsForm, ClosureMoveForm } from "../closure-forms";
+import { moveClosureStageAction, updateClosureDetailsAction, withdrawClosureAction } from "../actions";
+import { ClosureDetailsForm, ClosureMoveForm, WithdrawClosureForm } from "../closure-forms";
 
 export const metadata: Metadata = { title: "Strike off & winding up" };
 
@@ -33,7 +33,8 @@ async function ClosureDetail({ params }: { params: Promise<{ id: string }> }) {
   });
   if (!row) notFound();
 
-  const canManage = canManageClosures(viewer.role);
+  const withdrawn = row.withdrawnAt !== null;
+  const canManage = !withdrawn && canManageClosures(viewer.role);
   const next = nextClosureStage(row.stage);
   const currentIndex = CLOSURE_STAGES.indexOf(row.stage);
 
@@ -53,7 +54,7 @@ async function ClosureDetail({ params }: { params: Promise<{ id: string }> }) {
               Opened by {row.initiatedBy.name} on {formatDate(row.createdAt)}
             </span>
           </div>
-          <ClosureBadge closure={row} />
+          {withdrawn ? <StatusPill tone="muted">Withdrawn {formatDate(row.withdrawnAt!)}</StatusPill> : <ClosureBadge closure={row} />}
         </div>
         <ol className="flex flex-wrap gap-2 text-xs">
           {CLOSURE_STAGES.map((stage, index) => (
@@ -72,7 +73,7 @@ async function ClosureDetail({ params }: { params: Promise<{ id: string }> }) {
             </li>
           ))}
         </ol>
-        {row.stage !== "DISSOLVED_STRUCK_OFF" && (
+        {!withdrawn && row.stage !== "DISSOLVED_STRUCK_OFF" && (
           <p className="text-xs text-navy/60">
             While this case is running, the system no longer opens Form E jobs or CP204 reminders for this client on its own.
           </p>
@@ -97,18 +98,27 @@ async function ClosureDetail({ params }: { params: Promise<{ id: string }> }) {
       </Card>
 
       <Card title="Move stage">
-        {!next ? (
+        {withdrawn ? (
+          <p className="text-sm text-navy/70">This case was withdrawn.</p>
+        ) : !next ? (
           <p className="text-sm text-navy/70">This case is finished.</p>
-        ) : canManage ? (
+        ) : canManage && canMoveClosureTo(viewer.role, next) ? (
           <ClosureMoveForm
             action={moveClosureStageAction.bind(null, row.id)}
             fromStage={row.stage}
             toLabel={closureStageLabel(row.type, next)}
           />
         ) : (
-          <p className="text-sm text-navy/70">Only Secretarial, Partners, Managers and Admin can move this case.</p>
+          <p className="text-sm text-navy/70">Managers, Audit Administrative or Admin move the case to this stage.</p>
         )}
       </Card>
+
+      {!withdrawn && next && canWithdrawClosure(viewer.role) && (
+        <Card title="Withdraw">
+          <p className="text-sm text-navy/70">The client becomes active again. The history of this case stays.</p>
+          <WithdrawClosureForm action={withdrawClosureAction.bind(null, row.id)} />
+        </Card>
+      )}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-bold uppercase tracking-wider text-navy/70">History</h2>

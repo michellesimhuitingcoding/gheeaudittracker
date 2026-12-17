@@ -8,7 +8,7 @@ import { canViewMonitor } from "@/lib/monitor/monitor";
 import { canViewClosures } from "@/lib/closures/permissions";
 import { canViewWorkload } from "@/lib/workload/workload";
 import { hasRole } from "@/lib/permissions";
-import { VIEW_AUDIT_LOG } from "@/lib/roles";
+import {  } from "@/lib/roles";
 import { VIEW_HOURLY_RATES } from "@/lib/timecost/permissions";
 import { canUseTimesheet } from "@/lib/timesheet/permissions";
 import { canViewOthersTimesheets } from "@/lib/timesheet/visibility";
@@ -82,10 +82,10 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   if (hasRole(staff.role, VIEW_STAFF_DIRECTORY)) items.push({ key: "staff", label: "Staff", href: "/staff" });
   if (hasRole(staff.role, VIEW_HOURLY_RATES)) items.push({ key: "rates", label: "Rates & holidays", href: "/rates" });
   if (hasRole(staff.role, MANAGE_AUDIT_FIRMS)) items.push({ key: "auditors", label: "Auditors", href: "/auditors" });
-  if (hasRole(staff.role, VIEW_AUDIT_LOG)) items.push({ key: "audit", label: "Audit log", href: "/audit" });
+  items.push({ key: "audit", label: "Audit log", href: "/audit" });
   if (hasRole(staff.role, MANAGE_BACKUPS)) items.push({ key: "backup", label: "Backup", href: "/backup" });
   if (hasRole(staff.role, MANAGE_SETTINGS)) items.push({ key: "settings", label: "Settings", href: "/settings" });
-  items.push({ key: "password", label: "Change password", href: "/account/password" });
+  if (staff.role === "MASTER_ADMIN") items.push({ key: "password", label: "Change password", href: "/account/password" });
   // Group the links under headings, keeping each group's order.
   return GROUP_ORDER.flatMap((group) =>
     items.filter((item) => GROUP_OF[item.key] === group).map((item) => ({ ...item, group })),

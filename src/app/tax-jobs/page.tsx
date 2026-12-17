@@ -41,7 +41,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
   const all = await db.taxJob.findMany({
     where: { client: clientListFilter(viewer) ?? { id: "none" } },
     include: {
-      client: { select: { id: true, name: true, entityType: true, closureCase: { select: { type: true, stage: true } }, manager: { select: { name: true } }, senior: { select: { name: true } } } },
+      client: { select: { id: true, name: true, entityType: true, closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } }, manager: { select: { name: true } }, senior: { select: { name: true } } } },
     },
   });
   const open = all.filter((job) => showDone || !isTaxJobFinished(job));

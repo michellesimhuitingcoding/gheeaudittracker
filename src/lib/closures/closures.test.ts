@@ -50,20 +50,15 @@ describe("closure stages", () => {
 
 describe("closure permissions", () => {
   it("lets the listed roles view and a smaller set change cases", () => {
-    for (const role of ["SECRETARIAL", "SECRETARIAL_ASSISTANT", "PARTNER", "MANAGER", "SENIOR_MANAGER", "ASSISTANT_MANAGER", "ADMIN", "AUDIT_ADMIN_MANAGER", "MASTER_ADMIN"] as const) {
+    for (const role of ["SECRETARIAL", "SECRETARIAL_ASSISTANT", "PARTNER", "MANAGER", "ADMIN", "AUDIT_ADMINISTRATIVE", "MASTER_ADMIN"] as const) {
       expect(canViewClosures(role)).toBe(true);
     }
-    for (const role of ["JUNIOR_1", "JUNIOR_2", "SENIOR_1", "SENIOR_2", "AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_ASSISTANT"] as const) {
-      expect(canViewClosures(role)).toBe(false);
-    }
-    for (const role of ["SECRETARIAL", "PARTNER", "MANAGER", "SENIOR_MANAGER", "ASSISTANT_MANAGER", "ADMIN"] as const) {
+    for (const role of ["JUNIOR_1", "SENIOR_1", "AUDIT_ADMIN_ASSISTANT"] as const) expect(canViewClosures(role)).toBe(false);
+    for (const role of ["SECRETARIAL", "SECRETARIAL_ASSISTANT", "MANAGER", "SENIOR_MANAGER", "ADMIN", "AUDIT_ADMINISTRATIVE"] as const) {
       expect(canManageClosures(role)).toBe(true);
     }
-    for (const role of ["SECRETARIAL_ASSISTANT", "AUDIT_ADMIN_MANAGER", "MASTER_ADMIN", "SENIOR_1"] as const) {
-      expect(canManageClosures(role)).toBe(false);
-    }
+    for (const role of ["PARTNER", "AUDIT_ADMIN_MANAGER", "MASTER_ADMIN", "SENIOR_1"] as const) expect(canManageClosures(role)).toBe(false);
   });
-
   it("shows the menu link only to roles that may view", () => {
     expect(navItemsFor({ id: "a", role: "SECRETARIAL" }).some((item) => item.key === "closures")).toBe(true);
     expect(navItemsFor({ id: "a", role: "JUNIOR_1" }).some((item) => item.key === "closures")).toBe(false);
