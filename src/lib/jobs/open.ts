@@ -9,14 +9,17 @@ type Team = { seniorId: string; assignedStaffIds: string[] };
 export async function openJobs(
   actor: { id: string; role: Role },
   clientId: string,
-  input: { year: unknown; audit: boolean; forms: string[]; team?: Team },
+  // `title` and `noticeDate` belong to `other`, a form chosen from the full list.
+  input: { year: unknown; audit: boolean; forms: string[]; other?: string; title?: string; noticeDate?: string; team?: Team },
 ): Promise<NonNullable<FormState>> {
-  if (!input.audit && input.forms.length === 0) return { ok: false, error: "Tick at least one job to open." };
+  const forms = [...new Set([...input.forms, ...(input.other ? [input.other] : [])])];
+  if (!input.audit && forms.length === 0) return { ok: false, error: "Tick at least one job to open." };
   const team = input.team ? { team: input.team } : {};
   const results = [];
   if (input.audit) results.push(await createAuditJob(actor, clientId, { year: input.year, ...team }));
-  for (const form of input.forms) {
-    results.push(await createTaxJob(actor, clientId, { form: form as TaxForm, year: input.year, ...team }));
+  for (const form of forms) {
+    const extra = form === input.other ? { title: input.title, noticeDate: input.noticeDate } : {};
+    results.push(await createTaxJob(actor, clientId, { form: form as TaxForm, year: input.year, ...extra, ...team }));
   }
   const done: string[] = [];
   const failed: string[] = [];

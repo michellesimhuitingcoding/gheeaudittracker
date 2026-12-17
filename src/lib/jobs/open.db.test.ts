@@ -28,6 +28,9 @@ describe("open jobs (database)", () => {
     const after = await db.client.findUniqueOrThrow({ where: { id: client.id }, include: { assignedStaff: true } });
     expect(after.seniorId).toBe(junior.id);
     expect(after.assignedStaff.map((row) => row.staffId)).toEqual([helper.id]);
+    const more = { year: "2027", audit: false, forms: ["FORM_E"], other: "OTHER", title: "Stamp duty" };
+    expect(await openJobs(manager, client.id, more)).toMatchObject({ ok: true });
+    expect(await db.taxJob.count({ where: { clientId: client.id, form: { in: ["FORM_E", "OTHER"] } } })).toBe(2);
     // Opening them again says they exist and makes nothing new.
     expect(await openJobs(manager, client.id, input)).toMatchObject({ ok: false });
   });

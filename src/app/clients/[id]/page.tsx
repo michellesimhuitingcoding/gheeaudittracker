@@ -34,10 +34,9 @@ import { formatDateTime } from "@/lib/format";
 import { stageLabel } from "@/lib/jobs/stages";
 import { canCreateAuditJob, isAuditable } from "@/lib/jobs/service";
 import { stageTone } from "@/lib/status-tones";
-import { createTaxJobAction, setFormEFieldsAction } from "../../tax-jobs/actions";
-import { CreateTaxJobForm, FormEFieldsForm } from "../../tax-jobs/tax-forms";
+import { setFormEFieldsAction } from "../../tax-jobs/actions";
+import { FormEFieldsForm } from "../../tax-jobs/tax-forms";
 import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, mainFormFor, needsMitrs, taxStageName } from "@/lib/tax/forms";
-import { OpenJobButtons, openJobLinks } from "@/components/open-job-buttons";
 import { isManagerRole } from "@/lib/roles";
 import { canCreateTaxJob, canSetFormEFields } from "@/lib/tax/permissions";
 import { canAskRemark, canWriteRemark } from "@/lib/remarks/service";
@@ -112,53 +111,36 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   const canOpenTax = client.services.includes("TAX") && canCreateTaxJob(viewer, { ...team, signingPartnerIds });
   const people = editable || canOpenAudit || canOpenTax ? await clientPeopleOptions({ ...client, signingPartnerIds, assignedStaffIds }) : null;
   const choice = people ? { seniors: people.seniors, assignable: people.assignable, seniorId: client.seniorId, assignedStaffIds } : undefined;
-  const links = openJobLinks({
-    clientId: client.id,
-    auditJobId: isAuditable(client) ? (client.auditJobs[0]?.id ?? null) : null,
-    canOpenAudit,
-    openTaxJobIds: client.services.includes("TAX") ? client.taxJobs.filter((job) => job.stage !== "DONE").map((job) => job.id) : [],
-    canOpenTax,
-  });
-
   const thisYear = new Date().getFullYear();
   const formCByItself = isAuditable(client);
   const mainForm = mainFormFor(client.entityType);
-  // The forms most often opened with the year's work; the rest are under Tax jobs.
+  // The forms opened with most years' work are ticked; every other one is in the list beside them.
   const advance: TaxForm = client.entityType === "SDN_BHD" || client.entityType === "PLT" ? "CP204" : "CP500";
-  const quickForms = formCByItself ? [advance] : [mainForm, advance];
+  const ticks: TaxForm[] = [...(formCByItself ? [] : [mainForm]), advance, "FORM_E"];
+  const formLabel = (form: TaxForm) => (form === "OTHER" ? TAX_FORM_LABELS[form] : `${TAX_FORM_LABELS[form]} — ${TAX_FORM_NAMES[form]}`);
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
       <ClientTabs
         above={
           <>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-xl font-semibold text-navy">{client.name}</h2>
+        <p className="text-sm text-navy/70">
+          {[ENTITY_TYPE_LABELS[client.entityType], client.regNo, `FYE ${formatFye(client.fyeDay, client.fyeMonth)}`, client.dormant && client.status === "ACTIVE" ? "Dormant" : CLIENT_STATUS_LABELS[client.status]]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+        <p className="text-sm text-navy/70">
+          Manager: {client.manager?.name ?? "—"} · Partner: {client.partner?.name ?? "—"} · Person in charge: {client.senior?.name ?? "—"}
+        </p>
+      </div>
       {lastChange && (
         <p className="text-sm text-navy/70">
           Last updated by {lastChange.actor?.name ?? "—"} at {formatDateTime(lastChange.at)}
         </p>
       )}
 
-      {(links.audit || links.tax) && (
-        <div id="open-jobs" className="scroll-mt-20">
-          <Card title="Open jobs">
-            <div className="flex flex-col gap-4">
-              <OpenJobButtons audit={client.auditJobs.length > 0 ? links.audit : null} tax={client.taxJobs.length > 0 ? links.tax : null} />
-              {(canOpenAudit || canOpenTax) && (
-                <OpenJobsForm
-                  action={openJobsAction.bind(null, client.id)}
-                  year={thisYear}
-                  audit={canOpenAudit ? { ticked: !client.auditJobs.some((job) => job.year === thisYear) } : undefined}
-                  forms={canOpenTax ? quickForms.map((form) => ({ value: form, label: TAX_FORM_LABELS[form] })) : []}
-                  team={choice}
-                />
-              )}
-              {canOpenTax && formCByItself && (
-                <p className="text-sm text-navy/70">Form C opens by itself once the audit is finalised. Other forms are opened under Tax jobs below.</p>
-              )}
-            </div>
-          </Card>
-        </div>
-      )}
             {client.status === "INACTIVE" && canRemoveClient(viewer.role) && (
               <div className="flex flex-col items-start gap-2 rounded-lg border border-line bg-white p-4 text-sm text-navy">
                 <p>
@@ -172,24 +154,39 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
                 />
               </div>
             )}
-            <div id="remarks" className="scroll-mt-20">
-            <Card title="Remark">
-              <RemarkBlock
-                clientId={client.id}
-                latest={client.remarks[0] ?? null}
-                asked={client.remarkRequests[0] ?? null}
-                canAsk={canAskRemark(viewer, client)}
-                canWrite={canWriteRemark(viewer, client)}
-              />
-            </Card>
-            </div>
       {isManagerRole(viewer.role) && !client.managerId && (
         <p className="text-sm font-semibold text-gold-ink">No Manager is set, so no job can be opened yet.</p>
       )}
           </>
         }
         tabs={[
-          { key: "jobs", label: "Jobs", content: <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          { key: "jobs", label: "Jobs", content: <div className="flex flex-col gap-6">
+      {(canOpenAudit || canOpenTax) && (
+        <div id="open-jobs" className="scroll-mt-20">
+          <Card title="Open jobs">
+            <OpenJobsForm
+              action={openJobsAction.bind(null, client.id)}
+              year={thisYear}
+              audit={canOpenAudit ? { ticked: !client.auditJobs.some((job) => job.year === thisYear) } : undefined}
+              tax={
+                canOpenTax
+                  ? {
+                      ticks: ticks.map((form) => ({ value: form, label: TAX_FORM_LABELS[form] })),
+                      groups: TAX_FORM_GROUPS.map((group) => ({
+                        label: group.label,
+                        options: group.forms.filter((form) => !ticks.includes(form)).map((form) => ({ value: form, label: formLabel(form) })),
+                      })).filter((group) => group.options.length > 0),
+                      ideas: OTHER_SERVICE_IDEAS,
+                    }
+                  : undefined
+              }
+              team={choice}
+            />
+            {canOpenTax && formCByItself && <p className="text-sm text-navy/70">Form C opens by itself once the audit is finalised.</p>}
+            {!client.services.includes("TAX") && <p className="text-sm text-navy/70">To open tax jobs, tick the Tax service under Client details.</p>}
+          </Card>
+        </div>
+      )}
       {!isAuditable(client) && client.auditJobs.length === 0 && !client.services.includes("TAX") && (
         <p className="text-sm text-navy/70">This client has no audit or tax service.</p>
       )}
@@ -220,7 +217,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       )}
 
       {client.services.includes("TAX") && (
-        <div id="tax-jobs" className="lg:col-span-2">
+        <div id="tax-jobs" className="scroll-mt-20">
         <Card title="Tax jobs">
           {client.taxJobs.length === 0 && <p className="text-sm text-navy/70">No tax jobs yet.</p>}
           {client.taxJobs.length > 0 && (
@@ -274,21 +271,6 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
               </tbody>
             </DataTable>
           )}
-          {canCreateTaxJob(viewer, { ...team, signingPartnerIds }) && (
-            <CreateTaxJobForm
-              action={createTaxJobAction.bind(null, client.id)}
-              groups={TAX_FORM_GROUPS.map((group) => ({
-                label: group.label,
-                options: group.forms.map((form) => ({
-                  value: form,
-                  label: form === "OTHER" ? TAX_FORM_LABELS[form] : `${TAX_FORM_LABELS[form]} — ${TAX_FORM_NAMES[form]}`,
-                })),
-              }))}
-              ideas={OTHER_SERVICE_IDEAS}
-              defaultForm={mainFormFor(client.entityType)}
-              defaultYear={new Date().getFullYear()}
-            />
-          )}
           <div className="flex flex-col gap-3 border-t border-line pt-4">
           <h3 className="text-sm font-semibold text-navy">Form E (employer&rsquo;s return)</h3>
           <p className="text-sm text-navy/80">
@@ -306,6 +288,17 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
         </div>
       )}
       <CountsCard client={client} editable={editable} />
+      <div id="remarks" className="scroll-mt-20">
+        <Card title="Remark">
+          <RemarkBlock
+            clientId={client.id}
+            latest={client.remarks[0] ?? null}
+            asked={client.remarkRequests[0] ?? null}
+            canAsk={canAskRemark(viewer, client)}
+            canWrite={canWriteRemark(viewer, client)}
+          />
+        </Card>
+      </div>
 </div> },
           {
             key: "details",

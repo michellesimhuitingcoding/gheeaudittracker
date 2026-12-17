@@ -28,7 +28,7 @@ export async function CountsCard({ client, editable }: { client: Client; editabl
   if (!client.services.includes("AUDIT")) return null;
   const needed = COUNTS.filter((count) => client[count.flag]);
   return (
-    <Card title="Counts needed">
+    <Card title="Stock count">
       {editable ? (
         <CountsNeededForm
           action={setClientCountsAction.bind(null, client.id)}

@@ -8,12 +8,12 @@ import { StaffPicker } from "../clients/staff-picker";
 export type TeamChoice = { seniors: PersonOption[]; assignable: PersonOption[]; seniorId: string | null; assignedStaffIds: string[] };
 
 // Who does the work, on the form that opens a job. Starts open while nobody is in charge.
-export function TeamFields({ team }: { team: TeamChoice }) {
+export function TeamFields({ team, open = false }: { team: TeamChoice; open?: boolean }) {
   const [pic, setPic] = useState(team.seniorId ?? "");
   const named = [...team.seniors, ...team.assignable].filter((person) => person.id === team.seniorId || team.assignedStaffIds.includes(person.id));
   const names = [...new Set(named.map((person) => person.name))].join(", ");
   return (
-    <details open={!team.seniorId} className="w-full rounded-md border border-line bg-alabaster p-3">
+    <details open={open || !team.seniorId} className="w-full rounded-md border border-line bg-alabaster p-3">
       <summary className="cursor-pointer text-sm font-semibold text-navy">Who handles it: {names || "nobody yet"}</summary>
       <div className="mt-3 flex flex-col gap-3">
         <label className={labelClass}>
