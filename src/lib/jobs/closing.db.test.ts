@@ -141,6 +141,26 @@ describe("printing, billing, MBRS and completion (database)", () => {
     expect(await recordDespatch(senior, jobId, { date: today })).toMatchObject({ ok: false, error: "The despatch is already recorded." });
   });
 
+  it("opens the Form C job when the audit completes, once, and only for a Sdn Bhd with the Tax service", async () => {
+    const complete = async (services: ("AUDIT" | "TAX")[], existing = false) => {
+      const co = await db.client.create({
+        data: { name: `Form C Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 30, fyeMonth: 6, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services },
+      });
+      if (existing) await db.taxJob.create({ data: { clientId: co.id, form: "FORM_C", periodEnd: new Date("2025-06-30"), createdById: manager.id } });
+      const job = await db.auditJob.create({ data: { clientId: co.id, year: 2025, stage: "PRINTING", createdById: manager.id } });
+      await completeAdminStep(admin, job.id, "PRINTING", "2026-12-01");
+      expect(await db.taxJob.count({ where: { clientId: co.id } })).toBe(existing ? 1 : 0);
+      expect(await completeAdminStep(billing, job.id, "BILL", "2026-12-02")).toMatchObject({ ok: true });
+      return db.taxJob.findMany({ where: { clientId: co.id }, include: { notifications: true } });
+    };
+    const [made, ...rest] = await complete(["AUDIT", "TAX"]);
+    expect(rest).toHaveLength(0);
+    expect([made.form, made.periodEnd.toISOString().slice(0, 10), made.dueDate?.toISOString().slice(0, 10)]).toEqual(["FORM_C", "2025-06-30", "2026-01-31"]);
+    expect(made.notifications.map((n) => n.recipientId)).toContain(senior.id);
+    expect(await complete(["AUDIT"])).toHaveLength(0);
+    expect(await complete(["AUDIT", "TAX"], true)).toHaveLength(1);
+  });
+
   it("never chases a complete audit for despatch or for no update", async () => {
     const lateJob = await db.auditJob.create({
       data: { clientId, year: 2025, stage: "DESPATCH", createdById: manager.id, createdAt: new Date(Date.now() - 50 * DAY) },

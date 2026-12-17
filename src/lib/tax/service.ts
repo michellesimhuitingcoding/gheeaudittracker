@@ -404,6 +404,21 @@ async function createFormEJobs(tx: Tx, year: number, only: { clientId?: string; 
   return created;
 }
 
+// A completed audit opens the Form C job for the same year end, so nobody has to remember it. Only for a
+// Sdn Bhd we do tax for, with no closure case, and never a second one. Returns true when a job was opened.
+export async function openFormCForAudit(tx: Tx, actorId: string, clientId: string, year: number): Promise<boolean> {
+  const client = await tx.client.findFirst({
+    where: { id: clientId, entityType: "SDN_BHD", services: { has: "TAX" }, closureCase: { is: null } },
+    select: teamSelect,
+  });
+  if (!client) return false;
+  const periodEnd = asDate(periodEndFor("FORM_C", year, client));
+  if (await tx.taxJob.findFirst({ where: { clientId, form: "FORM_C", periodEnd }, select: { id: true } })) return false;
+  const made = await insertJob(tx, { id: actorId }, client, "FORM_C", year, "");
+  await notifyTaxJobCreated(tx, actorId, { ...taxJobRef(made), name: `${client.name}, ${taxJobRef(made).name}` }, teamOf(client));
+  return true;
+}
+
 // Form E fields on the client: whether they have staff, their E number and who files the return.
 // Saving them opens this year's Form E job straight away when one is due.
 export async function setFormEFields(actor: Actor, clientId: string, input: unknown): Promise<Result> {

@@ -1,4 +1,4 @@
-import type { AuditStage, NotificationKind, Role } from "@/generated/prisma/enums";
+import type { AuditStage, NotificationKind, Role, TaxStage } from "@/generated/prisma/enums";
 import { drawerHref } from "@/lib/jobs/drawer";
 import { stageWorker } from "@/lib/jobs/stages";
 import { isOperationalRole } from "@/lib/roles";
@@ -11,7 +11,7 @@ export const TAB_LABELS: Record<NotificationTab, string> = {
 };
 
 export const KINDS_BY_TAB: Record<NotificationTab, NotificationKind[]> = {
-  ACTION_REQUIRED: ["YOUR_TURN", "NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER", "NO_UPDATE_STAFF", "DESPATCH_CHECK", "DOCS_RECEIVED", "MANAGER_REVIEW", "PARTNER_REVIEW"],
+  ACTION_REQUIRED: ["YOUR_TURN", "NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER", "NO_UPDATE_STAFF", "DESPATCH_CHECK", "DOCS_RECEIVED", "MANAGER_REVIEW", "PARTNER_REVIEW", "DEADLINE_WEEK", "DEADLINE_DAY", "DEADLINE_OVERDUE"],
   FYI: ["STAGE_CHANGED", "JOB_ASSIGNED", "AWAY_CONFLICT"],
 };
 
@@ -28,7 +28,22 @@ export const KIND_TITLES: Record<NotificationKind, string> = {
   MANAGER_REVIEW: "Manager review",
   PARTNER_REVIEW: "Partner review",
   AWAY_CONFLICT: "Away conflict",
+  DEADLINE_WEEK: "Deadline this week",
+  DEADLINE_DAY: "Deadline now",
+  DEADLINE_OVERDUE: "Deadline overdue",
 };
+
+export const DEADLINE_KINDS: NotificationKind[] = ["DEADLINE_WEEK", "DEADLINE_DAY", "DEADLINE_OVERDUE"];
+// A tax return is chased until it is filed; a pre-audit deadline until fieldwork starts.
+export const TAX_UNFILED_STAGES: TaxStage[] = ["DOCS_IN", "PREPARING", "MANAGER_REVIEW", "PARTNER_REVIEW", "CLIENT_OK"];
+export const PRE_FIELDWORK_STAGES: AuditStage[] = ["DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY"];
+
+// Which reminder is due with this many days left, if any.
+export function deadlineLevel(daysLeft: number): NotificationKind | null {
+  if (daysLeft < 0) return "DEADLINE_OVERDUE";
+  if (daysLeft <= 1) return "DEADLINE_DAY";
+  return daysLeft <= 7 ? "DEADLINE_WEEK" : null;
+}
 
 // Manager and Partner review have their own kinds; every other turn is "your turn".
 export function turnKind(stage: AuditStage | null): NotificationKind {

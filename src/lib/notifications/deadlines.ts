@@ -1,0 +1,111 @@
+import type { NotificationKind } from "@/generated/prisma/enums";
+import { db } from "@/lib/db";
+import { formatDate } from "@/lib/deadlines";
+import { todayInMyt } from "@/lib/format";
+import { DEADLINE_KINDS, PRE_FIELDWORK_STAGES, TAX_UNFILED_STAGES, deadlineLevel } from "@/lib/notifications/rules";
+import { isOperationalRole } from "@/lib/roles";
+import { TAX_FORM_LABELS, daysUntil } from "@/lib/tax/forms";
+
+const iso = (date: Date) => date.toISOString().slice(0, 10);
+
+const clientSelect = {
+  name: true,
+  managerId: true,
+  seniorId: true,
+  assignedStaff: { select: { staffId: true, staff: { select: { role: true } } } },
+} as const;
+
+type Pending = {
+  target: { jobId: string } | { taxJobId: string };
+  clientId: string;
+  client: { name: string; managerId: string | null; seniorId: string | null; assignedStaff: { staffId: string; staff: { role: Parameters<typeof isOperationalRole>[0] } }[] };
+  what: string;
+  due: Date;
+  sent: { kind: NotificationKind; message: string }[];
+};
+
+// The person in charge (or the assigned Juniors and Seniors) is reminded; the Manager too once it is
+// a day away or overdue, or when nobody else is on the client.
+function recipients(client: Pending["client"], level: NotificationKind): string[] {
+  const staff = client.seniorId
+    ? [client.seniorId]
+    : client.assignedStaff.filter((row) => isOperationalRole(row.staff.role)).map((row) => row.staffId);
+  const withManager = client.managerId && (level !== "DEADLINE_WEEK" || staff.length === 0);
+  return [...new Set(withManager ? [...staff, client.managerId!] : staff)];
+}
+
+// Once a day: tax due dates and pre-audit deadlines at 7 days, 1 day and overdue. Each is sent once
+// for a given date, so changing the date starts again. Reminders close when the work is done or the
+// date changes.
+export async function raiseDeadlineReminders(now = new Date()): Promise<number> {
+  const today = todayInMyt(now);
+  const sent = { where: { kind: { in: DEADLINE_KINDS } }, select: { kind: true, message: true } } as const;
+  const [taxJobs, auditJobs] = await Promise.all([
+    db.taxJob.findMany({
+      where: { stage: { in: TAX_UNFILED_STAGES }, dueDate: { not: null } },
+      select: { id: true, form: true, title: true, dueDate: true, clientId: true, client: { select: clientSelect }, notifications: sent },
+    }),
+    db.auditJob.findMany({
+      where: { OR: [{ stage: null }, { stage: { in: PRE_FIELDWORK_STAGES } }], preAuditDeadline: { not: null } },
+      select: { id: true, year: true, preAuditDeadline: true, clientId: true, client: { select: clientSelect }, notifications: sent },
+    }),
+  ]);
+  const pending: Pending[] = [
+    ...taxJobs.map((job) => ({
+      target: { taxJobId: job.id },
+      clientId: job.clientId,
+      client: job.client,
+      what: job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form],
+      due: job.dueDate!,
+      sent: job.notifications,
+    })),
+    ...auditJobs.map((job) => ({
+      target: { jobId: job.id },
+      clientId: job.clientId,
+      client: job.client,
+      what: `Pre-audit FY ${job.year}`,
+      due: job.preAuditDeadline!,
+      sent: job.notifications,
+    })),
+  ];
+
+  // Close what no longer applies: the work is done, or the date in the message is not the current one.
+  const stale = await db.notification.findMany({
+    where: { kind: { in: DEADLINE_KINDS }, closedAt: null },
+    select: { id: true, jobId: true, taxJobId: true, message: true },
+  });
+  const current = new Map(pending.map((item) => ["jobId" in item.target ? item.target.jobId : item.target.taxJobId, formatDate(item.due)]));
+  const closeIds = stale
+    .filter((row) => {
+      const date = current.get((row.jobId ?? row.taxJobId)!);
+      return !date || !row.message.includes(date);
+    })
+    .map((row) => row.id);
+  if (closeIds.length > 0) await db.notification.updateMany({ where: { id: { in: closeIds } }, data: { closedAt: now } });
+
+  let raised = 0;
+  for (const item of pending) {
+    const left = daysUntil(iso(item.due), today);
+    const level = deadlineLevel(left);
+    if (!level) continue;
+    const date = formatDate(item.due);
+    if (item.sent.some((row) => row.kind === level && row.message.includes(date))) continue;
+    const when = left < 0 ? `is overdue (was due ${date})` : left === 0 ? `is due today (${date})` : `is due in ${left} day${left === 1 ? "" : "s"} (${date})`;
+    const to = recipients(item.client, level);
+    const active = await db.staff.findMany({ where: { id: { in: to }, active: true }, select: { id: true } });
+    if (active.length === 0) continue;
+    // A more urgent reminder replaces the earlier one.
+    await db.notification.updateMany({ where: { ...item.target, kind: { in: DEADLINE_KINDS }, closedAt: null }, data: { closedAt: now } });
+    await db.notification.createMany({
+      data: active.map(({ id }) => ({
+        ...item.target,
+        recipientId: id,
+        clientId: item.clientId,
+        kind: level,
+        message: `${item.client.name}: ${item.what} ${when}.`,
+      })),
+    });
+    raised += active.length;
+  }
+  return raised;
+}
