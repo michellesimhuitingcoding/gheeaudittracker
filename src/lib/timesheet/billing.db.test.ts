@@ -91,6 +91,7 @@ describe("job page actions (database)", () => {
     expect((await open())[0].message).toContain("5,700.50");
 
     expect(await markTimeBilled(senior, rows[0].id)).toMatchObject({ ok: false });
+    expect(await markTimeBilled(manager, rows[0].id)).toMatchObject({ ok: false });
     expect(await markTimeBilled(admin, rows[0].id)).toMatchObject({ ok: true });
     expect(await db.timeBilling.count({ where: { groupId: rows[0].groupId, billedAt: null } })).toBe(0);
     expect(await open()).toHaveLength(0);

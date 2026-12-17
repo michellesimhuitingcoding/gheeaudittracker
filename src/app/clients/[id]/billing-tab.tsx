@@ -1,6 +1,7 @@
 import { Card, DataTable, StatusPill } from "@/components/ui";
 import type { Role } from "@/generated/prisma/enums";
 import { formatDate } from "@/lib/deadlines";
+import { BILLING_ROLES } from "@/lib/jobs/stages";
 import { canSeeRate } from "@/lib/timecost/permissions";
 import { formatRinggit } from "@/lib/timecost/timecost";
 import { companyBudget } from "@/lib/timesheet/company-budget";
@@ -153,7 +154,7 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
                     {bill.billedAt ? `Billed on ${formatDate(bill.billedAt)}${bill.billedBy ? ` by ${bill.billedBy}` : ""}` : "Waiting for Admin to bill"}
                   </span>
                 </span>
-                {!bill.billedAt && <TimesheetLockButton action={markTimeBilledAction.bind(null, bill.id)} label="Mark billed" />}
+                {!bill.billedAt && BILLING_ROLES.includes(viewer.role) && <TimesheetLockButton action={markTimeBilledAction.bind(null, bill.id)} label="Mark billed" />}
               </li>
             ))}
           </ul>

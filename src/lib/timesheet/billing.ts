@@ -168,7 +168,7 @@ export async function sendCompanyBill(
   }, serializable);
 }
 
-// Admin records that the bill has been raised.
+// Only Admin records that the bill has been raised.
 export async function markTimeBilled(actor: Actor, billingId: string): Promise<Result> {
   return db.$transaction(async (tx) => {
     const row = await tx.timeBilling.findUnique({
@@ -180,9 +180,7 @@ export async function markTimeBilled(actor: Actor, billingId: string): Promise<R
     });
     const owner = row?.job ?? row?.taxJob;
     if (!row || !owner) return { ok: false, error: "Nothing to bill was found." };
-    if (!canAdvanceLock(actor, owner.client, "BILLED")) {
-      return { ok: false, error: "Only Admin, or the client's Manager or Partner, can mark this billed." };
-    }
+    if (!BILLING_ROLES.includes(actor.role)) return { ok: false, error: "Only Admin can mark this billed." };
     if (row.billedAt) return { ok: false, error: "This is already marked billed." };
 
     const parts = row.groupId ? await tx.timeBilling.findMany({ where: { groupId: row.groupId, billedAt: null } }) : [row];
