@@ -72,7 +72,10 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
             {TAX_FILTER_LABELS[key]} · {count(key)}
           </Link>
         ))}
-        <Link href={href(filter, !showDone)} className="ml-auto text-navy underline hover:text-cobalt">
+        <Link href="/cp204" className="ml-auto rounded-full border border-gold bg-gold/15 px-4 py-1.5 font-semibold text-navy hover:border-navy">
+          CP204 follow-up
+        </Link>
+        <Link href={href(filter, !showDone)} className="text-navy underline hover:text-cobalt">
           {showDone ? "Hide finished jobs" : "Show finished jobs"}
         </Link>
       </nav>
