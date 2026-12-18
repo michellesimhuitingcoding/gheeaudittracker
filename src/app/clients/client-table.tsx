@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ClosureBadge } from "@/components/closure-badge";
 import { StatusPill, type Tone } from "@/components/ui";
 import type { ClosureStage, ClosureType } from "@/generated/prisma/enums";
 
@@ -39,14 +38,13 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
   const router = useRouter();
 
   return (
-      <div className="max-h-[calc(100vh-22rem)] min-h-64 w-full overflow-auto rounded-lg border border-line bg-white [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10">
-        <table className="data-table min-w-[76rem]">
+      // No fixed width: the columns share the page, so there is no sideways scroll. Headings wrap and the padding is tighter.
+      <div className="max-h-[calc(100vh-22rem)] min-h-64 w-full overflow-y-auto overflow-x-auto rounded-lg border border-line bg-white [&_td]:!px-1.5 [&_td]:!py-2 [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:!whitespace-normal [&_thead_th]:!px-1.5 [&_thead_th]:!py-2">
+        <table className="data-table text-[0.8rem]">
           <thead>
             <tr>
               <th>Client</th>
-              <th>Entity</th>
-              <th>Reg. no.</th>
-              <th>FYE</th>
+              <th>Entity / year end</th>
               {!limited && (
                 <>
                   <th>Audit stage</th>
@@ -58,7 +56,6 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
               <th>Services</th>
               {showPayment && <th>Payment</th>}
               <th>Status</th>
-              <th />
             </tr>
           </thead>
           <tbody>
@@ -73,15 +70,16 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
                 <td>
                   <Link href={row.drawerHref} className="font-medium underline">
                     {row.name}
-                  </Link>{" "}
-                  <ClosureBadge closure={row.closure} />
+                  </Link>
+                  <span className="block text-xs text-navy/80">{row.regNo ?? "—"}</span>
                   {row.backlog.length > 0 && (
                     <span className="mt-1 block text-xs font-semibold text-gold-ink">BACKLOG · FY {row.backlog.join(", ")}</span>
                   )}
                 </td>
-                <td className="whitespace-nowrap">{row.entity}</td>
-                <td className="whitespace-nowrap">{row.regNo ?? "—"}</td>
-                <td className="whitespace-nowrap">{row.fye}</td>
+                <td>
+                  <div>{row.entity}</div>
+                  <div className="text-xs text-navy/80">FYE {row.fye}</div>
+                </td>
                 {!limited && (
                   <>
                 <td>
@@ -114,7 +112,7 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
                   <div>{row.manager ?? "No Manager yet"}</div>
                   <div className="text-xs text-navy/80">{row.partner ?? "—"}</div>
                 </td>
-                <td className="whitespace-nowrap">
+                <td>
                   <div>{row.senior ?? "—"}</div>
                   {row.assigned.map((name) => (
                     <div key={name} className="text-xs text-navy/80">
@@ -130,11 +128,6 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
                 )}
                 <td>
                   <StatusPill tone={row.status.tone}>{row.status.label}</StatusPill>
-                </td>
-                <td>
-                  <Link href={row.drawerHref} className="font-semibold text-cobalt underline">
-                    View
-                  </Link>
                 </td>
               </tr>
             ))}
