@@ -52,6 +52,8 @@ If the Backup page says no backup could be made, the app could not find PostgreS
 
 ### Restoring a backup
 
+The Master Admin can also test and restore a backup from the app's **Backup** page. See `SERVER-SETUP.md`.
+
 This loads a backup into a **new** database, so the current one is left as it is. Change
 `18` to your PostgreSQL version and the file name to the backup you want:
 

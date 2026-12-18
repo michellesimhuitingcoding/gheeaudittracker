@@ -40,6 +40,8 @@ export const AUDIT_ACTIONS = {
   AUDIT_ARCHIVED: "Archived the audit",
   SETTINGS_CHANGED: "Changed settings",
   BACKUP_CREATED: "Made a database backup",
+  BACKUP_RESTORE_TESTED: "Tested restoring a backup",
+  BACKUP_RESTORED: "Restored the database from a backup",
   AUDIT_DOCUMENT_ADDED: "Recorded a document received",
   AUDIT_DOCUMENT_REMOVED: "Removed a document received entry",
   PRE_AUDIT_DELEGATED: "Handed pre-audit approval to the Manager",

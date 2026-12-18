@@ -9,14 +9,16 @@ const run = promisify(execFile);
 
 export const backupDir = () => path.resolve(/* turbopackIgnore: true */ process.env.BACKUP_DIR || "backups");
 
-// PG_DUMP_PATH if set; otherwise the newest PostgreSQL installed on Windows; otherwise the one on PATH.
-async function pgDumpPath(): Promise<string> {
-  if (process.env.PG_DUMP_PATH) return process.env.PG_DUMP_PATH;
-  if (process.platform !== "win32") return "pg_dump";
+// A PostgreSQL tool: PG_DUMP_PATH (or PG_RESTORE_PATH) if set; otherwise the newest PostgreSQL installed on Windows;
+// otherwise the one on PATH.
+export async function pgToolPath(tool: "pg_dump" | "pg_restore"): Promise<string> {
+  const given = tool === "pg_dump" ? process.env.PG_DUMP_PATH : process.env.PG_RESTORE_PATH;
+  if (given) return given;
+  if (process.platform !== "win32") return tool;
   const root = path.join(process.env.ProgramFiles ?? "C:\\Program Files", "PostgreSQL");
   const versions = await readdir(/* turbopackIgnore: true */ root).catch(() => [] as string[]);
   const newest = versions.sort((a, b) => Number(b) - Number(a))[0];
-  return newest ? path.join(root, newest, "bin", "pg_dump.exe") : "pg_dump";
+  return newest ? path.join(root, newest, "bin", `${tool}.exe`) : tool;
 }
 
 export type Backup = { name: string; day: string; bytes: number };
@@ -45,7 +47,7 @@ export async function createBackup(now = new Date()): Promise<string> {
   const file = path.join(dir, name);
   const part = `${file}.part`;
   try {
-    await run(await pgDumpPath(), ["--format=custom", "--no-password", `--file=${part}`], {
+    await run(await pgToolPath("pg_dump"), ["--format=custom", "--no-password", `--file=${part}`], {
       env: { ...process.env, ...pgEnvFrom(url) },
       timeout: 10 * 60 * 1000,
     });

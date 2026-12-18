@@ -32,7 +32,7 @@ At the `postgres=#` prompt, type these, choosing a long password of letters and 
 only for the app:
 
 ```
-CREATE ROLE ghee LOGIN PASSWORD 'choose-a-long-password';
+CREATE ROLE ghee LOGIN CREATEDB PASSWORD 'choose-a-long-password';
 CREATE DATABASE ghee OWNER ghee;
 \q
 ```
@@ -147,6 +147,19 @@ Keep guests on a separate Wi-Fi. The connection inside the office is not encrypt
 
 The app writes a copy of the database to `D:\ghee-backups` once a day. **Include that folder
 in the server's daily backup.** Copying PostgreSQL's own running files may not restore.
+
+### Restoring from the Backup page
+
+The Master Admin opens **Backup** and, beside any backup, presses **Test restore**. This loads the
+backup into a spare database, shows what it holds (staff, clients, jobs, audit entries), and
+throws the spare away. Nothing live changes. For this the database user needs `CREATEDB`; if
+the server was set up earlier, run once in `psql`: `ALTER ROLE ghee CREATEDB;`
+
+**Restore this backup** puts the backup back over the live data. It asks you to type
+`RESTORE` and the backup's date, saves the current data first, and does the restore as one step,
+so a failure changes nothing. Only a backup made by the same version of the app can be restored.
+Anything entered after the backup's date is removed from the app but kept in the safety copy.
+Restart Ghee Space afterwards. Try **Test restore** on the server once before you rely on it.
 
 ## Windows pop-ups for notifications
 
