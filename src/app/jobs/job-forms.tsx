@@ -279,8 +279,8 @@ export function SubmittedDateForm({ action, current, today }: { action: Action; 
   const [state, onSubmit, pending] = useFormAction(action);
 
   return (
-    <details className="text-sm text-navy">
-      <summary className="cursor-pointer underline">{current ? "Correct the date" : "Enter the date submitted"}</summary>
+    <details open={!current} className="text-sm text-navy">
+      <summary className="cursor-pointer font-medium text-cobalt underline">{current ? "Correct the date" : "Enter the date submitted"}</summary>
       <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3 pt-2">
         <label className={labelClass}>
           Date submitted

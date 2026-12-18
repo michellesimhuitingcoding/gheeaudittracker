@@ -58,6 +58,7 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
               <th>Services</th>
               {showPayment && <th>Payment</th>}
               <th>Status</th>
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -129,6 +130,11 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
                 )}
                 <td>
                   <StatusPill tone={row.status.tone}>{row.status.label}</StatusPill>
+                </td>
+                <td>
+                  <Link href={row.drawerHref} className="font-semibold text-cobalt underline">
+                    View
+                  </Link>
                 </td>
               </tr>
             ))}

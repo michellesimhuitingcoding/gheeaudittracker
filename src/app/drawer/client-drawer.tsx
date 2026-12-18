@@ -259,6 +259,9 @@ export async function ClientDrawer({
             <Link href={`/jobs/${job.id}`} className="self-start text-sm font-semibold text-cobalt underline">
             Audit job FY {job.year}
           </Link>
+            <Link href={`/jobs/${job.id}#action`} className="self-start text-sm font-semibold text-cobalt underline">
+              Go to Move stage
+            </Link>
             <p className="text-xs text-navy/70">{updatedLabel(stageSince, lastChange?.by.name ?? null, now)}</p>
             <ol className="flex flex-col gap-1 text-sm">
               {STAGES.map((stage, index) => (
