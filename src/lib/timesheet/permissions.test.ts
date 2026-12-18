@@ -9,14 +9,15 @@ describe("timesheet permissions", () => {
     }
   });
 
-  it("lets Partners, Admin and Audit Admin log every category too", () => {
-    for (const role of ["PARTNER", "ADMIN", "AUDIT_ADMINISTRATIVE"] as Role[]) {
+  it("lets Partners and Audit Admin log every category too", () => {
+    for (const role of ["PARTNER", "AUDIT_ADMINISTRATIVE"] as Role[]) {
       expect(timesheetCategories(role)).toHaveLength(7);
     }
   });
 
-  it("gives the Secretarial roles, the Audit Admin Assistant and Master Admin no timesheet", () => {
+  it("gives Admin, the Secretarial roles, the Audit Admin Assistant and Master Admin no timesheet", () => {
     for (const role of [
+      "ADMIN",
       "SECRETARIAL",
       "SECRETARIAL_ASSISTANT",
       "AUDIT_ADMIN_ASSISTANT",
@@ -29,7 +30,6 @@ describe("timesheet permissions", () => {
   it("lists exactly the roles that keep a timesheet", () => {
     expect([...TIMESHEET_ROLES].sort()).toEqual(
       [
-        "ADMIN",
         "ASSISTANT_MANAGER",
         "AUDIT_ADMINISTRATIVE",
         "JUNIOR_1",

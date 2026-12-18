@@ -68,9 +68,9 @@ describe("timesheet (database)", () => {
     expect(await addTimesheetEntry(outsider, entry({ category: "OT" }))).toMatchObject(notAssigned);
     // Operational staff cannot widen it, even by sending the flag.
     expect(await addTimesheetEntry(outsider, entry({ includeAllFirm: "on" }))).toMatchObject(notAssigned);
-    expect(await addTimesheetEntry(admin, entry())).toMatchObject(notAssigned);
-    // Admin, a Manager or a Partner covering another file say so with "Include all firm jobs".
-    expect(await addTimesheetEntry(admin, entry({ includeAllFirm: "on" }))).toMatchObject({ ok: true });
+    // Admin issues bills and keeps no timesheet.
+    expect(await addTimesheetEntry(admin, entry())).toEqual({ ok: false, error: "Your role does not keep a timesheet." });
+    // A Manager or a Partner covering another file says so with "Include all firm jobs".
     expect(await addTimesheetEntry(otherManager, entry())).toMatchObject(notAssigned);
     expect(await addTimesheetEntry(otherManager, entry({ category: "OT", includeAllFirm: "on" }))).toMatchObject({ ok: true });
     expect(await addTimesheetEntry(secretarial, entry())).toEqual({ ok: false, error: "Your role does not keep a timesheet." });

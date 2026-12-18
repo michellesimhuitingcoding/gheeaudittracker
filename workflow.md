@@ -179,7 +179,7 @@ Retention: 7 years (MIA minimum is 6)
 
 **Timesheet:**
 - Staff log daily (Junior, Senior, Audit Administrative, Manager); entries are typed in by hand, there is no stopwatch or timer
-- Partners, Admin and Audit Administrative also log time, in every category; Master Admin and the Secretarial roles do not (no Timesheet link in the menu, and Master Admin only reads)
+- Partners and Audit Administrative also log time, in every category; Admin (who issues the bills), Master Admin and the Secretarial roles do not (decided 2026-12-18) (no Timesheet link in the menu, and Master Admin only reads)
 - **Work and Overtime are limited to the person's own portfolio**: only jobs of clients where they are named as Partner, Signing Partner, Manager, Senior or assisting staff. This is enforced on the server when an entry is added or changed, not only in the list. Assistant Manager, Manager, Senior Manager, Partner, Admin and Audit Administrative can tick "Include all firm jobs" to cover another file; nobody else can
 - Admin & Internal Ops needs no job and is not billable; it requires a Work Description. Starter buttons (Calling / Follow-up, Typing Letter / Correspondence, Scanning & Binding, Filing & Dispatch, AI & Internal Ops, Other Admin) start the description with their name, and the person types the rest
 - "Frequent:" buttons show the person's own six most repeated notes for the chosen category (same note ignoring case and spacing, most used first, ties to the most recent); they come only from that person's own entries

@@ -27,7 +27,6 @@ export const TIMESHEET_ROLES: readonly Role[] = [
   ...OPERATIONAL_ROLES,
   ...MANAGER_ROLES,
   "PARTNER",
-  "ADMIN",
 ];
 
 export function timesheetCategories(role: Role): readonly TimesheetCategory[] {
