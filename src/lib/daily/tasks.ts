@@ -2,7 +2,6 @@ import { db } from "@/lib/db";
 import { todayInMyt } from "@/lib/format";
 import { getSettings } from "@/lib/settings/service";
 import { backupIfDue } from "@/lib/backup/service";
-import { raiseTaxDespatchChecks } from "@/lib/jobs/despatch";
 import { raiseDeadlineReminders } from "@/lib/notifications/deadlines";
 import { raiseNoUpdateAlerts } from "@/lib/notifications/service";
 import { raiseTaxQuietAlerts } from "@/lib/notifications/tax-quiet";
@@ -24,7 +23,6 @@ export async function runDailyTasks() {
     ? 0
     : (await raiseNoUpdateAlerts(new Date(), settings)) +
       (await raiseTaxQuietAlerts(new Date(), settings)) +
-      (await raiseTaxDespatchChecks(new Date(), settings)) +
       (await raiseDeadlineReminders(new Date(), settings));
   const deactivated = await deactivateLeavers();
   const formE = await openDueFormEJobs();

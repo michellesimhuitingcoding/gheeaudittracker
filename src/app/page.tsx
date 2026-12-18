@@ -9,6 +9,7 @@ import { MorningBriefing } from "@/app/morning-briefing";
 import { Notices } from "@/app/notices";
 import { TimesheetReminder } from "@/app/timesheet-reminder";
 import { WaitingList } from "@/app/waiting-list";
+import { despatchWaitingOn } from "@/lib/home/despatch-waiting";
 import { PageShell } from "@/components/page-shell";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -37,9 +38,10 @@ async function Home({ searchParams }: { searchParams: Promise<RawSearch> }) {
   const staff = await requireStaff();
   const raw = await searchParams;
   const today = todayInMyt();
-  const [plan, holidays] = await Promise.all([
+  const [plan, holidays, despatchWaiting] = await Promise.all([
     dayPlanFor(staff),
     db.publicHoliday.findMany({ where: { date: { gte: new Date(`${today}T00:00:00Z`), lte: new Date(Date.parse(`${today}T00:00:00Z`) + 3 * 86_400_000) } } }),
+    despatchWaitingOn(staff),
   ]);
   const festive = festiveFor(holidays.map((holiday) => ({ date: holiday.date.toISOString().slice(0, 10), name: holiday.name })), today);
   const leader = isLeadershipRole(staff.role);
@@ -58,6 +60,11 @@ async function Home({ searchParams }: { searchParams: Promise<RawSearch> }) {
         {plan.waiting.length > 0 && (
           <Fold title={`Everything waiting on you (${plan.waiting.length})`}>
             <WaitingList items={plan.waiting} />
+          </Fold>
+        )}
+        {despatchWaiting.length > 0 && (
+          <Fold title={`${plural(despatchWaiting.length, "job")} waiting to be despatched`}>
+            <WaitingList items={despatchWaiting} />
           </Fold>
         )}
         {leader && (

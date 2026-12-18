@@ -54,6 +54,7 @@ import {
   completeSecretarialStepAction,
   delegatePreAuditAction,
   recordDespatchAction,
+  recordNoDespatchAction,
   confirmPreAuditDeadlineAction,
   moveAuditStageAction,
 } from "../actions";
@@ -63,7 +64,10 @@ import { ArchiveButton, DatedForm } from "../completion-forms";
 import { NotesSection } from "../../notes/notes-section";
 import { timesheetCategories } from "@/lib/timesheet/permissions";
 import { CountsCard, ExtensionRequests } from "./job-batch";
-import { AdminStepButton, DespatchForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
+import { DespatchFlag } from "@/components/despatch-flag";
+import { despatchPending } from "@/lib/jobs/despatch-flag";
+import { daysSince } from "@/lib/checkin/activity";
+import { AdminStepButton, DespatchForm, NoDespatchForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
 
 import { ScrollToHash } from "@/components/scroll-to-hash";
 
@@ -157,6 +161,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             )}
           </div>
           <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
+          {despatchPending({ kind: "audit", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt: job.stageChanges[0]?.at ?? job.createdAt }) && (
+            <a href="#despatch"><DespatchFlag days={daysSince(job.stageChanges[0]?.at ?? job.createdAt)} /></a>
+          )}
         </div>
         <div className="flex flex-wrap gap-3">
           {canWork && timesheetCategories(viewer.role).length > 0 && job.timesheetLock === "OPEN" && (
@@ -467,14 +474,21 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         <Card title="Despatch">
           {job.despatchedAt ? (
             <p className="text-sm text-navy">
-              Despatched on {formatDate(job.despatchedAt)}
+              {job.despatchMethod === "CLIENT_COLLECTED" ? "Collected by the client" : "Despatched by the company"} on {formatDate(job.despatchedAt)}
               {job.despatchedBy && <span className="text-navy/80"> · recorded by {job.despatchedBy.name}</span>}.
             </p>
+          ) : job.noDespatch ? (
+            <p className="text-sm text-navy">Nothing to despatch: {job.noDespatchNote ?? "nothing is handed over"}.</p>
           ) : (
             <>
-              <p className="text-sm text-navy">This audit is complete. The person in charge may note the date the signed report went out.</p>
+              <p className="text-sm text-navy">
+                This audit is complete. Record how everything (documents, signed copies and the report) went back to the client: despatched by the company, or collected by the client, with the date. If nothing is handed over, say so. Nobody is chased, but the job shows &ldquo;Despatch not done&rdquo; until you do.
+              </p>
               {canWork && canRecordDespatch(viewer.role) && (
-                <DespatchForm action={recordDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+                <div className="flex flex-col gap-4">
+                  <DespatchForm action={recordDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+                  <NoDespatchForm action={recordNoDespatchAction.bind(null, job.id)} />
+                </div>
               )}
             </>
           )}

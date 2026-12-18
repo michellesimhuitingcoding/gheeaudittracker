@@ -188,12 +188,12 @@ export const taxStageName = (stage: TaxStage, form: TaxForm, entityType: EntityT
 const NOTHING_TO_PAY: readonly TaxForm[] = ["FORM_E", "FORM_EA", "CP58", "CP22", "CP22A", "CP21", "CP204", "CP204A"];
 export const recordsTaxPaid = (form: TaxForm): boolean => !NOTHING_TO_PAY.includes(form);
 
-export const isTaxJobFinished = (job: { stage: TaxStage; despatchedAt: Date | null }): boolean =>
-  job.stage === "DONE" || (job.stage === "DESPATCH" && job.despatchedAt !== null);
+export const isTaxJobFinished = (job: { stage: TaxStage; despatchedAt: Date | null; noDespatch?: boolean }): boolean =>
+  job.stage === "DONE" || (job.stage === "DESPATCH" && (job.despatchedAt !== null || job.noDespatch === true));
 
 // A job is finished at Done, or (with closing steps) once its despatch is recorded.
 export const openTaxJobWhere: Prisma.TaxJobWhereInput = {
-  OR: [{ stage: { notIn: ["DONE", "DESPATCH"] } }, { stage: "DESPATCH", despatchedAt: null }],
+  OR: [{ stage: { notIn: ["DONE", "DESPATCH"] } }, { stage: "DESPATCH", despatchedAt: null, noDespatch: false }],
 };
 
 // Form E is filed every year by an employer. It applies when the client has staff, or has an

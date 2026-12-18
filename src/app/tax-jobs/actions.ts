@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireStaff } from "@/lib/current-staff";
 import { addTaxDocument, removeTaxDocument } from "@/lib/tax/documents";
-import { recordTaxDespatch } from "@/lib/jobs/despatch";
+import { recordTaxDespatch, recordTaxNoDespatch } from "@/lib/jobs/despatch";
 import { setTaxJobBudget } from "@/lib/timecost/service";
 import type { FormState } from "@/lib/form-state";
 import {
@@ -109,7 +109,16 @@ export async function completeTaxAdminStepAction(
 export async function recordTaxDespatchAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   const date = formData.get("date");
-  const result = await recordTaxDespatch(actor, jobId, { date: typeof date === "string" ? date : undefined });
+  const method = formData.get("method");
+  const result = await recordTaxDespatch(actor, jobId, { date: typeof date === "string" ? date : undefined, method: typeof method === "string" ? method : undefined });
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function recordTaxNoDespatchAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const note = formData.get("note");
+  const result = await recordTaxNoDespatch(actor, jobId, { note: typeof note === "string" ? note : undefined });
   if (result.ok) refresh();
   return result;
 }

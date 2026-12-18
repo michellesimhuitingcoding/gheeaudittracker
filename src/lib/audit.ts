@@ -26,6 +26,8 @@ export const AUDIT_ACTIONS = {
   AUDIT_STAGE_CHANGED: "Moved audit stage",
   AUDIT_JOB_DESPATCHED: "Recorded audit report despatch",
   TAX_JOB_DESPATCHED: "Recorded tax report despatch",
+  AUDIT_JOB_NO_DESPATCH: "Recorded: no need to despatch (audit)",
+  TAX_JOB_NO_DESPATCH: "Recorded: no need to despatch (tax)",
   AUDIT_REPORT_ACKNOWLEDGED: "Recorded audit report and XBRL acknowledged",
   AUDIT_MBRS_SUBMITTED: "Recorded MBRS submitted",
   AUDIT_QUERY_RAISED: "Raised a Partner query",

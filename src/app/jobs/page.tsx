@@ -1,3 +1,4 @@
+import { despatchPending } from "@/lib/jobs/despatch-flag";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -65,6 +66,8 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
         year: true,
         stage: true,
         createdAt: true,
+        despatchedAt: true,
+        noDespatch: true,
         client: {
           select: {
             id: true,
@@ -138,6 +141,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
       year: job.year,
       people: `${picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name), "No PIC")} / ${job.client.manager?.name ?? "No Manager"}`,
       days: job.daysInStage,
+      despatchNotDone: despatchPending({ kind: "audit", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt: job.stageChanges[0]?.at ?? job.createdAt }),
       tone: daysInStageTone(job.daysInStage),
       updated: job.updated,
       editable: canEditClient(viewer, job.client),

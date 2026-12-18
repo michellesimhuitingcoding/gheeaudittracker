@@ -23,8 +23,10 @@ import { teamOf } from "@/lib/tax/service";
 import { NoPermission } from "@/components/no-permission";
 import { canViewClient } from "@/lib/clients/permissions";
 import { isSecretarialRole } from "@/lib/roles";
-import { AdminStepButton, DespatchForm, MitrsForm, StageMoveForm, SubmittedDateForm, TaxPaidForm } from "../../jobs/job-forms";
+import { AdminStepButton, DespatchForm, NoDespatchForm, MitrsForm, StageMoveForm, SubmittedDateForm, TaxPaidForm } from "../../jobs/job-forms";
 import { daysSince } from "@/lib/checkin/activity";
+import { DespatchFlag } from "@/components/despatch-flag";
+import { despatchPending } from "@/lib/jobs/despatch-flag";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, closingStepsFor } from "@/lib/jobs/stages";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
 import type { TaxStage } from "@/generated/prisma/enums";
@@ -45,6 +47,7 @@ import {
   moveTaxStageAction,
   completeTaxAdminStepAction,
   recordTaxDespatchAction,
+  recordTaxNoDespatchAction,
   resetTaxDueDateAction,
   setTaxDueDateAction,
   setTaxExtrasAction,
@@ -156,6 +159,9 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
           <StatusPill tone={finished ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
             {label(job.stage)}
           </StatusPill>
+          {despatchPending({ kind: "tax", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt: job.stageChanges[0]?.at ?? job.createdAt }) && (
+            <a href="#despatch"><DespatchFlag days={daysSince(job.stageChanges[0]?.at ?? job.createdAt)} /></a>
+          )}
         </div>
         <ol className="flex flex-wrap gap-2 text-xs">
           {stages.map((stage, index) => (
@@ -225,23 +231,31 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         {skip && <p className="text-xs text-navy/80">This job has no Partner Review: Manager Review goes straight to {label("CLIENT_OK")}.</p>}
       </section>
 
-      {job.stage === "DESPATCH" && (
-        <div id="action" className="scroll-mt-20">
-        <Card title="Client sign and despatch">
+      {(job.stage === "DESPATCH" || job.stage === "DONE") && (
+        <div id={job.stage === "DESPATCH" ? "action" : "despatch"} className="scroll-mt-20">
+        <Card title={job.stage === "DESPATCH" ? "Client sign and despatch" : "Despatch"}>
           {job.despatchedAt ? (
             <p className="text-sm text-navy">
-              Despatched on {formatDate(job.despatchedAt)}
+              {job.despatchMethod === "CLIENT_COLLECTED" ? "Collected by the client" : "Despatched by the company"} on {formatDate(job.despatchedAt)}
               {job.despatchedBy && <span className="text-navy/80"> · recorded by {job.despatchedBy.name}</span>}. This tax job is complete.
+            </p>
+          ) : job.noDespatch ? (
+            <p className="text-sm text-navy">
+              Nothing to despatch: {job.noDespatchNote ?? "nothing is handed over"}.
+              {job.stage === "DESPATCH" && " This tax job is complete."}
             </p>
           ) : (
             <>
               <p className="text-sm text-navy">
-                Waiting for the person in charge to confirm the signed report was despatched
+                Waiting for the team to confirm everything was sent back to the client (despatch)
                 {" "}
-                ({daysSince(job.stageChanges[0]?.at ?? job.createdAt)} {daysSince(job.stageChanges[0]?.at ?? job.createdAt) === 1 ? "day" : "days"} so far).
+                ({daysSince(job.stageChanges[0]?.at ?? job.createdAt)} {daysSince(job.stageChanges[0]?.at ?? job.createdAt) === 1 ? "day" : "days"} so far). Record whether the company despatched it or the client collected it, with the date, or say nothing is handed over. Nobody is chased, but the job shows &ldquo;Despatch not done&rdquo; until you do.
               </p>
               {canWork && canRecordDespatch(viewer.role) && (
-                <DespatchForm action={recordTaxDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+                <div className="flex flex-col gap-4">
+                  <DespatchForm action={recordTaxDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+                  <NoDespatchForm action={recordTaxNoDespatchAction.bind(null, job.id)} />
+                </div>
               )}
             </>
           )}
