@@ -20,6 +20,7 @@ import { formatDate } from "@/lib/deadlines";
 import { TAX_STAGE_LABELS, daysUntil, dueTone } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
 import { STAGES, STAGE_LABELS, stageLabel } from "@/lib/jobs/stages";
+import { secretarialMaySeeClient } from "@/lib/clients/secretarial-access";
 import { ROLE_LABELS, isSecretarialRole } from "@/lib/roles";
 import { stageTone } from "@/lib/status-tones";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
@@ -143,7 +144,9 @@ export async function ClientDrawer({
     </>
   );
 
-  if (!client) return shell("Client not found", null, <p className="p-5 text-sm text-navy/80">This client no longer exists.</p>);
+  if (!client || (secretarial && !(await secretarialMaySeeClient(client.id)))) {
+    return shell("Client not found", null, <p className="p-5 text-sm text-navy/80">This client no longer exists.</p>);
+  }
 
   const job = request.year ? client.auditJobs.find((candidate) => candidate.year === request.year) : client.auditJobs[0];
   const now = new Date();

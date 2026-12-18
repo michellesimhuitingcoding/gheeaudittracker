@@ -34,6 +34,13 @@ export const secretarialClientWhere: Prisma.ClientWhereInput = {
   OR: [{ auditJobs: { some: { stage: { in: [...SECRETARIAL_JOB_STAGES] } } } }, { closureCase: { is: { withdrawnAt: null } } }],
 };
 
+// The Master Listing is how Secretarial see every portfolio they serve: Sdn Bhd companies that have the Secretarial service with us.
+export const secretarialListingWhere: Prisma.ClientWhereInput = { entityType: "SDN_BHD", services: { has: "SECRETARIAL" } };
+
+// Audit jobs a little before Final review. Secretarial see these on the Jobs page, read only, as a heads-up
+// so they can plan the MBRS and get ready to acknowledge the report and the XBRL.
+export const SECRETARIAL_HEADS_UP_STAGES: readonly AuditStage[] = ["PARTNER_REVIEW", "CLEAR_REVIEW"];
+
 // Whether the viewer may read a company's jobs, notes, payment and progress, not just its details.
 export const seesCompanyWork = (viewer: Viewer): boolean => !isSecretarialRole(viewer.role);
 

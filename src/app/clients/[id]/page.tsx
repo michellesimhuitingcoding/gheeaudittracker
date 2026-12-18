@@ -39,6 +39,7 @@ import { stageTone } from "@/lib/status-tones";
 import { setFormEFieldsAction } from "../../tax-jobs/actions";
 import { FormEFieldsForm } from "../../tax-jobs/tax-forms";
 import { TAX_FORM_LABELS, needsMitrs, taxStageName } from "@/lib/tax/forms";
+import { secretarialMaySeeClient } from "@/lib/clients/secretarial-access";
 import { isManagerRole, isSecretarialRole } from "@/lib/roles";
 import { canAskRemark, canWriteRemark } from "@/lib/remarks/service";
 import { RemarkBlock, remarkInclude } from "../../remarks/remark-block";
@@ -95,6 +96,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
     },
   });
   if (!client) notFound();
+  if (isSecretarialRole(viewer.role) && !(await secretarialMaySeeClient(client.id))) notFound();
   const assignedStaffIds = client.assignedStaff.map((row) => row.staffId);
   // Everyone sees every client in full, read-only. Only the client's team works on its jobs.
 

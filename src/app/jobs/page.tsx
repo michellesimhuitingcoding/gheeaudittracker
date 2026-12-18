@@ -9,7 +9,7 @@ import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { JobsTabs } from "@/components/jobs-tabs";
 import { daysSince, lastActivity } from "@/lib/checkin/activity";
-import { SECRETARIAL_JOB_STAGES, canChangeClientLeads, canEditClient, canViewClient, clientListFilter } from "@/lib/clients/permissions";
+import { SECRETARIAL_HEADS_UP_STAGES, SECRETARIAL_JOB_STAGES, canChangeClientLeads, canEditClient, canViewClient, clientListFilter } from "@/lib/clients/permissions";
 import { isSecretarialRole } from "@/lib/roles";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -89,6 +89,15 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
     db.staff.findMany({ where: { role: { in: [...MANAGER_ROLES] }, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.staff.findMany({ where: { role: { in: [...PIC_ROLES] }, active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
+
+  // Secretarial also see the audits just before Final review, read only, so they can plan the MBRS.
+  const headsUp = isSecretarialRole(viewer.role)
+    ? await db.auditJob.findMany({
+        where: { archivedAt: null, client: stillOurClient, stage: { in: [...SECRETARIAL_HEADS_UP_STAGES] } },
+        orderBy: [{ year: "desc" }, { createdAt: "asc" }],
+        select: { id: true, year: true, stage: true, client: { select: { name: true } } },
+      })
+    : [];
 
   const now = new Date();
   const jobs = rows.map((row) => {
@@ -208,6 +217,25 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
           Clear
         </Link>
       </form>
+
+      {headsUp.length > 0 && (
+        <section aria-label="Coming up" className="rounded-lg border border-line bg-white p-4">
+          <h2 className="text-sm font-semibold text-navy">Coming up ({headsUp.length})</h2>
+          <p className="mb-3 text-xs text-navy/80">
+            These audits are close to Final review. Plan the MBRS and get ready to acknowledge the report and the XBRL. You can open them once they reach Final review.
+          </p>
+          <ul className="divide-y divide-line text-sm text-navy">
+            {headsUp.map((job) => (
+              <li key={job.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                <span>
+                  {job.client.name} <span className="text-navy/80">· FY {job.year}</span>
+                </span>
+                <span className="text-xs text-navy/80">{job.stage ? STAGE_LABELS[job.stage] : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <BoardColumns
         columns={data}
