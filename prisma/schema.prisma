@@ -262,6 +262,8 @@ model Client {
   @@index([managerId])
   @@index([partnerId])
   @@index([ownerId])
+  timesheetEntries  TimesheetEntry[] @relation("TimesheetClient")
+
   @@index([seniorId])
   @@index([auditFirmId])
   ssmExtensions    SsmExtension[]
@@ -714,6 +716,8 @@ enum TimesheetCategory {
   TRAINING_CPD
   // AI and internal operations: never charged to a job.
   INTERNAL_AI_OPS
+  // Bookkeeping and accounting time of Audit Administrative; never part of an audit or tax bill.
+  ACCOUNTING
 }
 
 // WORKFLOW.md §10: daily time logged by staff. Separate from stage-gate hours.
@@ -726,6 +730,9 @@ model TimesheetEntry {
   job        AuditJob?         @relation(fields: [jobId], references: [id], onDelete: Restrict)
   taxJobId   String?
   taxJob     TaxJob?           @relation(fields: [taxJobId], references: [id], onDelete: Restrict)
+  // The company an Accounting entry was for (optional).
+  clientId   String?
+  client     Client?           @relation("TimesheetClient", fields: [clientId], references: [id], onDelete: Restrict)
   date       DateTime          @db.Date
   hours      Decimal           @db.Decimal(4, 2)
   category   TimesheetCategory
@@ -738,6 +745,7 @@ model TimesheetEntry {
   @@index([staffId, date])
   @@index([jobId])
   @@index([taxJobId])
+  @@index([clientId])
 }
 
 // WORKFLOW.md §8: "I'm working on this today" — one per person per job per day (MYT).

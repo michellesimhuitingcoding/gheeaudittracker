@@ -15,7 +15,8 @@ describe("staff grades", () => {
   it("gives each grade its group's access", () => {
     for (const role of ROLES.filter((role) => isOperationalRole(role) || isManagerRole(role))) {
       expect(canViewClient({ id: "me", role }, client)).toBe(true);
-      expect(timesheetCategories(role)).toContain("WORK");
+      // Audit Administrative does accounting and admin time only.
+      if (role !== "AUDIT_ADMINISTRATIVE") expect(timesheetCategories(role)).toContain("WORK");
     }
   });
 

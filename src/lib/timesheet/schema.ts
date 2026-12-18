@@ -28,6 +28,11 @@ export const timesheetEntrySchema = z
       .string()
       .optional()
       .transform((value) => (value ? value : null)),
+    // The company an Accounting entry is for; optional.
+    clientId: z
+      .string()
+      .optional()
+      .transform((value) => (value ? value : null)),
     // A tax job instead of an audit job (the form sends "tax:<id>" in the job box).
     taxJobId: z
       .string()
@@ -66,12 +71,17 @@ export const timesheetEntrySchema = z
     if (entry.jobId && entry.taxJobId) {
       ctx.addIssue({ code: "custom", path: ["jobId"], message: "Choose one job." });
     }
-    if (["WORK", "OT", "INTERNAL_AI_OPS"].includes(entry.category) && !entry.note) {
+    if (["WORK", "OT", "INTERNAL_AI_OPS", "ACCOUNTING"].includes(entry.category) && !entry.note) {
       ctx.addIssue({ code: "custom", path: ["note"], message: "Describe what you did." });
     }
   })
-  // Training/CPD and Admin & Internal Ops are never charged to a job.
-  .transform((entry) => (NO_JOB_CATEGORIES.includes(entry.category) ? { ...entry, jobId: null, taxJobId: null } : entry));
+  // Training/CPD, Admin & Internal Ops and Accounting are never charged to a job.
+  // Only Accounting may name a company.
+  .transform((entry) => ({
+    ...entry,
+    ...(NO_JOB_CATEGORIES.includes(entry.category) ? { jobId: null, taxJobId: null } : {}),
+    clientId: entry.category === "ACCOUNTING" ? entry.clientId : null,
+  }));
 
 export type TimesheetEntryInput = z.infer<typeof timesheetEntrySchema>;
 
@@ -88,6 +98,7 @@ export function timesheetFormValues(formData: FormData) {
     category: text("category"),
     jobId: isTax ? "" : job,
     taxJobId: isTax ? job.slice(4) : "",
+    clientId: text("clientId"),
     hours: text("hours"),
     note: text("note"),
     aiAssisted: text("aiAssisted"),

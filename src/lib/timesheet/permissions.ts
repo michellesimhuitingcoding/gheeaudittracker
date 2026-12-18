@@ -10,10 +10,11 @@ export const CATEGORY_LABELS: Record<TimesheetCategory, string> = {
   OT: "Overtime",
   TRAINING_CPD: "Training/CPD",
   INTERNAL_AI_OPS: "Admin & Internal Ops",
+  ACCOUNTING: "Accounting",
 };
 
 // Categories that are not charged to a job.
-export const NO_JOB_CATEGORIES: readonly TimesheetCategory[] = ["TRAINING_CPD", "INTERNAL_AI_OPS"];
+export const NO_JOB_CATEGORIES: readonly TimesheetCategory[] = ["TRAINING_CPD", "INTERNAL_AI_OPS", "ACCOUNTING"];
 
 // Categories charged to a job; these are limited to the person's own portfolio.
 export const JOB_CATEGORIES: readonly TimesheetCategory[] = ["WORK", "OT", ...COUNT_CATEGORIES];
@@ -29,7 +30,11 @@ export const TIMESHEET_ROLES: readonly Role[] = [
   "PARTNER",
 ];
 
+// Audit Administrative does accounting and admin work only, never audit or tax job time.
+const AUDIT_ADMINISTRATIVE_CATEGORIES: readonly TimesheetCategory[] = ["ACCOUNTING", "INTERNAL_AI_OPS", "TRAINING_CPD"];
+
 export function timesheetCategories(role: Role): readonly TimesheetCategory[] {
+  if (role === "AUDIT_ADMINISTRATIVE") return AUDIT_ADMINISTRATIVE_CATEGORIES;
   return TIMESHEET_ROLES.includes(role) ? ALL_CATEGORIES : [];
 }
 
