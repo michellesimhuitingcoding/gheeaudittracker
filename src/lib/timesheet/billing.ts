@@ -98,7 +98,7 @@ function noCharge(flag: unknown, reason: unknown): { reason: string } | "missing
 export const UNBILLED_FLAG_DAYS = 30;
 export const daysWaitingFor = (sentAt: Date, now = new Date()) => Math.max(0, Math.floor((now.getTime() - sentAt.getTime()) / 86_400_000));
 
-const INVOICE_PATTERN = /^[\w\-/. #]{1,40}$/;
+export const INVOICE_PATTERN = /^[\w\-/. #]{1,40}$/;
 
 // The client's Manager or Partner sends Admin one bill for the company's year: an amount for the audit
 // and one for the tax services. Sending again before Admin has billed replaces it.

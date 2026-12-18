@@ -97,6 +97,7 @@ model Staff {
   closedQueries         AuditQuery[]           @relation("AuditQueryClosedBy")
   xbrlAuditJobs         AuditJob[]             @relation("AuditJobXbrlBy")
   archivedAuditJobs     AuditJob[]             @relation("AuditJobArchivedBy")
+  bookkeepingBills      BookkeepingBill[]      @relation("BookkeepingBillCreatedBy")
   mitrsTaxJobs          TaxJob[]               @relation("TaxJobMitrsBy")
   settingsChanges       FirmSettings[]
   firmDeadlines         FirmDeadline[]
@@ -228,6 +229,10 @@ model Client {
   services          Service[]
   dormant           Boolean       @default(false)
   // Taken off the listing after a change of auditor. The records are kept.
+  // Bookkeeping is outsourced to home staff; everyone may see who handles it.
+  bookkeeperName    String?
+  bookkeeperPhone   String?
+  bookkeepingBills  BookkeepingBill[]
   removedAt         DateTime?
   status            ClientStatus  @default(ACTIVE)
   // Replaced by formEService below; kept (unused) until removal is approved (RULES.md 5).
@@ -1068,4 +1073,22 @@ model NoticeRead {
   readAt   DateTime @default(now())
 
   @@id([noticeId, staffId])
+}
+
+// A bookkeeping bill agreed by quotation. It is issued outside Ghee Space (by B.C. Sim & Rakan Rakan Sdn Bhd),
+// so it is only recorded here and never joins an audit or tax bill.
+model BookkeepingBill {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  billedOn    DateTime @db.Date
+  amount      Decimal  @db.Decimal(12, 2)
+  invoiceNo   String
+  note        String?
+  createdById String
+  createdBy   Staff    @relation("BookkeepingBillCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([clientId, billedOn])
 }

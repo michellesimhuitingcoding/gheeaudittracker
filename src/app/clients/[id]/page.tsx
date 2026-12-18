@@ -24,6 +24,7 @@ import {
   canEditIdentity,
   secretarialSeesJob,
 } from "@/lib/clients/permissions";
+import { BookkeepingCard } from "./bookkeeping-card";
 import { SsmCard } from "./client-batch";
 import { PaymentHistory } from "./payment-history";
 import { auditFirmOptions } from "@/lib/audit-firms/service";
@@ -274,6 +275,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           defaults={{ hasEmployees: client.hasEmployees, employerENo: client.employerENo ?? "", formEService: client.formEService ?? "" }}
         />
       </Card>
+      <BookkeepingCard client={client} viewer={viewer} />
       <SsmCard client={client} role={viewer.role} />
       <Card title="External auditors">
         {client.externalAuditors.length === 0 && <p className="text-sm text-navy/70">None recorded.</p>}
