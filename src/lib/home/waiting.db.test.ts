@@ -67,7 +67,7 @@ describe("waitingOnMe (Home page list)", () => {
   it("gives Secretarial the printed reports still to acknowledge or submit for MBRS, even after the audit is complete", async () => {
     const secretary = await staff("SECRETARIAL", "Wait Secretarial");
     const co = await db.client.create({
-      data: { name: `Wait Sec ${run}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT"] },
+      data: { name: `Wait Sec ${run}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT", "SECRETARIAL"] },
     });
     const printed = new Date("2026-12-01");
     // Not printed yet: not Secretarial's turn.
@@ -81,6 +81,12 @@ describe("waitingOnMe (Home page list)", () => {
       ["Audit FY 2023", "Acknowledge the report and XBRL; Submit the MBRS"],
       ["Audit FY 2024", "Submit the MBRS"],
     ]);
+    // A company whose secretarial work is with another firm is not Secretarial's to do.
+    const other = await db.client.create({
+      data: { name: `Wait Sec Other ${run}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT"] },
+    });
+    await db.auditJob.create({ data: { clientId: other.id, year: 2023, stage: "PRINTING", printedAt: printed, xbrlGeneratedAt: printed, createdById: manager.id } });
+    expect((await mine(secretary)).filter((item) => item.clientName.startsWith("Wait Sec Other"))).toEqual([]);
     // Others never get these.
     expect((await mine(manager)).filter((item) => item.what === "Audit FY 2024")).toEqual([]);
     expect((await mine(biller)).filter((item) => item.what === "Audit FY 2024")).toEqual([]);

@@ -63,6 +63,15 @@ async function Report() {
           <li key={row.id}>{link(row.id, row.name)}</li>
         ))}
       </Section>
+      <Section
+        title="Sdn Bhd with no secretarial firm recorded"
+        hint="The secretarial work is not with us, so another firm does it. Audit Administrative record which firm on the client page."
+        count={report.noSecretarialFirm.length}
+      >
+        {report.noSecretarialFirm.map((row) => (
+          <li key={row.id}>{link(row.id, row.name)}</li>
+        ))}
+      </Section>
       <Section title="Possible duplicate company names" hint="Names that match once case, punctuation and 'Sdn Bhd' are ignored. Check before merging by hand." count={report.duplicates.length}>
         {report.duplicates.map((group) => (
           <li key={group[0].id} className="flex flex-wrap gap-x-3">

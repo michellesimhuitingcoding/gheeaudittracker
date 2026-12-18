@@ -12,7 +12,7 @@ import { countFlags } from "@/lib/counts/service";
 import { saveTeam, teamProblem, teamSchema } from "@/lib/clients/team";
 import type { FormState } from "@/lib/form-state";
 import { createJobSchema, stageChangeSchema } from "@/lib/jobs/schema";
-import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, checkStageMove, closingStepDone, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
+import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, canDoClosingStep, checkStageMove, closingStepDone, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
 import type { JobPeople } from "@/lib/notifications/rules";
 import { recordWork } from "@/lib/checkin/auto";
 import { openFormCForAudit } from "@/lib/tax/service";
@@ -152,7 +152,7 @@ export async function completeAdminStep(actor: Actor, jobId: string, step: unkno
       }
       if (job.stage !== "PRINTING") return { ok: false, error: "This job is not at printing and billing." };
       const label = CLOSING_STEP_LABELS[which];
-      if (!CLOSING_STEP_ROLES[which].includes(actor.role)) {
+      if (!canDoClosingStep(actor.role, which)) {
         return { ok: false, error: `Only ${which === "PRINTING" ? "Audit Admin" : "Admin"} can record the ${label.title.toLowerCase()}.` };
       }
       if (closingStepDone(which, job)) return { ok: false, error: `The ${label.title.toLowerCase()} is already recorded.` };

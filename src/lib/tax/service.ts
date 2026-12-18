@@ -29,7 +29,7 @@ import { recordWork } from "@/lib/checkin/auto";
 import { saveTeam, teamProblem, teamSchema } from "@/lib/clients/team";
 import { canRecordDocuments } from "@/lib/jobs/documents";
 import { closeTaxClosingTurns, notifyTaxDocsReceived, notifyTaxJobCreated, notifyTaxStageChange, type TaxJobRef } from "@/lib/notifications/tax";
-import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, closingStepDone } from "@/lib/jobs/stages";
+import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, canDoClosingStep, closingStepDone } from "@/lib/jobs/stages";
 import { formatDate } from "@/lib/deadlines";
 import { stillOurClient } from "@/lib/clients/working";
 import { canAnswerRevision, canCreateTaxJob, canOpenFormEJobs } from "@/lib/tax/permissions";
@@ -228,7 +228,7 @@ export async function completeTaxAdminStep(actor: Actor, jobId: string, step: un
     if (!job) return { ok: false, error: "Tax job not found." };
     if (job.stage !== "PRINTING") return { ok: false, error: "This job is not at printing and billing." };
     const label = CLOSING_STEP_LABELS[which];
-    if (!CLOSING_STEP_ROLES[which].includes(actor.role)) {
+    if (!canDoClosingStep(actor.role, which)) {
       return { ok: false, error: `Only ${which === "PRINTING" ? "Audit Admin" : "Admin"} can record the ${label.title.toLowerCase()}.` };
     }
     if (closingStepDone(which, job)) return { ok: false, error: `The ${label.title.toLowerCase()} is already recorded.` };

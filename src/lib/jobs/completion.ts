@@ -35,9 +35,11 @@ const dateSchema = z
 const doesTheJob = (actor: Actor, team: Team) =>
   team.seniorId === actor.id || (isOperationalRole(actor.role) && team.assignedStaff.some((row) => row.staffId === actor.id));
 
-export const canRecordXbrl = (actor: Actor, team: Team): boolean => team.managerId === actor.id || doesTheJob(actor, team);
-export const canRecordMitrs = doesTheJob;
-export const canArchive = (role: Role): boolean => DOCS_RECEIVED_ROLES.includes(role);
+// Only the client's team records the XBRL, on the date they generated it. Secretarial acknowledge it afterwards.
+// Master Admin can record these when the client's team cannot (a stuck job, a bug).
+export const canRecordXbrl = (actor: Actor, team: Team): boolean => actor.role === "MASTER_ADMIN" || team.managerId === actor.id || doesTheJob(actor, team);
+export const canRecordMitrs = (actor: Actor, team: Team): boolean => actor.role === "MASTER_ADMIN" || doesTheJob(actor, team);
+export const canArchive = (role: Role): boolean => DOCS_RECEIVED_ROLES.includes(role) || role === "MASTER_ADMIN";
 // MITRS follows the filing of Form C.
 export const MITRS_STAGES: TaxStage[] = ["FILED", "DONE"];
 

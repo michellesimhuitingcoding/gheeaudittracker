@@ -7,6 +7,7 @@ import { getSettings } from "@/lib/settings/service";
 
 // Only a company's Manager opens its jobs. The Master Admin reads the whole firm's list and opens nothing.
 export const canOpenJobs = (role: Role): boolean => isManagerRole(role);
+// Open jobs is for the three Manager grades. The Master Admin reads every Manager's list but cannot open a job.
 export const canUseOpenJobs = (role: Role): boolean => canOpenJobs(role) || role === "MASTER_ADMIN";
 
 // The Manager's companies (every company, for the Master Admin) that still have work: not removed, not changed auditor, not closing.
@@ -22,6 +23,8 @@ export async function companiesToOpenFor(viewer: { id: string; role: Role }) {
       fyeDay: true,
       fyeMonth: true,
       seniorId: true,
+      managerId: true,
+      manager: { select: { name: true } },
       auditJobs: { select: { year: true, needsStockCount: true, needsCashCount: true, needsPpeSighting: true } },
       taxJobs: { select: { form: true, periodEnd: true } },
     },

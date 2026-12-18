@@ -25,7 +25,7 @@ const noDespatchSchema = z.object({
 });
 
 // People on the client's team who work on jobs: Junior, Senior, Manager roles and Partners.
-export const canRecordDespatch = (role: Role): boolean => canCheckIn(role);
+export const canRecordDespatch = (role: Role): boolean => canCheckIn(role) || role === "MASTER_ADMIN";
 
 export const DESPATCH_METHOD_LABELS: Record<DespatchMethod, string> = {
   BY_COMPANY: "Despatched by the company",

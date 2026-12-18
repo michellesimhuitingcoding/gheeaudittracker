@@ -123,7 +123,8 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
         xbrlGeneratedAt: { not: null },
         stage: { in: ["PRINTING", "BILL", "DESPATCH"] },
         OR: [{ reportAcknowledgedAt: null }, { mbrsSubmittedAt: null }],
-        client: stillOurClient,
+        // Only the companies whose secretarial work is with us; for the others the client's team records the dates.
+        client: { AND: [stillOurClient, { services: { has: "SECRETARIAL" } }] },
       },
       select: { id: true, year: true, printedAt: true, reportAcknowledgedAt: true, mbrsSubmittedAt: true, client: { select: { name: true } } },
     });

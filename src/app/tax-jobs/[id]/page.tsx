@@ -27,7 +27,7 @@ import { AdminStepButton, DespatchForm, NoDespatchForm, MitrsForm, StageMoveForm
 import { daysSince } from "@/lib/checkin/activity";
 import { DespatchFlag } from "@/components/despatch-flag";
 import { despatchPending } from "@/lib/jobs/despatch-flag";
-import { CLOSING_STEPS, CLOSING_STEP_LABELS, closingStepsFor } from "@/lib/jobs/stages";
+import { CLOSING_STEPS, CLOSING_STEP_LABELS, canDoClosingStep, closingStepsFor } from "@/lib/jobs/stages";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
 import type { TaxStage } from "@/generated/prisma/enums";
 import { TeamCard, TimesheetCard } from "../../jobs/job-cards";
@@ -279,7 +279,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
                     {text.title}:{" "}
                     {on ? <span className="font-normal">{text.done} on {formatDate(on)}</span> : <span className="font-normal text-navy/80">not done yet</span>}
                   </span>
-                  {closingStepsFor(viewer.role, job).includes(step) && (
+                  {(closingStepsFor(viewer.role, job).includes(step) || canDoClosingStep(viewer.role, step)) && (
                     <AdminStepButton
                       action={completeTaxAdminStepAction.bind(null, job.id, step)}
                       label={text.button}

@@ -14,9 +14,14 @@ describe("navItemsFor", () => {
     }
   });
 
-  it("gives the Master Admin Open jobs and Budget & billing to read, and the Managers theirs", () => {
-    for (const role of ["MASTER_ADMIN", "MANAGER"] as Role[]) {
+  it("gives Open jobs to the three Manager grades, and Open jobs and Budget & billing to the Master Admin to read", () => {
+    for (const role of ["ASSISTANT_MANAGER", "MANAGER", "SENIOR_MANAGER"] as Role[]) {
       expect(keys(role)).toEqual(expect.arrayContaining(["openJobs", "billing"]));
+    }
+    // The Master Admin reads every Manager's list, and Budget & billing.
+    expect(keys("MASTER_ADMIN")).toEqual(expect.arrayContaining(["openJobs", "billing"]));
+    for (const role of ["PARTNER", "ADMIN", "SENIOR_1", "AUDIT_ADMINISTRATIVE", "SECRETARIAL"] as Role[]) {
+      expect(keys(role)).not.toContain("openJobs");
     }
     for (const role of ["SENIOR_1", "AUDIT_ADMINISTRATIVE", "SECRETARIAL"] as Role[]) {
       expect(keys(role)).not.toContain("openJobs");

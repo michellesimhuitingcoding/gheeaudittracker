@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { picLine } from "@/lib/clients/pic-line";
 import { stillOurClient } from "@/lib/clients/working";
+import { SecretarialJobs } from "@/app/jobs/secretarial-jobs";
 import { BoardColumns, type BoardColumnData } from "@/app/jobs/board-columns";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
@@ -52,6 +53,8 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
   const view = parseBoardView(viewer.role, Array.isArray(raw.view) ? raw.view[0] : raw.view);
   const filters = parseBoardFilters(raw);
   if (!clientListFilter(viewer, {})) return <NoPermission />;
+  // Secretarial get a simple list of their own, not the board.
+  if (isSecretarialRole(viewer.role)) return <SecretarialJobs viewer={viewer} filter={typeof raw.secretarial === "string" ? raw.secretarial : ""} />;
 
   const [rows, managers, seniors] = await Promise.all([
     db.auditJob.findMany({
@@ -208,7 +211,6 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
           Clear
         </Link>
       </form>
-
       <BoardColumns
         columns={data}
         canSelect={anyEditable}

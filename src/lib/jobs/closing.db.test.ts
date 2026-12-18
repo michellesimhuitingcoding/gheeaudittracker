@@ -3,15 +3,16 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { recordDespatch } from "@/lib/jobs/despatch";
-import { archiveAudit, recordMitrs, recordXbrl } from "@/lib/jobs/completion";
+import { archiveAudit, canRecordXbrl, recordMitrs, recordXbrl } from "@/lib/jobs/completion";
 import { completeSecretarialStep } from "@/lib/jobs/secretarial";
+import { checkStageMove } from "@/lib/jobs/stages";
 import { completeAdminStep, moveAuditStage } from "@/lib/jobs/service";
 import { raiseNoUpdateAlerts } from "@/lib/notifications/service";
 
 type Person = { id: string; role: Role };
 const tag = () => randomUUID().slice(0, 8);
 const DAY = 86_400_000;
-let manager: Person, partner: Person, senior: Person, admin: Person, outsider: Person, billing: Person, secretary: Person, secretaryAssistant: Person;
+let manager: Person, partner: Person, senior: Person, admin: Person, outsider: Person, billing: Person, secretary: Person, secretaryAssistant: Person, masterAdmin: Person;
 let clientId: string, jobId: string;
 
 async function staff(role: Role, name: string): Promise<Person> {
@@ -33,10 +34,12 @@ beforeAll(async () => {
   outsider = await staff("SENIOR_1", "Close Outsider");
   secretary = await staff("SECRETARIAL", "Close Secretarial");
   secretaryAssistant = await staff("SECRETARIAL_ASSISTANT", "Close Secretarial Assistant");
+  masterAdmin = await staff("MASTER_ADMIN", "Close Master Admin");
   const client = await db.client.create({
     data: {
       name: `Close Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12,
-      ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT"],
+      ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT", "SECRETARIAL"],
+      secretarialId: secretary.id,
     },
   });
   clientId = client.id;
@@ -82,7 +85,7 @@ describe("printing, billing, MBRS and completion (database)", () => {
     expect(await open(secretary.id)).toBe(0);
     expect(await db.notification.count({ where: { jobId, recipientId: senior.id, kind: "XBRL_WAITING", closedAt: null } })).toBe(1);
     expect(await completeSecretarialStep(secretary, jobId, "MBRS", printed)).toMatchObject({ ok: false, error: "The XBRL has not been generated yet." });
-    for (const other of [outsider, secretary, billing]) expect(await recordXbrl(other, jobId, printed)).toMatchObject({ ok: false });
+    for (const other of [outsider, billing]) expect(await recordXbrl(other, jobId, printed)).toMatchObject({ ok: false });
     expect(await recordXbrl(senior, jobId, printed)).toMatchObject({ ok: true });
     expect(await recordXbrl(manager, jobId, printed)).toMatchObject({ ok: false, error: "The XBRL is already recorded." });
     expect(await db.notification.count({ where: { jobId, kind: "XBRL_WAITING", closedAt: null } })).toBe(0);
@@ -132,12 +135,74 @@ describe("printing, billing, MBRS and completion (database)", () => {
     expect(job.stage).toBe("DESPATCH");
   });
 
-  it("does not let Secretarial record before the final review is done", async () => {
-    const early = await db.auditJob.create({ data: { clientId, year: 2019, stage: "FINAL_REVIEW", createdById: manager.id } });
-    expect(await completeSecretarialStep(secretary, early.id, "MBRS", "2026-12-01")).toMatchObject({ ok: false, error: "The report has not passed its final review yet." });
-    const printing = await db.auditJob.create({ data: { clientId, year: 2018, stage: "PRINTING", xbrlGeneratedAt: new Date("2026-12-01"), createdById: manager.id } });
-    expect(await completeSecretarialStep(secretary, printing.id, "MBRS", "2026-12-01")).toMatchObject({ ok: true });
-    expect((await db.auditJob.findUniqueOrThrow({ where: { id: printing.id } })).stage).toBe("PRINTING");
+  it("lets the Secretarial Assistant record on any company, and tells the client's team when the MBRS is in", async () => {
+    const other = await db.client.create({
+      data: { name: `Other Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, services: ["AUDIT", "SECRETARIAL"] },
+    });
+    const job = await db.auditJob.create({ data: { clientId: other.id, year: 2020, stage: "FINALISATION", xbrlGeneratedAt: new Date("2026-12-01"), createdById: manager.id } });
+    const told = (recipientId: string) => db.notification.count({ where: { jobId: job.id, recipientId, kind: "MBRS_SUBMITTED" } });
+    // The Assistant needs no appointment: she can update any company. Her name is recorded against the date.
+    expect(await completeSecretarialStep(secretaryAssistant, job.id, "ACKNOWLEDGE", "2026-12-02")).toMatchObject({ ok: true });
+    expect(await db.notification.count({ where: { jobId: job.id, recipientId: senior.id, kind: "REPORT_ACKNOWLEDGED" } })).toBe(1);
+    expect(await told(senior.id)).toBe(0);
+    expect(await completeSecretarialStep(secretaryAssistant, job.id, "MBRS", "2026-12-03")).toMatchObject({ ok: true });
+    expect(await db.auditJob.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({ reportAcknowledgedById: secretaryAssistant.id, mbrsSubmittedById: secretaryAssistant.id });
+    // The person in charge and the Manager hear about the MBRS, once; Secretarial are not told about their own work.
+    expect(await told(senior.id)).toBe(1);
+    expect(await told(manager.id)).toBe(1);
+    expect(await told(secretary.id)).toBe(0);
+    const note = await db.notification.findFirstOrThrow({ where: { jobId: job.id, recipientId: senior.id, kind: "MBRS_SUBMITTED" } });
+    expect(note.message).toContain("3 Dec 2026");
+    expect(note.message).toContain("Close Secretarial Assistant");
+  });
+
+  it("lets the client's team record the dates when the secretarial work is with another firm", async () => {
+    const other = await db.client.create({
+      data: { name: `Firm Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, secretarialFirm: "Other Secretarial Firm", services: ["AUDIT"] },
+    });
+    const job = await db.auditJob.create({ data: { clientId: other.id, year: 2021, stage: "FINALISATION", xbrlGeneratedAt: new Date("2026-12-01"), createdById: manager.id } });
+    // Our Secretarial have nothing to do with it, and an outsider cannot record either.
+    expect(await completeSecretarialStep(secretary, job.id, "ACKNOWLEDGE", "2026-12-02")).toMatchObject({ ok: false, error: "The secretarial work is with another firm. Only the client's team records these dates." });
+    expect(await completeSecretarialStep(outsider, job.id, "ACKNOWLEDGE", "2026-12-02")).toMatchObject({ ok: false });
+    expect(await completeSecretarialStep(senior, job.id, "ACKNOWLEDGE", "2026-12-02")).toMatchObject({ ok: true });
+    expect(await completeSecretarialStep(manager, job.id, "MBRS", "2026-12-03")).toMatchObject({ ok: true });
+    expect(await db.auditJob.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({ reportAcknowledgedById: senior.id, mbrsSubmittedById: manager.id });
+    // The other side of the team hears about each date; the person who recorded it does not.
+    expect(await db.notification.count({ where: { jobId: job.id, recipientId: manager.id, kind: "REPORT_ACKNOWLEDGED" } })).toBe(1);
+    expect(await db.notification.count({ where: { jobId: job.id, recipientId: senior.id, kind: "MBRS_SUBMITTED" } })).toBe(1);
+    expect(await db.notification.count({ where: { jobId: job.id, recipientId: senior.id, kind: "REPORT_ACKNOWLEDGED" } })).toBe(0);
+  });
+
+  it("lets the Master Admin fix a stuck job: closing steps, XBRL and the secretarial dates, but not a review sign-off", async () => {
+    const co = await db.client.create({
+      data: { name: `Fix Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, services: ["AUDIT", "SECRETARIAL"] },
+    });
+    const job = await db.auditJob.create({ data: { clientId: co.id, year: 2017, stage: "PRINTING", createdById: manager.id } });
+    expect(await completeAdminStep(masterAdmin, job.id, "PRINTING", "2026-12-01")).toMatchObject({ ok: true });
+    expect(await completeAdminStep(masterAdmin, job.id, "BILL", "2026-12-02")).toMatchObject({ ok: true });
+    expect(await recordXbrl(masterAdmin, job.id, "2026-12-03")).toMatchObject({ ok: true });
+    expect(await completeSecretarialStep(masterAdmin, job.id, "ACKNOWLEDGE", "2026-12-04")).toMatchObject({ ok: true });
+    expect(await completeSecretarialStep(masterAdmin, job.id, "MBRS", "2026-12-05")).toMatchObject({ ok: true });
+    // Each is logged against the Master Admin, so the audit log shows who fixed it.
+    expect(await db.auditJob.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({ xbrlGeneratedById: masterAdmin.id, mbrsSubmittedById: masterAdmin.id });
+    // A review sign-off still belongs to the reviewer.
+    expect(checkStageMove({ id: masterAdmin.id, role: "MASTER_ADMIN" }, "PARTNER_REVIEW", { managerId: manager.id, partnerId: partner.id, signingPartnerIds: [] })).toMatchObject({ ok: false });
+    expect(checkStageMove({ id: masterAdmin.id, role: "MASTER_ADMIN" }, "IN_PROGRESS", { managerId: manager.id, partnerId: partner.id, signingPartnerIds: [] })).toMatchObject({ ok: true });
+  });
+
+  it("lets Secretarial record from finalisation onwards, once the team has recorded the XBRL, but not before", async () => {
+    const early = await db.auditJob.create({ data: { clientId, year: 2019, stage: "CLEAR_REVIEW", createdById: manager.id } });
+    expect(await completeSecretarialStep(secretary, early.id, "MBRS", "2026-12-01")).toMatchObject({ ok: false, error: "You do not have permission to update this job." });
+    expect(await recordXbrl(senior, early.id, "2026-12-01")).toMatchObject({ ok: false, error: "The report has not passed its final review yet." });
+    // Secretarial cannot record the XBRL: the client's team does, on the day they generate it. Then Secretarial acknowledge and submit.
+    const finalising = await db.auditJob.create({ data: { clientId, year: 2018, stage: "FINALISATION", createdById: manager.id } });
+    expect(await completeSecretarialStep(secretary, finalising.id, "ACKNOWLEDGE", "2026-12-01")).toMatchObject({ ok: false, error: "The XBRL has not been generated yet." });
+    expect(await recordXbrl(secretaryAssistant, finalising.id, "2026-12-01")).toMatchObject({ ok: false, error: "Only the client's team records the XBRL." });
+    expect(await recordXbrl(senior, finalising.id, "2026-12-01")).toMatchObject({ ok: true });
+    expect(await completeSecretarialStep(secretary, finalising.id, "ACKNOWLEDGE", "2026-12-02")).toMatchObject({ ok: true });
+    expect(await completeSecretarialStep(secretary, finalising.id, "MBRS", "2026-12-03")).toMatchObject({ ok: true });
+    expect((await db.auditJob.findUniqueOrThrow({ where: { id: finalising.id } })).stage).toBe("FINALISATION");
+    expect(canRecordXbrl(senior, { managerId: manager.id, seniorId: senior.id, assignedStaff: [] })).toBe(true);
   });
 
   it("lets the person in charge note the despatch date, once, but only on a complete audit", async () => {
@@ -172,7 +237,7 @@ describe("printing, billing, MBRS and completion (database)", () => {
 
   it("archives a complete audit only after XBRL, MBRS, Form C and MITRS", async () => {
     const co = await db.client.create({
-      data: { name: `Archive Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, services: ["AUDIT", "TAX"] },
+      data: { name: `Archive Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, services: ["AUDIT", "TAX", "SECRETARIAL"] },
     });
     const job = await db.auditJob.create({ data: { clientId: co.id, year: 2025, stage: "DESPATCH", printedAt: new Date("2026-01-05"), createdById: manager.id } });
     const form = await db.taxJob.create({ data: { clientId: co.id, form: "FORM_C", periodEnd: new Date("2025-12-31"), createdById: manager.id } });

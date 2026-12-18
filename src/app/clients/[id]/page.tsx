@@ -1,5 +1,6 @@
 import { TimesheetLockButton } from "../../jobs/job-forms";
-import { setClientRemovedAction } from "../actions";
+import { changePaymentStatusAction, setClientRemovedAction } from "../actions";
+import { PaymentStatusForm } from "./payment-form";
 import { canRemoveClient } from "@/lib/clients/remove";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -7,11 +8,12 @@ import { notFound } from "next/navigation";
 import { Fragment, Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
 import { PageShell } from "@/components/page-shell";
-import { Card, DataTable, StatusPill } from "@/components/ui";
+import { Card, DataTable, StatusPill, ViewOnly } from "@/components/ui";
 import { lastActivity } from "@/lib/checkin/activity";
 import {
   CLIENT_STATUS_LABELS,
   ENTITY_TYPE_LABELS,
+  PAYMENT_STATUSES,
   PAYMENT_STATUS_LABELS,
   SERVICE_LABELS,
   formatFye,
@@ -39,6 +41,7 @@ import { stageTone } from "@/lib/status-tones";
 import { setFormEFieldsAction } from "../../tax-jobs/actions";
 import { FormEFieldsForm } from "../../tax-jobs/tax-forms";
 import { TAX_FORM_LABELS, needsMitrs, taxStageName } from "@/lib/tax/forms";
+import { secretarialMaySeeClient } from "@/lib/clients/secretarial-access";
 import { isManagerRole, isSecretarialRole } from "@/lib/roles";
 import { canAskRemark, canWriteRemark } from "@/lib/remarks/service";
 import { RemarkBlock, remarkInclude } from "../../remarks/remark-block";
@@ -60,7 +63,7 @@ function Detail({ label, value }: { label: string; value: string | null | undefi
   return (
     <div className="flex flex-col">
       <dt className="text-xs text-navy/80">{label}</dt>
-      <dd className="text-navy">{value || "—"}</dd>
+      <dd className="rounded-md bg-readonly px-2.5 py-1.5 text-navy">{value || "—"}</dd>
     </div>
   );
 }
@@ -75,6 +78,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       manager: { select: { name: true } },
       partner: { select: { name: true } },
       senior: { select: { name: true } },
+      secretarial: { select: { name: true } },
       auditFirm: { select: { name: true } },
       signingPartners: { include: { partner: { select: { name: true } } } },
       assignedStaff: { include: { staff: { select: { name: true } } } },
@@ -95,6 +99,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
     },
   });
   if (!client) notFound();
+  if (isSecretarialRole(viewer.role) && !(await secretarialMaySeeClient(client.id))) notFound();
   const assignedStaffIds = client.assignedStaff.map((row) => row.staffId);
   // Everyone sees every client in full, read-only. Only the client's team works on its jobs.
 
@@ -120,7 +125,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
             <Detail label="Contact email" value={client.contactEmail} />
             <Detail label="Address" value={client.address} />
           </dl>
-          <p className="text-sm text-navy/80">View only.</p>
+          <ViewOnly>View only. You can read these details but not change them.</ViewOnly>
         </Card>
         {client.auditJobs.some((job) => secretarialSeesJob(job.stage)) && (
           <Card title="Audit jobs for Secretarial">
@@ -234,6 +239,17 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
         />
       ) : (
         <div id="people" className="scroll-mt-20">
+        {canChangePaymentStatus(viewer) && (
+          <div className="mb-4">
+            <Card title="Payment status">
+              <PaymentStatusForm
+                action={changePaymentStatusAction.bind(null, client.id)}
+                current={client.paymentStatus}
+                options={PAYMENT_STATUSES.map((status) => ({ value: status, label: PAYMENT_STATUS_LABELS[status] }))}
+              />
+            </Card>
+          </div>
+        )}
         <Card title="Client details">
           <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <Detail label="Entity type" value={ENTITY_TYPE_LABELS[client.entityType]} />
@@ -245,6 +261,8 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <Detail label="Manager" value={client.manager?.name} />
           <Detail label="Partner" value={client.partner?.name} />
           <Detail label="Person in charge" value={client.senior?.name} />
+          <Detail label="Secretarial" value={client.secretarial?.name} />
+          <Detail label="Secretarial firm (not us)" value={client.secretarialFirm} />
           <Detail label="Assigned staff" value={client.assignedStaff.map((row) => row.staff.name).join(", ")} />
           <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
           <Detail label="Status" value={CLIENT_STATUS_LABELS[client.status]} />

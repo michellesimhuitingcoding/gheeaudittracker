@@ -20,6 +20,7 @@ import { formatDate } from "@/lib/deadlines";
 import { TAX_STAGE_LABELS, daysUntil, dueTone } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
 import { STAGES, STAGE_LABELS, stageLabel } from "@/lib/jobs/stages";
+import { secretarialMaySeeClient } from "@/lib/clients/secretarial-access";
 import { ROLE_LABELS, isSecretarialRole } from "@/lib/roles";
 import { stageTone } from "@/lib/status-tones";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
@@ -31,7 +32,7 @@ function Detail({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="text-xs text-navy/80">{label}</dt>
-      <dd className="text-sm text-navy">{value || "—"}</dd>
+      <dd className="rounded-md bg-readonly px-2.5 py-1.5 text-sm text-navy">{value || "—"}</dd>
     </div>
   );
 }
@@ -97,6 +98,7 @@ export async function ClientDrawer({
       manager: { select: { name: true } },
       partner: { select: { name: true } },
       senior: { select: { name: true } },
+      secretarial: { select: { name: true } },
       auditFirm: { select: { name: true } },
       closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } },
       taxJobs: {
@@ -143,7 +145,9 @@ export async function ClientDrawer({
     </>
   );
 
-  if (!client) return shell("Client not found", null, <p className="p-5 text-sm text-navy/80">This client no longer exists.</p>);
+  if (!client || (secretarial && !(await secretarialMaySeeClient(client.id)))) {
+    return shell("Client not found", null, <p className="p-5 text-sm text-navy/80">This client no longer exists.</p>);
+  }
 
   const job = request.year ? client.auditJobs.find((candidate) => candidate.year === request.year) : client.auditJobs[0];
   const now = new Date();
@@ -304,8 +308,10 @@ export async function ClientDrawer({
           <Detail label="FYE" value={formatFye(client.fyeDay, client.fyeMonth)} />
           <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
           <Detail label="Status" value={client.dormant && client.status === "ACTIVE" ? "Dormant" : CLIENT_STATUS_LABELS[client.status]} />
-          {!secretarial && <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />}
+          <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
           <Detail label="Audit by" value={client.auditFirm?.name} />
+          <Detail label="Secretarial" value={client.secretarial?.name} />
+          <Detail label="Secretarial firm (not us)" value={client.secretarialFirm} />
         </dl>
         {!secretarial && (
         <section className="flex flex-col gap-3">

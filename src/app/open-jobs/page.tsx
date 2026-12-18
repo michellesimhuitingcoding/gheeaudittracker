@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { FilterForm } from "@/app/clients/filter-form";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
-import { Card, DataTable, StatusPill, inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
+import { Card, DataTable, StatusPill, ViewOnly, inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import type { Role, TaxForm } from "@/generated/prisma/enums";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { COUNTS } from "@/lib/counts/kinds";
@@ -24,7 +25,7 @@ import { OpenJobsForm } from "./open-jobs-form";
 
 export const metadata: Metadata = { title: "Open jobs" };
 
-type Search = Promise<{ client?: string | string[]; year?: string | string[]; month?: string | string[]; overdue?: string | string[] }>;
+type Search = Promise<{ manager?: string | string[]; client?: string | string[]; year?: string | string[]; month?: string | string[]; overdue?: string | string[] }>;
 
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 const day = (date: string) => formatDate(new Date(`${date}T00:00:00Z`));
@@ -70,13 +71,14 @@ function Filters({ rows, month, overdue }: { rows: ToOpen[]; month: number | und
 }
 
 // The list for someone who cannot open jobs (the Master Admin reads it).
-function ReadOnlyList({ rows }: { rows: ToOpen[] }) {
+function ReadOnlyList({ rows, managerOf }: { rows: ToOpen[]; managerOf: Map<string, string> }) {
   if (rows.length === 0) return <p className="text-sm text-navy/80">Nothing is waiting to be opened.</p>;
   return (
     <DataTable>
       <thead>
         <tr>
           <th>Company</th>
+          <th>Manager</th>
           <th>Job not opened</th>
           <th>Status</th>
         </tr>
@@ -85,6 +87,7 @@ function ReadOnlyList({ rows }: { rows: ToOpen[] }) {
         {rows.map((row) => (
           <tr key={`${row.clientId} ${row.label}`}>
             <td>{row.client}</td>
+            <td>{managerOf.get(row.clientId) ?? "No Manager yet"}</td>
             <td>
               {row.label}
               <span className="mt-1 block text-xs text-navy/80">{detailOf(row)}</span>
@@ -188,8 +191,14 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
   const viewer = await requireStaff();
   if (!canUseOpenJobs(viewer.role)) return <NoPermission />;
   const search = await searchParams;
-  const { companies, rows: all } = await toOpenFor(viewer);
+  const { companies, rows: everyRow } = await toOpenFor(viewer);
   const canOpen = canOpenJobs(viewer.role);
+  // The Master Admin reads every Manager's list and can narrow it to one Manager.
+  const managerOf = new Map(companies.map((company) => [company.id, company.manager?.name ?? ""]));
+  const managerChoices = [...new Map(companies.filter((company) => company.managerId).map((company) => [company.managerId as string, company.manager?.name ?? ""])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const managerFilter = canOpen ? undefined : one(search.manager);
+  const companyManagerId = new Map(companies.map((company) => [company.id, company.managerId ?? "none"]));
+  const all = managerFilter ? everyRow.filter((row) => companyManagerId.get(row.clientId) === managerFilter) : everyRow;
   const chosen = one(search.client);
   const asked = Number(one(search.year));
   const year = Number.isInteger(asked) && asked >= 2000 && asked <= 2100 ? asked : new Date().getFullYear();
@@ -232,8 +241,27 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
               />
             ) : (
               <>
-                <ReadOnlyList rows={rows} />
-                <p className="text-sm text-navy/80">View only.</p>
+                <ViewOnly>View only. Master Admin reads every Manager&apos;s list. Only the company&apos;s Manager opens jobs.</ViewOnly>
+                <FilterForm>
+                  <label className="flex flex-col gap-1 text-navy">
+                    Manager
+                    <select name="manager" defaultValue={managerFilter ?? ""} className={inputClass + " !w-60"}>
+                      <option value="">All Managers</option>
+                      {managerChoices.map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                      <option value="none">No Manager yet</option>
+                    </select>
+                  </label>
+                  {managerFilter && (
+                    <Link href="/open-jobs" className="py-2 text-navy/80 underline">
+                      Clear
+                    </Link>
+                  )}
+                </FilterForm>
+                <ReadOnlyList rows={rows} managerOf={managerOf} />
               </>
             )}
           </Card>

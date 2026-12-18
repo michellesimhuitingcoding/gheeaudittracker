@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 const tag = () => randomUUID().slice(0, 8);
 let masterAdmin: { id: string; role: Role };
 let admin: { id: string; role: Role };
+let editor: { id: string; role: Role };
 let manager: { id: string; role: Role };
 
 async function staff(role: Role) {
@@ -44,6 +45,7 @@ function clientInput(auditFirmId: string) {
 beforeAll(async () => {
   masterAdmin = await staff("MASTER_ADMIN");
   admin = await staff("ADMIN");
+  editor = await staff("AUDIT_ADMIN_ASSISTANT");
   manager = await staff("MANAGER");
 });
 
@@ -115,7 +117,7 @@ describe("audit firms (database)", () => {
 
     // Existing client still saves with the hidden firm; a new client cannot pick it.
     const input = clientInput(firm.id);
-    expect(await updateClient(admin, clientId, { ...input, name: "Kept Firm Sdn Bhd" })).toMatchObject({ ok: true });
+    expect(await updateClient(editor, clientId, { ...input, name: "Kept Firm Sdn Bhd" })).toMatchObject({ ok: true });
     expect(await createClient(masterAdmin, clientInput(firm.id))).toEqual({
       ok: false,
       fieldErrors: { auditFirmId: ["Choose an audit firm from the list."] },
@@ -130,7 +132,7 @@ describe("audit firms (database)", () => {
     const clientId = (created as { clientId: string }).clientId;
     const input = clientInput("audit_firm_wong_joo_hua");
     const current = await db.client.findUniqueOrThrow({ where: { id: clientId } });
-    expect(await updateClient(admin, clientId, { ...input, name: current.name })).toMatchObject({ ok: true });
+    expect(await updateClient(editor, clientId, { ...input, name: current.name })).toMatchObject({ ok: true });
     const entry = await db.auditLog.findFirstOrThrow({
       where: { entityId: clientId, action: "CLIENT_UPDATED" },
     });

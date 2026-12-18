@@ -21,7 +21,7 @@ import { canAddAssistingStaff } from "@/lib/jobs/team";
 import { TeamCard, TimesheetCard } from "../job-cards";
 import { stageTone } from "@/lib/status-tones";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
-import { canRecordSecretarial } from "@/lib/jobs/secretarial";
+import { canRecordSecretarialFor } from "@/lib/jobs/secretarial";
 import { archiveBlockers, canArchive, canRecordXbrl } from "@/lib/jobs/completion";
 import { canRecordDocuments } from "@/lib/jobs/documents";
 import { primaryButtonClass } from "@/components/ui";
@@ -36,6 +36,7 @@ import {
   STAGE_LABELS,
   checkStageMove,
   closingStepDone,
+  canDoClosingStep,
   closingStepsFor,
   needsReviewNote,
   secretarialStepDone,
@@ -219,7 +220,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
                     {text.title}:{" "}
                     {on ? <span className="font-normal">{text.done} on {formatDate(on)}</span> : <span className="font-normal text-navy/80">not done yet</span>}
                   </span>
-                  {!closingStepDone(step, job) && canWork && closingStepsFor(viewer.role, job).includes(step) && (
+                  {!closingStepDone(step, job) && canWork && (closingStepsFor(viewer.role, job).includes(step) || canDoClosingStep(viewer.role, step)) && (
                     <AdminStepButton
                       action={completeAdminStepAction.bind(null, job.id, step)}
                       label={text.button}
@@ -451,7 +452,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
                       <span className="font-normal text-navy/80">not done yet</span>
                     )}
                   </span>
-                  {!secretarialStepDone(step, job) && canWork && canRecordSecretarial(viewer.role) && job.xbrlGeneratedAt && (
+                  {!secretarialStepDone(step, job) && canRecordSecretarialFor(viewer, { ...job.client, assignedStaffIds }) && job.xbrlGeneratedAt && (
                     <AdminStepButton
                       action={completeSecretarialStepAction.bind(null, job.id, step)}
                       label={text.button}

@@ -39,6 +39,9 @@ export const CLOSING_STEP_LABELS: Record<ClosingStep, { title: string; button: s
   BILL: { title: "Billing", button: "Bill raised", dateLabel: "Date billed", done: "Billed" },
 };
 
+// Master Admin can do a closing step when the person who normally does it cannot (a stuck job, a bug).
+export const canDoClosingStep = (role: Role, step: ClosingStep): boolean => CLOSING_STEP_ROLES[step].includes(role) || role === "MASTER_ADMIN";
+
 type ClosingDates = { printedAt: Date | null; billedAt: Date | null };
 export const closingStepDone = (step: ClosingStep, job: ClosingDates): boolean =>
   step === "PRINTING" ? job.printedAt !== null : job.billedAt !== null;
@@ -63,8 +66,8 @@ export const secretarialStepDone = (step: SecretarialStep, job: SecretarialDates
   step === "ACKNOWLEDGE" ? job.reportAcknowledgedAt !== null : job.mbrsSubmittedAt !== null;
 export const pendingSecretarialSteps = (job: SecretarialDates): SecretarialStep[] =>
   SECRETARIAL_STEPS.filter((step) => !secretarialStepDone(step, job));
-// Secretarial can record these once the report has passed its final review.
-export const SECRETARIAL_STAGES: readonly AuditStage[] = ["PRINTING", "BILL", "DESPATCH"];
+// Secretarial can record these as soon as the audit reaches Final review and finalisation.
+export const SECRETARIAL_STAGES: readonly AuditStage[] = ["FINAL_REVIEW", "FINALISATION", "PRINTING", "BILL", "DESPATCH"];
 
 // An audit job is complete once printing and billing are done. Anything earlier is open work.
 export const openAuditJobWhere: Prisma.AuditJobWhereInput = {
@@ -102,6 +105,8 @@ const MOVES_FROM: Record<AuditStage | "START", { roles: readonly Role[]; label: 
   DESPATCH: { roles: [], label: "nobody (the audit is complete)" },
 };
 
+const MASTER_ADMIN_MOVES: readonly (AuditStage | null)[] = [null, "DOCUMENTS_RECEIVED", "READY", "IN_PROGRESS", "CLEAR_REVIEW"];
+
 // WORKFLOW.md §7: completing a review stage needs a review note.
 export function needsReviewNote(current: AuditStage | null): boolean {
   return current === "MANAGER_REVIEW" || current === "PARTNER_REVIEW";
@@ -130,6 +135,9 @@ export function checkStageMove(viewer: Viewer, current: AuditStage | null, peopl
   if (current === "PRINTING") {
     return { ok: false, reason: "Audit Admin finishes the printing and Admin the billing. The job moves on when both are done." };
   }
+
+  // Master Admin can move a job along its working stages when the staff cannot. Review and sign-off stages stay with the reviewer.
+  if (viewer.role === "MASTER_ADMIN" && MASTER_ADMIN_MOVES.includes(current)) return { ok: true, to };
 
   const rule = MOVES_FROM[current ?? "START"];
   const reason = `Only ${rule.label} can move this job on from ${stageLabel(current)}.`;

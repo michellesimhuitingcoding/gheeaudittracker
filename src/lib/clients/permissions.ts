@@ -3,26 +3,26 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { AuditStage } from "@/generated/prisma/enums";
 import { isManagerRole, isOperationalRole, isSecretarialRole, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
 
-// WORKFLOW.md §4: intake is done by Audit Admin and Admin.
+// Audit Administrative and its assistant keep the client data. Master Admin can change everything.
+// Admin sees every client but changes only the payment status.
 export const CLIENT_INTAKE_ROLES: readonly Role[] = [
   "AUDIT_ADMIN_ASSISTANT",
   ...AUDIT_ADMINISTRATIVE_ROLES,
-  "ADMIN",
   "MASTER_ADMIN",
 ];
 
 // Who may add a new client.
 export const CLIENT_CREATE_ROLES: readonly Role[] = ["AUDIT_ADMIN_ASSISTANT", ...AUDIT_ADMINISTRATIVE_ROLES, "MASTER_ADMIN"];
 
-// WORKFLOW.md §4: only these roles move a client to another Manager or Partner.
-export const CHANGE_CLIENT_LEADS_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN", "PARTNER", ...AUDIT_ADMINISTRATIVE_ROLES];
+// Only these roles move a client to another Manager or Partner. Audit Administrative and its assistant fill them in.
+export const CHANGE_CLIENT_LEADS_ROLES: readonly Role[] = ["MASTER_ADMIN", "PARTNER", "AUDIT_ADMIN_ASSISTANT", ...AUDIT_ADMINISTRATIVE_ROLES];
 
-// WORKFLOW.md §4: Admin sets the owner and handles payments.
-export const CLIENT_OWNER_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN"];
+// Who sourced a client is filled in by the people who keep the client data.
+export const CLIENT_OWNER_ROLES: readonly Role[] = ["AUDIT_ADMIN_ASSISTANT", ...AUDIT_ADMINISTRATIVE_ROLES, "MASTER_ADMIN"];
 export const PAYMENT_STATUS_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN"];
 
 // Roles that see every client (Partners can narrow to "My Clients").
-const SEE_ALL_CLIENTS: readonly Role[] = [...CLIENT_INTAKE_ROLES, "PARTNER"];
+const SEE_ALL_CLIENTS: readonly Role[] = [...CLIENT_INTAKE_ROLES, "ADMIN", "PARTNER"];
 
 // Secretarial read every company's details, but work only on audit jobs from Final review onwards
 // and on strike off and winding up cases. Everything else of a company stays out of their sight.
@@ -33,6 +33,13 @@ export const secretarialSeesJob = (stage: AuditStage | null): boolean => stage !
 export const secretarialClientWhere: Prisma.ClientWhereInput = {
   OR: [{ auditJobs: { some: { stage: { in: [...SECRETARIAL_JOB_STAGES] } } } }, { closureCase: { is: { withdrawnAt: null } } }],
 };
+
+// The Master Listing is how Secretarial see every portfolio they serve: Sdn Bhd companies that have the Secretarial service with us.
+export const secretarialListingWhere: Prisma.ClientWhereInput = { entityType: "SDN_BHD", services: { has: "SECRETARIAL" } };
+
+// Audit jobs a little before Final review. Secretarial see these on the Jobs page, read only, as a heads-up
+// so they can plan the MBRS and get ready to acknowledge the report and the XBRL.
+export const SECRETARIAL_HEADS_UP_STAGES: readonly AuditStage[] = ["PARTNER_REVIEW", "CLEAR_REVIEW"];
 
 // Whether the viewer may read a company's jobs, notes, payment and progress, not just its details.
 export const seesCompanyWork = (viewer: Viewer): boolean => !isSecretarialRole(viewer.role);

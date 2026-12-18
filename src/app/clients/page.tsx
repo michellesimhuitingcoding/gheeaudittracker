@@ -4,6 +4,7 @@ import type { EntityType, TaxForm, TaxStage } from "@/generated/prisma/enums";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ClientTable, type ClientRow } from "@/app/clients/client-table";
+import { FilterForm } from "@/app/clients/filter-form";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
 import { PageShell } from "@/components/page-shell";
 import { drawerHref } from "@/lib/jobs/drawer";
@@ -30,7 +31,7 @@ import {
   formatFye,
   MONTHS,
 } from "@/lib/clients/options";
-import { canCreateClient } from "@/lib/clients/permissions";
+import { canCreateClient, secretarialListingWhere } from "@/lib/clients/permissions";
 import { PICKER_GROUPS } from "@/lib/clients/staff-picker";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -95,12 +96,12 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   const search = secretarial
     ? { ...parsed, payment: undefined, managerId: undefined, partnerId: undefined, picId: undefined, ownerId: undefined, state: parsed.state === "backlog" ? "all" as const : parsed.state }
     : parsed;
-  // Everyone sees every client, and starts on all of them.
+  // Everyone sees every client, and starts on all of them. Secretarial see the Sdn Bhd companies that have the Secretarial service with us.
   const removedHidden = search.state === "removed" && !canRemoveClient(viewer.role);
 
   const [clients, managers, partners, handlers, sourcers] = await Promise.all([
     db.client.findMany({
-      where: clientListWhere({}, removedHidden ? { ...search, state: "all" } : search, { includeTin: true }),
+      where: clientListWhere(secretarial ? secretarialListingWhere : {}, removedHidden ? { ...search, state: "all" } : search, { includeTin: true }),
       select: {
         id: true,
         name: true,
@@ -121,6 +122,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         manager: { select: { name: true } },
         partner: { select: { name: true } },
         senior: { select: { name: true } },
+        owner: { select: { name: true } },
         taxJobs: {
           where: openTaxJobWhere,
           select: { form: true, title: true, dueDate: true, stage: true },
@@ -186,6 +188,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       manager: client.manager?.name ?? null,
       partner: client.partner?.name ?? null,
       senior: client.senior?.name ?? null,
+      sourcedBy: client.owner.name,
       assigned: client.assignedStaff.map((row) => row.staff.name).filter((name) => name !== client.senior?.name),
       services: client.services.map((service) => SERVICE_LABELS[service]).join(", "),
       payment: { label: PAYMENT_STATUS_LABELS[client.paymentStatus], tone: paymentTone(client.paymentStatus) },
@@ -199,7 +202,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       },
     };
     return secretarial
-      ? { ...row, backlog: [], tax: null, audit: null, manager: null, partner: null, senior: null, assigned: [], payment: null }
+      ? { ...row, backlog: [], tax: null, audit: null, manager: null, partner: null, senior: null, assigned: [] }
       : row;
   });
 
@@ -224,13 +227,13 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       )}
 
       {/* The key puts the boxes back to the address after Clear. */}
-      <form key={JSON.stringify(search)} className="flex flex-wrap items-end gap-3 text-sm">
+      <FilterForm key={JSON.stringify(search)}>
         <label className="flex flex-col gap-1 text-navy">
           Search
           <input
             name="q"
             defaultValue={search.q ?? ""}
-            placeholder="Name, reg. no. or TIN"
+            placeholder="Name, reg. no. or TIN, then Enter"
             className={selectClass}
           />
         </label>
@@ -280,13 +283,10 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
             )}
           </div>
         </details>
-        <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
-          Apply
-        </button>
         <Link href="/clients" className="py-2 text-navy/80 underline">
           Clear
         </Link>
-      </form>
+      </FilterForm>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-navy/80">
@@ -309,7 +309,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       {rows.length === 0 ? (
         <p className="text-sm text-navy/80">No clients match.</p>
       ) : (
-        <ClientTable rows={rows} showPayment={!secretarial} limited={secretarial} />
+        <ClientTable rows={rows} showPayment limited={secretarial} />
       )}
     </div>
   );
