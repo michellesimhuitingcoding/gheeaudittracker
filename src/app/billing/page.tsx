@@ -6,7 +6,7 @@ import { PageShell } from "@/components/page-shell";
 import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
-import { canViewBilling } from "@/lib/timesheet/lock";
+import { canViewBilling, seesEveryBill } from "@/lib/timesheet/lock";
 import { BillingTab } from "./billing-tab";
 
 export const metadata: Metadata = { title: "Budget & billing" };
@@ -16,7 +16,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
   if (!canViewBilling(viewer.role)) return <NoPermission />;
   const raw = (await searchParams).client;
   const chosen = typeof raw === "string" ? raw : null;
-  const admin = viewer.role === "ADMIN";
+  const admin = seesEveryBill(viewer.role);
 
   // Managers and Partners choose from their own companies; Admin from those with a bill.
   const billed = { timeBillings: { some: {} } };
@@ -66,6 +66,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
       ) : (
         <div className="flex flex-col gap-2 text-sm text-navy">
           <h2 className="font-semibold">Waiting for Admin to bill</h2>
+          {viewer.role === "MASTER_ADMIN" && <p className="text-navy/70">View only.</p>}
           {waiting.length === 0 && <p className="text-navy/70">Nothing is waiting.</p>}
           <ul className="flex flex-col gap-1">
             {waiting.map((company) => (

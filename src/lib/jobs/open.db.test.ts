@@ -21,6 +21,7 @@ describe("open jobs (database)", () => {
     const input = { year: "2027", audit: true, forms: ["CP204"], team: { seniorId: junior.id, assignedStaffIds: [helper.id] } };
 
     expect(await openJobs(junior, client.id, input)).toMatchObject({ ok: false });
+    expect(await openJobs(await staff("MASTER_ADMIN"), client.id, input)).toMatchObject({ ok: false });
     expect(await openJobs(manager, client.id, { ...input, audit: false, forms: [] })).toMatchObject({ ok: false });
     expect(await openJobs(manager, client.id, input)).toMatchObject({ ok: true });
     expect(await db.auditJob.count({ where: { clientId: client.id, year: 2027 } })).toBe(1);

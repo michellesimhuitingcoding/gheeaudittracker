@@ -71,7 +71,7 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   if (clientListFilter(staff)) {
     items.push(
       { key: "clients", label: "Master Listing", href: "/clients" },
-      ...(isManagerRole(staff.role) ? [{ key: "openJobs" as const, label: "Open jobs", href: "/open-jobs" }] : []),
+      ...(isManagerRole(staff.role) || staff.role === "MASTER_ADMIN" ? [{ key: "openJobs" as const, label: "Open jobs", href: "/open-jobs" }] : []),
       { key: "jobs", label: "Jobs", href: "/jobs" },
       { key: "calendar", label: "Calendar", href: "/calendar" },
     );

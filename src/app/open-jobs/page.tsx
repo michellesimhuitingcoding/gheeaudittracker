@@ -13,7 +13,7 @@ import { formatDate } from "@/lib/deadlines";
 import { canCreateAuditJob, isAuditable } from "@/lib/jobs/service";
 import { stageLabel } from "@/lib/jobs/stages";
 import type { ToOpen } from "@/lib/jobs/to-open";
-import { canUseOpenJobs, toOpenFor } from "@/lib/jobs/to-open-service";
+import { canOpenJobs, canUseOpenJobs, toOpenFor } from "@/lib/jobs/to-open-service";
 import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, mainFormFor, taxStageName } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
 import { openJobsAction } from "../clients/actions";
@@ -29,7 +29,7 @@ const day = (date: string) => formatDate(new Date(`${date}T00:00:00Z`));
 const STATUS = { overdue: ["alert", "Overdue"], now: ["gold", "Open now"], plan: ["muted", "Plan ahead"] } as const;
 
 // The companies not yet opened, a year end at a time.
-function ToOpenList({ rows }: { rows: ToOpen[] }) {
+function ToOpenList({ rows, canOpen }: { rows: ToOpen[]; canOpen: boolean }) {
   if (rows.length === 0) return <p className="text-sm text-navy/70">Nothing is waiting to be opened.</p>;
   const groups = new Map<string, ToOpen[]>();
   for (const row of rows) groups.set(row.yearEnd, [...(groups.get(row.yearEnd) ?? []), row]);
@@ -49,7 +49,7 @@ function ToOpenList({ rows }: { rows: ToOpen[] }) {
                   <th>Job not opened</th>
                   <th>Must be submitted by</th>
                   <th>Status</th>
-                  <th />
+                  {canOpen && <th />}
                 </tr>
               </thead>
               <tbody>
@@ -61,11 +61,13 @@ function ToOpenList({ rows }: { rows: ToOpen[] }) {
                     <td>
                       <StatusPill tone={STATUS[row.status][0]}>{STATUS[row.status][1]}</StatusPill>
                     </td>
-                    <td>
-                      <Link href={`/open-jobs?client=${row.clientId}&year=${row.year}#open`} className="font-semibold text-cobalt underline">
-                        Open
-                      </Link>
-                    </td>
+                    {canOpen && (
+                      <td>
+                        <Link href={`/open-jobs?client=${row.clientId}&year=${row.year}#open`} className="font-semibold text-cobalt underline">
+                          Open
+                        </Link>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -162,7 +164,8 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
   const viewer = await requireStaff();
   if (!canUseOpenJobs(viewer.role)) return <NoPermission />;
   const search = await searchParams;
-  const { companies, rows } = await toOpenFor(viewer.id);
+  const { companies, rows } = await toOpenFor(viewer);
+  const canOpen = canOpenJobs(viewer.role);
   const chosen = one(search.client);
   const asked = Number(one(search.year));
   const year = Number.isInteger(asked) && asked >= 2000 && asked <= 2100 ? asked : new Date().getFullYear();
@@ -171,27 +174,30 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
   return (
     <div className="flex max-w-5xl flex-col gap-6">
       <Card title={`To open · ${count("overdue")} overdue, ${count("now")} to open now, ${count("plan")} to plan ahead`}>
-        <ToOpenList rows={rows} />
+        <ToOpenList rows={rows} canOpen={canOpen} />
+        {!canOpen && <p className="text-sm text-navy/70">View only.</p>}
       </Card>
-      <form className="flex flex-wrap items-end gap-3 text-sm">
-        <label className={labelClass}>
-          Company
-          <select key={chosen} name="client" defaultValue={chosen ?? ""} required className={`${inputClass} !w-80`}>
-            <option value="" disabled>
-              Choose a company
-            </option>
-            {companies.map((company) => (
-              <option key={company.id} value={company.id}>
-                {company.name}
+      {canOpen && (
+        <form className="flex flex-wrap items-end gap-3 text-sm">
+          <label className={labelClass}>
+            Company
+            <select key={chosen} name="client" defaultValue={chosen ?? ""} required className={`${inputClass} !w-80`}>
+              <option value="" disabled>
+                Choose a company
               </option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" className={primaryButtonClass}>
-          Show
-        </button>
-      </form>
-      {chosen && <OpenFor viewer={viewer} clientId={chosen} year={year} rows={rows} />}
+              {companies.map((company) => (
+                <option key={company.id} value={company.id}>
+                  {company.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className={primaryButtonClass}>
+            Show
+          </button>
+        </form>
+      )}
+      {canOpen && chosen && <OpenFor viewer={viewer} clientId={chosen} year={year} rows={rows} />}
     </div>
   );
 }

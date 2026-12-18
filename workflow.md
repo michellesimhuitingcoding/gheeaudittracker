@@ -596,3 +596,5 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 **Audit log access (2026-12-18).** Senior 1 and 2, Assistant Manager, Manager, Senior Manager, Partner, Audit Administrative, Audit Admin Assistant and Master Admin read every entry. Everyone else opens the log but sees only their own timesheet, log-in and password entries. Money (hourly rates, budgets) is still hidden from anyone who may not see it. Entries cannot be edited or deleted: the database refuses it.
 
 **No timesheet for the Audit Admin Assistant (2026-12-18).** Their work is minor updates, so they keep no timesheet and get no reminders. Audit Administrative, who heads them, still keeps one.
+
+**Master Admin reads Budget & billing and Open jobs (2026-12-18).** Both are in the Master Admin's menu to read. Budget & billing lists every company with a bill, like Admin; Open jobs lists every company's jobs waiting to be opened. The Master Admin cannot review, bill, set a budget or open a job: the server refuses it, as it does for any role that is not the client's Manager, Partner or Admin.

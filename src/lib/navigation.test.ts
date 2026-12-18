@@ -14,6 +14,16 @@ describe("navItemsFor", () => {
     }
   });
 
+  it("gives the Master Admin Open jobs and Budget & billing to read, and the Managers theirs", () => {
+    for (const role of ["MASTER_ADMIN", "MANAGER"] as Role[]) {
+      expect(keys(role)).toEqual(expect.arrayContaining(["openJobs", "billing"]));
+    }
+    for (const role of ["SENIOR_1", "AUDIT_ADMINISTRATIVE", "SECRETARIAL"] as Role[]) {
+      expect(keys(role)).not.toContain("openJobs");
+      expect(keys(role)).not.toContain("billing");
+    }
+  });
+
   it("has no Leave page (leave is tracked outside GHEE SPACE)", () => {
     for (const role of ["JUNIOR_1", "MANAGER", "ADMIN", "MASTER_ADMIN"] as Role[]) {
       expect(navItemsFor({ id: "s1", role }).map((item) => item.href)).not.toContain("/leave");
