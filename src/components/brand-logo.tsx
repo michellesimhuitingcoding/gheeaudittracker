@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 export const LOGO_SRC = "/logo.png";
 export const LOGO_MARK_SRC = "/logo-mark.png";
 export const FIRM_NAME = "G.H.EE DAN RAKAN RAKAN";
-export const PRODUCT_NAME = "GHEE SPACE";
+export const PRODUCT_NAME = "Ghee Space";
 
 type LogoStatus = "loading" | "loaded" | "missing";
 
@@ -64,7 +64,7 @@ function SidebarBrand() {
       <div className={status === "loaded" ? "flex justify-center" : "hidden"}>
         <LogoImage className="h-9 w-auto object-contain" onStatus={setStatus} />
       </div>
-      <span className="font-brand text-sm font-bold tracking-[0.18em]">{PRODUCT_NAME}</span>
+      <span className="font-brand text-sm font-bold tracking-wide">{PRODUCT_NAME}</span>
     </div>
   );
 }
@@ -83,9 +83,9 @@ export function FirmLogoBanner() {
 function LoginBrand() {
   return (
     <div className="flex flex-col items-center gap-4 text-center md:items-start md:text-left">
-      <span className="font-brand text-5xl font-bold leading-[1.05] tracking-[0.18em] text-white md:text-6xl">
-        <span className="block">GHEE </span>
-        <span className="block text-gold">SPACE</span>
+      <span className="font-brand text-5xl font-bold leading-[1.05] tracking-wide text-white md:text-6xl">
+        <span className="block">Ghee</span>
+        <span className="block text-gold">Space</span>
       </span>
       <span className="h-1 w-20 rounded-full bg-gold" aria-hidden />
     </div>

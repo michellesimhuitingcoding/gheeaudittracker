@@ -41,8 +41,8 @@ export function PageShell({
               )}
               <h1 className="min-w-0 truncate text-lg font-semibold text-navy">{title}</h1>
             </div>
-            <span className="hidden rounded-full border border-gold px-2.5 py-0.5 text-xs font-semibold tracking-[0.15em] text-navy sm:inline">
-              GHEE SPACE
+            <span className="hidden rounded-full border border-gold px-2.5 py-0.5 text-xs font-semibold tracking-wide text-navy sm:inline">
+              Ghee Space
             </span>
             <Suspense fallback={null}>
               <HeaderAvailability />
