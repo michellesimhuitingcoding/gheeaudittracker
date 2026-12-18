@@ -250,14 +250,33 @@ export function AdminStepButton({
   );
 }
 
-// The person in charge may note when the signed report went out. Nothing waits for it.
+// Says nothing goes out, for example because the client collects the documents. It closes the reminder.
+export function NoDespatchForm({ action }: { action: Action }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+
+  return (
+    <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-3">
+      <label className={labelClass}>
+        No need to despatch: why?
+        <input name="note" maxLength={200} defaultValue="Client collects the documents" className={inputClass} />
+        <FieldError state={state} name="note" />
+      </label>
+      <button type="submit" disabled={pending} className="self-start rounded-md border border-line bg-white px-5 py-2 text-sm font-semibold text-navy hover:border-cobalt disabled:opacity-50">
+        {pending ? "Saving…" : "No need to despatch"}
+      </button>
+      <FormMessage state={state} />
+    </form>
+  );
+}
+
+// The team records when the signed report went out, or says there is nothing to despatch. Nothing waits for it.
 export function DespatchForm({ action, today }: { action: Action; today: string }) {
   const [state, onSubmit, pending] = useFormAction(action);
 
   return (
     <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-3">
       <label className={labelClass}>
-        Date despatched (optional)
+        Date despatched
         <input name="date" type="date" required defaultValue={today} max={today} className={`${inputClass} !w-48`} />
         <FieldError state={state} name="date" />
       </label>

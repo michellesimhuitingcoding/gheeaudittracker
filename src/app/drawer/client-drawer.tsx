@@ -99,7 +99,7 @@ export async function ClientDrawer({
       closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } },
       taxJobs: {
         orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { periodEnd: "desc" }],
-        select: { id: true, form: true, title: true, periodEnd: true, stage: true, dueDate: true, despatchedAt: true },
+        select: { id: true, form: true, title: true, periodEnd: true, stage: true, dueDate: true, despatchedAt: true, noDespatch: true },
       },
       assignedStaff: { select: { staffId: true, staff: { select: { name: true, role: true } } } },
       signingPartners: { select: { partnerId: true, partner: { select: { name: true } } } },

@@ -398,6 +398,9 @@ model AuditJob {
   despatchedAt                  DateTime?     @db.Date
   despatchedById                String?
   despatchedBy                  Staff?        @relation("AuditJobDespatchedBy", fields: [despatchedById], references: [id], onDelete: SetNull)
+  // Nothing to despatch (for example the client collects the documents); the note says why.
+  noDespatch                    Boolean       @default(false)
+  noDespatchNote                String?
   // Secretarial confirms the report reached them from the audit side, and the day the MBRS was submitted.
   reportAcknowledgedAt          DateTime?     @db.Date
   reportAcknowledgedById        String?
@@ -573,6 +576,8 @@ model TaxJob {
   despatchedAt          DateTime?     @db.Date
   despatchedById        String?
   despatchedBy          Staff?        @relation("TaxJobDespatchedBy", fields: [despatchedById], references: [id], onDelete: SetNull)
+  noDespatch            Boolean       @default(false)
+  noDespatchNote        String?
   mitrsUploadedAt       DateTime?     @db.Date
   mitrsUploadedById     String?
   mitrsUploadedBy       Staff?        @relation("TaxJobMitrsBy", fields: [mitrsUploadedById], references: [id], onDelete: SetNull)

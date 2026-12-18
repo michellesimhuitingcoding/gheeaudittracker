@@ -147,7 +147,7 @@ describe("printing, billing, MBRS and completion (database)", () => {
     expect(await recordDespatch(senior, jobId, { date: "2999-01-01" })).toMatchObject({ ok: false, fieldErrors: { date: expect.any(Array) } });
     expect(await recordDespatch(senior, jobId, { date: today })).toMatchObject({ ok: true, message: "Despatch date recorded." });
     expect(await db.auditJob.findUniqueOrThrow({ where: { id: jobId } })).toMatchObject({ stage: "DESPATCH", despatchedById: senior.id });
-    expect(await recordDespatch(senior, jobId, { date: today })).toMatchObject({ ok: false, error: "The despatch is already recorded." });
+    expect(await recordDespatch(senior, jobId, { date: today })).toMatchObject({ ok: false, error: "The despatch is already dealt with." });
   });
 
   it("opens the Form C job when the audit completes, once, and only for a Sdn Bhd with the Tax service", async () => {

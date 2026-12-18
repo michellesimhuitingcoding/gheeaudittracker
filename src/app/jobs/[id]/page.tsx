@@ -54,6 +54,7 @@ import {
   completeSecretarialStepAction,
   delegatePreAuditAction,
   recordDespatchAction,
+  recordNoDespatchAction,
   confirmPreAuditDeadlineAction,
   moveAuditStageAction,
 } from "../actions";
@@ -63,7 +64,7 @@ import { ArchiveButton, DatedForm } from "../completion-forms";
 import { NotesSection } from "../../notes/notes-section";
 import { timesheetCategories } from "@/lib/timesheet/permissions";
 import { CountsCard, ExtensionRequests } from "./job-batch";
-import { AdminStepButton, DespatchForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
+import { AdminStepButton, DespatchForm, NoDespatchForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
 
 import { ScrollToHash } from "@/components/scroll-to-hash";
 
@@ -470,11 +471,18 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
               Despatched on {formatDate(job.despatchedAt)}
               {job.despatchedBy && <span className="text-navy/80"> · recorded by {job.despatchedBy.name}</span>}.
             </p>
+          ) : job.noDespatch ? (
+            <p className="text-sm text-navy">No need to despatch: {job.noDespatchNote ?? "client collects the documents"}.</p>
           ) : (
             <>
-              <p className="text-sm text-navy">This audit is complete. The person in charge may note the date the signed report went out.</p>
+              <p className="text-sm text-navy">
+                This audit is complete. Record the date the signed report went out, or say there is no need to despatch. The team is reminded after 15 days.
+              </p>
               {canWork && canRecordDespatch(viewer.role) && (
-                <DespatchForm action={recordDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+                <div className="flex flex-col gap-4">
+                  <DespatchForm action={recordDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+                  <NoDespatchForm action={recordNoDespatchAction.bind(null, job.id)} />
+                </div>
               )}
             </>
           )}

@@ -23,7 +23,7 @@ import { teamOf } from "@/lib/tax/service";
 import { NoPermission } from "@/components/no-permission";
 import { canViewClient } from "@/lib/clients/permissions";
 import { isSecretarialRole } from "@/lib/roles";
-import { AdminStepButton, DespatchForm, MitrsForm, StageMoveForm, SubmittedDateForm, TaxPaidForm } from "../../jobs/job-forms";
+import { AdminStepButton, DespatchForm, NoDespatchForm, MitrsForm, StageMoveForm, SubmittedDateForm, TaxPaidForm } from "../../jobs/job-forms";
 import { daysSince } from "@/lib/checkin/activity";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, closingStepsFor } from "@/lib/jobs/stages";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
@@ -45,6 +45,7 @@ import {
   moveTaxStageAction,
   completeTaxAdminStepAction,
   recordTaxDespatchAction,
+  recordTaxNoDespatchAction,
   resetTaxDueDateAction,
   setTaxDueDateAction,
   setTaxExtrasAction,
@@ -225,23 +226,31 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         {skip && <p className="text-xs text-navy/80">This job has no Partner Review: Manager Review goes straight to {label("CLIENT_OK")}.</p>}
       </section>
 
-      {job.stage === "DESPATCH" && (
-        <div id="action" className="scroll-mt-20">
-        <Card title="Client sign and despatch">
+      {(job.stage === "DESPATCH" || job.stage === "DONE") && (
+        <div id={job.stage === "DESPATCH" ? "action" : "despatch"} className="scroll-mt-20">
+        <Card title={job.stage === "DESPATCH" ? "Client sign and despatch" : "Despatch"}>
           {job.despatchedAt ? (
             <p className="text-sm text-navy">
               Despatched on {formatDate(job.despatchedAt)}
               {job.despatchedBy && <span className="text-navy/80"> · recorded by {job.despatchedBy.name}</span>}. This tax job is complete.
             </p>
+          ) : job.noDespatch ? (
+            <p className="text-sm text-navy">
+              No need to despatch: {job.noDespatchNote ?? "client collects the documents"}.
+              {job.stage === "DESPATCH" && " This tax job is complete."}
+            </p>
           ) : (
             <>
               <p className="text-sm text-navy">
-                Waiting for the person in charge to confirm the signed report was despatched
+                Waiting for the team to confirm the signed report was despatched
                 {" "}
-                ({daysSince(job.stageChanges[0]?.at ?? job.createdAt)} {daysSince(job.stageChanges[0]?.at ?? job.createdAt) === 1 ? "day" : "days"} so far).
+                ({daysSince(job.stageChanges[0]?.at ?? job.createdAt)} {daysSince(job.stageChanges[0]?.at ?? job.createdAt) === 1 ? "day" : "days"} so far). Record the date, or say there is no need to despatch. The team is reminded after 15 days.
               </p>
               {canWork && canRecordDespatch(viewer.role) && (
-                <DespatchForm action={recordTaxDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+                <div className="flex flex-col gap-4">
+                  <DespatchForm action={recordTaxDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+                  <NoDespatchForm action={recordTaxNoDespatchAction.bind(null, job.id)} />
+                </div>
               )}
             </>
           )}
