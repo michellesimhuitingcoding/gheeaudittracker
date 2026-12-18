@@ -15,6 +15,8 @@ import { formatDateTime, todayInMyt } from "@/lib/format";
 import { canConfirmPreAuditDeadline, canSetPreAuditDeadline } from "@/lib/jobs/deadline";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { canCreateAuditJob } from "@/lib/jobs/service";
+import { picLine } from "@/lib/clients/pic-line";
+import { recentWorkText } from "@/lib/checkin/recent";
 import { canAddAssistingStaff } from "@/lib/jobs/team";
 import { TeamCard, TimesheetCard } from "../job-cards";
 import { stageTone } from "@/lib/status-tones";
@@ -77,6 +79,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         include: {
           signingPartners: true,
           senior: { select: { name: true } },
+          manager: { select: { name: true } },
           assignedStaff: { include: { staff: { select: { name: true } } } },
         },
       },
@@ -144,6 +147,14 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
               {job.client.name}
             </Link>
             <span className="text-sm text-navy/70">Financial year {job.year}</span>
+            {!secretarial && (
+              <>
+                <span className="text-sm text-navy/70">
+                  Manager {job.client.manager?.name ?? "—"} · PIC {picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name))}
+                </span>
+                <span className="text-sm text-navy/70">{recentWorkText(entries.map((entry) => ({ name: entry.staff.name, date: entry.date })))}</span>
+              </>
+            )}
           </div>
           <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
         </div>

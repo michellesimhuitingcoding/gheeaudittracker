@@ -217,6 +217,8 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
                     <span>{stageLabel(row.audit.stage)}</span>
                     <span className="text-xs text-navy/60">{row.audit.daysInStage}d in stage</span>
                   </div>
+                ) : isAuditable(row.client) ? (
+                  <StatusPill tone="gold">Job not opened</StatusPill>
                 ) : (
                   <span className="text-xs text-navy/60">Tax only</span>
                 )}

@@ -31,6 +31,7 @@ import type { TaxStage } from "@/generated/prisma/enums";
 import { TeamCard, TimesheetCard } from "../../jobs/job-cards";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { canCreateAuditJob } from "@/lib/jobs/service";
+import { recentWorkText } from "@/lib/checkin/recent";
 import { picLine } from "@/lib/clients/pic-line";
 import { canAddAssistingStaff } from "@/lib/jobs/team";
 import { NotesSection } from "../../notes/notes-section";
@@ -150,6 +151,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             <span className="text-sm text-navy/70">
               Manager {job.client.manager?.name ?? "—"} · PIC {picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name))}
             </span>
+            <span className="text-sm text-navy/70">{recentWorkText(entries.map((entry) => ({ name: entry.staff.name, date: entry.date })))}</span>
           </div>
           <StatusPill tone={finished ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
             {label(job.stage)}
