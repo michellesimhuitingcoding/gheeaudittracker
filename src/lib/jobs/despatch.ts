@@ -1,29 +1,19 @@
 import { z } from "zod";
-import { stillOurClient } from "@/lib/clients/working";
 import { DespatchMethod, type Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
-import { canCheckIn, daysSince } from "@/lib/checkin/activity";
+import { canCheckIn } from "@/lib/checkin/activity";
 import { canViewClient } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
-import type { Settings } from "@/lib/settings/schema";
-import { getSettings } from "@/lib/settings/service";
 import type { FormState } from "@/lib/form-state";
 import { todayInMyt } from "@/lib/format";
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
 
-// Every audit and tax job needs its despatch dealt with once it is done: record the date everything was sent back to the client, or say
-// there is nothing to despatch (for example the client collects the documents). The office boy does not log in,
-// so the team keeps track. One reminder to the whole team after 15 days (Settings can change the days), and no more.
-// Nothing waits for it: an audit is complete once printing and billing are done.
-export const DESPATCH_WARNING_DAYS = 15;
-
-// Jobs completed before this day are not chased: the reminder started then, and old jobs would flood everyone.
-// An open despatch notice pops up again this many days after it was last shown.
-export const DESPATCH_REPEAT_DAYS = 7;
-
-export const DESPATCH_REMINDER_FROM = "2026-12-18";
+// Every audit and tax job needs its despatch dealt with once it is done: record how everything went back to the client
+// (sent by the company, or collected by the client) with the date, or say nothing is handed over. Nobody is chased:
+// the job carries a "Despatch not done" remark until it is dealt with (see despatch-flag.ts). An audit is complete
+// once printing and billing are done, whatever the despatch.
 
 const noDespatchSchema = z.object({
   note: z
@@ -163,81 +153,4 @@ export async function recordTaxNoDespatch(actor: Actor, taxJobId: string, input:
     await recordAudit(tx, { action: "TAX_JOB_NO_DESPATCH", actorId: actor.id, entityType: "TaxJob", entityId: taxJobId, changes: { noDespatch: parsed.data.note } });
     return { ok: true, message: "Recorded: no need to despatch." };
   });
-}
-
-type Team = { managerId: string | null; seniorId: string | null; assignedStaff: { staffId: string }[] };
-
-// The whole team on the company: Manager, person in charge and assisting staff, each once.
-export function despatchRecipients(client: Team): string[] {
-  return [...new Set([client.managerId, client.seniorId, ...client.assignedStaff.map((row) => row.staffId)].filter((id): id is string => Boolean(id)))];
-}
-
-const teamSelect = { managerId: true, seniorId: true, assignedStaff: { select: { staffId: true } } } as const;
-
-// One reminder per job, to the whole team, once a finished job has gone DESPATCH_WARNING days (Settings) with its
-// despatch neither recorded nor marked "no need". Audit jobs wait at their last stage; tax jobs at Despatch or Done.
-export async function raiseDespatchChecks(now = new Date(), settings?: Settings): Promise<number> {
-  const { despatchDays } = settings ?? (await getSettings());
-  if (!despatchDays) return 0;
-  const since = new Date(`${DESPATCH_REMINDER_FROM}T00:00:00Z`);
-  const [audits, taxes] = await Promise.all([
-    db.auditJob.findMany({
-      where: { stage: "DESPATCH", despatchedAt: null, noDespatch: false, client: stillOurClient },
-      select: {
-        id: true,
-        year: true,
-        clientId: true,
-        createdAt: true,
-        client: { select: { name: true, ...teamSelect } },
-        stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
-        notifications: { where: { kind: "DESPATCH_CHECK" }, select: { id: true } },
-      },
-    }),
-    db.taxJob.findMany({
-      where: { stage: { in: ["DESPATCH", "DONE"] }, despatchedAt: null, noDespatch: false, client: stillOurClient },
-      select: {
-        id: true,
-        form: true,
-        periodEnd: true,
-        createdAt: true,
-        clientId: true,
-        client: { select: { name: true, ...teamSelect } },
-        stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
-        notifications: { where: { kind: "DESPATCH_CHECK" }, select: { id: true } },
-      },
-    }),
-  ]);
-
-  let raised = 0;
-  const jobs = [
-    ...audits.map((job) => ({ ...job, taxJobId: null as string | null, auditJobId: job.id as string | null, label: `${job.year} audit` })),
-    ...taxes.map((job) => ({ ...job, taxJobId: job.id as string | null, auditJobId: null as string | null, label: `${job.periodEnd.getUTCFullYear()} tax` })),
-  ];
-  for (const job of jobs) {
-    if (job.notifications.length > 0) continue;
-    const finishedAt = job.stageChanges[0]?.at ?? job.createdAt;
-    if (finishedAt < since) continue;
-    const days = daysSince(finishedAt, now);
-    if (days < despatchDays) continue;
-    for (const recipientId of despatchRecipients(job.client)) {
-      await db.notification.create({
-        data: {
-          recipientId,
-          clientId: job.clientId,
-          jobId: job.auditJobId,
-          taxJobId: job.taxJobId,
-          kind: "DESPATCH_CHECK",
-          message: `The ${job.label} for ${job.client.name} was finished ${days} days ago. Has everything been sent back to the client? Record the date it was despatched or the client collected it, or say there is nothing to despatch.`,
-        },
-      });
-      raised++;
-    }
-  }
-  // Quiet, but not forgotten: a notice still open a week after its pop-up comes up again. It stays in the
-  // Action Required list until the date is recorded or "no need to despatch" is said.
-  await db.notification.updateMany({
-    where: { kind: "DESPATCH_CHECK", closedAt: null, shownAt: { lte: new Date(now.getTime() - DESPATCH_REPEAT_DAYS * 86_400_000) } },
-    data: { shownAt: null },
-  });
-  return raised;
 }

@@ -64,6 +64,9 @@ import { ArchiveButton, DatedForm } from "../completion-forms";
 import { NotesSection } from "../../notes/notes-section";
 import { timesheetCategories } from "@/lib/timesheet/permissions";
 import { CountsCard, ExtensionRequests } from "./job-batch";
+import { DespatchFlag } from "@/components/despatch-flag";
+import { despatchPending } from "@/lib/jobs/despatch-flag";
+import { daysSince } from "@/lib/checkin/activity";
 import { AdminStepButton, DespatchForm, NoDespatchForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
 
 import { ScrollToHash } from "@/components/scroll-to-hash";
@@ -158,6 +161,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             )}
           </div>
           <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
+          {despatchPending({ kind: "audit", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt: job.stageChanges[0]?.at ?? job.createdAt }) && (
+            <a href="#despatch"><DespatchFlag days={daysSince(job.stageChanges[0]?.at ?? job.createdAt)} /></a>
+          )}
         </div>
         <div className="flex flex-wrap gap-3">
           {canWork && timesheetCategories(viewer.role).length > 0 && job.timesheetLock === "OPEN" && (
@@ -476,7 +482,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           ) : (
             <>
               <p className="text-sm text-navy">
-                This audit is complete. Record how everything (documents, signed copies and the report) went back to the client: despatched by the company, or collected by the client, with the date. If nothing is handed over, say so. The team is reminded after 15 days.
+                This audit is complete. Record how everything (documents, signed copies and the report) went back to the client: despatched by the company, or collected by the client, with the date. If nothing is handed over, say so. Nobody is chased, but the job shows &ldquo;Despatch not done&rdquo; until you do.
               </p>
               {canWork && canRecordDespatch(viewer.role) && (
                 <div className="flex flex-col gap-4">

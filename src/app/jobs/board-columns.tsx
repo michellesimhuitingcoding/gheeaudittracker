@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BulkAssignBar, type PersonChoice } from "@/app/clients/bulk-assign-bar";
 import { ClosureBadge } from "@/components/closure-badge";
+import { DespatchFlag } from "@/components/despatch-flag";
 import { StatusPill, secondaryButtonClass, type Tone } from "@/components/ui";
 import type { ClosureStage, ClosureType } from "@/generated/prisma/enums";
 
@@ -17,6 +18,8 @@ export type BoardCard = {
   year: number;
   people: string;
   days: number;
+  // A finished audit whose despatch is not done.
+  despatchNotDone?: boolean;
   tone: Tone;
   updated: string;
   // Whether the viewer may reassign this client, so the card can be ticked.
@@ -111,6 +114,7 @@ export function BoardColumns({
                     <span className="rounded border border-line bg-white px-1.5 text-xs text-navy/80">FY {card.year}</span>
                     <span className="w-56 text-xs text-navy/80">{card.people}</span>
                     <StatusPill tone={card.tone}>{card.days}d</StatusPill>
+                    {card.despatchNotDone && <DespatchFlag />}
                     <span className="w-56 text-xs text-navy/80">{card.updated}</span>
                   </>
                 );

@@ -2,8 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { raiseDespatchChecks, recordDespatch, recordNoDespatch, recordTaxDespatch, recordTaxNoDespatch } from "@/lib/jobs/despatch";
-import { DEFAULT_SETTINGS } from "@/lib/settings/schema";
+import { recordDespatch, recordNoDespatch, recordTaxDespatch, recordTaxNoDespatch } from "@/lib/jobs/despatch";
 
 type Person = { id: string; role: Role };
 let manager: Person, senior: Person, junior: Person, outsider: Person, biller: Person;
@@ -31,7 +30,6 @@ const client = () =>
 // All dates are fixed, after the day the reminder started (2026-12-18).
 const at = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const finished = at("2027-01-10");
-const settings = DEFAULT_SETTINGS;
 
 beforeAll(async () => {
   [manager, senior, junior, outsider, biller] = await Promise.all((["MANAGER", "SENIOR_1", "JUNIOR_1", "SENIOR_2", "ADMIN"] as Role[]).map(staff));
@@ -48,52 +46,7 @@ async function taxDone(clientId: string, stage: "DONE" | "DESPATCH", when = fini
   return job;
 }
 
-describe("despatch reminder for every job (database)", () => {
-  it("reminds the whole team once after 15 days, for audit and tax jobs, and not before", async () => {
-    const co = await client();
-    const audit = await auditDone(co.id);
-    const tax = await taxDone(co.id, "DONE");
-    const count = (where: object) => db.notification.count({ where: { kind: "DESPATCH_CHECK", ...where } });
-
-    await raiseDespatchChecks(at("2027-01-24"), settings); // 14 days
-    expect(await count({ clientId: co.id })).toBe(0);
-
-    await raiseDespatchChecks(at("2027-01-25"), settings); // 15 days
-    // Manager, person in charge and one assisting staff member, for each of the two jobs.
-    expect(await count({ jobId: audit.id })).toBe(3);
-    expect(await count({ taxJobId: tax.id })).toBe(3);
-    const who = await db.notification.findMany({ where: { jobId: audit.id, kind: "DESPATCH_CHECK" }, select: { recipientId: true } });
-    expect(who.map((row) => row.recipientId).sort()).toEqual([manager.id, senior.id, junior.id].sort());
-
-    await raiseDespatchChecks(at("2027-01-26"), settings);
-    expect(await count({ clientId: co.id })).toBe(6);
-  });
-
-  it("does not chase jobs finished before the reminder started", async () => {
-    const co = await client();
-    const old = await auditDone(co.id, at("2026-11-01"));
-    await raiseDespatchChecks(at("2027-03-01"), settings);
-    expect(await db.notification.count({ where: { jobId: old.id } })).toBe(0);
-  });
-
-  it("brings the pop-up back a week later while the notice is still open, and stops once it is dealt with", async () => {
-    const co = await client();
-    const audit = await auditDone(co.id);
-    await raiseDespatchChecks(at("2027-01-26"), settings);
-    await db.notification.updateMany({ where: { jobId: audit.id }, data: { shownAt: at("2027-01-26") } });
-
-    await raiseDespatchChecks(at("2027-02-01"), settings); // 6 days after it was shown
-    expect(await db.notification.count({ where: { jobId: audit.id, shownAt: null } })).toBe(0);
-    await raiseDespatchChecks(at("2027-02-02"), settings); // 7 days
-    expect(await db.notification.count({ where: { jobId: audit.id, shownAt: null } })).toBe(3);
-
-    expect(await recordNoDespatch(senior, audit.id, { note: "" })).toMatchObject({ ok: true });
-    expect(await db.notification.count({ where: { jobId: audit.id, closedAt: null } })).toBe(0);
-    await db.notification.updateMany({ where: { jobId: audit.id }, data: { shownAt: at("2027-01-01") } });
-    await raiseDespatchChecks(at("2027-03-01"), settings);
-    expect(await db.notification.count({ where: { jobId: audit.id, shownAt: null } })).toBe(0);
-  });
-
+describe("despatch for every job (database)", () => {
   it("lets the team record the date or say no need, once, with the right people only", async () => {
     const co = await client();
     const audit = await auditDone(co.id);

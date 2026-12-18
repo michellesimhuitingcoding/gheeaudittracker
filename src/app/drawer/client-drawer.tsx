@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { isTaxJobFinished } from "@/lib/tax/forms";
+import { DespatchFlag } from "@/components/despatch-flag";
+import { despatchPending } from "@/lib/jobs/despatch-flag";
 import type { ReactNode } from "react";
 import { ClosureBadge } from "@/components/closure-badge";
 import { StatusPill, primaryButtonClass } from "@/components/ui";
@@ -99,7 +101,7 @@ export async function ClientDrawer({
       closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } },
       taxJobs: {
         orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { periodEnd: "desc" }],
-        select: { id: true, form: true, title: true, periodEnd: true, stage: true, dueDate: true, despatchedAt: true, noDespatch: true },
+        select: { id: true, form: true, title: true, periodEnd: true, stage: true, dueDate: true, despatchedAt: true, noDespatch: true, createdAt: true, stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } } },
       },
       assignedStaff: { select: { staffId: true, staff: { select: { name: true, role: true } } } },
       signingPartners: { select: { partnerId: true, partner: { select: { name: true } } } },
@@ -189,6 +191,7 @@ export async function ClientDrawer({
                 </Link>
                 <span className="flex flex-wrap items-center gap-2">
                   <StatusPill tone="muted">{TAX_STAGE_LABELS[row.stage]}</StatusPill>
+                  {despatchPending({ kind: "tax", stage: row.stage, despatchedAt: row.despatchedAt, noDespatch: row.noDespatch, finishedAt: row.stageChanges[0]?.at ?? row.createdAt }) && <DespatchFlag />}
                   {row.dueDate && days !== null ? (
                     <StatusPill tone={dueTone(days)}>
                       {formatDate(row.dueDate)} · {days < 0 ? `${-days} days overdue` : `${days} days left`}
@@ -255,6 +258,7 @@ export async function ClientDrawer({
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
               <StatusPill tone={daysInStageTone(days)}>{days}d in stage</StatusPill>
+              {despatchPending({ kind: "audit", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt: stageSince }) && <DespatchFlag />}
             </div>
             <Link href={`/jobs/${job.id}`} className="self-start text-sm font-semibold text-cobalt underline">
             Audit job FY {job.year}

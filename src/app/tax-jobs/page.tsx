@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { picLine } from "@/lib/clients/pic-line";
 import { stillOurClient } from "@/lib/clients/working";
 import { isTaxJobFinished } from "@/lib/tax/forms";
+import { DespatchFlag } from "@/components/despatch-flag";
+import { despatchPending } from "@/lib/jobs/despatch-flag";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ClosureBadge } from "@/components/closure-badge";
@@ -44,6 +46,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
   const all = await db.taxJob.findMany({
     where: { client: { AND: [clientListFilter(viewer) ?? { id: "none" }, stillOurClient] } },
     include: {
+      stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
       client: { select: { id: true, name: true, entityType: true, closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } }, manager: { select: { name: true } }, senior: { select: { name: true } }, assignedStaff: { select: { staff: { select: { name: true } } } } } },
     },
   });
@@ -110,6 +113,9 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
                   <StatusPill tone={isTaxJobFinished(job) ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
                     {taxStageName(job.stage, job.form, job.client.entityType)}
                   </StatusPill>
+                  {despatchPending({ kind: "tax", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt: job.stageChanges[0]?.at ?? job.createdAt }) && (
+                    <span className="ml-2"><DespatchFlag /></span>
+                  )}
                 </td>
                 <td className="whitespace-nowrap">{job.submittedOn ? formatDate(job.submittedOn) : "—"}</td>
                 <td className="whitespace-nowrap">{job.mitrsUploadedAt ? formatDate(job.mitrsUploadedAt) : "—"}</td>

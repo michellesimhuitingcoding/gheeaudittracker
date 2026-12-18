@@ -25,6 +25,8 @@ import { canViewClient } from "@/lib/clients/permissions";
 import { isSecretarialRole } from "@/lib/roles";
 import { AdminStepButton, DespatchForm, NoDespatchForm, MitrsForm, StageMoveForm, SubmittedDateForm, TaxPaidForm } from "../../jobs/job-forms";
 import { daysSince } from "@/lib/checkin/activity";
+import { DespatchFlag } from "@/components/despatch-flag";
+import { despatchPending } from "@/lib/jobs/despatch-flag";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, closingStepsFor } from "@/lib/jobs/stages";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
 import type { TaxStage } from "@/generated/prisma/enums";
@@ -157,6 +159,9 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
           <StatusPill tone={finished ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
             {label(job.stage)}
           </StatusPill>
+          {despatchPending({ kind: "tax", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt: job.stageChanges[0]?.at ?? job.createdAt }) && (
+            <a href="#despatch"><DespatchFlag days={daysSince(job.stageChanges[0]?.at ?? job.createdAt)} /></a>
+          )}
         </div>
         <ol className="flex flex-wrap gap-2 text-xs">
           {stages.map((stage, index) => (
@@ -244,7 +249,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
               <p className="text-sm text-navy">
                 Waiting for the team to confirm everything was sent back to the client (despatch)
                 {" "}
-                ({daysSince(job.stageChanges[0]?.at ?? job.createdAt)} {daysSince(job.stageChanges[0]?.at ?? job.createdAt) === 1 ? "day" : "days"} so far). Record whether the company despatched it or the client collected it, with the date, or say nothing is handed over. The team is reminded after 15 days.
+                ({daysSince(job.stageChanges[0]?.at ?? job.createdAt)} {daysSince(job.stageChanges[0]?.at ?? job.createdAt) === 1 ? "day" : "days"} so far). Record whether the company despatched it or the client collected it, with the date, or say nothing is handed over. Nobody is chased, but the job shows &ldquo;Despatch not done&rdquo; until you do.
               </p>
               {canWork && canRecordDespatch(viewer.role) && (
                 <div className="flex flex-col gap-4">
