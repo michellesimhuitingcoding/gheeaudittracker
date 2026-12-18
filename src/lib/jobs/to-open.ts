@@ -10,7 +10,8 @@ export type ToOpenClient = {
   services: Service[];
   fyeDay: number;
   fyeMonth: number;
-  auditJobs: { year: number }[];
+  // The counts last year's job needed are a hint for this year's.
+  auditJobs: { year: number; needsStockCount?: boolean; needsCashCount?: boolean; needsPpeSighting?: boolean }[];
   taxJobs: { form: TaxForm; periodEnd: Date }[];
 };
 export type ToOpenStatus = "plan" | "now" | "overdue";
@@ -24,7 +25,21 @@ export type ToOpen = {
   label: string;
   due: string | null;
   status: ToOpenStatus;
+  // Days since the year end while it waits; null when it is only being planned.
+  waiting: number | null;
+  // Days to the year end, when it is still ahead.
+  yearEndIn: number | null;
+  // For an audit: the counts last year's job needed.
+  lastCounts: string[];
 };
+
+// A row turns red once it has waited this long.
+export const WAITING_RED_DAYS = 7;
+// A company that needed a count last year is flagged this long before its year end.
+export const COUNT_WARNING_DAYS = 30;
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+const URGENCY: Record<ToOpenStatus, number> = { overdue: 0, now: 1, plan: 2 };
 
 // Other returns that come round every year: listed when the company had one the year before.
 const YEARLY: TaxForm[] = ["FORM_B", "FORM_BE", "FORM_M", "FORM_P", "FORM_TA", "FORM_TC", "FORM_TF", "FORM_TP", "FORM_EA", "CP58", "CP500"];
@@ -52,7 +67,23 @@ export function jobsToOpen(clients: ToOpenClient[], today: string, rules: SsmRul
       const inRange = yearEnd >= behind && yearEnd <= ahead;
       const add = (form: TaxForm | null, label: string, periodEnd: string, due: string | null) => {
         const status = due && today > due ? "overdue" : today > periodEnd || form === "CP204" ? "now" : "plan";
-        rows.push({ clientId: client.id, client: client.name, year, yearEnd: periodEnd, form, label, due, status });
+        const since = daysBetween(periodEnd, today);
+        const last = form === null ? client.auditJobs.find((job) => job.year === year - 1) : undefined;
+        rows.push({
+          clientId: client.id,
+          client: client.name,
+          year,
+          yearEnd: periodEnd,
+          form,
+          label,
+          due,
+          status,
+          waiting: status === "plan" ? null : Math.max(0, since),
+          yearEndIn: since < 0 ? -since : null,
+          lastCounts: last
+            ? [last.needsStockCount && "Stock", last.needsCashCount && "Cash", last.needsPpeSighting && "PPE"].filter((tag): tag is string => Boolean(tag))
+            : [],
+        });
       };
 
       if (inRange && audited && !client.auditJobs.some((job) => job.year === year)) {
@@ -76,8 +107,12 @@ export function jobsToOpen(clients: ToOpenClient[], today: string, rules: SsmRul
       }
     }
   }
-  return rows.sort((a, b) => a.yearEnd.localeCompare(b.yearEnd) || a.client.localeCompare(b.client) || a.label.localeCompare(b.label));
+  // Overdue first, then open now, then plan ahead; the nearest year end first within each.
+  return rows.sort((a, b) => URGENCY[a.status] - URGENCY[b.status] || a.yearEnd.localeCompare(b.yearEnd) || a.client.localeCompare(b.client) || a.label.localeCompare(b.label));
 }
 
 // The number that needs doing now, for the menu.
 export const urgentCount = (rows: ToOpen[]) => rows.filter((row) => row.status !== "plan").length;
+
+// A company that needed a count last year and whose year end is close, with the audit still not opened.
+export const needsCountPlan = (row: ToOpen) => row.form === null && row.lastCounts.length > 0 && row.yearEndIn !== null && row.yearEndIn <= COUNT_WARNING_DAYS;

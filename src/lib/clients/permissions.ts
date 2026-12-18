@@ -1,6 +1,7 @@
 import type { Role } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
-import { isManagerRole, isOperationalRole, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
+import type { AuditStage } from "@/generated/prisma/enums";
+import { isManagerRole, isOperationalRole, isSecretarialRole, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
 
 // WORKFLOW.md §4: intake is done by Audit Admin and Admin.
 export const CLIENT_INTAKE_ROLES: readonly Role[] = [
@@ -21,12 +22,20 @@ export const CLIENT_OWNER_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN"];
 export const PAYMENT_STATUS_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN"];
 
 // Roles that see every client (Partners can narrow to "My Clients").
-const SEE_ALL_CLIENTS: readonly Role[] = [
-  ...CLIENT_INTAKE_ROLES,
-  "PARTNER",
-  "SECRETARIAL",
-  "SECRETARIAL_ASSISTANT",
-];
+const SEE_ALL_CLIENTS: readonly Role[] = [...CLIENT_INTAKE_ROLES, "PARTNER"];
+
+// Secretarial read every company's details, but work only on audit jobs from Final review onwards
+// and on strike off and winding up cases. Everything else of a company stays out of their sight.
+export const SECRETARIAL_JOB_STAGES: readonly AuditStage[] = ["FINAL_REVIEW", "FINALISATION", "PRINTING", "BILL", "DESPATCH"];
+
+export const secretarialSeesJob = (stage: AuditStage | null): boolean => stage !== null && SECRETARIAL_JOB_STAGES.includes(stage);
+
+export const secretarialClientWhere: Prisma.ClientWhereInput = {
+  OR: [{ auditJobs: { some: { stage: { in: [...SECRETARIAL_JOB_STAGES] } } } }, { closureCase: { is: { withdrawnAt: null } } }],
+};
+
+// Whether the viewer may read a company's jobs, notes, payment and progress, not just its details.
+export const seesCompanyWork = (viewer: Viewer): boolean => !isSecretarialRole(viewer.role);
 
 type Viewer = { id: string; role: Role };
 type ClientPeople = { ownerId: string; managerId: string | null; partnerId: string | null };
@@ -79,6 +88,7 @@ export function clientListFilter(viewer: Viewer, options: { mine?: boolean } = {
     return { OR: [{ partnerId: viewer.id }, { ownerId: viewer.id }] };
   }
   if (SEE_ALL_CLIENTS.includes(viewer.role)) return {};
+  if (isSecretarialRole(viewer.role)) return secretarialClientWhere;
   if (isManagerRole(viewer.role)) return { OR: [{ managerId: viewer.id }, { ownerId: viewer.id }] };
   if (isOperationalRole(viewer.role)) {
     return { OR: [{ seniorId: viewer.id }, { assignedStaff: { some: { staffId: viewer.id } } }] };

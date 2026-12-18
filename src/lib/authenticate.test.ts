@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { authenticate, type StaffRecord } from "@/lib/authenticate";
+import { authenticate, checkCredentials, type StaffRecord } from "@/lib/authenticate";
 import { hashPassword } from "@/lib/password";
 
 let staff: StaffRecord;
@@ -42,6 +42,19 @@ describe("authenticate", () => {
       lookup(staff),
     );
     expect(result).toBeNull();
+  });
+
+  it("refuses a locked account even with the right password, and says so", async () => {
+    const result = await checkCredentials(
+      { email: "aisyah@example.com", password: "correct horse battery" },
+      lookup({ ...staff, lockedAt: new Date() }),
+    );
+    expect(result).toEqual({ ok: false, reason: "locked", staffId: "s1" });
+  });
+
+  it("reports the account on a wrong password, so the failure can be counted", async () => {
+    expect(await checkCredentials({ email: "aisyah@example.com", password: "wrong" }, lookup(staff))).toEqual({ ok: false, reason: "invalid", staffId: "s1" });
+    expect(await checkCredentials({ email: "nobody@example.com", password: "x" }, lookup(null))).toEqual({ ok: false, reason: "invalid" });
   });
 
   it("rejects an unknown email", async () => {

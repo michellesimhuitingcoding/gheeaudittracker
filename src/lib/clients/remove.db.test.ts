@@ -27,5 +27,12 @@ describe("removing a company (database)", () => {
     expect([await listed("all"), await listed("removed")]).toEqual([0, 1]);
     expect(await setClientRemoved(admin, client.id, false)).toMatchObject({ ok: true });
     expect([await listed("all"), await listed("removed")]).toEqual([1, 0]);
+
+    const assistant = await staff("AUDIT_ADMIN_ASSISTANT");
+    expect(await setClientRemoved(assistant, client.id, true)).toMatchObject({ ok: true });
+    expect(await setClientRemoved(assistant, client.id, false)).toMatchObject({ ok: true });
+    for (const role of ["ADMIN", "MASTER_ADMIN", "PARTNER"] as Role[]) {
+      expect(await setClientRemoved(await staff(role), client.id, true)).toMatchObject({ ok: false });
+    }
   });
 });

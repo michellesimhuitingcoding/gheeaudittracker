@@ -45,7 +45,7 @@ export function StaffPicker({ name, people: everyone, selected, exclude }: { nam
             </button>
           </li>
         ))}
-        {pills.length === 0 && <li className="text-sm text-navy/60">No one assigned yet.</li>}
+        {pills.length === 0 && <li className="text-sm text-navy/80">No one assigned yet.</li>}
       </ul>
 
       <input
@@ -76,10 +76,10 @@ export function StaffPicker({ name, people: everyone, selected, exclude }: { nam
       </div>
 
       <div className="max-h-56 overflow-y-auto rounded-md border border-line">
-        {groups.length === 0 && <p className="px-3 py-2 text-navy/60">No staff match.</p>}
+        {groups.length === 0 && <p className="px-3 py-2 text-navy/80">No staff match.</p>}
         {groups.map((group) => (
           <div key={group.key}>
-            <p className="sticky top-0 border-b border-line bg-alabaster px-3 py-1 text-xs font-semibold uppercase tracking-wider text-navy/70">
+            <p className="sticky top-0 border-b border-line bg-alabaster px-3 py-1 text-xs font-semibold uppercase tracking-wider text-navy/80">
               {group.label}
             </p>
             <ul>
@@ -94,7 +94,7 @@ export function StaffPicker({ name, people: everyone, selected, exclude }: { nam
                       </StatusPill>
                     )}
                     {!person.away && person.awayPeriod && (
-                      <span className="text-xs text-navy/60">Away {person.awayPeriod}</span>
+                      <span className="text-xs text-navy/80">Away {person.awayPeriod}</span>
                     )}
                   </label>
                 </li>

@@ -38,8 +38,8 @@ async function Rates() {
   return (
     <div className="flex flex-col gap-10">
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Hourly rates</h2>
-        <p className="text-sm text-navy/70">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/80">Hourly rates</h2>
+        <p className="text-sm text-navy/80">
           Manual estimates used for timecost (hours × hourly rate).
           {!canEditRates && " View only."}
         </p>
@@ -63,18 +63,18 @@ async function Rates() {
                       current={member.hourlyRate?.toFixed(2) ?? ""}
                     />
                   ) : !canSeeRate(viewer, member) ? (
-                    <span className="text-navy/60">Private</span>
+                    <span className="text-navy/80">Private</span>
                   ) : member.hourlyRate ? (
                     formatRinggit(Number(member.hourlyRate))
                   ) : (
-                    <span className="text-navy/60">Not set</span>
+                    <span className="text-navy/80">Not set</span>
                   )}
                 </td>
               </tr>
             ))}
             {staff.length === 0 && (
               <tr>
-                <td colSpan={3} className="text-navy/70">
+                <td colSpan={3} className="text-navy/80">
                   No active staff log time.
                 </td>
               </tr>
@@ -84,8 +84,8 @@ async function Rates() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Public holidays</h2>
-        <p className="text-sm text-navy/70">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/80">Public holidays</h2>
+        <p className="text-sm text-navy/80">
           Available hours for utilisation are {STANDARD_HOURS_PER_DAY} per weekday, less these holidays.
         </p>
         {canEditHolidays && <PublicHolidayForm action={addPublicHolidayAction} />}
@@ -111,7 +111,7 @@ async function Rates() {
             ))}
             {holidays.length === 0 && (
               <tr>
-                <td colSpan={canEditHolidays ? 3 : 2} className="text-navy/70">
+                <td colSpan={canEditHolidays ? 3 : 2} className="text-navy/80">
                   No public holidays set.
                 </td>
               </tr>

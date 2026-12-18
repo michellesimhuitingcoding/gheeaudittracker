@@ -50,7 +50,7 @@ function NavLinks({ items, collapsed, onNavigate }: { items: NavItem[]; collapse
               (collapsed ? (
                 <span className="mx-3 my-2 border-t border-white/20" aria-hidden />
               ) : (
-                <span className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-white/50">
+                <span className="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-white/75">
                   {NAV_GROUP_LABELS[item.group!]}
                 </span>
               ))}
@@ -90,7 +90,7 @@ function UserFooter({ user, collapsed }: { user: User; collapsed: boolean }) {
       ) : (
         <div className="flex min-w-0 flex-col text-sm">
           <span className="truncate font-medium text-white">{user.name}</span>
-          <span className="truncate text-xs text-white/70">{user.roleLabel}</span>
+          <span className="truncate text-xs text-white/80">{user.roleLabel}</span>
         </div>
       )}
       <button

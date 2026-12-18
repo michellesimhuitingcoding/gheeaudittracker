@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BulkAssignBar, type PersonChoice } from "@/app/clients/bulk-assign-bar";
 import { ClosureBadge } from "@/components/closure-badge";
+import { DespatchFlag } from "@/components/despatch-flag";
 import { StatusPill, secondaryButtonClass, type Tone } from "@/components/ui";
 import type { ClosureStage, ClosureType } from "@/generated/prisma/enums";
 
@@ -17,6 +18,8 @@ export type BoardCard = {
   year: number;
   people: string;
   days: number;
+  // A finished audit whose despatch is not done.
+  despatchNotDone?: boolean;
   tone: Tone;
   updated: string;
   // Whether the viewer may reassign this client, so the card can be ticked.
@@ -70,7 +73,7 @@ export function BoardColumns({
           >
             {selecting ? "Done selecting" : "Select"}
           </button>
-          {selecting && <span className="text-navy/70">Tick the jobs to reassign. Clients you cannot change are greyed out.</span>}
+          {selecting && <span className="text-navy/80">Tick the jobs to reassign. Clients you cannot change are greyed out.</span>}
         </div>
       )}
 
@@ -79,7 +82,7 @@ export function BoardColumns({
           <a
             key={column.key}
             href={`#stage-${column.key}`}
-            className={`rounded-full border px-3 py-1 font-medium ${column.cards.length > 0 ? "border-navy bg-white text-navy" : "border-line text-navy/50"}`}
+            className={`rounded-full border px-3 py-1 font-medium ${column.cards.length > 0 ? "border-navy bg-white text-navy" : "border-line text-navy/80"}`}
           >
             {column.label} · {column.cards.length}
           </a>
@@ -100,7 +103,7 @@ export function BoardColumns({
               <span className="rounded-full bg-gold px-2 text-navy">{column.cards.length}</span>
             </summary>
             <div className="flex flex-col divide-y divide-line">
-              {column.cards.length === 0 && <p className="p-3 text-sm text-navy/60">No jobs at this stage.</p>}
+              {column.cards.length === 0 && <p className="p-3 text-sm text-navy/80">No jobs at this stage.</p>}
               {column.cards.map((card) => {
                 const body = (
                   <>
@@ -108,10 +111,11 @@ export function BoardColumns({
                       {card.name} <ClosureBadge closure={card.closure} />
                       {card.sourced && <span className="ml-2 text-xs font-semibold text-gold-ink">Sourced by you</span>}
                     </span>
-                    <span className="rounded border border-line bg-white px-1.5 text-xs text-navy/70">FY {card.year}</span>
-                    <span className="w-56 text-xs text-navy/70">{card.people}</span>
+                    <span className="rounded border border-line bg-white px-1.5 text-xs text-navy/80">FY {card.year}</span>
+                    <span className="w-56 text-xs text-navy/80">{card.people}</span>
                     <StatusPill tone={card.tone}>{card.days}d</StatusPill>
-                    <span className="w-56 text-xs text-navy/70">{card.updated}</span>
+                    {card.despatchNotDone && <DespatchFlag />}
+                    <span className="w-56 text-xs text-navy/80">{card.updated}</span>
                   </>
                 );
                 const rowClass = "flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2.5 text-sm";

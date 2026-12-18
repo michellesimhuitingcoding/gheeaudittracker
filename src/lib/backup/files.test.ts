@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backupDay, backupName, pgEnvFrom, sortBackups, toDelete } from "@/lib/backup/files";
+import { backupDay, backupName, isBackupName, pgEnvFrom, restorePhrase, sortBackups, toDelete, withDatabase } from "@/lib/backup/files";
 
 describe("backup files", () => {
   it("names files by date and time", () => {
@@ -19,5 +19,16 @@ describe("backup files", () => {
     expect(pgEnvFrom("postgresql://ghee:p%40ss@localhost:5433/tracker?schema=public")).toEqual({
       PGHOST: "localhost", PGPORT: "5433", PGUSER: "ghee", PGPASSWORD: "p@ss", PGDATABASE: "tracker",
     });
+  });
+
+  it("takes only our own file names, and asks for the backup's date to confirm a restore", () => {
+    expect(isBackupName("ghee-2026-12-17-090500.dump")).toBe(true);
+    expect(isBackupName("../ghee-2026-12-17-090500.dump")).toBe(false);
+    expect(isBackupName("ghee-2026-12-17-090500.dump.part")).toBe(false);
+    expect(restorePhrase("ghee-2026-12-17-090500.dump")).toBe("RESTORE 2026-12-17");
+  });
+
+  it("points the same connection at another database", () => {
+    expect(withDatabase("postgresql://ghee:p%40ss@localhost:5433/ghee?schema=public", "spare")).toBe("postgresql://ghee:p%40ss@localhost:5433/spare?schema=public");
   });
 });

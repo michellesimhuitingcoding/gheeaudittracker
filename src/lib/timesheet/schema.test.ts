@@ -17,18 +17,11 @@ describe("timesheet entry", () => {
       category: "WORK",
       jobId: "job1",
       taxJobId: null,
-      clientId: null,
       hours: 7.5,
       includeAllFirm: false,
       aiAssisted: false,
       note: "Fieldwork",
     });
-  });
-
-  it("takes a company for admin work, as Work only and not with a job", () => {
-    expect(timesheetEntrySchema.parse({ ...valid, jobId: "", clientId: "c1" })).toMatchObject({ clientId: "c1", jobId: null });
-    expect(errors({ ...valid, jobId: "", clientId: "c1", category: "OT" }).category).toBeDefined();
-    expect(errors({ ...valid, clientId: "c1" }).jobId).toEqual(["Choose one job."]);
   });
 
   it("needs a job for work and overtime", () => {

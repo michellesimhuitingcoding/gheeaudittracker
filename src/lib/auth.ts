@@ -1,7 +1,8 @@
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { recordAudit } from "@/lib/audit";
-import { authenticate, normaliseEmail } from "@/lib/authenticate";
+import { checkCredentials, normaliseEmail } from "@/lib/authenticate";
+import { LOCKED_CODE, clearFailedLogins, recordFailedLogin } from "@/lib/login-lock";
 import { db } from "@/lib/db";
 
 export const authOptions: NextAuthOptions = {
@@ -15,16 +16,20 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        const staff = await authenticate(credentials, (email) =>
+        const result = await checkCredentials(credentials, (email) =>
           db.staff.findUnique({ where: { email } }),
         );
-        if (staff) {
-          await recordAudit(db, { action: "LOGIN_SUCCEEDED", actorId: staff.id, entityType: "Staff", entityId: staff.id });
-        } else {
-          const attempted = typeof credentials?.email === "string" ? normaliseEmail(credentials.email) : "";
-          await recordAudit(db, { action: "LOGIN_FAILED", detail: attempted.slice(0, 200) });
+        if (result.ok) {
+          await clearFailedLogins(result.staff.id);
+          await recordAudit(db, { action: "LOGIN_SUCCEEDED", actorId: result.staff.id, entityType: "Staff", entityId: result.staff.id });
+          return result.staff;
         }
-        return staff;
+        const attempted = typeof credentials?.email === "string" ? normaliseEmail(credentials.email) : "";
+        await recordAudit(db, { action: "LOGIN_FAILED", detail: attempted.slice(0, 200) });
+        // A locked account is told so; every other failure looks the same.
+        if (result.reason === "locked") throw new Error(LOCKED_CODE);
+        if (result.staffId && (await recordFailedLogin(result.staffId))) throw new Error(LOCKED_CODE);
+        return null;
       },
     }),
   ],

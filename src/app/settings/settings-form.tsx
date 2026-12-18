@@ -26,7 +26,7 @@ export function SettingsForm({ action, settings }: { action: Action; settings: S
 
   return (
     <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-6">
-      <p className="text-sm text-navy/70">For the number settings, 0 switches that reminder off. Notices that someone has to act on are always sent.</p>
+      <p className="text-sm text-navy/80">For the number settings, 0 switches that reminder off. Notices that someone has to act on are always sent.</p>
       <Card title="Deadlines">
         {number("deadlineFirstDays")}
         {number("deadlineUrgentDays")}
@@ -49,7 +49,6 @@ export function SettingsForm({ action, settings }: { action: Action; settings: S
         {number("noUpdatePartnerDays")}
         {number("quietDays")}
         {number("quietManagerExtraDays")}
-        {number("despatchDays")}
       </Card>
       <Card title="Open jobs">
         {number("openJobsMonthsAhead")}

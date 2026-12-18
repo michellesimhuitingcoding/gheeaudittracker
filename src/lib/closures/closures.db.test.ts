@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { closureBadges, createClosureCase, moveClosureStage, updateClosureDetails, withdrawClosure } from "@/lib/closures/service";
+import { createClosureCase, moveClosureStage, updateClosureDetails, withdrawClosure } from "@/lib/closures/service";
 import { openDueFormEJobs, raiseRevisionReminders } from "@/lib/tax/service";
 
 type Person = { id: string; role: Role };
@@ -95,15 +95,6 @@ describe("strike off and winding up cases", () => {
     expect(await db.closureUpdate.count({ where: { caseId: made.id } })).toBe(5);
   });
 
-  it("gives the badge", async () => {
-    const strike = await client();
-    const plain = await client();
-    await createClosureCase(manager, { clientId: strike.id, type: "STRIKE_OFF", applicationDate: "2026-12-01" });
-    const badges = await closureBadges([strike.id, plain.id]);
-    expect(badges.get(strike.id)).toEqual({ type: "STRIKE_OFF", stage: "RESOLUTION_CESSATION" });
-    expect(badges.has(plain.id)).toBe(false);
-  });
-
   it("withdraws a case before the company is gone, and can open it again", async () => {
     const co = await client();
     const never = await client();
@@ -118,7 +109,6 @@ describe("strike off and winding up cases", () => {
     expect(await withdrawClosure(manager, made.id, " ")).toMatchObject({ ok: false });
     expect(await withdrawClosure(manager, made.id, "Client changed their mind")).toMatchObject({ ok: true });
     expect(await active()).toHaveLength(2);
-    expect(await closureBadges([co.id])).toEqual(new Map());
     expect(await moveClosureStage(manager, made.id, { fromStage: "RESOLUTION_CESSATION" })).toMatchObject({ ok: false });
 
     expect(await createClosureCase(manager, input)).toMatchObject({ ok: true });

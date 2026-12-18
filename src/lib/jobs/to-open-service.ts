@@ -5,13 +5,14 @@ import { jobsToOpen } from "@/lib/jobs/to-open";
 import { isManagerRole } from "@/lib/roles";
 import { getSettings } from "@/lib/settings/service";
 
-// Only a company's Manager opens its jobs.
-export const canUseOpenJobs = (role: Role): boolean => isManagerRole(role);
+// Only a company's Manager opens its jobs. The Master Admin reads the whole firm's list and opens nothing.
+export const canOpenJobs = (role: Role): boolean => isManagerRole(role);
+export const canUseOpenJobs = (role: Role): boolean => canOpenJobs(role) || role === "MASTER_ADMIN";
 
-// The Manager's companies that still have work: not removed, not changed auditor, not closing.
-export async function companiesToOpenFor(managerId: string) {
+// The Manager's companies (every company, for the Master Admin) that still have work: not removed, not changed auditor, not closing.
+export async function companiesToOpenFor(viewer: { id: string; role: Role }) {
   return db.client.findMany({
-    where: { managerId, removedAt: null, status: "ACTIVE", closureCase: { isNot: { withdrawnAt: null } } },
+    where: { ...(viewer.role === "MASTER_ADMIN" ? {} : { managerId: viewer.id }), removedAt: null, status: "ACTIVE", closureCase: { isNot: { withdrawnAt: null } } },
     orderBy: { name: "asc" },
     select: {
       id: true,
@@ -20,13 +21,14 @@ export async function companiesToOpenFor(managerId: string) {
       services: true,
       fyeDay: true,
       fyeMonth: true,
-      auditJobs: { select: { year: true } },
+      seniorId: true,
+      auditJobs: { select: { year: true, needsStockCount: true, needsCashCount: true, needsPpeSighting: true } },
       taxJobs: { select: { form: true, periodEnd: true } },
     },
   });
 }
 
-export async function toOpenFor(managerId: string) {
-  const [companies, settings] = await Promise.all([companiesToOpenFor(managerId), getSettings()]);
+export async function toOpenFor(viewer: { id: string; role: Role }) {
+  const [companies, settings] = await Promise.all([companiesToOpenFor(viewer), getSettings()]);
   return { companies, rows: jobsToOpen(companies, todayInMyt(), settings) };
 }

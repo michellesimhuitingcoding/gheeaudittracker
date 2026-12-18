@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { closedClient, stillOurClient } from "@/lib/clients/working";
+import { stillOurClient } from "@/lib/clients/working";
 import { openTaxJobWhere } from "@/lib/tax/forms";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -56,7 +56,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
   const people = everyone.filter((person) => canViewTimesheetOf(viewer, person));
   const requested = first(search.staff);
   const subject = people.find((person) => person.id === requested) ?? (canLog ? viewer : people[0]);
-  if (!subject) return <p className="text-navy/70">There are no timesheets for you to view.</p>;
+  if (!subject) return <p className="text-navy/80">There are no timesheets for you to view.</p>;
   const isOwn = subject.id === viewer.id;
   const allowed = isOwn ? timesheetCategories(viewer.role) : [];
 
@@ -65,7 +65,10 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
   const jobSelect = {
     id: true,
     year: true,
-    client: { select: { name: true, needsStockCount: true, needsCashCount: true, needsPpeSighting: true } },
+    needsStockCount: true,
+    needsCashCount: true,
+    needsPpeSighting: true,
+    client: { select: { name: true } },
   } as const;
   const jobOrder = [{ client: { name: "asc" } }, { year: "desc" }] as const;
   const canCover = isOwn && canCoverFirmJobs(viewer.role);
@@ -76,7 +79,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
     `/timesheet?date=${params.date ?? date}&view=${params.view ?? view}${staffQuery}`;
 
   const taxSelect = { id: true, form: true, title: true, periodEnd: true, client: { select: { name: true } } } as const;
-  const [jobs, firmJobs, history, entries, utilisation, weekEntries, recent, taxJobs, firmTaxJobs, adminClients, firmAdminClients] = await Promise.all([
+  const [jobs, firmJobs, history, entries, utilisation, weekEntries, recent, taxJobs, firmTaxJobs] = await Promise.all([
     // Work and Overtime are limited to the jobs you are assigned to.
     isOwn
       ? db.auditJob.findMany({
@@ -103,7 +106,6 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
       include: {
         job: { select: { year: true, timesheetLock: true, timeLockedTo: true, client: { select: { name: true } } } },
         taxJob: { select: { ...taxSelect, timesheetLock: true, timeLockedTo: true } },
-        client: { select: { name: true } },
       },
     }),
     // Partners log overtime only, so utilisation does not apply to them.
@@ -118,8 +120,6 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             aiAssisted: true,
             jobId: true,
             taxJobId: true,
-            clientId: true,
-            client: { select: { name: true } },
             job: { select: { year: true, client: { select: { name: true } } } },
             taxJob: { select: taxSelect },
           },
@@ -145,49 +145,29 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
     canCover
       ? db.taxJob.findMany({ where: { ...openTaxJobWhere, timesheetLock: "OPEN", client: stillOurClient }, orderBy: [{ client: { name: "asc" } }, { periodEnd: "desc" }], select: taxSelect })
       : [],
-    // Companies that have changed auditor or are closing: admin work is logged against the company.
-    isOwn
-      ? db.client.findMany({ where: { AND: [assignedClientWhere(viewer.id), closedClient] }, orderBy: { name: "asc" }, select: { id: true, name: true } })
-      : [],
-    canCover ? db.client.findMany({ where: closedClient, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [],
   ]);
-  // Time already settled with the Manager is locked.
-  const adminLocks = new Map(
-    (
-      await db.timeBilling.groupBy({
-        by: ["clientId"],
-        where: { clientId: { in: entries.flatMap((entry) => (entry.clientId ? [entry.clientId] : [])) } },
-        _max: { upTo: true },
-      })
-    ).map((row) => [row.clientId, row._max.upTo]),
-  );
   // One job box holds both kinds of job: audit jobs by id, tax jobs as "tax:<id>".
   const auditOption = (job: (typeof jobs)[number]) => ({
     value: job.id,
     label: `${job.client.name} · FY ${job.year}`,
     group: "Audit Jobs",
-    counts: COUNTS.filter((count) => job.client[count.flag]).map((count) => count.category as string),
+    counts: COUNTS.filter((count) => job[count.flag]).map((count) => count.category as string),
   });
   const taxOption = (job: (typeof taxJobs)[number]) => ({
     value: `tax:${job.id}`,
     label: `${job.client.name} · ${taxJobLabel(job)}`,
     group: "Tax Jobs",
   });
-  const clientOption = (client: { id: string; name: string }) => ({
-    value: `client:${client.id}`,
-    label: `${client.name} · Admin work`,
-    group: "Clearance / admin work",
-  });
-  const jobOptions = [...jobs.map(auditOption), ...taxJobs.map(taxOption), ...adminClients.map(clientOption)];
+  const jobOptions = [...jobs.map(auditOption), ...taxJobs.map(taxOption)];
   const chosenJob = first(search.job);
-  const firmOptions = canCover ? [...firmJobs.map(auditOption), ...firmTaxJobs.map(taxOption), ...firmAdminClients.map(clientOption)] : null;
+  const firmOptions = canCover ? [...firmJobs.map(auditOption), ...firmTaxJobs.map(taxOption)] : null;
   const openValues = new Set(jobOptions.map((job) => job.value));
   const pinnedIds = recent
     .map((row) => (row.taxJobId ? `tax:${row.taxJobId}` : row.jobId))
     .filter((value): value is string => Boolean(value) && openValues.has(value as string))
     .slice(0, 4);
-  const entryJobValue = (entry: { jobId: string | null; taxJobId: string | null; clientId: string | null }) =>
-    entry.taxJobId ? `tax:${entry.taxJobId}` : entry.clientId ? `client:${entry.clientId}` : (entry.jobId ?? "");
+  const entryJobValue = (entry: { jobId: string | null; taxJobId: string | null }) =>
+    entry.taxJobId ? `tax:${entry.taxJobId}` : (entry.jobId ?? "");
   const frequent = frequentNotes(history) as Record<string, string[]>;
   const categoryOptions = allowed.map((category) => ({ value: category, label: CATEGORY_LABELS[category] }));
   const total = entries.reduce((sum, entry) => sum + Math.round(Number(entry.hours) * 100), 0) / 100;
@@ -215,7 +195,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
         <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           View
         </button>
-        {!isOwn && <span className="pb-2 text-navy/70">View only. Only {subject.name} can change these entries.</span>}
+        {!isOwn && <span className="pb-2 text-navy/80">View only. Only {subject.name} can change these entries.</span>}
       </form>
 
       <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -269,7 +249,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
           </Link>
         )}
         {utilisation && (
-          <span className="text-navy/70">
+          <span className="text-navy/80">
             Utilisation this month: {utilisation.percent === null ? "—" : `${utilisation.percent}%`} (
             {utilisation.billableHours} billable of {utilisation.availableHours} available hours)
           </span>
@@ -320,9 +300,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
                     ? `${entry.job.client.name} · FY ${entry.job.year}`
                     : entry.taxJob
                       ? `${entry.taxJob.client.name} · ${taxJobLabel(entry.taxJob)}`
-                      : entry.client
-                        ? `${entry.client.name} · Admin work`
-                        : "—"}
+                      : "—"}
                 </td>
                 <td>{CATEGORY_LABELS[entry.category]}</td>
                 <td>{entry.hours.toString()}</td>
@@ -332,14 +310,12 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
                 </td>
                 {isOwn && (
                   <td>
-                    {entry.clientId && adminLocks.get(entry.clientId) && entry.date <= adminLocks.get(entry.clientId)! ? (
-                      <span className="text-sm text-navy/60">Locked by the Manager</span>
-                    ) : entry.job && entry.job.timesheetLock !== "OPEN" ? (
-                      <span className="text-sm text-navy/60">Locked ({LOCK_LABELS[entry.job.timesheetLock]})</span>
+                    {entry.job && entry.job.timesheetLock !== "OPEN" ? (
+                      <span className="text-sm text-navy/80">Locked ({LOCK_LABELS[entry.job.timesheetLock]})</span>
                     ) : (entry.job ?? entry.taxJob)?.timeLockedTo && entry.date <= (entry.job ?? entry.taxJob)!.timeLockedTo! ? (
-                      <span className="text-sm text-navy/60">Locked by the Manager</span>
+                      <span className="text-sm text-navy/80">Locked by the Manager</span>
                     ) : entry.taxJob && entry.taxJob.timesheetLock !== "OPEN" ? (
-                      <span className="text-sm text-navy/60">Locked ({LOCK_LABELS[entry.taxJob.timesheetLock]})</span>
+                      <span className="text-sm text-navy/80">Locked ({LOCK_LABELS[entry.taxJob.timesheetLock]})</span>
                     ) : (
                       <div className="flex flex-col gap-2">
                         <details>
@@ -373,7 +349,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             ))}
             {entries.length === 0 && (
               <tr>
-                <td colSpan={isOwn ? 5 : 4} className="text-navy/70">
+                <td colSpan={isOwn ? 5 : 4} className="text-navy/80">
                   No time logged on this day.
                 </td>
               </tr>
@@ -393,8 +369,6 @@ type WeekEntry = {
   aiAssisted: boolean;
   jobId: string | null;
   taxJobId: string | null;
-  clientId: string | null;
-  client: { name: string } | null;
   job: { year: number; client: { name: string } } | null;
   taxJob: TaxJobRef | null;
 };
@@ -427,15 +401,13 @@ function WeekGrid({
   const days = weekDays(start, hasSunday);
   const rows = new Map<string, { label: string; byDay: Map<string, number> }>();
   for (const entry of entries) {
-    const charged = entry.jobId ?? entry.taxJobId ?? entry.clientId;
+    const charged = entry.jobId ?? entry.taxJobId;
     const key = charged ? `${charged}:${entry.category}` : entry.category;
     const label = entry.job
       ? `${entry.job.client.name} · FY ${entry.job.year}`
       : entry.taxJob
         ? `${entry.taxJob.client.name} · ${taxJobLabel(entry.taxJob)}`
-        : entry.client
-          ? `${entry.client.name} · Admin work`
-          : CATEGORY_LABELS[entry.category];
+        : CATEGORY_LABELS[entry.category];
     const row = rows.get(key) ?? { label: `${label}${charged ? ` (${CATEGORY_LABELS[entry.category]})` : ""}`, byDay: new Map() };
     const day = entry.date.toISOString().slice(0, 10);
     row.byDay.set(day, addHours(row.byDay.get(day) ?? 0, Number(entry.hours)));
@@ -478,7 +450,7 @@ function WeekGrid({
           ))}
           {ordered.length === 0 && (
             <tr>
-              <td colSpan={days.length + 2} className="text-navy/70">
+              <td colSpan={days.length + 2} className="text-navy/80">
                 No time logged this week.
               </td>
             </tr>

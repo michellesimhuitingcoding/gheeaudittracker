@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { isTaxJobFinished } from "@/lib/tax/forms";
+import { DespatchFlag } from "@/components/despatch-flag";
+import { despatchPending } from "@/lib/jobs/despatch-flag";
 import type { ReactNode } from "react";
 import { ClosureBadge } from "@/components/closure-badge";
 import { StatusPill, primaryButtonClass } from "@/components/ui";
@@ -18,7 +20,7 @@ import { formatDate } from "@/lib/deadlines";
 import { TAX_STAGE_LABELS, daysUntil, dueTone } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
 import { STAGES, STAGE_LABELS, stageLabel } from "@/lib/jobs/stages";
-import { ROLE_LABELS } from "@/lib/roles";
+import { ROLE_LABELS, isSecretarialRole } from "@/lib/roles";
 import { stageTone } from "@/lib/status-tones";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import { canViewTimesheetOf } from "@/lib/timesheet/visibility";
@@ -28,7 +30,7 @@ type RawSearch = Record<string, string | string[] | undefined>;
 function Detail({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-navy/60">{label}</dt>
+      <dt className="text-xs text-navy/80">{label}</dt>
       <dd className="text-sm text-navy">{value || "—"}</dd>
     </div>
   );
@@ -78,9 +80,12 @@ export async function ClientDrawer({
   searchParams: Promise<RawSearch>;
 }) {
   const raw = await searchParams;
-  const request = parseDrawer(raw);
-  if (!request) return null;
+  const parsed = parseDrawer(raw);
+  if (!parsed) return null;
   const viewer = await requireStaff();
+  // Secretarial read a company's details only: no progress, hours, payment or team.
+  const secretarial = isSecretarialRole(viewer.role);
+  const request = secretarial ? { ...parsed, tab: "details" as const } : parsed;
   const closeHref = drawerHref(basePath, raw, null);
   const here = (tab: DrawerTab, year?: number | null) =>
     drawerHref(basePath, raw, { clientId: request.clientId, year: year ?? request.year, tab });
@@ -96,7 +101,7 @@ export async function ClientDrawer({
       closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } },
       taxJobs: {
         orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { periodEnd: "desc" }],
-        select: { id: true, form: true, title: true, periodEnd: true, stage: true, dueDate: true, despatchedAt: true },
+        select: { id: true, form: true, title: true, periodEnd: true, stage: true, dueDate: true, despatchedAt: true, noDespatch: true, createdAt: true, stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } } },
       },
       assignedStaff: { select: { staffId: true, staff: { select: { name: true, role: true } } } },
       signingPartners: { select: { partnerId: true, partner: { select: { name: true } } } },
@@ -121,7 +126,7 @@ export async function ClientDrawer({
           <div className="flex min-w-0 flex-col gap-0.5">
             <p className="text-xs font-bold uppercase tracking-wider text-gold">Client Progress &amp; Details</p>
             <h2 className="truncate text-lg font-semibold">{title}</h2>
-            {subtitle && <p className="text-xs text-white/70">{subtitle}</p>}
+            {subtitle && <p className="text-xs text-white/80">{subtitle}</p>}
             {client?.closureCase && (
               <div className="pt-1">
                 <ClosureBadge closure={client.closureCase} />
@@ -138,14 +143,14 @@ export async function ClientDrawer({
     </>
   );
 
-  if (!client) return shell("Client not found", null, <p className="p-5 text-sm text-navy/70">This client no longer exists.</p>);
+  if (!client) return shell("Client not found", null, <p className="p-5 text-sm text-navy/80">This client no longer exists.</p>);
 
   const job = request.year ? client.auditJobs.find((candidate) => candidate.year === request.year) : client.auditJobs[0];
   const now = new Date();
 
   const tabs = (
     <nav aria-label="Drawer tabs" className="flex border-b border-line bg-alabaster text-sm">
-      {DRAWER_TABS.map((tab) => (
+      {DRAWER_TABS.filter((tab) => !secretarial || tab === "details").map((tab) => (
         <Link
           key={tab}
           href={here(tab)}
@@ -153,7 +158,7 @@ export async function ClientDrawer({
           className={
             request.tab === tab
               ? "flex-1 border-b-2 border-cobalt bg-white px-3 py-2.5 text-center font-semibold text-cobalt"
-              : "flex-1 px-3 py-2.5 text-center text-navy/70 hover:text-navy"
+              : "flex-1 px-3 py-2.5 text-center text-navy/80 hover:text-navy"
           }
         >
           {DRAWER_TAB_LABELS[tab]}
@@ -169,9 +174,9 @@ export async function ClientDrawer({
   const openTax = client.taxJobs.filter((row) => !isTaxJobFinished(row));
   const taxSection = (
     <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Tax jobs</h3>
+      <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/80">Tax jobs</h3>
       {openTax.length === 0 ? (
-        <p className="text-sm text-navy/70">
+        <p className="text-sm text-navy/80">
           No open tax jobs.
           {client.taxJobs.length > 0 && ` ${client.taxJobs.length} finished.`}
         </p>
@@ -186,12 +191,13 @@ export async function ClientDrawer({
                 </Link>
                 <span className="flex flex-wrap items-center gap-2">
                   <StatusPill tone="muted">{TAX_STAGE_LABELS[row.stage]}</StatusPill>
+                  {despatchPending({ kind: "tax", stage: row.stage, despatchedAt: row.despatchedAt, noDespatch: row.noDespatch, finishedAt: row.stageChanges[0]?.at ?? row.createdAt }) && <DespatchFlag />}
                   {row.dueDate && days !== null ? (
                     <StatusPill tone={dueTone(days)}>
                       {formatDate(row.dueDate)} · {days < 0 ? `${-days} days overdue` : `${days} days left`}
                     </StatusPill>
                   ) : (
-                    <span className="text-xs text-navy/60">No due date</span>
+                    <span className="text-xs text-navy/80">No due date</span>
                   )}
                 </span>
               </li>
@@ -207,7 +213,7 @@ export async function ClientDrawer({
   if (request.tab === "progress" && !isAuditable(client)) {
     progress = (
       <div className="flex flex-col gap-4 p-5">
-        <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
+        <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/80">
           This client has no audit. Only tax is done for it.
         </p>
         {taxSection}
@@ -230,7 +236,7 @@ export async function ClientDrawer({
         <div className="flex flex-col gap-5 p-5">
           {client.auditJobs.length > 1 && (
             <nav aria-label="Financial year" className="flex flex-wrap items-center gap-1 text-sm">
-              <span className="mr-1 text-navy/70">FY:</span>
+              <span className="mr-1 text-navy/80">FY:</span>
               {client.auditJobs.map((candidate) => (
                 <Link
                   key={candidate.id}
@@ -252,11 +258,15 @@ export async function ClientDrawer({
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
               <StatusPill tone={daysInStageTone(days)}>{days}d in stage</StatusPill>
+              {despatchPending({ kind: "audit", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt: stageSince }) && <DespatchFlag />}
             </div>
             <Link href={`/jobs/${job.id}`} className="self-start text-sm font-semibold text-cobalt underline">
             Audit job FY {job.year}
           </Link>
-            <p className="text-xs text-navy/70">{updatedLabel(stageSince, lastChange?.by.name ?? null, now)}</p>
+            <Link href={`/jobs/${job.id}#action`} className="self-start text-sm font-semibold text-cobalt underline">
+              Go to Move stage
+            </Link>
+            <p className="text-xs text-navy/80">{updatedLabel(stageSince, lastChange?.by.name ?? null, now)}</p>
             <ol className="flex flex-col gap-1 text-sm">
               {STAGES.map((stage, index) => (
                 <li
@@ -267,7 +277,7 @@ export async function ClientDrawer({
                       ? "text-cobalt"
                       : index === currentIndex
                         ? "font-semibold text-navy before:mr-2 before:content-['●']"
-                        : "text-navy/50"
+                        : "text-navy/80"
                   }
                 >
                   {index < currentIndex && "✓ "}
@@ -294,11 +304,12 @@ export async function ClientDrawer({
           <Detail label="FYE" value={formatFye(client.fyeDay, client.fyeMonth)} />
           <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
           <Detail label="Status" value={client.dormant && client.status === "ACTIVE" ? "Dormant" : CLIENT_STATUS_LABELS[client.status]} />
-          <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
+          {!secretarial && <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />}
           <Detail label="Audit by" value={client.auditFirm?.name} />
         </dl>
+        {!secretarial && (
         <section className="flex flex-col gap-3">
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Team</h3>
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/80">Team</h3>
           <dl className="grid grid-cols-2 gap-4">
             <Detail label="Sourced by" value={client.owner.name} />
             <Detail label="Manager" value={client.manager?.name} />
@@ -308,8 +319,9 @@ export async function ClientDrawer({
             <Detail label="Signing partners" value={client.signingPartners.map((row) => row.partner.name).join(", ")} />
           </dl>
         </section>
+        )}
         <section className="flex flex-col gap-3">
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Contact</h3>
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/80">Contact</h3>
           <dl className="grid grid-cols-2 gap-4">
             <Detail label="Contact name" value={client.contactName} />
             <Detail label="Phone" value={client.contactPhone} />
@@ -324,7 +336,7 @@ export async function ClientDrawer({
   let hours: ReactNode = null;
   if (request.tab === "hours") {
     if (!job) {
-      hours = <p className="p-5 text-sm text-navy/70">No audit job yet, so no hours or handovers.</p>;
+      hours = <p className="p-5 text-sm text-navy/80">No audit job yet, so no hours or handovers.</p>;
     } else {
       const entries = await db.timesheetEntry.groupBy({
         by: ["staffId"],
@@ -344,7 +356,7 @@ export async function ClientDrawer({
       hours = (
         <div className="flex flex-col gap-5 p-5">
           <section className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/70">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/80">
               Hours on FY {job.year} (Work and Overtime)
             </h3>
             <p className="text-2xl font-semibold text-navy">{total} h</p>
@@ -353,7 +365,7 @@ export async function ClientDrawer({
                 {visible.map((row) => (
                   <li key={row.person.id} className="flex items-center justify-between gap-3 px-3 py-2">
                     <span>
-                      {row.person.name} <span className="text-xs text-navy/60">{ROLE_LABELS[row.person.role]}</span>
+                      {row.person.name} <span className="text-xs text-navy/80">{ROLE_LABELS[row.person.role]}</span>
                     </span>
                     <span className="font-medium">{row.hours} h</span>
                   </li>
@@ -361,26 +373,26 @@ export async function ClientDrawer({
               </ul>
             )}
             {visible.length < rows.length && (
-              <p className="text-xs text-navy/60">Hours by other people are not shown to your role.</p>
+              <p className="text-xs text-navy/80">Hours by other people are not shown to your role.</p>
             )}
           </section>
 
           <section className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Handover log</h3>
-            {job.stageChanges.length === 0 && <p className="text-sm text-navy/70">No stage changes yet.</p>}
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/80">Handover log</h3>
+            {job.stageChanges.length === 0 && <p className="text-sm text-navy/80">No stage changes yet.</p>}
             <ul className="flex flex-col gap-2">
               {job.stageChanges.map((change) => (
                 <li key={change.id} className="rounded-md border border-line bg-alabaster p-3 text-sm">
-                  <p className="text-xs text-navy/60">
+                  <p className="text-xs text-navy/80">
                     {change.by.name} · {formatDateTime(change.at)} · {change.hours.toString()} h
                   </p>
                   <p className="pt-1 font-medium text-navy">
                     {stageLabel(change.fromStage)} → {stageLabel(change.toStage)}
                   </p>
                   <p className="whitespace-pre-wrap pt-1 text-navy">{change.progressNote}</p>
-                  <p className="pt-1 text-xs text-navy/70">Next: {change.nextAction}</p>
+                  <p className="pt-1 text-xs text-navy/80">Next: {change.nextAction}</p>
                   {change.reviewNote && (
-                    <p className="whitespace-pre-wrap pt-1 text-xs text-navy/70">Review: {change.reviewNote}</p>
+                    <p className="whitespace-pre-wrap pt-1 text-xs text-navy/80">Review: {change.reviewNote}</p>
                   )}
                 </li>
               ))}

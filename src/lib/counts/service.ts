@@ -1,36 +1,46 @@
 import type { CountKind, Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
-import { canEditClient } from "@/lib/clients/permissions";
 import { COUNTS } from "@/lib/counts/kinds";
 import { db } from "@/lib/db";
 import { formatDate, isoDate } from "@/lib/deadlines";
 import type { FormState } from "@/lib/form-state";
 import { todayInMyt } from "@/lib/format";
 import { canRecordDocuments } from "@/lib/jobs/documents";
+import { isManagerRole } from "@/lib/roles";
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
 
-// Which counts this client needs, ticked by those who may edit the client.
-export async function setClientCounts(actor: Actor, clientId: string, chosen: readonly string[]): Promise<Result> {
+// The client's Manager or person in charge may set which counts a job needs.
+export const canSetJobCounts = (actor: Actor, client: { managerId: string | null; seniorId: string | null }): boolean =>
+  (isManagerRole(actor.role) && client.managerId === actor.id) || client.seniorId === actor.id;
+
+const REFUSED = "Only the client's Manager or person in charge can change the counts.";
+
+// Which counts one audit job needs. The change goes in the audit log.
+export async function setJobCounts(actor: Actor, jobId: string, chosen: readonly string[]): Promise<Result> {
   return db.$transaction(async (tx) => {
-    const client = await tx.client.findUnique({ where: { id: clientId } });
-    if (!client) return { ok: false, error: "Client not found." };
-    if (!canEditClient(actor, client)) return { ok: false, error: "You cannot change this client." };
-    const next = Object.fromEntries(COUNTS.map((count) => [count.flag, chosen.includes(count.kind)]));
-    const changed = COUNTS.filter((count) => next[count.flag] !== client[count.flag]);
+    const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: { client: { select: { managerId: true, seniorId: true } } } });
+    if (!job) return { ok: false, error: "Audit job not found." };
+    if (!canSetJobCounts(actor, job.client)) return { ok: false, error: REFUSED };
+    const next = countFlags(chosen);
+    const changed = COUNTS.filter((count) => next[count.flag] !== job[count.flag]);
     if (changed.length === 0) return { ok: true, message: "Nothing changed." };
-    await tx.client.update({ where: { id: clientId }, data: next });
+    await tx.auditJob.update({ where: { id: jobId }, data: next });
     await recordAudit(tx, {
-      action: "CLIENT_COUNTS_CHANGED",
+      action: "AUDIT_JOB_COUNTS_CHANGED",
       actorId: actor.id,
-      entityType: "Client",
-      entityId: clientId,
-      changes: Object.fromEntries(changed.map((count) => [count.label, { from: client[count.flag] ? "Required" : "Not required", to: next[count.flag] ? "Required" : "Not required" }])),
+      entityType: "AuditJob",
+      entityId: jobId,
+      changes: Object.fromEntries(changed.map((count) => [count.label, { from: job[count.flag] ? "Needed" : "Not needed", to: next[count.flag] ? "Needed" : "Not needed" }])),
     });
     return { ok: true, message: "Saved." };
   });
 }
+
+// The three ticks as job columns, from the kinds ticked on a form.
+export const countFlags = (chosen: readonly string[]) =>
+  Object.fromEntries(COUNTS.map((count) => [count.flag, chosen.includes(count.kind)])) as Record<(typeof COUNTS)[number]["flag"], boolean>;
 
 // Records the day a count was done on an audit job. Saving again corrects the date.
 export async function recordCount(actor: Actor, jobId: string, kind: string, countedOn: unknown): Promise<Result> {
@@ -44,7 +54,7 @@ export async function recordCount(actor: Actor, jobId: string, kind: string, cou
     const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: { client: { include: { assignedStaff: true } } } });
     if (!job) return { ok: false, error: "Audit job not found." };
     if (!canRecordDocuments(actor, job.client)) return { ok: false, error: "Only the job's team, its Manager or Admin can record counts." };
-    if (!job.client[count.flag]) return { ok: false, error: `This client does not need a ${count.label.toLowerCase()}.` };
+    if (!job[count.flag]) return { ok: false, error: `This job does not need a ${count.label.toLowerCase()}.` };
     const data = { countedOn: new Date(day), doneById: actor.id, doneAt: new Date() };
     await tx.auditCount.upsert({
       where: { jobId_kind: { jobId, kind: kind as CountKind } },

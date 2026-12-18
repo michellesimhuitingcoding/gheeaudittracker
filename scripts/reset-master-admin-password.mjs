@@ -1,4 +1,4 @@
-// Rescue: gives a locked-out Master Admin a temporary password. Run it on the
+// Rescue: gives a locked-out Master Admin a temporary password, and lifts a log-in lock. Run it on the
 // computer that holds the database:
 //   npm run reset-master-admin-password -- someone@example.com
 // The temporary password is generated here and printed once. At their next
@@ -51,7 +51,7 @@ try {
 
   await client.query("BEGIN");
   await client.query(
-    `UPDATE "Staff" SET "passwordHash" = $1, "mustChangePassword" = true, "updatedAt" = NOW() WHERE "id" = $2`,
+    `UPDATE "Staff" SET "passwordHash" = $1, "mustChangePassword" = true, "failedLogins" = 0, "lockedAt" = NULL, "updatedAt" = NOW() WHERE "id" = $2`,
     [passwordHash, id],
   );
   await client.query(

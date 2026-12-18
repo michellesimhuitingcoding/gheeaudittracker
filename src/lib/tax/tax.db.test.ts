@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { EntityType, Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { setTimeLock } from "@/lib/timesheet/billing";
-import { raiseTaxDespatchChecks, recordTaxDespatch } from "@/lib/jobs/despatch";
+import { recordTaxDespatch } from "@/lib/jobs/despatch";
 import { openTaxJobWhere } from "@/lib/tax/forms";
 import { setTaxJobBudget } from "@/lib/timecost/service";
 import { addTimesheetEntry } from "@/lib/timesheet/service";
@@ -417,25 +417,10 @@ describe("Enterprise closing steps (database)", () => {
     expect(await recordTaxDespatch(outsider, job.id, { date: today })).toMatchObject({ ok: false });
     expect(await recordTaxDespatch(biller, job.id, { date: today })).toMatchObject({ ok: false, error: "Your role does not record despatch." });
     expect(await recordTaxDespatch(senior, job.id, { date: today })).toMatchObject({ ok: true });
-    expect(await recordTaxDespatch(senior, job.id, { date: today })).toMatchObject({ ok: false, error: "The despatch is already recorded." });
+    expect(await recordTaxDespatch(senior, job.id, { date: today })).toMatchObject({ ok: false, error: "The despatch is already dealt with." });
     const done = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
     expect(done).toMatchObject({ stage: "DESPATCH", despatchedById: senior.id });
     expect(await db.taxJob.count({ where: { id: job.id, ...openTaxJobWhere } })).toBe(0);
-  });
-
-  it("warns the person in charge once when the despatch is not confirmed for a month", async () => {
-    const ent = await client("ENTERPRISE");
-    const job = await db.taxJob.create({
-      data: { clientId: ent.id, form: "FORM_B", periodEnd: new Date("2025-12-31"), stage: "DESPATCH", createdById: manager.id, createdAt: new Date(Date.now() - 50 * 86_400_000) },
-    });
-    await db.taxStageChange.create({
-      data: { jobId: job.id, fromStage: "BILL", toStage: "DESPATCH", byId: admin.id, at: new Date(Date.now() - 31 * 86_400_000), progressNote: "Bill raised.", hours: 0, nextAction: "Despatch" },
-    });
-    const warnings = () => db.notification.count({ where: { taxJobId: job.id, kind: "DESPATCH_CHECK" } });
-    await raiseTaxDespatchChecks();
-    expect(await warnings()).toBe(1);
-    await raiseTaxDespatchChecks(new Date(Date.now() + 60 * 86_400_000));
-    expect(await warnings()).toBe(1);
   });
 });
 

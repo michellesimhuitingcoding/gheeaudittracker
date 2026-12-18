@@ -23,12 +23,12 @@ export function RemarkBlock({ clientId, latest, asked, canAsk, canWrite }: Remar
       {latest ? (
         <div>
           <p className="whitespace-pre-wrap">{latest.body}</p>
-          <p className="text-xs text-navy/60">
+          <p className="text-xs text-navy/80">
             {latest.author.name}, {formatDateTime(latest.createdAt)}
           </p>
         </div>
       ) : (
-        <p className="text-navy/60">No remark yet.</p>
+        <p className="text-navy/80">No remark yet.</p>
       )}
       {canWrite && <RemarkForm action={addRemarkAction.bind(null, clientId)} />}
       {canAsk && !asked && <AskForUpdateButton action={requestRemarkAction.bind(null, clientId)} />}

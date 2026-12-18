@@ -109,7 +109,6 @@ export const revisionAnswerFormValues = (formData: FormData) => ({
   submittedOn: text(formData, "submittedOn"),
   hours: text(formData, "hours"),
 });
-export const revisionDateFormValues = (formData: FormData) => ({ dueOn: text(formData, "dueOn") });
 
 export const taxStageFormValues = (formData: FormData) => ({
   fromStage: text(formData, "fromStage"),
@@ -118,13 +117,6 @@ export const taxStageFormValues = (formData: FormData) => ({
   nextAction: text(formData, "nextAction"),
   reviewNote: text(formData, "reviewNote"),
   submittedOn: text(formData, "submittedOn"),
-});
-
-export const createTaxJobFormValues = (formData: FormData) => ({
-  form: text(formData, "form"),
-  year: text(formData, "year"),
-  title: text(formData, "title"),
-  noticeDate: text(formData, "noticeDate"),
 });
 
 export const dueDateFormValues = (formData: FormData) => ({

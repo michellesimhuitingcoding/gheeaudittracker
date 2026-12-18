@@ -6,8 +6,6 @@ import { passwordSchema } from "@/lib/staff-schema";
 // Who receives "Forgot password?" requests (they reset passwords on the staff page).
 export const HANDLE_RESET_REQUESTS: readonly Role[] = ["MASTER_ADMIN"];
 
-export const CHANGE_PASSWORD_PATH = "/account/password";
-
 export const RESET_REQUESTED_MESSAGE =
   "If an account exists for that email, the Master Admin has been asked to reset the password. They will give you a new password.";
 export const PASSWORD_CHANGED_MESSAGE = "Password changed.";

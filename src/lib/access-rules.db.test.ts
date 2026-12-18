@@ -21,7 +21,7 @@ describe("fixes", () => {
     const base = { date: todayInMyt(), jobId: job.id, hours: 1 };
     expect(await addTimesheetEntry(s, { ...base, category: "WORK" })).toMatchObject({ ok: false });
     expect(await addTimesheetEntry(s, { ...base, category: "STOCK_COUNT" })).toMatchObject({ ok: false });
-    await db.client.update({ where: { id: c.id }, data: { needsStockCount: true } });
+    await db.auditJob.update({ where: { id: job.id }, data: { needsStockCount: true } });
     expect(await addTimesheetEntry(s, { ...base, category: "STOCK_COUNT" })).toMatchObject({ ok: true });
     expect(await addTimesheetEntry(s, { ...base, category: "WORK", note: "n" })).toMatchObject({ ok: true });
   });

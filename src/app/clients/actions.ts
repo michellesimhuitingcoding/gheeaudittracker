@@ -78,14 +78,25 @@ export async function setClientRemovedAction(clientId: string, removed: boolean)
 
 export async function sendCompanyBillAction(clientId: string, year: number, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  const result = await sendCompanyBill(actor, clientId, year, { audit: formData.get("audit") ?? undefined, tax: formData.get("tax") ?? undefined });
+  const result = await sendCompanyBill(actor, clientId, year, {
+    audit: formData.get("audit") ?? undefined,
+    tax: formData.get("tax") ?? undefined,
+    auditNoCharge: formData.get("auditNoCharge") ?? undefined,
+    auditReason: formData.get("auditReason") ?? undefined,
+    taxNoCharge: formData.get("taxNoCharge") ?? undefined,
+    taxReason: formData.get("taxReason") ?? undefined,
+  });
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }
 
 export async function sendAdminWorkBillAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  const result = await sendAdminWorkBill(actor, clientId, { amount: formData.get("amount") ?? undefined, noCharge: formData.get("decision") === "none" });
+  const result = await sendAdminWorkBill(actor, clientId, {
+    amount: formData.get("amount") ?? undefined,
+    noCharge: formData.get("noCharge") === "on",
+    reason: formData.get("reason") ?? undefined,
+  });
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

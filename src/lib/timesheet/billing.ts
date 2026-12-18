@@ -85,20 +85,40 @@ function billAmount(input: unknown): number | null | false {
   return Number.isFinite(amount) && amount > 0 && amount < MAX_AMOUNT ? Math.round(amount * 100) / 100 : false;
 }
 
+export const NO_CHARGE_REASON_MAX = 200;
+
+// A part can be marked no charge, which needs a reason the firm can look back on.
+function noCharge(flag: unknown, reason: unknown): { reason: string } | "missing" | null {
+  if (!flag || flag === "false") return null;
+  const text = typeof reason === "string" ? reason.trim() : "";
+  return text.length >= 3 && text.length <= NO_CHARGE_REASON_MAX ? { reason: text } : "missing";
+}
+
+// A bill waiting for Admin this many days or more is flagged.
+export const UNBILLED_FLAG_DAYS = 30;
+export const daysWaitingFor = (sentAt: Date, now = new Date()) => Math.max(0, Math.floor((now.getTime() - sentAt.getTime()) / 86_400_000));
+
+export const INVOICE_PATTERN = /^[\w\-/. #]{1,40}$/;
+
 // The client's Manager or Partner sends Admin one bill for the company's year: an amount for the audit
 // and one for the tax services. Sending again before Admin has billed replaces it.
 export async function sendCompanyBill(
   actor: Actor,
   clientId: string,
   year: number,
-  input: { audit?: unknown; tax?: unknown },
+  input: { audit?: unknown; tax?: unknown; auditNoCharge?: unknown; auditReason?: unknown; taxNoCharge?: unknown; taxReason?: unknown },
   now = new Date(),
 ): Promise<Result> {
-  const audit = billAmount(input.audit);
-  const tax = billAmount(input.tax);
+  const auditFree = noCharge(input.auditNoCharge, input.auditReason);
+  const taxFree = noCharge(input.taxNoCharge, input.taxReason);
+  if (auditFree === "missing") return { ok: false, fieldErrors: { auditReason: ["Give a reason for no charge (at least 3 characters)."] } };
+  if (taxFree === "missing") return { ok: false, fieldErrors: { taxReason: ["Give a reason for no charge (at least 3 characters)."] } };
+  // A part marked no charge ignores any amount typed beside it.
+  const audit = auditFree ? 0 : billAmount(input.audit);
+  const tax = taxFree ? 0 : billAmount(input.tax);
   if (audit === false) return { ok: false, fieldErrors: { audit: ["Enter a valid amount."] } };
   if (tax === false) return { ok: false, fieldErrors: { tax: ["Enter a valid amount."] } };
-  if (audit === null && tax === null) return { ok: false, error: "Enter the amount to bill." };
+  if (audit === null && tax === null) return { ok: false, error: "Enter the amount to bill, or mark it no charge with a reason." };
 
   return db.$transaction(async (tx) => {
     const client = await tx.client.findUnique({
@@ -139,11 +159,13 @@ export async function sendCompanyBill(
     };
     const base = { upTo: today, sentById: actor.id, sentAt: now, groupId };
     if (audit !== null) {
-      await tx.timeBilling.create({ data: { ...base, jobId: auditJob!.id, amount: audit.toFixed(2), hours: await hoursOf({ jobId: auditJob!.id }) } });
+      await tx.timeBilling.create({
+        data: { ...base, jobId: auditJob!.id, amount: audit.toFixed(2), hours: await hoursOf({ jobId: auditJob!.id }), noChargeReason: auditFree ? auditFree.reason : null },
+      });
     }
     if (tax !== null) {
       const hours = await hoursOf({ taxJobId: { in: client.taxJobs.map((job) => job.id) } });
-      await tx.timeBilling.create({ data: { ...base, taxJobId: taxJob!.id, amount: tax.toFixed(2), hours } });
+      await tx.timeBilling.create({ data: { ...base, taxJobId: taxJob!.id, amount: tax.toFixed(2), hours, noChargeReason: taxFree ? taxFree.reason : null } });
     }
 
     const total = (audit ?? 0) + (tax ?? 0);
@@ -154,7 +176,10 @@ export async function sendCompanyBill(
         recipientId: admin.id,
         clientId,
         kind: "TIME_TO_BILL" as const,
-        message: `${client.name}, ${year}: ${formatRinggit(total)} is ready to bill.`,
+        message:
+          total > 0
+            ? `${client.name}, ${year}: ${formatRinggit(total)} is ready to bill${auditFree || taxFree ? " (part of it is no charge)" : ""}.`
+            : `${client.name}, ${year}: no charge. Please record it.`,
       })),
     });
     await recordAudit(tx, {
@@ -162,27 +187,32 @@ export async function sendCompanyBill(
       actorId: actor.id,
       entityType: "Client",
       entityId: clientId,
-      changes: { year, amount: total.toFixed(2), audit: audit?.toFixed(2) ?? null, tax: tax?.toFixed(2) ?? null },
+      changes: {
+        year,
+        amount: total.toFixed(2),
+        audit: auditFree ? `No charge: ${auditFree.reason}` : (audit?.toFixed(2) ?? null),
+        tax: taxFree ? `No charge: ${taxFree.reason}` : (tax?.toFixed(2) ?? null),
+      },
     });
-    return { ok: true, message: `${formatRinggit(total)} sent to Admin to bill.` };
+    return { ok: true, message: total > 0 ? `${formatRinggit(total)} sent to Admin to bill.` : "Sent to Admin to record as no charge." };
   }, serializable);
 }
 
-// The day up to which a company's admin work has been settled or sent, so time up to it is locked.
-export async function adminLockedUpTo(tx: Tx, clientId: string): Promise<Date | null> {
-  const row = await tx.timeBilling.aggregate({ where: { clientId }, _max: { upTo: true } });
-  return row._max.upTo;
-}
-
-// The Manager or Partner settles the company's admin work since the last time: an amount for Admin to
-// bill, or No charge (which settles it at once). Sending again before Admin has billed replaces it.
+// The Manager or Partner settles admin work on a company that has changed auditor or is closing (a clearance
+// letter, say): no job is open for it, so the bill belongs to the company. It is an amount for Admin to bill, or
+// No charge with a reason. No hours are kept: nobody logs time against such a company. Sending again before Admin
+// has billed replaces it.
 export async function sendAdminWorkBill(
   actor: Actor,
   clientId: string,
-  input: { amount?: unknown; noCharge?: boolean },
+  input: { amount?: unknown; noCharge?: boolean; reason?: unknown },
   now = new Date(),
 ): Promise<Result> {
-  const amount = input.noCharge ? 0 : billAmount(input.amount);
+  const free = Boolean(input.noCharge);
+  const checked = free ? noCharge(true, input.reason) : null;
+  if (checked === "missing") return { ok: false, fieldErrors: { reason: [`Say why there is no charge (3 to ${NO_CHARGE_REASON_MAX} characters).`] } };
+  const reason = checked ? checked.reason : null;
+  const amount = free ? 0 : billAmount(input.amount);
   if (amount === false) return { ok: false, fieldErrors: { amount: ["Enter a valid amount."] } };
   if (amount === null) return { ok: false, fieldErrors: { amount: ["Enter the amount, or choose No charge."] } };
 
@@ -192,75 +222,76 @@ export async function sendAdminWorkBill(
     if (!canAdvanceLock(actor, client, "REVIEWED")) {
       return { ok: false, error: "Only the client's Manager or Partner can settle its admin work." };
     }
-    const settled = await tx.timeBilling.aggregate({ where: { clientId, billedAt: { not: null } }, _max: { upTo: true } });
-    const sum = await tx.timesheetEntry.aggregate({
-      where: { clientId, category: { in: BILLABLE_CATEGORIES.slice() }, ...(settled._max.upTo ? { date: { gt: settled._max.upTo } } : {}) },
-      _sum: { hours: true },
-    });
-    const hours = Number(sum._sum.hours ?? 0);
-    if (hours === 0) return { ok: false, error: "There is no new admin work to settle." };
-
+    const existing = await tx.timeBilling.findMany({ where: { clientId, billedAt: null } });
     await tx.timeBilling.deleteMany({ where: { clientId, billedAt: null } });
-    const free = amount === 0;
     await tx.timeBilling.create({
       data: {
         clientId,
         upTo: new Date(`${todayInMyt(now)}T00:00:00Z`),
-        hours: hours.toFixed(2),
+        hours: "0",
         amount: amount.toFixed(2),
+        noChargeReason: reason,
         sentById: actor.id,
         sentAt: now,
         groupId: randomUUID(),
-        ...(free ? { billedById: actor.id, billedAt: now } : {}),
       },
     });
-    if (!free) {
-      const admins = await tx.staff.findMany({ where: { active: true, role: { in: [...BILLING_ROLES] } }, select: { id: true } });
-      await tx.notification.createMany({
-        data: admins.map((admin) => ({
-          recipientId: admin.id,
-          clientId,
-          kind: "TIME_TO_BILL" as const,
-          message: `${client.name}, admin work: ${formatRinggit(amount)} is ready to bill.`,
-        })),
-      });
-    }
+    await tx.notification.updateMany({ where: { clientId, kind: "TIME_TO_BILL", closedAt: null }, data: { closedAt: now } });
+    // A no charge bill still goes to Admin, who records it, just like the job bills.
+    const admins = await tx.staff.findMany({ where: { active: true, role: { in: [...BILLING_ROLES] } }, select: { id: true } });
+    await tx.notification.createMany({
+      data: admins.map((admin) => ({
+        recipientId: admin.id,
+        clientId,
+        kind: "TIME_TO_BILL" as const,
+        message: free ? `${client.name}, admin work: no charge (${reason}). Please record it.` : `${client.name}, admin work: ${formatRinggit(amount)} is ready to bill.`,
+      })),
+    });
     await recordAudit(tx, {
       action: "TIMESHEET_SENT_TO_BILL",
       actorId: actor.id,
       entityType: "Client",
       entityId: clientId,
-      changes: { adminWork: true, hours: hours.toFixed(2), amount: free ? "No charge" : amount.toFixed(2) },
+      changes: { adminWork: true, amount: free ? `No charge: ${reason}` : amount.toFixed(2), replaced: existing.length > 0 ? "an earlier unbilled figure" : null },
     });
-    return { ok: true, message: free ? "Settled as no charge." : `${formatRinggit(amount)} sent to Admin to bill.` };
+    return { ok: true, message: free ? "Sent to Admin to record as no charge." : `${formatRinggit(amount)} sent to Admin to bill.` };
   }, serializable);
 }
 
-// Only Admin records that the bill has been raised.
-export async function markTimeBilled(actor: Actor, billingId: string): Promise<Result> {
+// Only Admin records that the bill has been raised, with its invoice number. A bill that is all no charge needs none.
+export async function markTimeBilled(actor: Actor, billingId: string, invoiceInput?: unknown): Promise<Result> {
   return db.$transaction(async (tx) => {
     const row = await tx.timeBilling.findUnique({
       where: { id: billingId },
       include: {
-        job: { select: { clientId: true, client: { select: { managerId: true, partnerId: true } } } },
-        taxJob: { select: { clientId: true, client: { select: { managerId: true, partnerId: true } } } },
+        job: { select: { clientId: true } },
+        taxJob: { select: { clientId: true } },
       },
     });
+    // A bill belongs to a job, or straight to a company (admin work after it has changed auditor or is closing).
     const ownerId = row?.job?.clientId ?? row?.taxJob?.clientId ?? row?.clientId;
     if (!row || !ownerId) return { ok: false, error: "Nothing to bill was found." };
     if (!BILLING_ROLES.includes(actor.role)) return { ok: false, error: "Only Admin can mark this billed." };
     if (row.billedAt) return { ok: false, error: "This is already marked billed." };
 
     const parts = row.groupId ? await tx.timeBilling.findMany({ where: { groupId: row.groupId, billedAt: null } }) : [row];
-    await tx.timeBilling.updateMany({ where: { id: { in: parts.map((part) => part.id) } }, data: { billedById: actor.id, billedAt: new Date() } });
+    const charged = parts.some((part) => !part.noChargeReason && Number(part.amount) > 0);
+    const invoiceNo = typeof invoiceInput === "string" ? invoiceInput.trim() : "";
+    if (charged && !invoiceNo) return { ok: false, fieldErrors: { invoiceNo: ["Enter the invoice number."] } };
+    if (invoiceNo && !INVOICE_PATTERN.test(invoiceNo)) return { ok: false, fieldErrors: { invoiceNo: ["Use up to 40 letters, numbers, spaces, - / . or #."] } };
+
+    await tx.timeBilling.updateMany({
+      where: { id: { in: parts.map((part) => part.id) } },
+      data: { billedById: actor.id, billedAt: new Date(), invoiceNo: invoiceNo || null },
+    });
     await tx.notification.updateMany({ where: { clientId: ownerId, kind: "TIME_TO_BILL", closedAt: null }, data: { closedAt: new Date() } });
     await recordAudit(tx, {
       action: "TIMESHEET_TIME_BILLED",
       actorId: actor.id,
       entityType: "Client",
       entityId: ownerId,
-      changes: { amount: parts.reduce((sum, part) => sum + Number(part.amount), 0).toFixed(2) },
+      changes: { amount: parts.reduce((sum, part) => sum + Number(part.amount), 0).toFixed(2), invoiceNo: invoiceNo || null },
     });
-    return { ok: true, message: "Marked billed." };
+    return { ok: true, message: charged ? `Marked billed. Invoice ${invoiceNo}.` : "Recorded as no charge." };
   }, serializable);
 }

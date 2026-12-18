@@ -39,10 +39,12 @@ describe("staff input validation", () => {
     expect(fieldErrors({ ...valid, role: "OWNER", password: "long-enough-pass" }).role).toEqual(["Choose a role."]);
   });
 
-  it("requires passwords of at least 12 characters", () => {
+  it("requires passwords of at least 8 characters", () => {
     expect(fieldErrors({ ...valid, password: "short" }).password).toEqual([
-      "Password must be at least 12 characters.",
+      "Password must be at least 8 characters.",
     ]);
     expect(fieldErrors({ ...valid, password: "twelve-chars" })).toEqual({});
+    expect(fieldErrors({ ...valid, password: "12345678" })).toEqual({});
+    expect(fieldErrors({ ...valid, password: "1234567" }).password).toHaveLength(1);
   });
 });

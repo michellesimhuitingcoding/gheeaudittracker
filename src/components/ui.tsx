@@ -1,8 +1,7 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Tone } from "@/lib/status-tones";
 
-// Shared GHEE SPACE building blocks: tables, status pills, stat cards and
+// Shared Ghee Space building blocks: tables, status pills and
 // form cards. Palette only (navy, cobalt, gold, alabaster, line); no motion.
 
 export type { Tone };
@@ -15,7 +14,7 @@ const PILL_CLASSES: Record<Tone, string> = {
   // Overdue, urgent.
   alert: "border-navy bg-navy text-gold",
   // Inactive, not started.
-  muted: "border-line bg-alabaster text-navy/70",
+  muted: "border-line bg-alabaster text-navy/80",
 };
 
 // `wrap` lets a long label run onto a second line instead of overflowing.
@@ -37,42 +36,6 @@ export function DataTable({ className = "", children }: { className?: string; ch
       <table className="data-table">{children}</table>
     </div>
   );
-}
-
-export function StatCard({
-  label,
-  value,
-  context,
-  href,
-  accent = "cobalt",
-}: {
-  label: string;
-  value: ReactNode;
-  context?: ReactNode;
-  href?: string;
-  accent?: "cobalt" | "gold";
-}) {
-  const className = `flex min-w-0 flex-col gap-1 rounded-lg border border-t-4 border-line bg-white p-5 ${
-    accent === "gold" ? "border-t-gold" : "border-t-cobalt"
-  } ${href ? "hover:border-cobalt hover:border-t-cobalt" : ""}`;
-  const body = (
-    <>
-      <span className="text-xs font-semibold uppercase tracking-wider text-navy/70">{label}</span>
-      <span className="text-2xl font-bold text-navy">{value}</span>
-      {context && <span className="text-xs text-navy/70">{context}</span>}
-    </>
-  );
-  return href ? (
-    <Link href={href} className={className}>
-      {body}
-    </Link>
-  ) : (
-    <div className={className}>{body}</div>
-  );
-}
-
-export function StatGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
 }
 
 // A white card with a section header, for page panels and form groups.

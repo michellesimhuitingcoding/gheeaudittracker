@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
+import { picLine } from "@/lib/clients/pic-line";
 import { stillOurClient } from "@/lib/clients/working";
 import { isTaxJobFinished } from "@/lib/tax/forms";
+import { DespatchFlag } from "@/components/despatch-flag";
+import { despatchPending } from "@/lib/jobs/despatch-flag";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ClosureBadge } from "@/components/closure-badge";
 import { PageShell } from "@/components/page-shell";
 import { JobsTabs } from "@/components/jobs-tabs";
 import { Card, DataTable, StatusPill } from "@/components/ui";
+import { NoPermission } from "@/components/no-permission";
 import { clientListFilter } from "@/lib/clients/permissions";
+import { isSecretarialRole } from "@/lib/roles";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
@@ -31,6 +36,7 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 
 async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
   const viewer = await requireStaff();
+  if (isSecretarialRole(viewer.role)) return <NoPermission />;
   const search = await searchParams;
   const filter = parseTaxFilter(first(search.filter));
   const showDone = first(search.done) === "1";
@@ -40,7 +46,8 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
   const all = await db.taxJob.findMany({
     where: { client: { AND: [clientListFilter(viewer) ?? { id: "none" }, stillOurClient] } },
     include: {
-      client: { select: { id: true, name: true, entityType: true, closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } }, manager: { select: { name: true } }, senior: { select: { name: true } } } },
+      stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
+      client: { select: { id: true, name: true, entityType: true, closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } }, manager: { select: { name: true } }, senior: { select: { name: true } }, assignedStaff: { select: { staff: { select: { name: true } } } } } },
     },
   });
   const open = all.filter((job) => showDone || !isTaxJobFinished(job));
@@ -68,7 +75,10 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
             {TAX_FILTER_LABELS[key]} · {count(key)}
           </Link>
         ))}
-        <Link href={href(filter, !showDone)} className="ml-auto text-navy underline hover:text-cobalt">
+        <Link href="/cp204" className="ml-auto rounded-full border border-gold bg-gold/15 px-4 py-1.5 font-semibold text-navy hover:border-navy">
+          CP204 follow-up
+        </Link>
+        <Link href={href(filter, !showDone)} className="text-navy underline hover:text-cobalt">
           {showDone ? "Hide finished jobs" : "Show finished jobs"}
         </Link>
       </nav>
@@ -103,18 +113,21 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
                   <StatusPill tone={isTaxJobFinished(job) ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
                     {taxStageName(job.stage, job.form, job.client.entityType)}
                   </StatusPill>
+                  {despatchPending({ kind: "tax", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt: job.stageChanges[0]?.at ?? job.createdAt }) && (
+                    <span className="ml-2"><DespatchFlag /></span>
+                  )}
                 </td>
                 <td className="whitespace-nowrap">{job.submittedOn ? formatDate(job.submittedOn) : "—"}</td>
                 <td className="whitespace-nowrap">{job.mitrsUploadedAt ? formatDate(job.mitrsUploadedAt) : "—"}</td>
                 <td className="whitespace-nowrap">{job.taxPaidOn ? formatDate(job.taxPaidOn) : "—"}</td>
                 <td>{job.client.manager?.name ?? "—"}</td>
-                <td>{job.client.senior?.name ?? "—"}</td>
+                <td>{picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name))}</td>
               </tr>
             );
           })}
           {jobs.length === 0 && (
             <tr>
-              <td colSpan={9} className="text-navy/70">
+              <td colSpan={9} className="text-navy/80">
                 No tax jobs here. Open one from a client&rsquo;s page.
               </td>
             </tr>

@@ -9,7 +9,7 @@ import pg from "pg";
 
 config({ path: [".env.local", ".env"], quiet: true });
 
-const MIN_PASSWORD_LENGTH = 12;
+const MIN_PASSWORD_LENGTH = 8;
 
 function fail(message) {
   process.stderr.write(`${message}\n`);

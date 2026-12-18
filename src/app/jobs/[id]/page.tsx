@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
 import { Card, DataTable, StatusPill } from "@/components/ui";
-import { canViewClient } from "@/lib/clients/permissions";
+import { NoPermission } from "@/components/no-permission";
+import { canViewClient, secretarialSeesJob } from "@/lib/clients/permissions";
+import { isSecretarialRole } from "@/lib/roles";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { periodEndFor, taxStageName } from "@/lib/tax/forms";
@@ -13,6 +15,9 @@ import { formatDateTime, todayInMyt } from "@/lib/format";
 import { canConfirmPreAuditDeadline, canSetPreAuditDeadline } from "@/lib/jobs/deadline";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { canCreateAuditJob } from "@/lib/jobs/service";
+import { picLine } from "@/lib/clients/pic-line";
+import { recentWorkText } from "@/lib/checkin/recent";
+import { canAddAssistingStaff } from "@/lib/jobs/team";
 import { TeamCard, TimesheetCard } from "../job-cards";
 import { stageTone } from "@/lib/status-tones";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
@@ -49,6 +54,7 @@ import {
   completeSecretarialStepAction,
   delegatePreAuditAction,
   recordDespatchAction,
+  recordNoDespatchAction,
   confirmPreAuditDeadlineAction,
   moveAuditStageAction,
 } from "../actions";
@@ -58,7 +64,10 @@ import { ArchiveButton, DatedForm } from "../completion-forms";
 import { NotesSection } from "../../notes/notes-section";
 import { timesheetCategories } from "@/lib/timesheet/permissions";
 import { CountsCard, ExtensionRequests } from "./job-batch";
-import { AdminStepButton, DespatchForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
+import { DespatchFlag } from "@/components/despatch-flag";
+import { despatchPending } from "@/lib/jobs/despatch-flag";
+import { daysSince } from "@/lib/checkin/activity";
+import { AdminStepButton, DespatchForm, NoDespatchForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
 
 import { ScrollToHash } from "@/components/scroll-to-hash";
 
@@ -74,6 +83,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         include: {
           signingPartners: true,
           senior: { select: { name: true } },
+          manager: { select: { name: true } },
           assignedStaff: { include: { staff: { select: { name: true } } } },
         },
       },
@@ -92,6 +102,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
     },
   });
   if (!job) notFound();
+  // Secretarial read only the audit jobs that have reached final review.
+  const secretarial = isSecretarialRole(viewer.role);
+  if (secretarial && !secretarialSeesJob(job.stage)) return <NoPermission />;
   // The Form C job for the same year end. It opens by itself when final review and finalisation is done.
   const formC =
     job.client.entityType === "SDN_BHD" && job.client.services.includes("TAX")
@@ -106,17 +119,18 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   const signingPartnerIds = job.client.signingPartners.map((row) => row.partnerId);
   const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
   // Everyone can read a job. Only the client's team can move the stage or add notes.
-  const canWork = canViewClient(viewer, { ...job.client, assignedStaffIds });
+  const canWork = secretarial || canViewClient(viewer, { ...job.client, assignedStaffIds });
 
   const entries = await db.timesheetEntry.findMany({
     where: { jobId: job.id },
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     include: { staff: { select: { id: true, name: true, role: true } } },
   });
-  const people = canCreateAuditJob(viewer, job.client)
+  const asManager = canCreateAuditJob(viewer, job.client);
+  const people = asManager || canAddAssistingStaff(viewer, job.client)
     ? await clientPeopleOptions({ ...job.client, signingPartnerIds, assignedStaffIds })
     : null;
-  const teamChoice = people ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds } : null;
+  const teamChoice = people ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds, assistOnly: !asManager } : null;
 
   const move = checkStageMove(viewer, job.stage, {
     ...job.client,
@@ -136,9 +150,20 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             <Link href={`/clients/${job.client.id}`} className="text-lg font-semibold text-navy hover:text-cobalt hover:underline">
               {job.client.name}
             </Link>
-            <span className="text-sm text-navy/70">Financial year {job.year}</span>
+            <span className="text-sm text-navy/80">Financial year {job.year}</span>
+            {!secretarial && (
+              <>
+                <span className="text-sm text-navy/80">
+                  Manager {job.client.manager?.name ?? "—"} · PIC {picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name))}
+                </span>
+                <span className="text-sm text-navy/80">{recentWorkText(entries.map((entry) => ({ name: entry.staff.name, date: entry.date })))}</span>
+              </>
+            )}
           </div>
           <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
+          {despatchPending({ kind: "audit", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt: job.stageChanges[0]?.at ?? job.createdAt }) && (
+            <a href="#despatch"><DespatchFlag days={daysSince(job.stageChanges[0]?.at ?? job.createdAt)} /></a>
+          )}
         </div>
         <div className="flex flex-wrap gap-3">
           {canWork && timesheetCategories(viewer.role).length > 0 && job.timesheetLock === "OPEN" && (
@@ -153,7 +178,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           )}
         </div>
         {last && (
-          <span className="text-xs text-navy/70">
+          <span className="text-xs text-navy/80">
             Last updated by {last.by.name} at {formatDateTime(last.at)}
           </span>
         )}
@@ -167,7 +192,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
                   ? "border-cobalt/30 bg-cobalt/10 text-cobalt"
                   : index === currentIndex
                     ? "border-cobalt bg-cobalt text-white"
-                    : "border-line bg-alabaster text-navy/60"
+                    : "border-line bg-alabaster text-navy/80"
               }`}
             >
               {STAGE_LABELS[stage]}
@@ -176,10 +201,12 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </ol>
       </section>
 
+      {!secretarial && (
+      <>
       {job.stage === "PRINTING" ? (
         <div id="action" className="scroll-mt-20">
         <Card title="Printing and billing">
-          <p className="mb-3 text-sm text-navy/70">
+          <p className="mb-3 text-sm text-navy/80">
             Audit Admin prints the report and Admin raises the bill, in either order. The audit is complete when both are done.
           </p>
           <ul className="flex flex-col gap-4">
@@ -190,7 +217,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
                 <li key={step} className="flex flex-col gap-2">
                   <span className="text-sm font-medium text-navy">
                     {text.title}:{" "}
-                    {on ? <span className="font-normal">{text.done} on {formatDate(on)}</span> : <span className="font-normal text-navy/70">not done yet</span>}
+                    {on ? <span className="font-normal">{text.done} on {formatDate(on)}</span> : <span className="font-normal text-navy/80">not done yet</span>}
                   </span>
                   {!closingStepDone(step, job) && canWork && closingStepsFor(viewer.role, job).includes(step) && (
                     <AdminStepButton
@@ -221,7 +248,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       <div id="action" className="scroll-mt-20">
       <Card title="Move stage" className="border-2 !border-cobalt">
         {!canWork ? (
-          <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
+          <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/80">
             Only the client’s team can move this job’s stage.
           </p>
         ) : move.ok ? (
@@ -232,7 +259,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             needsReviewNote={needsReviewNote(job.stage)}
           />
         ) : (
-          <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">{move.reason}</p>
+          <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/80">{move.reason}</p>
         )}
       </Card>
       </div>
@@ -255,14 +282,14 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           <p className="text-sm font-semibold text-gold-ink">The accounts have not been received yet.</p>
         )}
         {job.documents.length === 0 ? (
-          <p className="text-sm text-navy/70">No documents recorded.</p>
+          <p className="text-sm text-navy/80">No documents recorded.</p>
         ) : (
           <ul className="flex flex-col divide-y divide-line">
             {job.documents.map((row) => (
               <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm text-navy">
                 <span>
                   <span className="font-semibold">{row.name}</span>
-                  <span className="text-navy/60"> · received {formatDate(row.receivedOn)} by {row.receivedBy.name}</span>
+                  <span className="text-navy/80"> · received {formatDate(row.receivedOn)} by {row.receivedBy.name}</span>
                 </span>
                 {canRecordDocuments(viewer, job.client) && (
                   <RemoveDocumentButton action={removeAuditDocumentAction.bind(null, row.id)} name={row.name} />
@@ -281,11 +308,11 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           <p className="text-sm text-navy">
             {formatDate(job.preAuditDeadline)}
             {job.preAuditDeadlineConfirmedBy && (
-              <span className="text-navy/60"> · set by {job.preAuditDeadlineConfirmedBy.name}</span>
+              <span className="text-navy/80"> · set by {job.preAuditDeadlineConfirmedBy.name}</span>
             )}
           </p>
         ) : (
-          <p className="text-sm text-navy/60">Not set yet.</p>
+          <p className="text-sm text-navy/80">Not set yet.</p>
         )}
         {canSetPreAuditDeadline(viewer, { managerId: job.client.managerId, partnerId: job.client.partnerId, signingPartnerIds }) && (
           <PreAuditDeadlineForm
@@ -302,7 +329,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           {job.preAuditDelegatedAt ? (
             <p className="text-sm text-navy">
               The Partner has handed this approval to the Manager
-              {job.preAuditDelegatedBy && <span className="text-navy/60"> · by {job.preAuditDelegatedBy.name}</span>}. The Manager can now
+              {job.preAuditDelegatedBy && <span className="text-navy/80"> · by {job.preAuditDelegatedBy.name}</span>}. The Manager can now
               approve it.
             </p>
           ) : (
@@ -358,13 +385,13 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
               <li key={row.id} className="flex flex-col gap-2 py-3 text-sm text-navy">
                 <span className="flex flex-wrap items-center gap-2">
                   <StatusPill tone={row.closedAt ? "muted" : row.answer ? "cobalt" : "gold"}>{row.closedAt ? "Closed" : row.answer ? "Answered" : "Open"}</StatusPill>
-                  <span className="text-navy/60">{row.raisedBy.name} · {formatDateTime(row.raisedAt)}</span>
+                  <span className="text-navy/80">{row.raisedBy.name} · {formatDateTime(row.raisedAt)}</span>
                 </span>
                 <p className="whitespace-pre-wrap font-semibold">{row.question}</p>
                 {row.answer && row.answeredAt && (
                   <p className="whitespace-pre-wrap border-l-2 border-line pl-3">
                     {row.answer}
-                    <span className="block text-navy/60">{row.answeredBy?.name} · {formatDateTime(row.answeredAt)}</span>
+                    <span className="block text-navy/80">{row.answeredBy?.name} · {formatDateTime(row.answeredAt)}</span>
                   </p>
                 )}
                 {!row.closedAt && canAnswerQuery(viewer.id, job.client) && (
@@ -381,6 +408,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </div>
       )}
 
+      </>
+      )}
+
       {job.stage && SECRETARIAL_STAGES.includes(job.stage) && (
         <div id="secretarial" className="scroll-mt-20">
         <Card title="Secretarial">
@@ -388,7 +418,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             {job.xbrlGeneratedAt ? (
               <p>
                 <span className="font-semibold">XBRL generated:</span> {formatDate(job.xbrlGeneratedAt)}
-                {job.xbrlGeneratedBy && <span className="text-navy/60"> · {job.xbrlGeneratedBy.name}</span>}
+                {job.xbrlGeneratedBy && <span className="text-navy/80"> · {job.xbrlGeneratedBy.name}</span>}
               </p>
             ) : (
               <>
@@ -399,7 +429,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
               </>
             )}
           </div>
-          <p className="mb-3 text-sm text-navy/70">
+          <p className="mb-3 text-sm text-navy/80">
             The auditor provides the report and XBRL. Secretarial acknowledges both and submits the MBRS, normally after printing.
             Neither holds up the audit.
           </p>
@@ -415,10 +445,10 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
                     {on ? (
                       <span className="font-normal">
                         {text.done} on {formatDate(on)}
-                        {by && <span className="text-navy/60"> · recorded by {by.name}</span>}
+                        {by && <span className="text-navy/80"> · recorded by {by.name}</span>}
                       </span>
                     ) : (
-                      <span className="font-normal text-navy/70">not done yet</span>
+                      <span className="font-normal text-navy/80">not done yet</span>
                     )}
                   </span>
                   {!secretarialStepDone(step, job) && canWork && canRecordSecretarial(viewer.role) && job.xbrlGeneratedAt && (
@@ -437,19 +467,28 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </div>
       )}
 
+      {!secretarial && (
+      <>
       {job.stage === "DESPATCH" && (
         <div id="despatch" className="scroll-mt-20">
         <Card title="Despatch">
           {job.despatchedAt ? (
             <p className="text-sm text-navy">
-              Despatched on {formatDate(job.despatchedAt)}
-              {job.despatchedBy && <span className="text-navy/60"> · recorded by {job.despatchedBy.name}</span>}.
+              {job.despatchMethod === "CLIENT_COLLECTED" ? "Collected by the client" : "Despatched by the company"} on {formatDate(job.despatchedAt)}
+              {job.despatchedBy && <span className="text-navy/80"> · recorded by {job.despatchedBy.name}</span>}.
             </p>
+          ) : job.noDespatch ? (
+            <p className="text-sm text-navy">Nothing to despatch: {job.noDespatchNote ?? "nothing is handed over"}.</p>
           ) : (
             <>
-              <p className="text-sm text-navy">This audit is complete. The person in charge may note the date the signed report went out.</p>
+              <p className="text-sm text-navy">
+                This audit is complete. Record how everything (documents, signed copies and the report) went back to the client: despatched by the company, or collected by the client, with the date. If nothing is handed over, say so. Nobody is chased, but the job shows &ldquo;Despatch not done&rdquo; until you do.
+              </p>
               {canWork && canRecordDespatch(viewer.role) && (
-                <DespatchForm action={recordDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+                <div className="flex flex-col gap-4">
+                  <DespatchForm action={recordDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+                  <NoDespatchForm action={recordNoDespatchAction.bind(null, job.id)} />
+                </div>
               )}
             </>
           )}
@@ -462,14 +501,14 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           {job.archivedAt ? (
             <p className="text-sm text-navy">
               Archived on {formatDate(job.archivedAt)}
-              {job.archivedBy && <span className="text-navy/60"> · {job.archivedBy.name}</span>}.
+              {job.archivedBy && <span className="text-navy/80"> · {job.archivedBy.name}</span>}.
             </p>
           ) : toArchive.length > 0 ? (
-            <p className="text-sm text-navy/70">Can be archived after {toArchive.join(", ")}.</p>
+            <p className="text-sm text-navy/80">Can be archived after {toArchive.join(", ")}.</p>
           ) : canArchive(viewer.role) ? (
             <ArchiveButton action={archiveAuditAction.bind(null, job.id)} />
           ) : (
-            <p className="text-sm text-navy/70">Ready for Admin or Audit Admin to archive.</p>
+            <p className="text-sm text-navy/80">Ready for Admin or Audit Admin to archive.</p>
           )}
         </Card>
       )}
@@ -479,7 +518,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       <ScrollToHash />
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">History</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/80">History</h2>
         <DataTable>
           <thead>
             <tr>
@@ -508,7 +547,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             ))}
             {job.stageChanges.length === 0 && (
               <tr>
-                <td colSpan={7} className="text-navy/70">
+                <td colSpan={7} className="text-navy/80">
                   No stage changes yet.
                 </td>
               </tr>
@@ -516,6 +555,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           </tbody>
         </DataTable>
       </section>
+      </>
+      )}
     </div>
   );
 }

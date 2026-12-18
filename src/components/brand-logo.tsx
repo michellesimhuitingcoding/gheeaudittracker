@@ -56,15 +56,25 @@ export function BrandLogo({ variant }: { variant: "login" | "sidebar" }) {
   return <SidebarBrand />;
 }
 
+// "GHEE" large and "SPACE" a little smaller, side by side.
+function WordMark() {
+  return (
+    <span aria-label={PRODUCT_NAME} className="font-brand font-bold leading-none tracking-[0.18em]">
+      <span className="text-xl">GHEE</span> <span className="text-xs">SPACE</span>
+    </span>
+  );
+}
+
 // Sidebar wordmark on a white panel: the GHE letters above the product name.
 function SidebarBrand() {
   const [status, setStatus] = useState<LogoStatus>("loading");
   return (
     <div className="flex flex-col items-center gap-1 rounded-md bg-white px-2.5 py-2 text-navy">
       <div className={status === "loaded" ? "flex justify-center" : "hidden"}>
-        <LogoImage className="h-9 w-auto object-contain" onStatus={setStatus} />
+        <LogoImage className="h-12 w-auto object-contain" onStatus={setStatus} />
       </div>
-      <span className="font-brand text-sm font-bold tracking-[0.18em]">{PRODUCT_NAME}</span>
+      {/* The logo is enough; the name shows only if the logo file cannot be found. */}
+      {status === "missing" && <WordMark />}
     </div>
   );
 }
@@ -83,9 +93,9 @@ export function FirmLogoBanner() {
 function LoginBrand() {
   return (
     <div className="flex flex-col items-center gap-4 text-center md:items-start md:text-left">
-      <span className="font-brand text-5xl font-bold leading-[1.05] tracking-[0.18em] text-white md:text-6xl">
-        <span className="block">GHEE </span>
-        <span className="block text-gold">SPACE</span>
+      <span aria-label={PRODUCT_NAME} className="font-brand font-bold leading-[1.05] tracking-[0.18em] text-white">
+        <span className="block text-6xl md:text-7xl">GHEE</span>
+        <span className="block text-4xl text-gold md:text-5xl">SPACE</span>
       </span>
       <span className="h-1 w-20 rounded-full bg-gold" aria-hidden />
     </div>

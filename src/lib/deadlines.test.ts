@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formCDueDate, formCDuesBetween, fyeDate, isoDate, nextFormCDue, todayDate, utcDate } from "@/lib/deadlines";
+import { formCDueDate, formCDuesBetween, fyeDate, isoDate, todayDate, utcDate } from "@/lib/deadlines";
 
 const due = (day: number, month: number, year: number) => isoDate(formCDueDate(day, month, year));
 
@@ -21,14 +21,6 @@ describe("Form C due date (FYE + 7 months)", () => {
     expect(isoDate(fyeDate(29, 2, 2026))).toBe("2026-02-28");
     expect(due(29, 2, 2026)).toBe("2026-09-30");
     expect(due(29, 2, 2028)).toBe("2028-09-30");
-  });
-});
-
-describe("nextFormCDue", () => {
-  it("returns the first due date on or after today", () => {
-    expect(isoDate(nextFormCDue(31, 12, utcDate(2026, 7, 31)))).toBe("2026-07-31");
-    expect(isoDate(nextFormCDue(31, 12, utcDate(2026, 8, 1)))).toBe("2027-07-31");
-    expect(isoDate(nextFormCDue(30, 6, utcDate(2026, 2, 1)))).toBe("2027-01-31");
   });
 });
 

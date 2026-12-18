@@ -29,3 +29,11 @@ describe("briefingLines", () => {
     expect(briefingLines({ action: 0, fyi: 0, jobs: { open: 1, stuck: 0 }, revisions: none })[1]).toBe("1 open job on your clients, none stuck.");
   });
 });
+
+describe("briefing notices", () => {
+  it("puts a notice from the Master Admin first", () => {
+    const lines = briefingLines({ action: 0, fyi: 0, jobs: null, revisions: { count: 0, jobId: null }, notices: ["Office closed Friday"] });
+    expect(lines[0]).toBe("Notice: Office closed Friday");
+    expect(lines[1]).toBe("Nothing needs your action.");
+  });
+});

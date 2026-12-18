@@ -28,6 +28,26 @@ export function ActiveToggle({ action, active }: { action: Action; active: boole
   );
 }
 
+export function UnlockForm({ action }: { action: () => Promise<FormState> }) {
+  const [state, formAction, pending] = useActionState(action, null);
+
+  return (
+    <form action={formAction} className="flex flex-col gap-2">
+      <p role="status" className="self-start rounded-md border border-gold/40 bg-gold/15 px-3 py-2 text-sm font-medium text-gold-ink">
+        Locked after wrong passwords. Only you can unlock it.
+      </p>
+      <button
+        type="submit"
+        disabled={pending}
+        className="self-start rounded-md bg-cobalt px-4 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-50"
+      >
+        Unlock account
+      </button>
+      <FormMessage state={state} />
+    </form>
+  );
+}
+
 export function ResetPasswordForm({ action }: { action: Action }) {
   const [state, formAction, pending] = useActionState(action, null);
 
@@ -71,7 +91,7 @@ export function LastDayForm({ action, lastDay }: { action: Action; lastDay: stri
         />
         <FieldError state={state} name="lastDay" />
       </label>
-      <p className="text-xs text-navy/60">They are deactivated automatically the day after. Their history is kept.</p>
+      <p className="text-xs text-navy/80">They are deactivated automatically the day after. Their history is kept.</p>
       <button
         type="submit"
         disabled={pending}

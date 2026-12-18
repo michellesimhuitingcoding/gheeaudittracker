@@ -130,7 +130,8 @@ export async function resetStaffPassword(actorId: string, id: string, password: 
   const passwordHash = await hashPassword(parsed.data);
 
   return db.$transaction(async (tx) => {
-    const result = await tx.staff.updateMany({ where: { id }, data: { passwordHash, mustChangePassword: false } });
+    // A new password also lifts a lock.
+    const result = await tx.staff.updateMany({ where: { id }, data: { passwordHash, mustChangePassword: false, failedLogins: 0, lockedAt: null } });
     if (result.count === 0) return { ok: false, error: "Staff member not found." };
     await tx.passwordResetRequest.updateMany({
       where: { staffId: id, resolvedAt: null },

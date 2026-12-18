@@ -46,11 +46,11 @@ async function ClosureDetail({ params }: { params: Promise<{ id: string }> }) {
             <Link href={`/clients/${row.client.id}`} className="text-lg font-semibold text-navy hover:text-cobalt hover:underline">
               {row.client.name}
             </Link>
-            <span className="text-sm text-navy/70">
+            <span className="text-sm text-navy/80">
               {CLOSURE_TYPE_NAMES[row.type]}
               {row.client.regNo && ` · ${row.client.regNo}`}
             </span>
-            <span className="text-sm text-navy/70">
+            <span className="text-sm text-navy/80">
               Opened by {row.initiatedBy.name} on {formatDate(row.createdAt)}
             </span>
           </div>
@@ -66,7 +66,7 @@ async function ClosureDetail({ params }: { params: Promise<{ id: string }> }) {
                   ? "border-cobalt/30 bg-cobalt/10 text-cobalt"
                   : index === currentIndex
                     ? "border-cobalt bg-cobalt text-white"
-                    : "border-line bg-alabaster text-navy/60"
+                    : "border-line bg-alabaster text-navy/80"
               }`}
             >
               {closureStageLabel(row.type, stage)}
@@ -74,7 +74,7 @@ async function ClosureDetail({ params }: { params: Promise<{ id: string }> }) {
           ))}
         </ol>
         {!withdrawn && row.stage !== "DISSOLVED_STRUCK_OFF" && (
-          <p className="text-xs text-navy/60">
+          <p className="text-xs text-navy/80">
             While this case is running, the system no longer opens Form E jobs or CP204 reminders for this client on its own.
           </p>
         )}
@@ -99,9 +99,9 @@ async function ClosureDetail({ params }: { params: Promise<{ id: string }> }) {
 
       <Card title="Move stage">
         {withdrawn ? (
-          <p className="text-sm text-navy/70">This case was withdrawn.</p>
+          <p className="text-sm text-navy/80">This case was withdrawn.</p>
         ) : !next ? (
-          <p className="text-sm text-navy/70">This case is finished.</p>
+          <p className="text-sm text-navy/80">This case is finished.</p>
         ) : canManage && canMoveClosureTo(viewer.role, next) ? (
           <ClosureMoveForm
             action={moveClosureStageAction.bind(null, row.id)}
@@ -109,19 +109,19 @@ async function ClosureDetail({ params }: { params: Promise<{ id: string }> }) {
             toLabel={closureStageLabel(row.type, next)}
           />
         ) : (
-          <p className="text-sm text-navy/70">Managers, Audit Administrative or Admin move the case to this stage.</p>
+          <p className="text-sm text-navy/80">Managers, Audit Administrative or Admin move the case to this stage.</p>
         )}
       </Card>
 
       {!withdrawn && next && canWithdrawClosure(viewer.role) && (
         <Card title="Withdraw">
-          <p className="text-sm text-navy/70">The client becomes active again. The history of this case stays.</p>
+          <p className="text-sm text-navy/80">The client becomes active again. The history of this case stays.</p>
           <WithdrawClosureForm action={withdrawClosureAction.bind(null, row.id)} />
         </Card>
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-navy/70">History</h2>
+        <h2 className="text-sm font-bold uppercase tracking-wider text-navy/80">History</h2>
         <DataTable>
           <thead>
             <tr>

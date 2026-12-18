@@ -6,7 +6,9 @@ import { PageShell } from "@/components/page-shell";
 import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
-import { canViewBilling } from "@/lib/timesheet/lock";
+import { monthEndFor } from "@/lib/timesheet/month-end";
+import { UNBILLED_FLAG_DAYS, daysWaitingFor } from "@/lib/timesheet/billing";
+import { canViewBilling, seesEveryBill } from "@/lib/timesheet/lock";
 import { BillingTab } from "./billing-tab";
 
 export const metadata: Metadata = { title: "Budget & billing" };
@@ -16,7 +18,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
   if (!canViewBilling(viewer.role)) return <NoPermission />;
   const raw = (await searchParams).client;
   const chosen = typeof raw === "string" ? raw : null;
-  const admin = viewer.role === "ADMIN";
+  const admin = seesEveryBill(viewer.role);
 
   // Managers and Partners choose from their own companies; Admin from those with a bill.
   const billed = { timeBillings: { some: {} } };
@@ -32,12 +34,17 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
       partnerId: true,
       status: true,
       closureCase: { where: { withdrawnAt: null }, select: { id: true } },
-      adminTimeBillings: { where: { billedAt: null }, select: { id: true } },
-      auditJobs: { select: { timeBillings: { where: { billedAt: null }, select: { id: true } } } },
-      taxJobs: { select: { timeBillings: { where: { billedAt: null }, select: { id: true } } } },
+      adminTimeBillings: { where: { billedAt: null }, select: { id: true, sentAt: true } },
+      auditJobs: { select: { timeBillings: { where: { billedAt: null }, select: { id: true, sentAt: true } } } },
+      taxJobs: { select: { timeBillings: { where: { billedAt: null }, select: { id: true, sentAt: true } } } },
     },
   });
   const client = companies.find((company) => company.id === chosen);
+  const monthEnd = admin ? [] : await monthEndFor(viewer.id);
+  const today = new Date();
+  // The oldest unbilled bill decides how long a company has been waiting.
+  const oldestDays = (company: (typeof companies)[number]) =>
+    Math.max(0, ...company.adminTimeBillings.map((bill) => daysWaitingFor(bill.sentAt, today)), ...[...company.auditJobs, ...company.taxJobs].flatMap((job) => job.timeBillings.map((bill) => daysWaitingFor(bill.sentAt, today))));
   const waiting = companies.filter((company) => company.adminTimeBillings.length > 0 || [...company.auditJobs, ...company.taxJobs].some((job) => job.timeBillings.length > 0));
 
   return (
@@ -68,14 +75,38 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
         </>
       ) : (
         <div className="flex flex-col gap-2 text-sm text-navy">
+          {!admin && (
+            <div className="mb-4 flex flex-col gap-2">
+              <h2 className="font-semibold">Month end: hours used on open audit jobs</h2>
+              {monthEnd.length === 0 && <p className="text-navy/80">No open audit jobs on your companies.</p>}
+              <ul className="flex flex-col gap-1">
+                {monthEnd.map((row) => (
+                  <li key={row.jobId}>
+                    <Link href={`/billing?client=${row.clientId}`} className="underline">
+                      {row.client}
+                    </Link>{" "}
+                    {row.year}: {row.hours} of {row.budgetHours ?? "no budget"} hours
+                    {row.status === "over" && <span className="ml-2 font-semibold text-red-700">Over budget</span>}
+                    {row.status === "near" && <span className="ml-2 font-semibold text-amber-700">Near budget</span>}
+                    {row.status === "no-budget" && <span className="ml-2 text-navy/80">Set a budget</span>}
+                    {row.unratedHours > 0 && <span className="ml-2 text-red-700">{row.unratedHours} h with no hourly rate</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <h2 className="font-semibold">Waiting for Admin to bill</h2>
-          {waiting.length === 0 && <p className="text-navy/70">Nothing is waiting.</p>}
+          {viewer.role === "MASTER_ADMIN" && <p className="text-navy/80">View only.</p>}
+          {waiting.length === 0 && <p className="text-navy/80">Nothing is waiting.</p>}
           <ul className="flex flex-col gap-1">
             {waiting.map((company) => (
               <li key={company.id}>
                 <Link href={`/billing?client=${company.id}`} className="underline">
                   {company.name}
                 </Link>
+                <span className={oldestDays(company) >= UNBILLED_FLAG_DAYS ? "ml-2 font-semibold text-red-700" : "ml-2 text-navy/80"}>
+                  {oldestDays(company)} days{oldestDays(company) >= UNBILLED_FLAG_DAYS ? " · over 30 days" : ""}
+                </span>
               </li>
             ))}
           </ul>

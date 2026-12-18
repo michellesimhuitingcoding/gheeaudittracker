@@ -1,13 +1,16 @@
+import { despatchPending } from "@/lib/jobs/despatch-flag";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { picLine } from "@/lib/clients/pic-line";
 import { stillOurClient } from "@/lib/clients/working";
 import { BoardColumns, type BoardColumnData } from "@/app/jobs/board-columns";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { JobsTabs } from "@/components/jobs-tabs";
 import { daysSince, lastActivity } from "@/lib/checkin/activity";
-import { canChangeClientLeads, canEditClient, canViewClient, clientListFilter } from "@/lib/clients/permissions";
+import { SECRETARIAL_JOB_STAGES, canChangeClientLeads, canEditClient, canViewClient, clientListFilter } from "@/lib/clients/permissions";
+import { isSecretarialRole } from "@/lib/roles";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import {
@@ -53,12 +56,18 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
   const [rows, managers, seniors] = await Promise.all([
     db.auditJob.findMany({
       // Archived audits are off the board; they stay on the client's page.
-      where: { archivedAt: null, client: stillOurClient },
+      where: {
+        archivedAt: null,
+        client: stillOurClient,
+        ...(isSecretarialRole(viewer.role) ? { stage: { in: [...SECRETARIAL_JOB_STAGES] } } : {}),
+      },
       select: {
         id: true,
         year: true,
         stage: true,
         createdAt: true,
+        despatchedAt: true,
+        noDespatch: true,
         client: {
           select: {
             id: true,
@@ -70,7 +79,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
             seniorId: true,
             manager: { select: { name: true } },
             senior: { select: { name: true } },
-            assignedStaff: { select: { staffId: true } },
+            assignedStaff: { select: { staffId: true, staff: { select: { name: true } } } },
           },
         },
         checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true, staff: { select: { name: true } } } },
@@ -130,8 +139,9 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
       name: job.client.name,
       closure: job.client.closureCase,
       year: job.year,
-      people: `${job.client.senior?.name ?? "No PIC"} / ${job.client.manager?.name ?? "No Manager"}`,
+      people: `${picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name), "No PIC")} / ${job.client.manager?.name ?? "No Manager"}`,
       days: job.daysInStage,
+      despatchNotDone: despatchPending({ kind: "audit", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt: job.stageChanges[0]?.at ?? job.createdAt }),
       tone: daysInStageTone(job.daysInStage),
       updated: job.updated,
       editable: canEditClient(viewer, job.client),
@@ -142,7 +152,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-navy/70">Open a job to move its stage.</p>
+      <p className="text-sm text-navy/80">Open a job to move its stage.</p>
 
       {views.length > 1 && (
         <nav aria-label="Queue" className="flex flex-wrap items-center gap-1 text-sm">
@@ -194,7 +204,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
         <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           Apply
         </button>
-        <Link href={boardHref(view)} className="py-2 text-navy/70 underline">
+        <Link href={boardHref(view)} className="py-2 text-navy/80 underline">
           Clear
         </Link>
       </form>

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
-import { recordCount, setClientCounts } from "@/lib/counts/service";
+import { recordCount, setJobCounts } from "@/lib/counts/service";
 import { db } from "@/lib/db";
 import { decideExtension, requestExtension } from "@/lib/jobs/extension";
 import { removeSsmExtension, saveSsmExtension } from "@/lib/ssm/service";
@@ -39,16 +39,27 @@ beforeAll(async () => {
 });
 
 describe("counts (database)", () => {
-  it("records only the counts the client needs, by the team", async () => {
+  it("records only the counts the job needs, by the team", async () => {
     expect(await recordCount(junior, jobId, "STOCK", "2026-01-05")).toMatchObject({ ok: false });
-    expect(await setClientCounts(outsider, clientId, ["STOCK"])).toMatchObject({ ok: false });
-    expect(await setClientCounts(manager, clientId, ["STOCK"])).toMatchObject({ ok: true });
+    expect(await setJobCounts(outsider, jobId, ["STOCK"])).toMatchObject({ ok: false });
+    expect(await setJobCounts(partner, jobId, ["STOCK"])).toMatchObject({ ok: false });
+    expect(await setJobCounts(manager, jobId, ["STOCK"])).toMatchObject({ ok: true });
+    expect(await setJobCounts(manager, jobId, ["STOCK"])).toEqual({ ok: true, message: "Nothing changed." });
     expect(await recordCount(outsider, jobId, "STOCK", "2026-01-05")).toMatchObject({ ok: false });
     expect(await recordCount(junior, jobId, "CASH", "2026-01-05")).toMatchObject({ ok: false });
     expect(await recordCount(junior, jobId, "STOCK", "2099-01-05")).toMatchObject({ ok: false });
     expect(await recordCount(junior, jobId, "STOCK", "2026-01-05")).toMatchObject({ ok: true });
     expect(await recordCount(junior, jobId, "STOCK", "2026-01-06")).toMatchObject({ ok: true });
     expect(await db.auditCount.count({ where: { jobId } })).toBe(1);
+  });
+
+  it("lets the person in charge add the PPE tick later, and logs it", async () => {
+    const started = new Date();
+    expect(await setJobCounts(junior, jobId, ["STOCK", "PPE"])).toMatchObject({ ok: true });
+    const job = await db.auditJob.findUniqueOrThrow({ where: { id: jobId } });
+    expect([job.needsStockCount, job.needsCashCount, job.needsPpeSighting]).toEqual([true, false, true]);
+    const entry = await db.auditLog.findFirstOrThrow({ where: { action: "AUDIT_JOB_COUNTS_CHANGED", entityId: jobId, at: { gte: started } } });
+    expect(entry.actorId).toBe(junior.id);
   });
 });
 

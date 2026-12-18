@@ -7,6 +7,8 @@ import { todayInMyt } from "@/lib/format";
 import { canViewClient } from "@/lib/clients/permissions";
 import { isManagerRole } from "@/lib/roles";
 import { db } from "@/lib/db";
+import { COUNTS } from "@/lib/counts/kinds";
+import { countFlags } from "@/lib/counts/service";
 import { saveTeam, teamProblem, teamSchema } from "@/lib/clients/team";
 import type { FormState } from "@/lib/form-state";
 import { createJobSchema, stageChangeSchema } from "@/lib/jobs/schema";
@@ -82,13 +84,15 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
         if (problem) return { ok: false, error: problem };
       }
 
-      const job = await tx.auditJob.create({ data: { clientId, year, createdById: actor.id } });
+      const counts = countFlags(Array.isArray((input as { counts?: unknown }).counts) ? ((input as { counts: unknown[] }).counts.map(String)) : []);
+      const job = await tx.auditJob.create({ data: { clientId, year, createdById: actor.id, ...counts } });
+      const needed = COUNTS.filter((count) => counts[count.flag]).map((count) => count.label);
       await recordAudit(tx, {
         action: "AUDIT_JOB_CREATED",
         actorId: actor.id,
         entityType: "AuditJob",
         entityId: job.id,
-        changes: { year },
+        changes: needed.length > 0 ? { year, counts: needed.join(", ") } : { year },
       });
       if (team.success) await saveTeam(tx, actor.id, clientId, team.data, client);
       const people = await tx.client.findUniqueOrThrow({

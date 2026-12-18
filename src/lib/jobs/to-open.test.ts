@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jobsToOpen, urgentCount, type ToOpenClient } from "@/lib/jobs/to-open";
+import { jobsToOpen, needsCountPlan, urgentCount, type ToOpenClient } from "@/lib/jobs/to-open";
 import { DEFAULT_SSM_RULES } from "@/lib/ssm/dates";
 
 const rules = { ...DEFAULT_SSM_RULES, openJobsMonthsAhead: 6 };
@@ -38,5 +38,23 @@ describe("jobs to open", () => {
     expect(find(rows, "Form PT 2026")).toMatchObject({ status: "plan", due: "2027-07-31" });
     expect(find(rows, "CP204 2027")).toMatchObject({ status: "overdue", due: "2026-12-02" });
     expect(urgentCount(rows)).toBeGreaterThan(0);
+  });
+});
+
+describe("order and waiting", () => {
+  it("puts the most urgent first and counts the days waiting", () => {
+    const rows = jobsToOpen([client, { ...client, id: "b", name: "Beta", fyeMonth: 6 }], "2027-01-10", rules);
+    const order = rows.map((row) => row.status);
+    expect(order).toEqual([...order].sort((a, b) => ({ overdue: 0, now: 1, plan: 2 })[a] - ({ overdue: 0, now: 1, plan: 2 })[b]));
+    expect(rows.find((row) => row.client === "Alpha" && row.label === "Audit FY 2026")).toMatchObject({ status: "now", waiting: 10, yearEndIn: null });
+  });
+
+  it("flags a count plan 30 days before the year end, from last year's job", () => {
+    const counted = { ...client, auditJobs: [{ year: 2025, needsStockCount: true, needsPpeSighting: true }] };
+    const soon = find(jobsToOpen([counted], "2026-12-06", rules), "Audit FY 2026")!;
+    expect(soon).toMatchObject({ status: "plan", waiting: null, yearEndIn: 25, lastCounts: ["Stock", "PPE"] });
+    expect(needsCountPlan(soon)).toBe(true);
+    expect(needsCountPlan(find(jobsToOpen([counted], "2026-10-01", rules), "Audit FY 2026")!)).toBe(false);
+    expect(needsCountPlan(find(jobsToOpen([client], "2026-12-06", rules), "Audit FY 2026")!)).toBe(false);
   });
 });

@@ -12,7 +12,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// Only used for the GHEE SPACE wordmark.
+// Only used for the Ghee Space wordmark.
 const playfair = Playfair_Display({
   variable: "--font-playfair",
   subsets: ["latin"],
@@ -20,7 +20,7 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: { default: "GHEE SPACE", template: "%s · GHEE SPACE" },
+  title: { default: "Ghee Space", template: "%s · Ghee Space" },
   description: "Audit, tax and bookkeeping tracker",
 };
 

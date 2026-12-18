@@ -14,17 +14,27 @@ describe("navItemsFor", () => {
     }
   });
 
-  it("has no Leave page (leave is tracked outside GHEE SPACE)", () => {
+  it("gives the Master Admin Open jobs and Budget & billing to read, and the Managers theirs", () => {
+    for (const role of ["MASTER_ADMIN", "MANAGER"] as Role[]) {
+      expect(keys(role)).toEqual(expect.arrayContaining(["openJobs", "billing"]));
+    }
+    for (const role of ["SENIOR_1", "AUDIT_ADMINISTRATIVE", "SECRETARIAL"] as Role[]) {
+      expect(keys(role)).not.toContain("openJobs");
+      expect(keys(role)).not.toContain("billing");
+    }
+  });
+
+  it("has no Leave page (leave is tracked outside Ghee Space)", () => {
     for (const role of ["JUNIOR_1", "MANAGER", "ADMIN", "MASTER_ADMIN"] as Role[]) {
       expect(navItemsFor({ id: "s1", role }).map((item) => item.href)).not.toContain("/leave");
     }
   });
 
   it("shows the Timesheet to people who keep one or may read others', not to Secretarial", () => {
-    for (const role of ["JUNIOR_1", "SENIOR_1", "MANAGER", "PARTNER", "AUDIT_ADMINISTRATIVE", "ADMIN", "AUDIT_ADMIN_ASSISTANT", "MASTER_ADMIN"] as Role[]) {
+    for (const role of ["JUNIOR_1", "SENIOR_1", "MANAGER", "PARTNER", "AUDIT_ADMINISTRATIVE", "MASTER_ADMIN"] as Role[]) {
       expect(keys(role)).toContain("timesheet");
     }
-    for (const role of ["SECRETARIAL"] as Role[]) {
+    for (const role of ["SECRETARIAL", "AUDIT_ADMIN_ASSISTANT", "ADMIN"] as Role[]) {
       expect(keys(role)).not.toContain("timesheet");
     }
   });

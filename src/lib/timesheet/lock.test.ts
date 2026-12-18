@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { canAdvanceLock } from "@/lib/timesheet/lock";
+import { canAdvanceLock, canViewBilling } from "@/lib/timesheet/lock";
+
+describe("Master Admin and billing", () => {
+  it("reads Budget & billing but moves nothing", () => {
+    const client = { managerId: "m1", partnerId: "p1" };
+    expect(canViewBilling("MASTER_ADMIN")).toBe(true);
+    expect(canViewBilling("SENIOR_1")).toBe(false);
+    expect(canAdvanceLock({ id: "x", role: "MASTER_ADMIN" }, client, "REVIEWED")).toBe(false);
+    expect(canAdvanceLock({ id: "x", role: "MASTER_ADMIN" }, client, "BILLED")).toBe(false);
+  });
+});
 
 describe("canAdvanceLock", () => {
   const client = { managerId: "m1", partnerId: "p1" };

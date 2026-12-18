@@ -54,7 +54,7 @@ describe("closure permissions", () => {
       expect(canViewClosures(role)).toBe(true);
     }
     for (const role of ["JUNIOR_1", "SENIOR_1", "AUDIT_ADMIN_ASSISTANT"] as const) expect(canViewClosures(role)).toBe(false);
-    for (const role of ["SECRETARIAL", "SECRETARIAL_ASSISTANT", "MANAGER", "SENIOR_MANAGER", "ADMIN", "AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_MANAGER"] as const) {
+    for (const role of ["SECRETARIAL", "SECRETARIAL_ASSISTANT", "MANAGER", "SENIOR_MANAGER", "ADMIN", "AUDIT_ADMINISTRATIVE"] as const) {
       expect(canManageClosures(role)).toBe(true);
     }
     for (const role of ["PARTNER", "MASTER_ADMIN", "SENIOR_1"] as const) expect(canManageClosures(role)).toBe(false);

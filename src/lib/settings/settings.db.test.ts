@@ -32,7 +32,7 @@ describe("settings (database)", () => {
     expect(await saveSettings(master, form({ noUpdatePartnerDays: 3 }))).toMatchObject({ ok: false });
     expect(await saveSettings(master, form({ quietDays: "-1" }))).toMatchObject({ ok: false });
     expect(await saveSettings(master, form({ deadlineFirstDays: 14, overdueEveryDays: 3, popups: false }))).toMatchObject({ ok: true });
-    expect(await getSettings()).toMatchObject({ deadlineFirstDays: 14, overdueEveryDays: 3, popups: false, despatchDays: 30 });
+    expect(await getSettings()).toMatchObject({ deadlineFirstDays: 14, overdueEveryDays: 3, popups: false });
     expect(await db.auditLog.count({ where: { action: "SETTINGS_CHANGED", actorId: master.id } })).toBe(1);
   });
 

@@ -39,7 +39,7 @@ import { stageLabel } from "@/lib/jobs/stages";
 import { nextTaxDue } from "@/lib/tax/summary";
 import { todayInMyt } from "@/lib/format";
 import { backlogYears } from "@/lib/jobs/backlog";
-import { MANAGER_ROLES } from "@/lib/roles";
+import { MANAGER_ROLES, isSecretarialRole } from "@/lib/roles";
 import { clientStatusTone, paymentTone, stageTone } from "@/lib/status-tones";
 
 export const metadata: Metadata = { title: "Master Listing" };
@@ -89,7 +89,12 @@ function taxCell(
 async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }) {
   const viewer = await requireStaff();
   const rawParams = await searchParams;
-  const search = parseClientListSearch(rawParams);
+  const parsed = parseClientListSearch(rawParams);
+  // Secretarial read company details only: no filters on payment, people or progress.
+  const secretarial = isSecretarialRole(viewer.role);
+  const search = secretarial
+    ? { ...parsed, payment: undefined, managerId: undefined, partnerId: undefined, picId: undefined, ownerId: undefined, state: parsed.state === "backlog" ? "all" as const : parsed.state }
+    : parsed;
   // Everyone sees every client, and starts on all of them.
   const removedHidden = search.state === "removed" && !canRemoveClient(viewer.role);
 
@@ -157,7 +162,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
     const job = client.auditJobs[0];
     const change = job?.stageChanges[0];
     const dormant = client.dormant;
-    return {
+    const row: ClientRow = {
       id: client.id,
       name: client.name,
       startsLetter: client.startsLetter,
@@ -193,6 +198,9 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         tone: client.closureCase || (client.status === "ACTIVE" && dormant) ? "muted" : clientStatusTone(client.status),
       },
     };
+    return secretarial
+      ? { ...row, backlog: [], tax: null, audit: null, manager: null, partner: null, senior: null, assigned: [], payment: null }
+      : row;
   });
 
   // The same filters with another letter, or none.
@@ -251,6 +259,8 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
               value={search.entityType}
               options={ENTITY_TYPES.map((type) => ({ value: type, label: ENTITY_TYPE_LABELS[type] }))}
             />
+            {!secretarial && (
+              <>
             <Select
               name="managerId"
               label="Manager"
@@ -266,18 +276,20 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
               options={PAYMENT_STATUSES.map((status) => ({ value: status, label: PAYMENT_STATUS_LABELS[status] }))}
             />
             <Select name="ownerId" label="Sourced by" value={search.ownerId} options={personOptions(sourcers)} />
+              </>
+            )}
           </div>
         </details>
         <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           Apply
         </button>
-        <Link href="/clients" className="py-2 text-navy/70 underline">
+        <Link href="/clients" className="py-2 text-navy/80 underline">
           Clear
         </Link>
       </form>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-navy/70">
+        <p className="text-sm text-navy/80">
           {rows.length} {rows.length === 1 ? "client" : "clients"}
         </p>
         <nav aria-label="Filter by first letter" className="flex flex-wrap gap-0.5 text-xs font-semibold">
@@ -295,12 +307,9 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       </div>
 
       {rows.length === 0 ? (
-        <p className="text-sm text-navy/70">No clients match.</p>
+        <p className="text-sm text-navy/80">No clients match.</p>
       ) : (
-        <ClientTable
-          rows={rows}
-          showPayment
-        />
+        <ClientTable rows={rows} showPayment={!secretarial} limited={secretarial} />
       )}
     </div>
   );

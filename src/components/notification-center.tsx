@@ -2,50 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { playChime, showDesktopPopup } from "@/components/popup-tools";
 
 type Popup = { id: string; kind: string; title: string; message: string; href: string; createdAt: string };
 type Counts = { action: number; fyi: number };
 
 const POLL_MS = 8000;
 const MAX_TOASTS = 4;
-
-// Two short tones, high then lower. Browsers allow sound only after the page
-// has been clicked or typed in, so until then the popup is silent.
-function playChime(context: AudioContext) {
-  const start = context.currentTime;
-  for (const [frequency, offset] of [
-    [880, 0],
-    [660, 0.18],
-  ]) {
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.0001, start + offset);
-    gain.gain.exponentialRampToValueAtTime(0.2, start + offset + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.3);
-    oscillator.connect(gain).connect(context.destination);
-    oscillator.start(start + offset);
-    oscillator.stop(start + offset + 0.32);
-  }
-}
-
-// A Windows pop-up, for when the app is behind another window or minimised. It stays until the person
-// clicks or closes it; clicking brings the app forward and opens the record.
-function showDesktopPopup(item: Popup) {
-  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-  if (!document.hidden && document.hasFocus()) return;
-  try {
-    const popup = new Notification(`GHEE SPACE: ${item.title}`, { body: item.message, tag: item.id, requireInteraction: true });
-    popup.onclick = () => {
-      window.focus();
-      popup.close();
-      window.location.assign(item.href);
-    };
-  } catch {
-    // Some phones allow these only from a background worker; the in-app popup still shows.
-  }
-}
 
 // The bell with a live count, plus a popup (bottom right) for each new notification:
 // a white card with a gold bar, a navy heading, a cobalt button and a close ×.
@@ -80,15 +43,39 @@ export function NotificationCenter({ initial }: { initial: Counts }) {
     };
   }, []);
 
+  // 4.30pm on a working day with nothing logged: one pop-up a day, here and on the desktop.
+  function remindTimesheet(timesheet: { due: boolean; key: string } | undefined) {
+    if (!timesheet?.due) return;
+    const key = "ghee-timesheet-popup";
+    try {
+      if (window.localStorage.getItem(key) === timesheet.key) return;
+      window.localStorage.setItem(key, timesheet.key);
+    } catch {
+      // Storage blocked: the popup then shows once per page load.
+    }
+    const item: Popup = {
+      id: `timesheet-${timesheet.key}`,
+      kind: "TIMESHEET_DUE",
+      title: "Timesheet",
+      message: "It is past 4.30pm and you have not logged any time today. Please fill in your timesheet.",
+      href: "/timesheet#log-entry",
+      createdAt: new Date().toISOString(),
+    };
+    showDesktopPopup(item);
+    setToasts((current) => [item, ...current].slice(0, MAX_TOASTS));
+    if (audio.current?.state === "running") playChime(audio.current);
+  }
+
   useEffect(() => {
     let stopped = false;
     async function poll() {
       try {
         const response = await fetch("/api/notifications/unread", { cache: "no-store" });
         if (!response.ok || !response.headers.get("content-type")?.includes("json")) return;
-        const data = (await response.json()) as { counts: Counts; items: Popup[] };
+        const data = (await response.json()) as { counts: Counts; items: Popup[]; timesheet?: { due: boolean; key: string } };
         if (stopped) return;
         setCounts(data.counts);
+        remindTimesheet(data.timesheet);
         const fresh = data.items.filter((item) => !seen.current.has(item.id));
         if (fresh.length === 0) return;
         for (const item of fresh) {

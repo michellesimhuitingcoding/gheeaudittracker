@@ -20,15 +20,22 @@ import {
 } from "@/lib/tax/forms";
 import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, needsMitrs, mitrsDueDate, MITRS_DAYS, recordsTaxPaid, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { teamOf } from "@/lib/tax/service";
+import { NoPermission } from "@/components/no-permission";
 import { canViewClient } from "@/lib/clients/permissions";
-import { AdminStepButton, DespatchForm, MitrsForm, StageMoveForm, SubmittedDateForm, TaxPaidForm } from "../../jobs/job-forms";
+import { isSecretarialRole } from "@/lib/roles";
+import { AdminStepButton, DespatchForm, NoDespatchForm, MitrsForm, StageMoveForm, SubmittedDateForm, TaxPaidForm } from "../../jobs/job-forms";
 import { daysSince } from "@/lib/checkin/activity";
+import { DespatchFlag } from "@/components/despatch-flag";
+import { despatchPending } from "@/lib/jobs/despatch-flag";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, closingStepsFor } from "@/lib/jobs/stages";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
 import type { TaxStage } from "@/generated/prisma/enums";
 import { TeamCard, TimesheetCard } from "../../jobs/job-cards";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { canCreateAuditJob } from "@/lib/jobs/service";
+import { recentWorkText } from "@/lib/checkin/recent";
+import { picLine } from "@/lib/clients/pic-line";
+import { canAddAssistingStaff } from "@/lib/jobs/team";
 import { NotesSection } from "../../notes/notes-section";
 import { assignTaxJobTeamAction } from "../../jobs/actions";
 import { timesheetCategories } from "@/lib/timesheet/permissions";
@@ -40,6 +47,7 @@ import {
   moveTaxStageAction,
   completeTaxAdminStepAction,
   recordTaxDespatchAction,
+  recordTaxNoDespatchAction,
   resetTaxDueDateAction,
   setTaxDueDateAction,
   setTaxExtrasAction,
@@ -90,6 +98,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
     },
   });
   if (!job) notFound();
+  if (isSecretarialRole(viewer.role)) return <NoPermission />;
 
   const team = teamOf(job.client);
   // Everyone can read a tax job. Only the client's team moves it or adds notes.
@@ -107,11 +116,12 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     include: { staff: { select: { id: true, name: true, role: true } } },
   });
-  const people = canCreateAuditJob(viewer, job.client)
+  const asManager = canCreateAuditJob(viewer, job.client);
+  const people = asManager || canAddAssistingStaff(viewer, job.client)
     ? await clientPeopleOptions({ ...job.client, signingPartnerIds: team.signingPartnerIds, assignedStaffIds: team.assignedStaffIds })
     : null;
   const teamChoice = people
-    ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds: team.assignedStaffIds }
+    ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds: team.assignedStaffIds, assistOnly: !asManager }
     : null;
   const finished = isTaxJobFinished(job);
   const currentIndex = stages.indexOf(job.stage);
@@ -129,10 +139,10 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             <Link href={`/clients/${job.client.id}`} className="text-lg font-semibold text-navy hover:text-cobalt hover:underline">
               {job.client.name}
             </Link>
-            <span className="text-sm text-navy/70">
+            <span className="text-sm text-navy/80">
               {formName} · year end {formatDate(job.periodEnd)}
             </span>
-            <span className="text-sm text-navy/70">
+            <span className="text-sm text-navy/80">
               {TAX_FORM_NAMES[job.form]}
               {job.noticeDate && ` · notice dated ${formatDate(job.noticeDate)}`}
               {job.form === "FORM_E" &&
@@ -141,13 +151,17 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
                   ? " · nil return (no employees, but the company has an E number)"
                   : " · please confirm whether the company has staff")}
             </span>
-            <span className="text-sm text-navy/70">
-              Manager {job.client.manager?.name ?? "—"} · PIC {job.client.senior?.name ?? "—"}
+            <span className="text-sm text-navy/80">
+              Manager {job.client.manager?.name ?? "—"} · PIC {picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name))}
             </span>
+            <span className="text-sm text-navy/80">{recentWorkText(entries.map((entry) => ({ name: entry.staff.name, date: entry.date })))}</span>
           </div>
           <StatusPill tone={finished ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
             {label(job.stage)}
           </StatusPill>
+          {despatchPending({ kind: "tax", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt: job.stageChanges[0]?.at ?? job.createdAt }) && (
+            <a href="#despatch"><DespatchFlag days={daysSince(job.stageChanges[0]?.at ?? job.createdAt)} /></a>
+          )}
         </div>
         <ol className="flex flex-wrap gap-2 text-xs">
           {stages.map((stage, index) => (
@@ -159,7 +173,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
                   ? "border-cobalt/30 bg-cobalt/10 text-cobalt"
                   : index === currentIndex
                     ? "border-cobalt bg-cobalt text-white"
-                    : "border-line bg-alabaster text-navy/60"
+                    : "border-line bg-alabaster text-navy/80"
               }`}
             >
               {label(stage)}
@@ -172,7 +186,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
               {job.submittedOn ? (
                 <>
                   Submitted on <strong>{formatDate(job.submittedOn)}</strong>
-                  {job.submittedBy && <span className="text-navy/60"> · recorded by {job.submittedBy.name}</span>}
+                  {job.submittedBy && <span className="text-navy/80"> · recorded by {job.submittedBy.name}</span>}
                 </>
               ) : (
                 "Submission date not recorded."
@@ -214,26 +228,34 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             </Link>
           </div>
         )}
-        {skip && <p className="text-xs text-navy/60">This job has no Partner Review: Manager Review goes straight to {label("CLIENT_OK")}.</p>}
+        {skip && <p className="text-xs text-navy/80">This job has no Partner Review: Manager Review goes straight to {label("CLIENT_OK")}.</p>}
       </section>
 
-      {job.stage === "DESPATCH" && (
-        <div id="action" className="scroll-mt-20">
-        <Card title="Client sign and despatch">
+      {(job.stage === "DESPATCH" || job.stage === "DONE") && (
+        <div id={job.stage === "DESPATCH" ? "action" : "despatch"} className="scroll-mt-20">
+        <Card title={job.stage === "DESPATCH" ? "Client sign and despatch" : "Despatch"}>
           {job.despatchedAt ? (
             <p className="text-sm text-navy">
-              Despatched on {formatDate(job.despatchedAt)}
-              {job.despatchedBy && <span className="text-navy/60"> · recorded by {job.despatchedBy.name}</span>}. This tax job is complete.
+              {job.despatchMethod === "CLIENT_COLLECTED" ? "Collected by the client" : "Despatched by the company"} on {formatDate(job.despatchedAt)}
+              {job.despatchedBy && <span className="text-navy/80"> · recorded by {job.despatchedBy.name}</span>}. This tax job is complete.
+            </p>
+          ) : job.noDespatch ? (
+            <p className="text-sm text-navy">
+              Nothing to despatch: {job.noDespatchNote ?? "nothing is handed over"}.
+              {job.stage === "DESPATCH" && " This tax job is complete."}
             </p>
           ) : (
             <>
               <p className="text-sm text-navy">
-                Waiting for the person in charge to confirm the signed report was despatched
+                Waiting for the team to confirm everything was sent back to the client (despatch)
                 {" "}
-                ({daysSince(job.stageChanges[0]?.at ?? job.createdAt)} {daysSince(job.stageChanges[0]?.at ?? job.createdAt) === 1 ? "day" : "days"} so far).
+                ({daysSince(job.stageChanges[0]?.at ?? job.createdAt)} {daysSince(job.stageChanges[0]?.at ?? job.createdAt) === 1 ? "day" : "days"} so far). Record whether the company despatched it or the client collected it, with the date, or say nothing is handed over. Nobody is chased, but the job shows &ldquo;Despatch not done&rdquo; until you do.
               </p>
               {canWork && canRecordDespatch(viewer.role) && (
-                <DespatchForm action={recordTaxDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+                <div className="flex flex-col gap-4">
+                  <DespatchForm action={recordTaxDespatchAction.bind(null, job.id)} today={todayInMyt()} />
+                  <NoDespatchForm action={recordTaxNoDespatchAction.bind(null, job.id)} />
+                </div>
               )}
             </>
           )}
@@ -244,7 +266,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       {job.stage === "PRINTING" ? (
         <div id="action" className="scroll-mt-20">
         <Card title="Printing and billing">
-          <p className="mb-3 text-sm text-navy/70">
+          <p className="mb-3 text-sm text-navy/80">
             Audit Admin prints the report and Admin raises the bill, in either order. The job moves to despatch when both are done.
           </p>
           <ul className="flex flex-col gap-4">
@@ -255,7 +277,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
                 <li key={step} className="flex flex-col gap-2">
                   <span className="text-sm font-medium text-navy">
                     {text.title}:{" "}
-                    {on ? <span className="font-normal">{text.done} on {formatDate(on)}</span> : <span className="font-normal text-navy/70">not done yet</span>}
+                    {on ? <span className="font-normal">{text.done} on {formatDate(on)}</span> : <span className="font-normal text-navy/80">not done yet</span>}
                   </span>
                   {closingStepsFor(viewer.role, job).includes(step) && (
                     <AdminStepButton
@@ -288,7 +310,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         {job.mitrsUploadedAt && (
           <p className="text-sm text-navy">
             MITRS submitted on {formatDate(job.mitrsUploadedAt)}
-            {job.mitrsUploadedBy && <span className="text-navy/60"> · {job.mitrsUploadedBy.name}</span>}.
+            {job.mitrsUploadedBy && <span className="text-navy/80"> · {job.mitrsUploadedBy.name}</span>}.
           </p>
         )}
         {mitrsDue && due && (
@@ -300,10 +322,10 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
           canRecordMitrs(viewer, job.client) ? (
             <MitrsForm action={recordMitrsAction.bind(null, job.id)} today={today} />
           ) : (
-            <p className="text-sm text-navy/70">Waiting for the person in charge to submit to MITRS.</p>
+            <p className="text-sm text-navy/80">Waiting for the person in charge to submit to MITRS.</p>
           )
         ) : job.mitrsUploadedAt ? null : !canWork ? (
-          <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">
+          <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/80">
             Only the client’s team can move this job’s stage.
           </p>
         ) : move.ok ? (
@@ -315,7 +337,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             submission={move.to === "FILED" ? { today } : undefined}
           />
         ) : (
-          <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/70">{move.reason}</p>
+          <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/80">{move.reason}</p>
         )}
       </Card>
       </div>
@@ -335,7 +357,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       <div id="documents" className="scroll-mt-20">
       <Card title="Documents received">
         {job.documents.length === 0 ? (
-          <p className="text-sm text-navy/70">
+          <p className="text-sm text-navy/80">
             {job.docsReceivedAt ? `Marked received ${formatDate(job.docsReceivedAt)}. No documents listed.` : "No documents recorded."}
           </p>
         ) : (
@@ -344,7 +366,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
               <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm text-navy">
                 <span>
                   <span className="font-semibold">{row.name}</span>
-                  <span className="text-navy/60"> · received {formatDate(row.receivedOn)} by {row.receivedBy.name}</span>
+                  <span className="text-navy/80"> · received {formatDate(row.receivedOn)} by {row.receivedBy.name}</span>
                 </span>
                 {canRecordDocuments(viewer, job.client) && (
                   <RemoveDocumentButton action={removeTaxDocumentAction.bind(null, row.id)} name={row.name} />
@@ -397,7 +419,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
                       ) : reminder.status === "NO_CHANGE" ? (
                         "No change"
                       ) : notYet ? (
-                        <span className="text-navy/60">Not open yet</span>
+                        <span className="text-navy/80">Not open yet</span>
                       ) : canAnswerRevision(viewer.role) ? (
                         <div className="flex flex-wrap items-end gap-4">
                           {!undated && <NoChangeForm action={action} />}
@@ -445,7 +467,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       <ScrollToHash />
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">History</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/80">History</h2>
         <DataTable>
           <thead>
             <tr>
@@ -474,7 +496,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             ))}
             {job.stageChanges.length === 0 && (
               <tr>
-                <td colSpan={7} className="text-navy/70">
+                <td colSpan={7} className="text-navy/80">
                   No stage changes yet.
                 </td>
               </tr>

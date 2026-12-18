@@ -9,8 +9,7 @@ import type { FormState } from "@/lib/form-state";
 import type { TaxForm } from "@/generated/prisma/enums";
 import { TAX_FORM_LABELS } from "@/lib/tax/forms";
 import { formatDate } from "@/lib/deadlines";
-import { adminLockedUpTo, type BillingTarget, lockedUpTo } from "@/lib/timesheet/billing";
-import { closedClient } from "@/lib/clients/working";
+import { type BillingTarget, lockedUpTo } from "@/lib/timesheet/billing";
 import {
   CATEGORY_LABELS,
   JOB_CATEGORIES,
@@ -39,12 +38,6 @@ async function sentForBilling(tx: Tx, target: BillingTarget, date: Date): Promis
   return upTo && date <= upTo ? `Time up to ${formatDate(upTo)} on this job is locked. Ask the Manager to unlock it.` : null;
 }
 
-// Says so if the day falls in admin work the Manager has already settled.
-async function adminSent(tx: Tx, clientId: string, date: Date): Promise<string | null> {
-  const upTo = await adminLockedUpTo(tx, clientId);
-  return upTo && date <= upTo ? `Admin work up to ${formatDate(upTo)} on this company is locked. Ask the Manager to settle it again.` : null;
-}
-
 // The job's display name, or an error if the actor may not log time to it.
 // Work and Overtime go only to jobs the person is assigned to. Managers, Partners and
 // Admin may cover another file when they say so ("Include all firm jobs").
@@ -70,7 +63,7 @@ async function loggableJob(
     return { error: NOT_ASSIGNED };
   }
   const count = COUNTS.find((item) => item.category === category);
-  if (count && !job.client[count.flag]) return { error: `This client does not need a ${count.label.toLowerCase()}.` };
+  if (count && !job[count.flag]) return { error: `This job does not need a ${count.label.toLowerCase()}.` };
   if (job.timesheetLock !== "OPEN") return { error: LOCKED };
   const sent = await sentForBilling(tx, { jobId }, date);
   if (sent) return { error: sent };
@@ -104,31 +97,6 @@ async function loggableTaxJob(
   return { name: `${job.client.name} · ${taxJobName(job)}` };
 }
 
-// Admin work for a company that has changed auditor or is closing: the same assignment rule, and no
-// new time once the Manager has settled the admin work up to that day.
-async function loggableClient(
-  tx: Tx,
-  actor: Actor,
-  clientId: string,
-  includeAllFirm: boolean,
-  date: Date,
-): Promise<{ name: string } | { error: string }> {
-  const client = await tx.client.findFirst({
-    where: { id: clientId, ...closedClient },
-    include: { assignedStaff: true, signingPartners: true },
-  });
-  if (!client) return { error: "Admin work is only for a company that has changed auditor or is being struck off or wound up." };
-  const assigned = isAssignedToClient(actor.id, {
-    ...client,
-    assignedStaffIds: client.assignedStaff.map((row) => row.staffId),
-    signingPartnerIds: client.signingPartners.map((row) => row.partnerId),
-  });
-  if (!assigned && !(includeAllFirm && canCoverFirmJobs(actor.role))) return { error: NOT_ASSIGNED };
-  const upTo = await adminLockedUpTo(tx, clientId);
-  if (upTo && date <= upTo) return { error: `Admin work up to ${formatDate(upTo)} on this company is locked. Ask the Manager to settle it again.` };
-  return { name: `${client.name} · Admin work` };
-}
-
 const taxJobName = (job: { form: TaxForm; title: string; periodEnd: Date }) =>
   `${job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form]} ${job.periodEnd.getUTCFullYear()}`;
 
@@ -155,13 +123,6 @@ async function checkEntry(
     jobName = job.name;
   }
 
-  if (entry.clientId) {
-    if (entry.category !== "WORK") return { ok: false, fieldErrors: { category: ["Admin work for a company is logged as Work."] } };
-    const client = await loggableClient(tx, actor, entry.clientId, entry.includeAllFirm, entry.date);
-    if ("error" in client) return { ok: false, fieldErrors: { jobId: [client.error] } };
-    jobName = client.name;
-  }
-
   const logged = await tx.timesheetEntry.aggregate({
     where: { staffId: actor.id, date: entry.date, ...(excludeId ? { id: { not: excludeId } } : {}) },
     _sum: { hours: true },
@@ -176,8 +137,8 @@ async function checkEntry(
 
 // The fields stored on the entry (includeAllFirm only widens the job check).
 function columns(entry: TimesheetEntryInput) {
-  const { date, category, jobId, taxJobId, clientId, hours, note, aiAssisted } = entry;
-  return { date, category, jobId, taxJobId, clientId, hours, note, aiAssisted };
+  const { date, category, jobId, taxJobId, hours, note, aiAssisted } = entry;
+  return { date, category, jobId, taxJobId, hours, note, aiAssisted };
 }
 
 const serializable = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
@@ -194,14 +155,16 @@ export async function logTimeWithMove(
   hours: number,
   note: string,
 ): Promise<{ error?: string; warning: string }> {
-  if (!hours || !timesheetCategories(actor.role).includes("WORK")) return { warning: "" };
+  const categories = timesheetCategories(actor.role);
+  if (!hours || categories.length === 0) return { warning: "" };
+  // Audit Administrative keeps admin and training time only, so job hours are not logged.
+  if (!categories.includes("WORK")) return { warning: " The hours were not added to your timesheet: it keeps Admin and Training time only." };
   if (Math.round(hours * 100) % 25 !== 0) return { error: "Enter hours in quarters, such as 1.25.", warning: "" };
   const entry: TimesheetEntryInput = {
     date: new Date(`${date}T00:00:00Z`),
     category: "WORK",
     jobId: "jobId" in target ? target.jobId : null,
     taxJobId: "taxJobId" in target ? target.taxJobId : null,
-    clientId: null,
     hours,
     note,
     aiAssisted: false,
@@ -270,7 +233,6 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
       include: {
         job: { include: { client: { select: { name: true } } } },
         taxJob: { include: { client: { select: { name: true } } } },
-        client: { select: { name: true } },
       },
     });
     if (!existing || existing.staffId !== actor.id) {
@@ -279,11 +241,7 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
     if (existing.job && existing.job.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
     if (existing.taxJob && existing.taxJob.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
     const target = existing.jobId ? { jobId: existing.jobId } : existing.taxJobId ? { taxJobId: existing.taxJobId } : null;
-    const sent = target
-      ? await sentForBilling(tx, target, existing.date)
-      : existing.clientId
-        ? await adminSent(tx, existing.clientId, existing.date)
-        : null;
+    const sent = target ? await sentForBilling(tx, target, existing.date) : null;
     if (sent) return { ok: false, error: sent };
     const check = await checkEntry(tx, actor, entry, entryId);
     if ("ok" in check) return check;
@@ -295,9 +253,7 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
         ? `${existing.job.client.name} · FY ${existing.job.year}`
         : existing.taxJob
           ? `${existing.taxJob.client.name} · ${taxJobName(existing.taxJob)}`
-          : existing.client
-            ? `${existing.client.name} · Admin work`
-            : null,
+          : null,
       category: CATEGORY_LABELS[existing.category],
       hours: Number(existing.hours),
       aiAssisted: existing.aiAssisted,
@@ -332,7 +288,6 @@ export async function removeTimesheetEntry(actor: Actor, entryId: string): Promi
       include: {
         job: { include: { client: { select: { name: true } } } },
         taxJob: { include: { client: { select: { name: true } } } },
-        client: { select: { name: true } },
       },
     });
     if (!existing || existing.staffId !== actor.id) {
@@ -341,11 +296,7 @@ export async function removeTimesheetEntry(actor: Actor, entryId: string): Promi
     if (existing.job && existing.job.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
     if (existing.taxJob && existing.taxJob.timesheetLock !== "OPEN") return { ok: false, error: LOCKED };
     const target = existing.jobId ? { jobId: existing.jobId } : existing.taxJobId ? { taxJobId: existing.taxJobId } : null;
-    const sent = target
-      ? await sentForBilling(tx, target, existing.date)
-      : existing.clientId
-        ? await adminSent(tx, existing.clientId, existing.date)
-        : null;
+    const sent = target ? await sentForBilling(tx, target, existing.date) : null;
     if (sent) return { ok: false, error: sent };
 
     await tx.timesheetEntry.delete({ where: { id: entryId } });
@@ -360,9 +311,7 @@ export async function removeTimesheetEntry(actor: Actor, entryId: string): Promi
         ? `${existing.job.client.name} · FY ${existing.job.year}`
         : existing.taxJob
           ? `${existing.taxJob.client.name} · ${taxJobName(existing.taxJob)}`
-          : existing.client
-            ? `${existing.client.name} · Admin work`
-            : null,
+          : null,
         category: CATEGORY_LABELS[existing.category],
         hours: Number(existing.hours),
         note: existing.note,

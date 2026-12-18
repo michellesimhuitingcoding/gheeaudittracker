@@ -77,7 +77,7 @@ async function Closures({ searchParams }: { searchParams: Promise<Search> }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.id} className={row.withdrawnAt || row.stage === "DISSOLVED_STRUCK_OFF" ? "!bg-line text-navy/60" : ""}>
+            <tr key={row.id} className={row.withdrawnAt || row.stage === "DISSOLVED_STRUCK_OFF" ? "!bg-line text-navy/80" : ""}>
               <td>
                 <Link href={`/closures/${row.id}`} className="font-medium underline">
                   {row.client.name}
@@ -96,7 +96,7 @@ async function Closures({ searchParams }: { searchParams: Promise<Search> }) {
           ))}
           {rows.length === 0 && (
             <tr>
-              <td colSpan={7} className="text-center text-navy/60">
+              <td colSpan={7} className="text-center text-navy/80">
                 No cases here.
               </td>
             </tr>

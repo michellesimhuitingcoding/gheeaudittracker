@@ -127,7 +127,7 @@ async function AuditLog({ searchParams }: { searchParams: Promise<Search> }) {
           ))}
           {entries.length === 0 && (
             <tr>
-              <td colSpan={5} className="text-navy/70">
+              <td colSpan={5} className="text-navy/80">
                 No entries.
               </td>
             </tr>

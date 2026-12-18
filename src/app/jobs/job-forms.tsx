@@ -126,6 +126,29 @@ export function TimesheetLockButton({ action, label }: { action: Action; label: 
   );
 }
 
+// Admin records the invoice number when marking a bill raised. A bill that is all no charge needs none.
+export function MarkBilledForm({ action, needsInvoice }: { action: Action; needsInvoice: boolean }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
+      {needsInvoice && (
+        <label className={labelClass}>
+          Invoice no.
+          <input name="invoiceNo" required maxLength={40} className={`${inputClass} !w-44`} />
+          <FieldError state={state} name="invoiceNo" />
+        </label>
+      )}
+      <button type="submit" disabled={pending} className={primaryButtonClass}>
+        {pending ? "Saving…" : needsInvoice ? "Mark billed" : "Record no charge"}
+      </button>
+      <div className="w-full">
+        <FormMessage state={state} />
+      </div>
+    </form>
+  );
+}
+
 export function PreAuditDeadlineForm({ action, current }: { action: Action; current: string | null }) {
   const [state, onSubmit, pending] = useFormAction(action);
 
@@ -227,14 +250,41 @@ export function AdminStepButton({
   );
 }
 
-// The person in charge may note when the signed report went out. Nothing waits for it.
+// Says nothing goes out, for example because the client collects the documents. It closes the reminder.
+export function NoDespatchForm({ action }: { action: Action }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+
+  return (
+    <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-3">
+      <label className={labelClass}>
+        Nothing to despatch: why?
+        <input name="note" maxLength={200} defaultValue="Client collects the documents" className={inputClass} />
+        <FieldError state={state} name="note" />
+      </label>
+      <button type="submit" disabled={pending} className="self-start rounded-md border border-line bg-white px-5 py-2 text-sm font-semibold text-navy hover:border-cobalt disabled:opacity-50">
+        {pending ? "Saving…" : "Nothing to despatch"}
+      </button>
+      <FormMessage state={state} />
+    </form>
+  );
+}
+
+// The team records when everything was sent back to the client, or says there is nothing to despatch. Nothing waits for it.
 export function DespatchForm({ action, today }: { action: Action; today: string }) {
   const [state, onSubmit, pending] = useFormAction(action);
 
   return (
     <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-3">
       <label className={labelClass}>
-        Date despatched (optional)
+        How
+        <select name="method" defaultValue="BY_COMPANY" className={inputClass}>
+          <option value="BY_COMPANY">Despatched by the company</option>
+          <option value="CLIENT_COLLECTED">Collected by the client</option>
+        </select>
+        <FieldError state={state} name="method" />
+      </label>
+      <label className={labelClass}>
+        Date everything went back to the client
         <input name="date" type="date" required defaultValue={today} max={today} className={`${inputClass} !w-48`} />
         <FieldError state={state} name="date" />
       </label>
@@ -279,8 +329,8 @@ export function SubmittedDateForm({ action, current, today }: { action: Action; 
   const [state, onSubmit, pending] = useFormAction(action);
 
   return (
-    <details className="text-sm text-navy">
-      <summary className="cursor-pointer underline">{current ? "Correct the date" : "Enter the date submitted"}</summary>
+    <details open={!current} className="text-sm text-navy">
+      <summary className="cursor-pointer font-medium text-cobalt underline">{current ? "Correct the date" : "Enter the date submitted"}</summary>
       <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3 pt-2">
         <label className={labelClass}>
           Date submitted

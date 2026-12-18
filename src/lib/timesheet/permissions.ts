@@ -10,6 +10,7 @@ export const CATEGORY_LABELS: Record<TimesheetCategory, string> = {
   OT: "Overtime",
   TRAINING_CPD: "Training/CPD",
   INTERNAL_AI_OPS: "Admin & Internal Ops",
+  ACCOUNTING: "Accounting (not used)",
 };
 
 // Categories that are not charged to a job.
@@ -20,19 +21,21 @@ export const JOB_CATEGORIES: readonly TimesheetCategory[] = ["WORK", "OT", ...CO
 
 const ALL_CATEGORIES: readonly TimesheetCategory[] = ["WORK", "OT", ...COUNT_CATEGORIES, "INTERNAL_AI_OPS", "TRAINING_CPD"];
 
-// Roles that keep a timesheet. Master Admin and the Secretarial roles do not.
+// Roles that keep a timesheet. Master Admin, the Audit Admin Assistant and the Secretarial roles do not.
 // Everyone can view these timesheets only as the visibility table allows; only
 // the owner can add, edit or remove their own entries.
 export const TIMESHEET_ROLES: readonly Role[] = [
   ...OPERATIONAL_ROLES,
   ...MANAGER_ROLES,
   "PARTNER",
-  "ADMIN",
-  "AUDIT_ADMIN_ASSISTANT",
-  "AUDIT_ADMIN_MANAGER",
 ];
 
+// Audit Administrative does accounting and admin work only, never audit or tax job time.
+// Bookkeeping is outsourced and keeps no timesheet.
+const AUDIT_ADMINISTRATIVE_CATEGORIES: readonly TimesheetCategory[] = ["INTERNAL_AI_OPS", "TRAINING_CPD"];
+
 export function timesheetCategories(role: Role): readonly TimesheetCategory[] {
+  if (role === "AUDIT_ADMINISTRATIVE") return AUDIT_ADMINISTRATIVE_CATEGORIES;
   return TIMESHEET_ROLES.includes(role) ? ALL_CATEGORIES : [];
 }
 

@@ -120,7 +120,7 @@ export function EntryForm({
             className={`${inputClass} disabled:bg-alabaster disabled:text-navy/50`}
           >
             <option value="">{noJob ? "— No job for this category —" : "— Choose a job —"}</option>
-            {["Audit Jobs", "Tax Jobs", "Clearance / admin work"].map((group) => (
+            {["Audit Jobs", "Tax Jobs"].map((group) => (
               <optgroup key={group} label={group}>
                 {jobs
                   .filter((job) => (job.group ?? "Audit Jobs") === group)
@@ -217,7 +217,7 @@ export function EntryForm({
         )}
         {mine.length > 0 && (
           <span className="flex flex-wrap items-center gap-1.5 font-normal" aria-label="Frequent notes">
-            <span className="text-xs text-navy/70">Frequent:</span>
+            <span className="text-xs text-navy/80">Frequent:</span>
             {mine.map((phrase) => (
               <button key={phrase} type="button" onClick={() => writeNote(phrase, true)} className={frequentClass}>
                 {phrase}

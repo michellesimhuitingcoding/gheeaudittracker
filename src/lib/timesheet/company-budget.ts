@@ -27,17 +27,14 @@ const total = (values: (number | null)[]) => {
 };
 const numberOrNull = (value: { toString(): string } | null) => (value === null ? null : Number(value));
 
-// Admin work logged against the company itself (a clearance letter, say): the time since the last
-// settlement, its cost, and what has been sent or billed.
-export async function adminWork(clientId: string) {
-  const [entries, bills] = await Promise.all([
-    db.timesheetEntry.findMany({ where: { clientId, category: { in: BILLABLE_CATEGORIES.slice() } }, orderBy: { date: "asc" }, select: entrySelect }),
-    db.timeBilling.findMany({ where: { clientId }, orderBy: { sentAt: "desc" }, include: { sentBy: { select: { name: true } }, billedBy: { select: { name: true } } } }),
-  ]);
-  const settledTo = bills.flatMap((bill) => (bill.billedAt ? [bill.upTo.getTime()] : [])).sort((a, b) => b - a)[0];
-  const open = entries.filter((entry) => settledTo === undefined || entry.date.getTime() > settledTo);
-  const actual = jobTimecost(open.map((entry) => ({ hours: Number(entry.hours), rate: numberOrNull(entry.staff.hourlyRate) })), { hours: null, cost: null });
-  return { entries: open, actual, bills, waiting: bills.find((bill) => !bill.billedAt) ?? null, logged: entries.length };
+// Bills for admin work on the company itself (it has changed auditor or is closing): newest first.
+export async function adminBills(clientId: string) {
+  const bills = await db.timeBilling.findMany({
+    where: { clientId },
+    orderBy: { sentAt: "desc" },
+    include: { sentBy: { select: { name: true } }, billedBy: { select: { name: true } } },
+  });
+  return { bills, waiting: bills.find((bill) => !bill.billedAt) ?? null };
 }
 
 // Each financial year's audit job and tax services, with budget, time logged and what has been billed.
