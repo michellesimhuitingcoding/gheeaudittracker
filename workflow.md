@@ -1,4 +1,4 @@
-# WORKFLOW.md — Engagement Tracker Specification
+# WORKFLOW.md — Ghee Space Specification
 
 ## 1. Firm Structure
 - Malaysian accounting firm, Kuching, Sarawak

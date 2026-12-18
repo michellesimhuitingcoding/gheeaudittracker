@@ -1,4 +1,4 @@
-# Installing GHEE SPACE on the office Windows server
+# Installing Ghee Space on the office Windows server
 
 Staff open the app in their browser over the office Wi-Fi. Nothing goes on the internet.
 Do this once, on the server, logged in as an administrator. It takes about an hour.

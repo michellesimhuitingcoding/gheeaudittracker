@@ -24,7 +24,7 @@ describe("navItemsFor", () => {
     }
   });
 
-  it("has no Leave page (leave is tracked outside GHEE SPACE)", () => {
+  it("has no Leave page (leave is tracked outside Ghee Space)", () => {
     for (const role of ["JUNIOR_1", "MANAGER", "ADMIN", "MASTER_ADMIN"] as Role[]) {
       expect(navItemsFor({ id: "s1", role }).map((item) => item.href)).not.toContain("/leave");
     }

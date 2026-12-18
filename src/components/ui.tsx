@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Tone } from "@/lib/status-tones";
 
-// Shared GHEE SPACE building blocks: tables, status pills, stat cards and
+// Shared Ghee Space building blocks: tables, status pills, stat cards and
 // form cards. Palette only (navy, cobalt, gold, alabaster, line); no motion.
 
 export type { Tone };

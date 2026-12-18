@@ -1,4 +1,4 @@
-# RULES.md — How to build and edit the Engagement Tracker (production)
+# RULES.md — How to build and edit Ghee Space (production)
 
 ## Scope
 This is a production application, not a prototype. Code must be correct,

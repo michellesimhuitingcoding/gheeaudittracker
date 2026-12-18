@@ -109,7 +109,7 @@ Windows Firewall is blocking them. While you're on the office Wi-Fi, open PowerS
 **as Administrator** on the office computer and run:
 
 ```
-New-NetFirewallRule -DisplayName "Ghee Audit Tracker" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private,Domain
+New-NetFirewallRule -DisplayName "Ghee Space" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -Profile Private,Domain
 Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private
 ```
 

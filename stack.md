@@ -1,6 +1,6 @@
 # STACK.md — Fixed technical stack
 
-Approved stack for the Engagement Tracker (production build).
+Approved stack for Ghee Space (production build).
 Do not swap frameworks or add major dependencies without explicit
 approval (see RULES.md → Stack).
 
