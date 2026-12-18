@@ -73,7 +73,7 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   if (clientListFilter(staff)) {
     items.push(
       // A Manager must open a job before anyone can be assigned, so it comes first.
-      ...(isManagerRole(staff.role) || staff.role === "MASTER_ADMIN" ? [{ key: "openJobs" as const, label: "Open jobs", href: "/open-jobs" }] : []),
+      ...(isManagerRole(staff.role) ? [{ key: "openJobs" as const, label: "Open jobs", href: "/open-jobs" }] : []),
       { key: "clients", label: "Master Listing", href: "/clients" },
       { key: "jobs", label: "Jobs", href: "/jobs" },
       { key: "calendar", label: "Calendar", href: "/calendar" },
