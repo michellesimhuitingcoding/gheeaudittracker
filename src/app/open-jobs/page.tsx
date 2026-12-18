@@ -3,13 +3,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
-import { Card, DataTable, StatusPill, inputClass, labelClass, primaryButtonClass } from "@/components/ui";
+import { Card, DataTable, StatusPill, inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import type { Role, TaxForm } from "@/generated/prisma/enums";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { COUNTS } from "@/lib/counts/kinds";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
+import { openedToday } from "@/lib/jobs/group-open";
 import { canCreateAuditJob, isAuditable } from "@/lib/jobs/service";
 import { stageLabel } from "@/lib/jobs/stages";
 import { WAITING_RED_DAYS, needsCountPlan, type ToOpen } from "@/lib/jobs/to-open";
@@ -17,6 +18,8 @@ import { canOpenJobs, canUseOpenJobs, toOpenFor } from "@/lib/jobs/to-open-servi
 import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, mainFormFor, taxStageName } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
 import { openJobsAction } from "../clients/actions";
+import { GROUP_FORM_ID, GroupOpenForm, type GroupRow } from "./group-form";
+import { openGroupAction, undoOpenedAction } from "./group-actions";
 import { OpenJobsForm } from "./open-jobs-form";
 
 export const metadata: Metadata = { title: "Open jobs" };
@@ -68,11 +71,13 @@ function Filters({ rows, month, overdue, chosen }: { rows: ToOpen[]; month: numb
 
 // The companies not yet opened: overdue first, then open now, then plan ahead.
 function ToOpenList({ rows, canOpen, keep }: { rows: ToOpen[]; canOpen: boolean; keep: { month?: number; overdue: boolean } }) {
+  const pickKey = (row: ToOpen) => `${row.clientId}|${row.year}|${row.form ?? ""}`;
   if (rows.length === 0) return <p className="text-sm text-navy/70">Nothing is waiting to be opened.</p>;
   return (
     <DataTable>
       <thead>
         <tr>
+          {canOpen && <th className="w-8" />}
           <th>Company</th>
           <th>Job not opened</th>
           <th>Waiting</th>
@@ -83,6 +88,11 @@ function ToOpenList({ rows, canOpen, keep }: { rows: ToOpen[]; canOpen: boolean;
       <tbody>
         {rows.map((row) => (
           <tr key={`${row.clientId} ${row.label}`}>
+            {canOpen && (
+              <td>
+                <input type="checkbox" name="pick" value={pickKey(row)} form={GROUP_FORM_ID} aria-label={`Tick ${row.client}, ${row.label}`} className="h-4 w-4" />
+              </td>
+            )}
             <td className="min-w-44">
               {row.client}
               {row.lastCounts.length > 0 && <span className="mt-1 block text-xs text-navy/70">Last year: {row.lastCounts.join(" · ")}</span>}
@@ -221,6 +231,18 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
   const rows = all.filter((row) => (!month || Number(row.yearEnd.slice(5, 7)) === month) && (!overdue || row.status === "overdue"));
   const count = (status: ToOpen["status"]) => all.filter((row) => row.status === status).length;
   const keep = { month, overdue };
+  const seniorOf = new Map(companies.map((company) => [company.id, company.seniorId ?? ""]));
+  const groupRows: GroupRow[] = rows.map((row) => ({
+    key: `${row.clientId}|${row.year}|${row.form ?? ""}`,
+    clientId: row.clientId,
+    client: row.client,
+    year: row.year,
+    form: row.form,
+    label: row.label,
+    seniorId: seniorOf.get(row.clientId) ?? "",
+  }));
+  const people = canOpen ? await clientPeopleOptions() : null;
+  const today = canOpen ? await openedToday(viewer) : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -231,6 +253,34 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
             <ToOpenList rows={rows} canOpen={canOpen} keep={keep} />
             {!canOpen && <p className="text-sm text-navy/70">View only.</p>}
           </Card>
+          {people && (
+            <GroupOpenForm
+              action={openGroupAction}
+              rows={groupRows}
+              seniors={people.seniors}
+              assignable={people.assignable}
+              counts={groupRows.some((row) => row.form === null) ? COUNTS.map((count) => ({ value: count.kind, label: count.label })) : []}
+            />
+          )}
+          {today.length > 0 && (
+            <Card title="Opened by you today">
+              <p className="text-sm text-navy/75">Changed your mind? A job can be undone today, as long as nothing has been done on it. Who was put in charge stays.</p>
+              <ul className="flex flex-col divide-y divide-line text-sm">
+                {today.map((job) => (
+                  <li key={`${job.kind}-${job.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span>
+                      <span className="font-medium">{job.client}</span> · {job.label}
+                    </span>
+                    <form action={undoOpenedAction.bind(null, job.kind, job.id)}>
+                      <button type="submit" className={secondaryButtonClass}>
+                        Undo
+                      </button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {canOpen && (
             <details open={!chosen && all.length === 0} className="text-sm text-navy">
               <summary className="cursor-pointer font-medium text-cobalt underline">Open a job for a company that is not listed</summary>
