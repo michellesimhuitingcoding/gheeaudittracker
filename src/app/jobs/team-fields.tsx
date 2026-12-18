@@ -5,7 +5,8 @@ import { inputClass, labelClass } from "@/components/ui";
 import type { PersonOption } from "@/lib/clients/queries";
 import { StaffPicker } from "../clients/staff-picker";
 
-export type TeamChoice = { seniors: PersonOption[]; assignable: PersonOption[]; seniorId: string | null; assignedStaffIds: string[] };
+// `assistOnly` is for the person in charge, who may add assisting staff but not change who is in charge.
+export type TeamChoice = { seniors: PersonOption[]; assignable: PersonOption[]; seniorId: string | null; assignedStaffIds: string[]; assistOnly?: boolean };
 
 // Who does the work, on the form that opens a job. Starts open while nobody is in charge.
 export function TeamFields({ team, open = false }: { team: TeamChoice; open?: boolean }) {
@@ -16,9 +17,12 @@ export function TeamFields({ team, open = false }: { team: TeamChoice; open?: bo
     <details open={open || !team.seniorId} className="w-full rounded-md border border-line bg-alabaster p-3">
       <summary className="cursor-pointer text-sm font-semibold text-navy">Who handles it: {names || "nobody yet"}</summary>
       <div className="mt-3 flex flex-col gap-3">
-        <label className={labelClass}>
-          Person in charge
-          <select name="seniorId" value={pic} onChange={(event) => setPic(event.target.value)} className={inputClass}>
+        {team.assistOnly ? (
+          <input type="hidden" name="seniorId" value={team.seniorId ?? ""} />
+        ) : (
+          <label className={labelClass}>
+            Person in charge
+            <select name="seniorId" value={pic} onChange={(event) => setPic(event.target.value)} className={inputClass}>
             <option value="">Not assigned</option>
             {team.seniors.map((person) => (
               <option key={person.id} value={person.id}>
@@ -26,9 +30,10 @@ export function TeamFields({ team, open = false }: { team: TeamChoice; open?: bo
               </option>
             ))}
           </select>
-        </label>
+          </label>
+        )}
         <div className="flex flex-col gap-1 text-sm text-navy">
-          Assisting staff
+          {team.assistOnly ? "Add assisting staff. The Manager is told." : "Assisting staff"}
           <StaffPicker name="assignedStaffIds" people={team.assignable} selected={team.assignedStaffIds} exclude={pic} />
         </div>
       </div>

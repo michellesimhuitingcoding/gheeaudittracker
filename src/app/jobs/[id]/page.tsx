@@ -15,6 +15,7 @@ import { formatDateTime, todayInMyt } from "@/lib/format";
 import { canConfirmPreAuditDeadline, canSetPreAuditDeadline } from "@/lib/jobs/deadline";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { canCreateAuditJob } from "@/lib/jobs/service";
+import { canAddAssistingStaff } from "@/lib/jobs/team";
 import { TeamCard, TimesheetCard } from "../job-cards";
 import { stageTone } from "@/lib/status-tones";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
@@ -118,10 +119,11 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     include: { staff: { select: { id: true, name: true, role: true } } },
   });
-  const people = canCreateAuditJob(viewer, job.client)
+  const asManager = canCreateAuditJob(viewer, job.client);
+  const people = asManager || canAddAssistingStaff(viewer, job.client)
     ? await clientPeopleOptions({ ...job.client, signingPartnerIds, assignedStaffIds })
     : null;
-  const teamChoice = people ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds } : null;
+  const teamChoice = people ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds, assistOnly: !asManager } : null;
 
   const move = checkStageMove(viewer, job.stage, {
     ...job.client,

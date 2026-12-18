@@ -31,6 +31,7 @@ import type { TaxStage } from "@/generated/prisma/enums";
 import { TeamCard, TimesheetCard } from "../../jobs/job-cards";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { canCreateAuditJob } from "@/lib/jobs/service";
+import { canAddAssistingStaff } from "@/lib/jobs/team";
 import { NotesSection } from "../../notes/notes-section";
 import { assignTaxJobTeamAction } from "../../jobs/actions";
 import { timesheetCategories } from "@/lib/timesheet/permissions";
@@ -110,11 +111,12 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     include: { staff: { select: { id: true, name: true, role: true } } },
   });
-  const people = canCreateAuditJob(viewer, job.client)
+  const asManager = canCreateAuditJob(viewer, job.client);
+  const people = asManager || canAddAssistingStaff(viewer, job.client)
     ? await clientPeopleOptions({ ...job.client, signingPartnerIds: team.signingPartnerIds, assignedStaffIds: team.assignedStaffIds })
     : null;
   const teamChoice = people
-    ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds: team.assignedStaffIds }
+    ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds: team.assignedStaffIds, assistOnly: !asManager }
     : null;
   const finished = isTaxJobFinished(job);
   const currentIndex = stages.indexOf(job.stage);
