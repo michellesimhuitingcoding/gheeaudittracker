@@ -638,3 +638,5 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 **Sidebar shows the logo only (2026-12-18).** The sidebar panel shows the firm's logo mark alone, a little larger. The name is written under it only if the logo file cannot be found. The small GHEE SPACE tag at the top right and the login page wordmark are unchanged.
 
 **Top-right tag removed (2026-12-18).** The small GHEE SPACE tag at the top right of every page is gone; the logo in the sidebar is the only mark. The login page wordmark is unchanged.
+
+**Away tag only when away (2026-12-18).** The status tag at the top right now shows only while the person is marked away (gold "Away", with the period on hover). "Available" is no longer shown.
