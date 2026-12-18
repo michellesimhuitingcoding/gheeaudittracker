@@ -37,6 +37,7 @@ beforeAll(async () => {
     data: {
       name: `Close Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12,
       ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT"],
+      secretarialId: secretary.id, secretarialAssistantId: secretaryAssistant.id,
     },
   });
   clientId = client.id;
@@ -132,14 +133,27 @@ describe("printing, billing, MBRS and completion (database)", () => {
     expect(job.stage).toBe("DESPATCH");
   });
 
-  it("lets Secretarial record from finalisation onwards, the XBRL too, but not before", async () => {
+  it("lets the Secretarial Assistant record only for the companies they are appointed to", async () => {
+    const other = await db.client.create({
+      data: { name: `Other Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, services: ["AUDIT", "SECRETARIAL"] },
+    });
+    const job = await db.auditJob.create({ data: { clientId: other.id, year: 2020, stage: "FINALISATION", xbrlGeneratedAt: new Date("2026-12-01"), createdById: manager.id } });
+    expect(await completeSecretarialStep(secretaryAssistant, job.id, "MBRS", "2026-12-02")).toMatchObject({ ok: false, error: "You are not appointed as the Secretarial Assistant for this company." });
+    expect(await completeSecretarialStep(secretary, job.id, "MBRS", "2026-12-02")).toMatchObject({ ok: true });
+    await db.client.update({ where: { id: other.id }, data: { secretarialAssistantId: secretaryAssistant.id } });
+    expect(await completeSecretarialStep(secretaryAssistant, job.id, "ACKNOWLEDGE", "2026-12-03")).toMatchObject({ ok: true });
+    expect(await db.auditJob.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({ mbrsSubmittedById: secretary.id, reportAcknowledgedById: secretaryAssistant.id });
+  });
+
+  it("lets Secretarial record from finalisation onwards, once the team has recorded the XBRL, but not before", async () => {
     const early = await db.auditJob.create({ data: { clientId, year: 2019, stage: "CLEAR_REVIEW", createdById: manager.id } });
     expect(await completeSecretarialStep(secretary, early.id, "MBRS", "2026-12-01")).toMatchObject({ ok: false, error: "You do not have permission to update this job." });
-    expect(await recordXbrl(secretary, early.id, "2026-12-01")).toMatchObject({ ok: false, error: "The report has not passed its final review yet." });
-    // At finalisation Secretarial record the XBRL date themselves, then the acknowledgement and the MBRS.
+    expect(await recordXbrl(senior, early.id, "2026-12-01")).toMatchObject({ ok: false, error: "The report has not passed its final review yet." });
+    // Secretarial cannot record the XBRL: the client's team does, on the day they generate it. Then Secretarial acknowledge and submit.
     const finalising = await db.auditJob.create({ data: { clientId, year: 2018, stage: "FINALISATION", createdById: manager.id } });
     expect(await completeSecretarialStep(secretary, finalising.id, "ACKNOWLEDGE", "2026-12-01")).toMatchObject({ ok: false, error: "The XBRL has not been generated yet." });
-    expect(await recordXbrl(secretaryAssistant, finalising.id, "2026-12-01")).toMatchObject({ ok: true });
+    expect(await recordXbrl(secretaryAssistant, finalising.id, "2026-12-01")).toMatchObject({ ok: false, error: "Only the client's team records the XBRL." });
+    expect(await recordXbrl(senior, finalising.id, "2026-12-01")).toMatchObject({ ok: true });
     expect(await completeSecretarialStep(secretary, finalising.id, "ACKNOWLEDGE", "2026-12-02")).toMatchObject({ ok: true });
     expect(await completeSecretarialStep(secretary, finalising.id, "MBRS", "2026-12-03")).toMatchObject({ ok: true });
     expect((await db.auditJob.findUniqueOrThrow({ where: { id: finalising.id } })).stage).toBe("FINALISATION");

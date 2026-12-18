@@ -98,6 +98,8 @@ export async function ClientDrawer({
       manager: { select: { name: true } },
       partner: { select: { name: true } },
       senior: { select: { name: true } },
+      secretarial: { select: { name: true } },
+      secretarialAssistant: { select: { name: true } },
       auditFirm: { select: { name: true } },
       closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } },
       taxJobs: {
@@ -309,6 +311,8 @@ export async function ClientDrawer({
           <Detail label="Status" value={client.dormant && client.status === "ACTIVE" ? "Dormant" : CLIENT_STATUS_LABELS[client.status]} />
           <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
           <Detail label="Audit by" value={client.auditFirm?.name} />
+          <Detail label="Secretarial" value={client.secretarial?.name} />
+          <Detail label="Secretarial Assistant" value={client.secretarialAssistant?.name} />
         </dl>
         {!secretarial && (
         <section className="flex flex-col gap-3">

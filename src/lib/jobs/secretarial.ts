@@ -42,8 +42,13 @@ export async function completeSecretarialStep(actor: Actor, jobId: string, step:
     async (tx) => {
       const job = await tx.auditJob.findUnique({
         where: { id: jobId },
+        include: { client: { select: { secretarialAssistantId: true } } },
       });
       if (!job) return { ok: false, error: "Audit job not found." };
+      // Secretarial can record for any company. The Assistant helps only on the companies they are appointed to.
+      if (actor.role === "SECRETARIAL_ASSISTANT" && job.client.secretarialAssistantId !== actor.id) {
+        return { ok: false, error: "You are not appointed as the Secretarial Assistant for this company." };
+      }
       if (!secretarialSeesJob(job.stage)) return { ok: false, error: "You do not have permission to update this job." };
       if (!job.stage || !SECRETARIAL_STAGES.includes(job.stage)) {
         return { ok: false, error: "The report has not passed its final review yet." };

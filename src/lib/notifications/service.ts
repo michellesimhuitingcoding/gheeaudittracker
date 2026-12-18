@@ -61,7 +61,12 @@ export async function notifySecretarial(
   dates: { reportAcknowledgedAt: Date | null; mbrsSubmittedAt: Date | null },
 ) {
   if (dates.reportAcknowledgedAt && dates.mbrsSubmittedAt) return;
-  const staff = await tx.staff.findMany({ where: { active: true, role: { in: [...SECRETARIAL_ROLES] } }, select: { id: true } });
+  // Every Secretarial, and the Secretarial Assistant only when appointed to this company.
+  const client = await tx.client.findUnique({ where: { id: job.clientId }, select: { secretarialAssistantId: true } });
+  const staff = await tx.staff.findMany({
+    where: { active: true, OR: [{ role: "SECRETARIAL" }, ...(client?.secretarialAssistantId ? [{ id: client.secretarialAssistantId }] : [])] },
+    select: { id: true },
+  });
   await notify(
     tx,
     job,

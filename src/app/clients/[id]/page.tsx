@@ -76,6 +76,8 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       manager: { select: { name: true } },
       partner: { select: { name: true } },
       senior: { select: { name: true } },
+      secretarial: { select: { name: true } },
+      secretarialAssistant: { select: { name: true } },
       auditFirm: { select: { name: true } },
       signingPartners: { include: { partner: { select: { name: true } } } },
       assignedStaff: { include: { staff: { select: { name: true } } } },
@@ -247,6 +249,8 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <Detail label="Manager" value={client.manager?.name} />
           <Detail label="Partner" value={client.partner?.name} />
           <Detail label="Person in charge" value={client.senior?.name} />
+          <Detail label="Secretarial" value={client.secretarial?.name} />
+          <Detail label="Secretarial Assistant" value={client.secretarialAssistant?.name} />
           <Detail label="Assigned staff" value={client.assignedStaff.map((row) => row.staff.name).join(", ")} />
           <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
           <Detail label="Status" value={CLIENT_STATUS_LABELS[client.status]} />

@@ -335,4 +335,19 @@ describe("turning audit off", () => {
     expect(await db.auditJob.count({ where: { clientId: id } })).toBe(1); // history is kept
     expect(await updateClient(admin, id, { ...input, services: ["AUDIT", "TAX"] })).toMatchObject({ ok: true });
   });
+  it("records the Secretarial and the Secretarial Assistant, and refuses the wrong roles", async () => {
+    const secretary = await staff("SECRETARIAL", "Sec Person");
+    const helper = await staff("SECRETARIAL_ASSISTANT", "Sec Helper");
+    const bad = await createClient(intake, clientInput({ secretarialId: junior.id, secretarialAssistantId: secretary.id }));
+    expect(bad).toMatchObject({ ok: false, fieldErrors: { secretarialId: expect.any(Array), secretarialAssistantId: expect.any(Array) } });
+    const made = await createClient(intake, clientInput({ services: ["AUDIT", "SECRETARIAL"], secretarialId: secretary.id }));
+    expect(made).toMatchObject({ ok: true });
+    const id = (made as { clientId: string }).clientId;
+    expect(await db.client.findUniqueOrThrow({ where: { id } })).toMatchObject({ secretarialId: secretary.id, secretarialAssistantId: null });
+    const updated = await updateClient(intake, id, clientInput({ services: ["AUDIT", "SECRETARIAL"], secretarialId: secretary.id, secretarialAssistantId: helper.id }));
+    expect(updated).toMatchObject({ ok: true });
+    expect(await db.client.findUniqueOrThrow({ where: { id } })).toMatchObject({ secretarialAssistantId: helper.id });
+    const log = await db.auditLog.findFirst({ where: { entityId: id, action: "CLIENT_UPDATED" }, orderBy: { at: "desc" } });
+    expect(JSON.stringify(log?.changes)).toContain("Sec Helper");
+  });
 });

@@ -68,6 +68,8 @@ export function clientAuditView(client: ClientValues, names: Map<string, string>
     manager: name(client.managerId),
     partner: name(client.partnerId),
     senior: name(client.seniorId),
+    secretarial: name(client.secretarialId),
+    secretarialAssistant: name(client.secretarialAssistantId),
     assignedStaff: client.assignedStaffIds
       .map((id) => name(id) ?? id)
       .sort()
@@ -99,6 +101,8 @@ const AUDIT_VIEW_FIELDS = [
   "manager",
   "partner",
   "senior",
+  "secretarial",
+  "secretarialAssistant",
   "assignedStaff",
   "services",
   "dormant",
@@ -122,6 +126,8 @@ async function checkPeople(
     managerId: string | null;
     partnerId: string | null;
     seniorId: string | null;
+    secretarialId: string | null;
+    secretarialAssistantId: string | null;
     auditFirmId: string | null;
     signingPartnerIds: string[];
     assignedStaffIds: string[];
@@ -133,12 +139,16 @@ async function checkPeople(
       input.managerId,
       input.partnerId,
       input.seniorId,
+      input.secretarialId,
+      input.secretarialAssistantId,
       ...input.signingPartnerIds,
       ...input.assignedStaffIds,
       before?.ownerId,
       before?.managerId,
       before?.partnerId,
       before?.seniorId,
+      before?.secretarialId,
+      before?.secretarialAssistantId,
       ...(before?.signingPartnerIds ?? []),
       ...(before?.assignedStaffIds ?? []),
     ].filter((id): id is string => Boolean(id)),
@@ -170,6 +180,12 @@ async function checkPeople(
   }
   if (input.seniorId && input.seniorId !== before?.seniorId && !isActive(input.seniorId, PIC_ROLES)) {
     errors.seniorId = ["The person in charge must be an active Junior or Senior."];
+  }
+  if (input.secretarialId && input.secretarialId !== before?.secretarialId && !isActive(input.secretarialId, ["SECRETARIAL"])) {
+    errors.secretarialId = ["The Secretarial must be an active Secretarial."];
+  }
+  if (input.secretarialAssistantId && input.secretarialAssistantId !== before?.secretarialAssistantId && !isActive(input.secretarialAssistantId, ["SECRETARIAL_ASSISTANT"])) {
+    errors.secretarialAssistantId = ["The Secretarial Assistant must be an active Secretarial Assistant."];
   }
   const addedStaff = input.assignedStaffIds.filter((id) => !before?.assignedStaffIds.includes(id));
   if (addedStaff.some((id) => !isActive(id, OPERATIONAL_ROLES))) {

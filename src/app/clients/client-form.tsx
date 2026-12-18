@@ -38,6 +38,8 @@ export type ClientFormValues = {
   managerId: string | null;
   partnerId: string | null;
   seniorId: string | null;
+  secretarialId?: string | null;
+  secretarialAssistantId?: string | null;
   assignedStaffIds: string[];
   services: Service[];
   dormant: boolean;
@@ -84,7 +86,7 @@ export function ClientForm({
   // An existing client shows just the names; the choices open on Change, or when one of them is wrong.
   const [changing, setChanging] = useState(!values);
   const [pic, setPic] = useState(values?.seniorId ?? "");
-  const peopleWrong = Boolean(state && !state.ok && ["ownerId", "managerId", "partnerId", "seniorId", "assignedStaffIds"].some((field) => state.fieldErrors?.[field]));
+  const peopleWrong = Boolean(state && !state.ok && ["ownerId", "managerId", "partnerId", "seniorId", "secretarialId", "secretarialAssistantId", "assignedStaffIds"].some((field) => state.fieldErrors?.[field]));
   const showPickers = changing || peopleWrong;
   const nameOf = (id: string | null | undefined, list: PersonOption[]) => list.find((person) => person.id === id)?.name ?? "—";
   const assistants = people.assignable.filter((person) => values?.assignedStaffIds.includes(person.id)).map((person) => person.name);
@@ -217,6 +219,8 @@ export function ClientForm({
                 ["Manager", nameOf(values?.managerId, people.managers)],
                 ["Partner", nameOf(values?.partnerId, people.partners)],
                 ["Person in charge", nameOf(values?.seniorId, people.seniors)],
+                ["Secretarial", nameOf(values?.secretarialId, people.secretarials)],
+                ["Secretarial Assistant", nameOf(values?.secretarialAssistantId, people.secretarialAssistants)],
                 ["Assisting staff", assistants.join(", ") || "—"],
                 ["Sourced by", nameOf(values?.ownerId, people.owners)],
               ].map(([label, name]) => (
@@ -292,6 +296,32 @@ export function ClientForm({
             ))}
           </select>
           <FieldError state={state} name="seniorId" />
+        </label>
+        <label className={labelClass}>
+          Secretarial
+          <select name="secretarialId" defaultValue={values?.secretarialId ?? ""} className={inputClass}>
+            <option value="">Not assigned</option>
+            {people.secretarials.map((person) => (
+              <option key={person.id} value={person.id}>
+                {optionLabel(person)}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs text-navy/80">Looks after the acknowledgement and the MBRS for this company.</span>
+          <FieldError state={state} name="secretarialId" />
+        </label>
+        <label className={labelClass}>
+          Secretarial Assistant
+          <select name="secretarialAssistantId" defaultValue={values?.secretarialAssistantId ?? ""} className={inputClass}>
+            <option value="">Not appointed</option>
+            {people.secretarialAssistants.map((person) => (
+              <option key={person.id} value={person.id}>
+                {optionLabel(person)}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs text-navy/80">Can record these dates for this company once appointed.</span>
+          <FieldError state={state} name="secretarialAssistantId" />
         </label>
         <div className={groupClass}>
           Assigned staff (on the job or assisting)

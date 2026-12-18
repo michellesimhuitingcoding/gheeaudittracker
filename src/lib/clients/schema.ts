@@ -50,6 +50,8 @@ export const clientSchema = z
     managerId: optionalId,
     partnerId: optionalId,
     seniorId: optionalId,
+    secretarialId: optionalId,
+    secretarialAssistantId: optionalId,
     assignedStaffIds: z
       .array(z.string().min(1))
       .default([])
@@ -108,6 +110,8 @@ export function clientFormValues(formData: FormData) {
     managerId: text("managerId"),
     partnerId: text("partnerId"),
     seniorId: text("seniorId"),
+    secretarialId: text("secretarialId"),
+    secretarialAssistantId: text("secretarialAssistantId"),
     // The person in charge is not also an assistant.
     assignedStaffIds: formData.getAll("assignedStaffIds").filter((value) => typeof value === "string" && value !== text("seniorId")),
     services: formData.getAll("services").filter((value) => typeof value === "string"),

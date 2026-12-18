@@ -65,6 +65,8 @@ model Staff {
   partneredClients      Client[]               @relation("ClientPartner")
   signingPartnerClients ClientSigningPartner[]
   seniorClients         Client[]               @relation("ClientSenior")
+  secretarialClients    Client[]               @relation("ClientSecretarial")
+  secretarialAssistantClients Client[]         @relation("ClientSecretarialAssistant")
   seniorAllocations     Client[]               @relation("ClientSeniorAllocatedBy")
   staffAllocations      ClientAssignedStaff[]  @relation("AssignmentAllocatedBy")
   assignedClients       ClientAssignedStaff[]
@@ -226,6 +228,11 @@ model Client {
   seniorId          String?
   senior            Staff?        @relation("ClientSenior", fields: [seniorId], references: [id], onDelete: Restrict)
   // Who put the PIC on this client, and when. Empty for assignments made before this was recorded.
+  // The Secretarial in charge of the company's secretarial work, and the Secretarial Assistant appointed to help on it.
+  secretarialId     String?
+  secretarial       Staff?        @relation("ClientSecretarial", fields: [secretarialId], references: [id], onDelete: Restrict)
+  secretarialAssistantId String?
+  secretarialAssistant   Staff?   @relation("ClientSecretarialAssistant", fields: [secretarialAssistantId], references: [id], onDelete: Restrict)
   seniorAllocatedById String?
   seniorAllocatedBy   Staff?      @relation("ClientSeniorAllocatedBy", fields: [seniorAllocatedById], references: [id], onDelete: SetNull)
   seniorAllocatedAt   DateTime?
@@ -271,6 +278,8 @@ model Client {
   @@index([partnerId])
   @@index([ownerId])
   @@index([seniorId])
+  @@index([secretarialId])
+  @@index([secretarialAssistantId])
   @@index([auditFirmId])
   ssmExtensions    SsmExtension[]
   remarks        ClientRemark[]
