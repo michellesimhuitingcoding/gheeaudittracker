@@ -7,7 +7,9 @@ import { ClosureBadge } from "@/components/closure-badge";
 import { PageShell } from "@/components/page-shell";
 import { JobsTabs } from "@/components/jobs-tabs";
 import { Card, DataTable, StatusPill } from "@/components/ui";
+import { NoPermission } from "@/components/no-permission";
 import { clientListFilter } from "@/lib/clients/permissions";
+import { isSecretarialRole } from "@/lib/roles";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
@@ -31,6 +33,7 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 
 async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
   const viewer = await requireStaff();
+  if (isSecretarialRole(viewer.role)) return <NoPermission />;
   const search = await searchParams;
   const filter = parseTaxFilter(first(search.filter));
   const showDone = first(search.done) === "1";

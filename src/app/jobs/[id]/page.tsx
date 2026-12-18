@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
 import { Card, DataTable, StatusPill } from "@/components/ui";
-import { canViewClient } from "@/lib/clients/permissions";
+import { NoPermission } from "@/components/no-permission";
+import { canViewClient, secretarialSeesJob } from "@/lib/clients/permissions";
+import { isSecretarialRole } from "@/lib/roles";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { periodEndFor, taxStageName } from "@/lib/tax/forms";
@@ -92,6 +94,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
     },
   });
   if (!job) notFound();
+  // Secretarial read only the audit jobs that have reached final review.
+  const secretarial = isSecretarialRole(viewer.role);
+  if (secretarial && !secretarialSeesJob(job.stage)) return <NoPermission />;
   // The Form C job for the same year end. It opens by itself when final review and finalisation is done.
   const formC =
     job.client.entityType === "SDN_BHD" && job.client.services.includes("TAX")
@@ -106,7 +111,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   const signingPartnerIds = job.client.signingPartners.map((row) => row.partnerId);
   const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
   // Everyone can read a job. Only the client's team can move the stage or add notes.
-  const canWork = canViewClient(viewer, { ...job.client, assignedStaffIds });
+  const canWork = secretarial || canViewClient(viewer, { ...job.client, assignedStaffIds });
 
   const entries = await db.timesheetEntry.findMany({
     where: { jobId: job.id },
@@ -176,6 +181,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </ol>
       </section>
 
+      {!secretarial && (
+      <>
       {job.stage === "PRINTING" ? (
         <div id="action" className="scroll-mt-20">
         <Card title="Printing and billing">
@@ -381,6 +388,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </div>
       )}
 
+      </>
+      )}
+
       {job.stage && SECRETARIAL_STAGES.includes(job.stage) && (
         <div id="secretarial" className="scroll-mt-20">
         <Card title="Secretarial">
@@ -437,6 +447,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </div>
       )}
 
+      {!secretarial && (
+      <>
       {job.stage === "DESPATCH" && (
         <div id="despatch" className="scroll-mt-20">
         <Card title="Despatch">
@@ -516,6 +528,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           </tbody>
         </DataTable>
       </section>
+      </>
+      )}
     </div>
   );
 }

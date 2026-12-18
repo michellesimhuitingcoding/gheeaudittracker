@@ -8,6 +8,8 @@ import {
   canEditClient,
   canViewClient,
   clientListFilter,
+  secretarialClientWhere,
+  secretarialSeesJob,
 } from "@/lib/clients/permissions";
 
 const as = (role: Role, id = "me") => ({ id, role });
@@ -61,10 +63,24 @@ describe("client permissions", () => {
     expect(clientListFilter(as("MANAGER", "mgr"))).toEqual({ OR: [{ managerId: "mgr" }, { ownerId: "mgr" }] });
   });
 
-  it("lets Partners, Secretarial and intake roles see all clients", () => {
-    for (const role of ["PARTNER", "SECRETARIAL", "SECRETARIAL_ASSISTANT", "ADMIN"] as Role[]) {
+  it("lets Partners and intake roles see all clients", () => {
+    for (const role of ["PARTNER", "ADMIN"] as Role[]) {
       expect(canViewClient(as(role, "other"), client)).toBe(true);
       expect(clientListFilter(as(role))).toEqual({});
+    }
+  });
+
+  it("limits Secretarial to audit jobs from final review onwards and to closure cases", () => {
+    for (const role of ["SECRETARIAL", "SECRETARIAL_ASSISTANT"] as Role[]) {
+      expect(canViewClient(as(role, "other"), client)).toBe(false);
+      expect(clientListFilter(as(role))).toEqual(secretarialClientWhere);
+    }
+    expect(JSON.stringify(secretarialClientWhere)).toContain("closureCase");
+    for (const stage of ["FINAL_REVIEW", "FINALISATION", "PRINTING", "BILL", "DESPATCH"] as const) {
+      expect(secretarialSeesJob(stage)).toBe(true);
+    }
+    for (const stage of ["DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY", "IN_PROGRESS", "MANAGER_REVIEW", "PARTNER_REVIEW", "CLEAR_REVIEW", null] as const) {
+      expect(secretarialSeesJob(stage)).toBe(false);
     }
   });
 

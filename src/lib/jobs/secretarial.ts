@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
-import { canViewClient } from "@/lib/clients/permissions";
+import { secretarialSeesJob } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
 import type { FormState } from "@/lib/form-state";
@@ -42,13 +42,9 @@ export async function completeSecretarialStep(actor: Actor, jobId: string, step:
     async (tx) => {
       const job = await tx.auditJob.findUnique({
         where: { id: jobId },
-        include: { client: { include: { assignedStaff: { select: { staffId: true } } } } },
       });
       if (!job) return { ok: false, error: "Audit job not found." };
-      const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
-      if (!canViewClient(actor, { ...job.client, assignedStaffIds })) {
-        return { ok: false, error: "You do not have permission to update this job." };
-      }
+      if (!secretarialSeesJob(job.stage)) return { ok: false, error: "You do not have permission to update this job." };
       if (!job.stage || !SECRETARIAL_STAGES.includes(job.stage)) {
         return { ok: false, error: "The report has not passed its final review yet." };
       }

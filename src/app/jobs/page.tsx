@@ -7,7 +7,8 @@ import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { JobsTabs } from "@/components/jobs-tabs";
 import { daysSince, lastActivity } from "@/lib/checkin/activity";
-import { canChangeClientLeads, canEditClient, canViewClient, clientListFilter } from "@/lib/clients/permissions";
+import { SECRETARIAL_JOB_STAGES, canChangeClientLeads, canEditClient, canViewClient, clientListFilter } from "@/lib/clients/permissions";
+import { isSecretarialRole } from "@/lib/roles";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import {
@@ -53,7 +54,11 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
   const [rows, managers, seniors] = await Promise.all([
     db.auditJob.findMany({
       // Archived audits are off the board; they stay on the client's page.
-      where: { archivedAt: null, client: stillOurClient },
+      where: {
+        archivedAt: null,
+        client: stillOurClient,
+        ...(isSecretarialRole(viewer.role) ? { stage: { in: [...SECRETARIAL_JOB_STAGES] } } : {}),
+      },
       select: {
         id: true,
         year: true,

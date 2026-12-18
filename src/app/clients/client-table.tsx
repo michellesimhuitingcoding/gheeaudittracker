@@ -35,7 +35,7 @@ export type ClientRow = {
   dormant: boolean;
 };
 
-export function ClientTable({ rows, showPayment }: { rows: ClientRow[]; showPayment: boolean }) {
+export function ClientTable({ rows, showPayment, limited = false }: { rows: ClientRow[]; showPayment: boolean; limited?: boolean }) {
   const router = useRouter();
 
   return (
@@ -47,10 +47,14 @@ export function ClientTable({ rows, showPayment }: { rows: ClientRow[]; showPaym
               <th>Entity</th>
               <th>Reg. no.</th>
               <th>FYE</th>
-              <th>Audit stage</th>
-              <th>Next tax due</th>
-              <th>Manager / Partner</th>
-              <th>PIC</th>
+              {!limited && (
+                <>
+                  <th>Audit stage</th>
+                  <th>Next tax due</th>
+                  <th>Manager / Partner</th>
+                  <th>PIC</th>
+                </>
+              )}
               <th>Services</th>
               {showPayment && <th>Payment</th>}
               <th>Status</th>
@@ -77,6 +81,8 @@ export function ClientTable({ rows, showPayment }: { rows: ClientRow[]; showPaym
                 <td className="whitespace-nowrap">{row.entity}</td>
                 <td className="whitespace-nowrap">{row.regNo ?? "—"}</td>
                 <td className="whitespace-nowrap">{row.fye}</td>
+                {!limited && (
+                  <>
                 <td>
                   {!row.auditApplies ? (
                     <span className="text-xs text-navy/60">Tax only</span>
@@ -115,6 +121,8 @@ export function ClientTable({ rows, showPayment }: { rows: ClientRow[]; showPaym
                     </div>
                   ))}
                 </td>
+                  </>
+                )}
                 <td>{row.services || "—"}</td>
                 {showPayment && (
                   <td>{row.payment ? <StatusPill tone={row.payment.tone}>{row.payment.label}</StatusPill> : "—"}</td>

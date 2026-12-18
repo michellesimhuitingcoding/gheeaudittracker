@@ -20,7 +20,9 @@ import {
 } from "@/lib/tax/forms";
 import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, needsMitrs, mitrsDueDate, MITRS_DAYS, recordsTaxPaid, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { teamOf } from "@/lib/tax/service";
+import { NoPermission } from "@/components/no-permission";
 import { canViewClient } from "@/lib/clients/permissions";
+import { isSecretarialRole } from "@/lib/roles";
 import { AdminStepButton, DespatchForm, MitrsForm, StageMoveForm, SubmittedDateForm, TaxPaidForm } from "../../jobs/job-forms";
 import { daysSince } from "@/lib/checkin/activity";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, closingStepsFor } from "@/lib/jobs/stages";
@@ -90,6 +92,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
     },
   });
   if (!job) notFound();
+  if (isSecretarialRole(viewer.role)) return <NoPermission />;
 
   const team = teamOf(job.client);
   // Everyone can read a tax job. Only the client's team moves it or adds notes.

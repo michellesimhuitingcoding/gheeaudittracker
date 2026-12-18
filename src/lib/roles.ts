@@ -30,6 +30,7 @@ export const OPERATIONAL_ROLES: readonly Role[] = [...JUNIOR_ROLES, ...SENIOR_RO
 
 export const MANAGER_ROLES: readonly Role[] = ["ASSISTANT_MANAGER", "MANAGER", "SENIOR_MANAGER"];
 
+export const isSecretarialRole = (role: Role) => role === "SECRETARIAL" || role === "SECRETARIAL_ASSISTANT";
 export const isOperationalRole = (role: Role) => OPERATIONAL_ROLES.includes(role);
 export const isManagerRole = (role: Role) => MANAGER_ROLES.includes(role);
 

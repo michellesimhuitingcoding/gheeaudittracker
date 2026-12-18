@@ -110,8 +110,8 @@ staff record.
 | Admin | Invoices, payments | Set owner; invoice; payment; reminders; document received; edit hourly rates, salaries, OT pay | Assign; move audit stages; edit timecost |
 | Audit Admin Assistant | Master list, allocations | Document received; print; sign coordination; intake | Bill; payments; assign; timesheet |
 | Audit Administrative | Same + timesheet; heads the Audit Admin Assistants | + review Partner-owned bookkeeping; edit hourly rates | Bill; payments; edit fees |
-| Secretarial | All clients (MBRS) | Only two things on an audit job: record the report and XBRL acknowledged and the MBRS submitted, each with a date (plus Strike Off & Winding Up cases) | Audit stages; tax; billing; timesheet |
-| Secretarial Assistant | Same as Secretarial (all clients, MBRS) | The same two dates as Secretarial, recorded directly with no approval step (decided 2026-12-16) | Audit stages; tax; billing |
+| Secretarial | All clients' details, read only; jobs from Final review onwards | Only two things on an audit job: record the report and XBRL acknowledged and the MBRS submitted, each with a date (plus Strike Off & Winding Up cases) | Audit stages; tax; billing; timesheet |
+| Secretarial Assistant | Same as Secretarial | The same two dates as Secretarial, recorded directly with no approval step (decided 2026-12-16) | Audit stages; tax; billing |
 | Master Admin | Everything | Assign roles; settings; backup | Business work |
 | Bookkeeper (ext) | — | — | — |
 | Outsider referrer (ext) | — | — | — |
@@ -598,3 +598,5 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 **No timesheet for the Audit Admin Assistant (2026-12-18).** Their work is minor updates, so they keep no timesheet and get no reminders. Audit Administrative, who heads them, still keeps one.
 
 **Master Admin reads Budget & billing and Open jobs (2026-12-18).** Both are in the Master Admin's menu to read. Budget & billing lists every company with a bill, like Admin; Open jobs lists every company's jobs waiting to be opened. The Master Admin cannot review, bill, set a budget or open a job: the server refuses it, as it does for any role that is not the client's Manager, Partner or Admin.
+
+**Secretarial and Secretarial Assistant see only their own work (2026-12-18).** They read every company's details (name, registration no., TIN, year end, contacts, address) on the Master Listing, the company page and the side panel, and can change none. They see no payment status, audit stage, tax, manager or staff, notes, hours, billing or queries. They open and update only audit jobs from Final review and finalisation onwards (acknowledgement and MBRS), plus strike off and winding up cases, and the SSM extensions they already handle. Their Jobs board, calendar, Home and alerts cover those companies only, they cannot open tax jobs, and they keep no timesheet. The server refuses anything outside this.
