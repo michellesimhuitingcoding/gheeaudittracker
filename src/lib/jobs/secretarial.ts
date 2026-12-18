@@ -14,7 +14,7 @@ import {
   SECRETARIAL_STEP_LABELS,
   secretarialStepDone,
 } from "@/lib/jobs/stages";
-import { closeClosingTurns } from "@/lib/notifications/service";
+import { closeClosingTurns, notifyMbrsSubmitted } from "@/lib/notifications/service";
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
@@ -42,13 +42,9 @@ export async function completeSecretarialStep(actor: Actor, jobId: string, step:
     async (tx) => {
       const job = await tx.auditJob.findUnique({
         where: { id: jobId },
-        include: { client: { select: { secretarialAssistantId: true } } },
+        include: { client: { select: { name: true, seniorId: true, managerId: true } } },
       });
       if (!job) return { ok: false, error: "Audit job not found." };
-      // Secretarial can record for any company. The Assistant helps only on the companies they are appointed to.
-      if (actor.role === "SECRETARIAL_ASSISTANT" && job.client.secretarialAssistantId !== actor.id) {
-        return { ok: false, error: "You are not appointed as the Secretarial Assistant for this company." };
-      }
       if (!secretarialSeesJob(job.stage)) return { ok: false, error: "You do not have permission to update this job." };
       if (!job.stage || !SECRETARIAL_STAGES.includes(job.stage)) {
         return { ok: false, error: "The report has not passed its final review yet." };
@@ -70,6 +66,17 @@ export async function completeSecretarialStep(actor: Actor, jobId: string, step:
         entityId: jobId,
         changes: { [which === "ACKNOWLEDGE" ? "reportAcknowledgedOn" : "mbrsSubmittedOn"]: parsed.data },
       });
+      // The client's team hears that the MBRS is in, with the date and who recorded it.
+      if (which === "MBRS") {
+        const who = await tx.staff.findUniqueOrThrow({ where: { id: actor.id }, select: { name: true } });
+        await notifyMbrsSubmitted(
+          tx,
+          actor.id,
+          { id: jobId, year: job.year, clientId: job.clientId, clientName: job.client.name },
+          job.client,
+          `the MBRS was submitted on ${formatDate(on)} (recorded by ${who.name}).`,
+        );
+      }
       const both =
         (which === "ACKNOWLEDGE" ? true : job.reportAcknowledgedAt !== null) && (which === "MBRS" ? true : job.mbrsSubmittedAt !== null);
       if (both) await closeClosingTurns(tx, jobId, SECRETARIAL_ROLES);

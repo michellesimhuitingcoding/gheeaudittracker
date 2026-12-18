@@ -133,16 +133,24 @@ describe("printing, billing, MBRS and completion (database)", () => {
     expect(job.stage).toBe("DESPATCH");
   });
 
-  it("lets the Secretarial Assistant record only for the companies they are appointed to", async () => {
+  it("lets the Secretarial Assistant record on any company, and tells the client's team when the MBRS is in", async () => {
     const other = await db.client.create({
-      data: { name: `Other Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, services: ["AUDIT", "SECRETARIAL"] },
+      data: { name: `Other Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, services: ["AUDIT", "SECRETARIAL"] },
     });
     const job = await db.auditJob.create({ data: { clientId: other.id, year: 2020, stage: "FINALISATION", xbrlGeneratedAt: new Date("2026-12-01"), createdById: manager.id } });
-    expect(await completeSecretarialStep(secretaryAssistant, job.id, "MBRS", "2026-12-02")).toMatchObject({ ok: false, error: "You are not appointed as the Secretarial Assistant for this company." });
-    expect(await completeSecretarialStep(secretary, job.id, "MBRS", "2026-12-02")).toMatchObject({ ok: true });
-    await db.client.update({ where: { id: other.id }, data: { secretarialAssistantId: secretaryAssistant.id } });
-    expect(await completeSecretarialStep(secretaryAssistant, job.id, "ACKNOWLEDGE", "2026-12-03")).toMatchObject({ ok: true });
-    expect(await db.auditJob.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({ mbrsSubmittedById: secretary.id, reportAcknowledgedById: secretaryAssistant.id });
+    const told = (recipientId: string) => db.notification.count({ where: { jobId: job.id, recipientId, kind: "MBRS_SUBMITTED" } });
+    // Not appointed to this company, yet she can update it. Her name is recorded against the date.
+    expect(await completeSecretarialStep(secretaryAssistant, job.id, "ACKNOWLEDGE", "2026-12-02")).toMatchObject({ ok: true });
+    expect(await told(senior.id)).toBe(0);
+    expect(await completeSecretarialStep(secretaryAssistant, job.id, "MBRS", "2026-12-03")).toMatchObject({ ok: true });
+    expect(await db.auditJob.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({ reportAcknowledgedById: secretaryAssistant.id, mbrsSubmittedById: secretaryAssistant.id });
+    // The person in charge and the Manager hear about the MBRS, once; Secretarial are not told about their own work.
+    expect(await told(senior.id)).toBe(1);
+    expect(await told(manager.id)).toBe(1);
+    expect(await told(secretary.id)).toBe(0);
+    const note = await db.notification.findFirstOrThrow({ where: { jobId: job.id, recipientId: senior.id, kind: "MBRS_SUBMITTED" } });
+    expect(note.message).toContain("3 Dec 2026");
+    expect(note.message).toContain("Close Secretarial Assistant");
   });
 
   it("lets Secretarial record from finalisation onwards, once the team has recorded the XBRL, but not before", async () => {

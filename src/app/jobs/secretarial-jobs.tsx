@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FilterForm } from "@/app/clients/filter-form";
 import { AdminStepButton } from "@/app/jobs/job-forms";
 import { completeSecretarialStepAction } from "@/app/jobs/actions";
 import { SECRETARIAL_HEADS_UP_STAGES, SECRETARIAL_JOB_STAGES } from "@/lib/clients/permissions";
@@ -12,8 +13,8 @@ import type { Role } from "@/generated/prisma/enums";
 
 // What Secretarial need and nothing more: the companies at finalisation, and two dates for each.
 // The date the report and XBRL were acknowledged, and the date the MBRS was submitted.
-export async function SecretarialJobs({ viewer, mine }: { viewer: { id: string; role: Role }; mine: boolean }) {
-  const [jobs, headsUp] = await Promise.all([
+export async function SecretarialJobs({ viewer, filter }: { viewer: { id: string; role: Role }; filter: string }) {
+  const [jobs, headsUp, secretaries] = await Promise.all([
     db.auditJob.findMany({
       where: { archivedAt: null, client: stillOurClient, stage: { in: [...SECRETARIAL_JOB_STAGES] } },
       select: {
@@ -23,8 +24,8 @@ export async function SecretarialJobs({ viewer, mine }: { viewer: { id: string; 
         xbrlGeneratedAt: true,
         reportAcknowledgedAt: true,
         mbrsSubmittedAt: true,
-        reportAcknowledgedBy: { select: { name: true } },
-        mbrsSubmittedBy: { select: { name: true } },
+        reportAcknowledgedBy: { select: { name: true, role: true } },
+        mbrsSubmittedBy: { select: { name: true, role: true } },
         client: {
           select: {
             name: true,
@@ -41,13 +42,14 @@ export async function SecretarialJobs({ viewer, mine }: { viewer: { id: string; 
       orderBy: [{ year: "desc" }, { createdAt: "asc" }],
       select: { id: true, year: true, stage: true, client: { select: { name: true } } },
     }),
+    db.staff.findMany({ where: { active: true, role: "SECRETARIAL" }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
 
   const today = todayInMyt();
   const canRecord = canRecordSecretarial(viewer.role);
   const finished = (job: (typeof jobs)[number]) => job.reportAcknowledgedAt !== null && job.mbrsSubmittedAt !== null;
-  const isMine = (job: (typeof jobs)[number]) => job.client.secretarialId === viewer.id || job.client.secretarialAssistantId === viewer.id;
-  const shown = mine ? jobs.filter(isMine) : jobs;
+  // Everyone sees every company. The list can be narrowed to one Secretarial's companies, or to those with nobody assigned.
+  const shown = filter === "none" ? jobs.filter((job) => !job.client.secretarialId) : filter ? jobs.filter((job) => job.client.secretarialId === filter) : jobs;
   const rows = [...shown].sort(
     (a, b) => Number(finished(a)) - Number(finished(b)) || a.client.name.localeCompare(b.client.name) || b.year - a.year,
   );
@@ -59,22 +61,25 @@ export async function SecretarialJobs({ viewer, mine }: { viewer: { id: string; 
         Companies at finalisation. When you receive the report and XBRL, record the date you acknowledged them. Then record the date the MBRS was submitted.
       </p>
 
-      <nav aria-label="Whose companies" className="flex flex-wrap gap-1 text-sm">
-        <Link
-          href="/jobs"
-          aria-current={!mine ? "page" : undefined}
-          className={!mine ? "rounded-md bg-cobalt px-3 py-1.5 text-white" : "rounded-md border border-line bg-white px-3 py-1.5 text-navy hover:border-cobalt"}
-        >
-          All companies ({jobs.length})
-        </Link>
-        <Link
-          href="/jobs?mine=1"
-          aria-current={mine ? "page" : undefined}
-          className={mine ? "rounded-md bg-cobalt px-3 py-1.5 text-white" : "rounded-md border border-line bg-white px-3 py-1.5 text-navy hover:border-cobalt"}
-        >
-          Mine ({jobs.filter(isMine).length})
-        </Link>
-      </nav>
+      <FilterForm>
+        <label className="flex flex-col gap-1 text-navy">
+          Secretarial
+          <select name="secretarial" defaultValue={filter} className="rounded-md border border-line bg-white px-3 py-2 text-sm text-navy">
+            <option value="">All Secretarial</option>
+            {secretaries.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.id === viewer.id ? `${person.name} (me)` : person.name}
+              </option>
+            ))}
+            <option value="none">Not assigned</option>
+          </select>
+        </label>
+        {filter && (
+          <Link href="/jobs" className="py-2 text-navy/80 underline">
+            Clear
+          </Link>
+        )}
+      </FilterForm>
 
       <section aria-label="Companies at finalisation" className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-navy">At finalisation ({waiting} waiting)</h2>
@@ -94,8 +99,6 @@ export async function SecretarialJobs({ viewer, mine }: { viewer: { id: string; 
               <tbody>
                 {rows.map((job) => {
                   const ready = Boolean(job.xbrlGeneratedAt) && job.stage !== null && SECRETARIAL_STAGES.includes(job.stage);
-                  // The Assistant helps only on the companies they are appointed to.
-                  const mayRecord = canRecord && (viewer.role !== "SECRETARIAL_ASSISTANT" || job.client.secretarialAssistantId === viewer.id);
                   const cell = (step: "ACKNOWLEDGE" | "MBRS") => {
                     const on = step === "ACKNOWLEDGE" ? job.reportAcknowledgedAt : job.mbrsSubmittedAt;
                     const by = step === "ACKNOWLEDGE" ? job.reportAcknowledgedBy : job.mbrsSubmittedBy;
@@ -103,12 +106,15 @@ export async function SecretarialJobs({ viewer, mine }: { viewer: { id: string; 
                       return (
                         <span>
                           {formatDate(on)}
-                          {by && <span className="block text-xs text-navy/80">by {by.name}</span>}
+                          {by && (
+                            <span className="block text-xs text-navy/80">
+                              {by.role === "SECRETARIAL_ASSISTANT" ? "Assisted by" : "by"} {by.name}
+                            </span>
+                          )}
                         </span>
                       );
                     }
-                    if (ready && canRecord && !mayRecord) return <span className="text-navy/80">Not appointed to you</span>;
-                    if (!ready || !mayRecord) {
+                    if (!ready || !canRecord) {
                       return <span className="text-navy/80">{job.xbrlGeneratedAt ? "Waiting" : "Waiting for the report and XBRL"}</span>;
                     }
                     const text = SECRETARIAL_STEP_LABELS[step];

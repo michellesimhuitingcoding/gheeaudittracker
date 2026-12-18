@@ -54,7 +54,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
   const filters = parseBoardFilters(raw);
   if (!clientListFilter(viewer, {})) return <NoPermission />;
   // Secretarial get a simple list of their own, not the board.
-  if (isSecretarialRole(viewer.role)) return <SecretarialJobs viewer={viewer} mine={raw.mine === "1"} />;
+  if (isSecretarialRole(viewer.role)) return <SecretarialJobs viewer={viewer} filter={typeof raw.secretarial === "string" ? raw.secretarial : ""} />;
 
   const [rows, managers, seniors] = await Promise.all([
     db.auditJob.findMany({

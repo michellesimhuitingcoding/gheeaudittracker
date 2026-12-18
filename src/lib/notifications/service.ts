@@ -46,6 +46,12 @@ function closeTurns(tx: Tx, jobId: string, now = new Date()) {
   });
 }
 
+// Secretarial have submitted the MBRS: the person in charge and the Manager are told, with the date and who recorded it.
+export async function notifyMbrsSubmitted(tx: Tx, actorId: string, job: Job, people: { seniorId: string | null; managerId: string | null }, text: string) {
+  const ids = [people.seniorId, people.managerId].filter((id): id is string => Boolean(id) && id !== actorId);
+  await notify(tx, job, "MBRS_SUBMITTED", [...new Set(ids)], `${jobName(job)}: ${text}`);
+}
+
 // Printing is done but the XBRL is not: the people doing the job and the Manager are told.
 export async function notifyXbrlWaiting(tx: Tx, job: Job, people: JobPeople) {
   const ids = [...turnRecipients("IN_PROGRESS", people), ...(people.managerId ? [people.managerId] : [])];
