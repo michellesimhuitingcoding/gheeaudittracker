@@ -48,10 +48,10 @@ async function Home({ searchParams }: { searchParams: Promise<RawSearch> }) {
     <div className="flex flex-col gap-6">
       <HomeHeader viewer={staff} todo={plan.lines.length} festive={festive} />
       <Notices viewer={staff} />
-      <MorningBriefing viewer={staff} />
-      <TimesheetReminder viewer={staff} />
       <DayPlan plan={plan} />
       <div className="flex flex-col gap-3">
+        <TimesheetReminder viewer={staff} />
+        <MorningBriefing viewer={staff} />
         <Fold title={`Alerts: ${plan.actionAlerts} need your action · ${plan.updates} to read`}>
           <HomeAlerts viewer={staff} />
         </Fold>

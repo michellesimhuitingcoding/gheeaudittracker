@@ -16,11 +16,10 @@ export async function Notices({ viewer }: { viewer: { id: string; role: Role } }
   return (
     <section aria-label="Notices" className="flex flex-col gap-3">
       {notices.map((notice) => (
-        <div key={notice.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border-2 border-gold bg-gold/15 px-4 py-3 text-navy">
+        <div key={notice.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-gold bg-gold/15 px-4 py-2.5 text-navy">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-gold-ink">Notice from {notice.postedBy}</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-gold-ink">Notice · {notice.postedBy} · until {formatDate(notice.endsOn)}</span>
             <p className="whitespace-pre-line break-words text-sm font-medium">{notice.text}</p>
-            <span className="text-xs text-navy/70">Shown until {formatDate(notice.endsOn)}</span>
           </div>
           {admin ? (
             <form action={removeNoticeAction.bind(null, notice.id)}>

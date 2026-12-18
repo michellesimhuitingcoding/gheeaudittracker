@@ -14,18 +14,7 @@ export function dayLine(todo: number): string {
 
 export function HomeHeader({ viewer, todo, festive, now = new Date() }: { viewer: { name: string }; todo: number; festive?: Festive | null; now?: Date }) {
   return (
-    <section aria-label="Welcome" className="flex flex-col gap-4">
-      {festive && (
-        <div className="flex items-center gap-4 rounded-xl border-2 border-gold bg-gradient-to-r from-gold/25 to-white px-5 py-4 text-navy">
-          <span aria-hidden className="text-4xl">
-            {festive.icon}
-          </span>
-          <div>
-            <p className="text-xl font-bold">{festive.wish}!</p>
-            <p className="text-sm text-navy/80">{festive.line}</p>
-          </div>
-        </div>
-      )}
+    <section aria-label="Welcome">
       <div>
         <h2 className="text-2xl font-bold text-navy">
           {greeting(hourInMyt(now))}, {viewer.name.split(" ")[0]}
@@ -33,6 +22,13 @@ export function HomeHeader({ viewer, todo, festive, now = new Date() }: { viewer
         <p className="text-base text-navy/75">
           {dateLabel(now)} · {dayLine(todo)}
         </p>
+        {festive && (
+          <p className="mt-2 inline-flex flex-wrap items-center gap-x-2 rounded-full border border-gold bg-gold/15 px-4 py-1.5 text-sm text-navy">
+            <span aria-hidden>{festive.icon}</span>
+            <strong>{festive.wish}!</strong>
+            <span className="text-navy/80">{festive.line}</span>
+          </p>
+        )}
       </div>
     </section>
   );

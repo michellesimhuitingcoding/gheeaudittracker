@@ -17,9 +17,9 @@ export async function TimesheetReminder({ viewer }: { viewer: { id: string; role
   const earlier = todayMissing ? missing.slice(1) : missing;
 
   return (
-    <section aria-label="Timesheet reminder" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gold bg-white p-4">
+    <section aria-label="Timesheet reminder" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-white px-4 py-2.5">
       <div className="flex flex-col gap-1 text-sm text-navy">
-        <h2 className="font-semibold">{todayMissing ? "Your timesheet for today is not filled in." : "Your timesheet has days not filled in."}</h2>
+        <h2 className="font-medium">{todayMissing ? "Your timesheet for today is not filled in." : "Your timesheet has days not filled in."}</h2>
         {earlier.length > 0 && (
           <p>
             {todayMissing ? "Also missing: " : "Missing: "}
