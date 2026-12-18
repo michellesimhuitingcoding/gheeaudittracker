@@ -636,3 +636,5 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 **Logo wordmark (2026-12-18).** The wordmark is in capitals again, with GHEE larger and SPACE a little smaller: on the login page (two lines, SPACE in gold), in the sidebar and in the small tag at the top right of every page. Everywhere else the name is written "Ghee Space".
 
 **Sidebar shows the logo only (2026-12-18).** The sidebar panel shows the firm's logo mark alone, a little larger. The name is written under it only if the logo file cannot be found. The small GHEE SPACE tag at the top right and the login page wordmark are unchanged.
+
+**Top-right tag removed (2026-12-18).** The small GHEE SPACE tag at the top right of every page is gone; the logo in the sidebar is the only mark. The login page wordmark is unchanged.

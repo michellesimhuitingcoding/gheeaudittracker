@@ -41,10 +41,6 @@ export function PageShell({
               )}
               <h1 className="min-w-0 truncate text-lg font-semibold text-navy">{title}</h1>
             </div>
-            <span aria-label="GHEE SPACE" className="hidden items-baseline gap-1 rounded-full border border-gold px-2.5 py-0.5 font-semibold tracking-[0.15em] text-navy sm:inline-flex">
-              <span className="text-sm">GHEE</span>
-              <span className="text-[10px]">SPACE</span>
-            </span>
             <Suspense fallback={null}>
               <HeaderAvailability />
             </Suspense>
