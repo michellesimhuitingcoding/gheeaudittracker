@@ -31,8 +31,6 @@ export const TAX_FORM_LABELS: Record<TaxForm, string> = {
   OTHER: "Other tax service",
 };
 
-export const TAX_FORMS = Object.keys(TAX_FORM_LABELS) as TaxForm[];
-
 // What each form is for, as LHDN names it, shown beside the code when choosing.
 export const TAX_FORM_NAMES: Record<TaxForm, string> = {
   FORM_C: "Company (Sdn Bhd)",

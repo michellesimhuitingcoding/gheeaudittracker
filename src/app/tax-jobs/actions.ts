@@ -20,7 +20,6 @@ import {
   openFormEJobs,
   resetTaxDueDate,
   setFormEFields,
-  setTaxDocsReceived,
   setSubmittedDate,
   setTaxPaidDate,
   setTaxDueDate,
@@ -74,13 +73,6 @@ export async function openFormEJobsAction(_prev: FormState, formData: FormData):
 export async function answerRevisionAction(reminderId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   const result = await answerRevisionReminder(actor, reminderId, revisionAnswerFormValues(formData));
-  if (result.ok) refresh();
-  return result;
-}
-
-export async function setTaxDocsReceivedAction(jobId: string, received: boolean): Promise<FormState> {
-  const actor = await requireStaff();
-  const result = await setTaxDocsReceived(actor, jobId, received);
   if (result.ok) refresh();
   return result;
 }

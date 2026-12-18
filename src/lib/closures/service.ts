@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { confirmOutstandingError, notifyOutstandingBill, outstandingBill } from "@/lib/clients/outstanding";
 import { Prisma } from "@/generated/prisma/client";
-import type { ClosureStage, ClosureType, Role } from "@/generated/prisma/enums";
+import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { canManageClosures, canMoveClosureTo, canWithdrawClosure, isSecretarial } from "@/lib/closures/permissions";
 import { closureDetailsSchema, closureMoveSchema, createClosureSchema } from "@/lib/closures/schema";
@@ -209,14 +209,3 @@ export async function withdrawClosure(actor: Actor, caseId: string, reason: unkn
   }, serializable);
 }
 
-// The case of each client that has one, for the badge beside the client's name.
-export type ClosureBadgeData = { type: ClosureType; stage: ClosureStage };
-
-export async function closureBadges(clientIds: readonly string[]): Promise<Map<string, ClosureBadgeData>> {
-  if (clientIds.length === 0) return new Map();
-  const rows = await db.closureCase.findMany({
-    where: { clientId: { in: [...clientIds] }, withdrawnAt: null },
-    select: { clientId: true, type: true, stage: true },
-  });
-  return new Map(rows.map((row) => [row.clientId, { type: row.type, stage: row.stage }]));
-}

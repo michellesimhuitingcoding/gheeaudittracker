@@ -35,14 +35,6 @@ export function formCApplies(entityType: string): boolean {
   return entityType === "SDN_BHD" || entityType === "PLT";
 }
 
-// The first Form C due date on or after `today`.
-export function nextFormCDue(fyeDay: number, fyeMonth: number, today: Date): Date {
-  for (let year = today.getUTCFullYear() - 1; ; year += 1) {
-    const due = formCDueDate(fyeDay, fyeMonth, year);
-    if (due >= today) return due;
-  }
-}
-
 // Form C due dates falling within [from, to] (inclusive).
 export function formCDuesBetween(fyeDay: number, fyeMonth: number, from: Date, to: Date): Date[] {
   const dues: Date[] = [];
