@@ -28,7 +28,6 @@ export const REVISION_ROLES: readonly Role[] = [
   ...OPERATIONAL_ROLES,
   ...MANAGER_ROLES,
   "AUDIT_ADMIN_ASSISTANT",
-  "AUDIT_ADMIN_MANAGER",
 ];
 export const canAnswerRevision = (role: Role): boolean => REVISION_ROLES.includes(role);
 

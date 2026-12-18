@@ -8,7 +8,7 @@
 - SME clients only (no listed companies)
 
 **Login roles:**
-Junior 1, Junior 2, Senior 1, Senior 2, Assistant Manager, Manager, Senior Manager, Partner, Admin, Audit Administrative, Audit Admin Assistant, Audit Admin Manager, Secretarial, Secretarial Assistant, Master Admin
+Junior 1, Junior 2, Senior 1, Senior 2, Assistant Manager, Manager, Senior Manager, Partner, Admin, Audit Administrative, Audit Admin Assistant, Secretarial, Secretarial Assistant, Master Admin
 
 **External (no login):**
 Bookkeeper (homestaff/outsourced), Outsider referrer
@@ -93,9 +93,9 @@ and tax jobs in a table with the client, job, stage, days in stage, the client's
 are stuck over 14 days), because their jobs are the same ones the team already shows. It fits on one page with no sideways scrolling. Jobs with nobody assigned are listed first so
 they are not missed. Everyone who handles jobs (not Secretarial) can open it; it shows progress only. A client name opens the progress drawer.
 
-**Editing a client:** Admin, Master Admin, Audit Admin Manager and Audit Admin Assistant (intake) and Partners can edit
+**Editing a client:** Admin, Master Admin, Audit Administrative and Audit Admin Assistant (intake) and Partners can edit
 any client. A Manager can edit and assign staff only on clients they manage or sourced. Only Admin, Master Admin, Audit
-Admin Manager and Partners can move a client to another Manager or Partner. A client can be added with no Manager.
+Administrative and Partners can move a client to another Manager or Partner. A client can be added with no Manager.
 
 Staff can be marked away with a from date, a to date and a reason. Admin, Master Admin, Partners and
 Managers see the staff directory and can set or clear away dates; only Admin and Master Admin open a
@@ -109,7 +109,7 @@ staff record.
 | Partner | All + "My Clients" toggle | Sign-off stage 6; raise queries; bill; own commission | Others' commission |
 | Admin | Invoices, payments | Set owner; invoice; payment; reminders; document received; edit hourly rates, salaries, OT pay | Assign; move audit stages; edit timecost |
 | Audit Admin Assistant | Master list, allocations | Document received; print; sign coordination; intake | Bill; payments; assign; timesheet |
-| Audit Admin Manager | Same + timesheet | + review Partner-owned bookkeeping; edit hourly rates | Bill; payments; edit fees |
+| Audit Administrative | Same + timesheet; heads the Audit Admin Assistants | + review Partner-owned bookkeeping; edit hourly rates | Bill; payments; edit fees |
 | Secretarial | All clients (MBRS) | Only two things on an audit job: record the report and XBRL acknowledged and the MBRS submitted, each with a date (plus Strike Off & Winding Up cases) | Audit stages; tax; billing; timesheet |
 | Secretarial Assistant | Same as Secretarial (all clients, MBRS) | The same two dates as Secretarial, recorded directly with no approval step (decided 2026-12-16) | Audit stages; tax; billing |
 | Master Admin | Everything | Assign roles; settings; backup | Business work |
@@ -126,7 +126,7 @@ staff record.
 - Junior/Senior: own only
 - Manager: own + all Juniors/Seniors firm-wide
 - Partner/Admin/Master Admin: all
-- Audit Admin Manager/Assistant, Secretarial: none
+- Audit Administrative, Audit Admin Assistant, Secretarial: none
 
 **Hourly rate visibility:**
 - Editable: Audit Administrative and Master Admin (changed 2026-12-17)
@@ -158,7 +158,7 @@ staff record.
 - Multiple entries per client
 - Flag: accountReceived (soft gate for Pre-audit)
 
-**Built.** Each audit job page has a "Documents received" card, with a button to it at the top of the job, the client page and the drawer. The Admin roles (Admin, Audit Admin Assistant, Audit Admin Manager, Master Admin), the client's Manager, the person in charge and assigned Juniors and Seniors add one line per document (name, date received, and whether it is the accounts); the person adding it is recorded as the receiver. A wrong line is removed from the list but kept in the database and the audit log. Everyone who can open the job can read the list. Until the accounts are recorded, a job at Documents received or Pre-audit says "The accounts have not been received yet." It is a warning only and blocks nothing.
+**Built.** Each audit job page has a "Documents received" card, with a button to it at the top of the job, the client page and the drawer. The Admin roles (Admin, Audit Admin Assistant, Audit Administrative, Master Admin), the client's Manager, the person in charge and assigned Juniors and Seniors add one line per document (name, date received, and whether it is the accounts); the person adding it is recorded as the receiver. A wrong line is removed from the list but kept in the database and the audit log. Everyone who can open the job can read the list. Until the accounts are recorded, a job at Documents received or Pre-audit says "The accounts have not been received yet." It is a warning only and blocks nothing.
 
 ## 7. Stage Change Gate
 Moving a stage is quick. The progress note, hours and next action are all optional: when they are left empty the history
@@ -179,8 +179,8 @@ Retention: 7 years (MIA minimum is 6)
 
 **Timesheet:**
 - Staff log daily (Junior, Senior, Audit Administrative, Manager); entries are typed in by hand, there is no stopwatch or timer
-- Partners, Admin, Audit Admin Assistant and Audit Admin Manager also log time, in every category; Master Admin and the Secretarial roles do not (no Timesheet link in the menu, and Master Admin only reads)
-- **Work and Overtime are limited to the person's own portfolio**: only jobs of clients where they are named as Partner, Signing Partner, Manager, Senior or assisting staff. This is enforced on the server when an entry is added or changed, not only in the list. Assistant Manager, Manager, Senior Manager, Partner, Admin and Audit Admin Manager can tick "Include all firm jobs" to cover another file; nobody else can
+- Partners, Admin and Audit Administrative also log time, in every category; Master Admin and the Secretarial roles do not (no Timesheet link in the menu, and Master Admin only reads)
+- **Work and Overtime are limited to the person's own portfolio**: only jobs of clients where they are named as Partner, Signing Partner, Manager, Senior or assisting staff. This is enforced on the server when an entry is added or changed, not only in the list. Assistant Manager, Manager, Senior Manager, Partner, Admin and Audit Administrative can tick "Include all firm jobs" to cover another file; nobody else can
 - Admin & Internal Ops needs no job and is not billable; it requires a Work Description. Starter buttons (Calling / Follow-up, Typing Letter / Correspondence, Scanning & Binding, Filing & Dispatch, AI & Internal Ops, Other Admin) start the description with their name, and the person types the rest
 - "Frequent:" buttons show the person's own six most repeated notes for the chosen category (same note ignoring case and spacing, most used first, ties to the most recent); they come only from that person's own entries
 - Categories: Work, Overtime, Admin & Internal Ops (no job), Training/CPD (no job, information only); an "AI-assisted" tick can be set on any entry
@@ -348,7 +348,7 @@ prepared by us) and, for clients with rental income, whether the rental income s
 CP204 revise reminders. A CP204 estimate is revised (with a CP204A) in the 6th, 9th and 11th month of the basis period (the 12
 months ending on the job's year end). Each CP204 job gets three reminders, "Revise the estimate?" on the job page. Each shows the
 date the firm wants the client's answer by (default: the 15th of that month, the instalment date, because a revision received after the 15th only applies from the next instalment), and opens a month before it. Staff (Junior,
-Senior, Audit Administrative), Audit Admin Assistant, Audit Admin Manager and the managers can move that date and record the
+Senior, Audit Administrative), Audit Admin Assistant, Audit Administrative and the managers can move that date and record the
 answer: "Client will revise" opens a CP204A job named "6th month revision" (or 9th, 11th); "No change" just closes it. A
 reminder stays open until answered, and drops away once its month has ended. The client's manager, senior, assigned staff
 and the client's own Partner see open reminders in the Morning Briefing ("N CP204 revise reminders need the client's answer")
@@ -364,7 +364,7 @@ companies file their own ("Client does it": no job); for the rest the job opens 
 Partner or Admin can still press "Open Form E jobs" for a year to open or catch up by hand. The jobs we file are the ones to
 bill the client for; billing is still done outside the system. Tax jobs also appear under Tax Jobs in the timesheet job list, with the same own-portfolio rule as audit jobs.
 
-Tax job notifications, documents received, timecost and locks (built). Admin, Audit Admin Assistant and Audit Admin Manager
+Tax job notifications, documents received, timecost and locks (built). Admin, Audit Admin Assistant and Audit Administrative
 (the same people who record documents received on audit jobs) can tick "Documents received" on a tax job, which tells the
 client's Manager (an Action Required item); taking the tick off tells no one. A new tax job tells the client's PIC and
 assigned staff (FYI, "New tax job ... - you are on this client's team"; tax jobs follow the client's team, there is no
@@ -377,10 +377,10 @@ Manager or Partner; freezes the timecost at current rates), then Billed (they or
 add, change or remove time on that tax job, and it leaves the timesheet job list.
 
 **Strike Off & Winding Up (built).** Strike Off & Winding Up is a menu page (/closures) for Secretarial, Secretarial Assistant,
-Partners, Managers (Assistant, Manager, Senior), Audit Administrative, Admin, Audit Admin Manager and Master Admin to view.
+Partners, Managers (Assistant, Manager, Senior), Audit Administrative, Admin and Master Admin to view.
 Managers, Audit Administrative and Admin update a case at any stage. Secretarial and Secretarial Assistant open a case, change
 its details (not the LHDN clearance) and move it to their own stages (SSM lodgement, gazette, struck off), not to final accounts
-and tax clearance. Partners, Audit Admin Manager and Master Admin view only. A case that is not yet struck off or dissolved can be
+and tax clearance. Partners, Audit Administrative and Master Admin view only. A case that is not yet struck off or dissolved can be
 withdrawn with a reason by Managers, Audit Administrative or Admin: the client is active again and the history stays. A client has at most one case, of type Strike off (Section 550, Companies Act 2016) or Winding
 up (members' voluntary, creditors' or court; say which in the notes). The case moves one stage at a time through five
 stages with a different name on each track: 1 Directors' and members' resolution, cessation of business; 2 Final accounts
@@ -555,11 +555,11 @@ one. The form that opens a job also sets the person in charge and assisting staf
 Remark instead of Waiting on: the client's Manager or Partner asks for an update, the person in charge or assisting staff write
 it (also on the client page), and the asker is told.
 
-**Audit Administrative (2026-12-17).** The Audit Admin Manager and Audit Administrative are one person, so both roles have the
-same access, and only Audit Administrative is offered when adding staff. "Audit admin" means the Audit Admin Assistant. Admin is
+**Audit Administrative (2026-12-17).** The Audit Admin Manager and Audit Administrative were one person, so the two roles had the
+same access. The Audit Admin Manager role was removed entirely on 2026-12-18 and its staff are Audit Administrative. "Audit admin" means the Audit Admin Assistant. Admin is
 billing.
 
-**Access (2026-12-17).** Only Admin, Audit Admin Assistant, Audit Admin Manager and Master Admin mark staff away. Staff have an
+**Access (2026-12-17).** Only Admin, Audit Admin Assistant, Audit Administrative and Master Admin mark staff away. Staff have an
 office extension, set by the Master Admin. Everyone opens the Audit log; only the Master Admin, Partners and Managers see other
 people's timesheet, log-in and password entries, and money is left out for those who may not see it. Only the Master Admin sets or
 changes passwords: there is no Change password for others and nobody is made to change one. The Master Listing marks a client

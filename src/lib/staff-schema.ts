@@ -18,7 +18,7 @@ export const staffDetailsSchema = z.object({
   email: required("Email")
     .pipe(z.email({ error: "Enter a valid email address." }))
     .transform(normaliseEmail),
-  role: z.enum(Role, { error: "Choose a role." }).refine((role) => role !== "AUDIT_ADMIN_MANAGER", { error: "Choose a role." }),
+  role: z.enum(Role, { error: "Choose a role." }),
   officeExtension: z
     .string()
     .trim()

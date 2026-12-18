@@ -12,8 +12,6 @@ export const ROLE_LABELS: Record<Role, string> = {
   ADMIN: "Admin",
   AUDIT_ADMINISTRATIVE: "Audit Administrative",
   AUDIT_ADMIN_ASSISTANT: "Audit Administrative Assistant",
-  // Merged into Audit Administrative; kept only so old records still read correctly.
-  AUDIT_ADMIN_MANAGER: "Audit Administrative",
   SECRETARIAL: "Secretarial",
   SECRETARIAL_ASSISTANT: "Secretarial Assistant",
   MASTER_ADMIN: "Master Admin",
@@ -26,8 +24,8 @@ export const JUNIOR_ROLES: readonly Role[] = ["JUNIOR_1", "JUNIOR_2"];
 export const SENIOR_ROLES: readonly Role[] = ["SENIOR_1", "SENIOR_2"];
 // Who may be the person in charge of a client.
 export const PIC_ROLES: readonly Role[] = [...JUNIOR_ROLES, ...SENIOR_ROLES];
-// The Audit Admin Manager and Audit Administrative are the same person, so the two roles carry the same access.
-export const AUDIT_ADMINISTRATIVE_ROLES: readonly Role[] = ["AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_MANAGER"];
+// Audit Administrative heads the Audit Admin Assistants.
+export const AUDIT_ADMINISTRATIVE_ROLES: readonly Role[] = ["AUDIT_ADMINISTRATIVE"];
 export const OPERATIONAL_ROLES: readonly Role[] = [...JUNIOR_ROLES, ...SENIOR_ROLES, "AUDIT_ADMINISTRATIVE"];
 
 export const MANAGER_ROLES: readonly Role[] = ["ASSISTANT_MANAGER", "MANAGER", "SENIOR_MANAGER"];

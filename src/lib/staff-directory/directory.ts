@@ -26,7 +26,7 @@ export const GROUPS: readonly Group[] = [
   {
     key: "audit-admin",
     label: "Audit Administrative",
-    roles: ["AUDIT_ADMINISTRATIVE", "ADMIN", "AUDIT_ADMIN_MANAGER", "AUDIT_ADMIN_ASSISTANT"],
+    roles: ["AUDIT_ADMINISTRATIVE", "ADMIN", "AUDIT_ADMIN_ASSISTANT"],
     filter: "AUDIT_ADMIN",
   },
   { key: "secretarial", label: "Secretarial", roles: ["SECRETARIAL", "SECRETARIAL_ASSISTANT"], filter: "SECRETARIAL" },

@@ -10,7 +10,7 @@ describe("timesheet permissions", () => {
   });
 
   it("lets Partners, Admin and Audit Admin log every category too", () => {
-    for (const role of ["PARTNER", "ADMIN", "AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER"] as Role[]) {
+    for (const role of ["PARTNER", "ADMIN", "AUDIT_ADMIN_ASSISTANT"] as Role[]) {
       expect(timesheetCategories(role)).toHaveLength(7);
     }
   });
@@ -32,7 +32,6 @@ describe("timesheet permissions", () => {
         "ASSISTANT_MANAGER",
         "AUDIT_ADMINISTRATIVE",
         "AUDIT_ADMIN_ASSISTANT",
-        "AUDIT_ADMIN_MANAGER",
         "JUNIOR_1",
         "JUNIOR_2",
         "MANAGER",

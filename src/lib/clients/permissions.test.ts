@@ -15,7 +15,7 @@ const client = { ownerId: "owner", managerId: "mgr", partnerId: "ptr", seniorId:
 
 describe("client permissions", () => {
   it("lets only Audit Administrative, its assistant and Master Admin add clients", () => {
-    for (const role of ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER", "AUDIT_ADMINISTRATIVE", "MASTER_ADMIN"] as Role[]) {
+    for (const role of ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMINISTRATIVE", "MASTER_ADMIN"] as Role[]) {
       expect(canCreateClient(as(role))).toBe(true);
     }
     for (const role of ["JUNIOR_1", "SENIOR_1", "MANAGER", "PARTNER", "SECRETARIAL", "ADMIN"] as Role[]) {
@@ -37,8 +37,8 @@ describe("client permissions", () => {
     }
   });
 
-  it("lets only Admin, Master Admin, Audit Admin Manager and Partners change a client's Manager or Partner", () => {
-    for (const role of ["ADMIN", "MASTER_ADMIN", "AUDIT_ADMIN_MANAGER", "AUDIT_ADMINISTRATIVE", "PARTNER"] as Role[]) {
+  it("lets only Admin, Master Admin, Audit Administrative and Partners change a client's Manager or Partner", () => {
+    for (const role of ["ADMIN", "MASTER_ADMIN", "AUDIT_ADMINISTRATIVE", "PARTNER"] as Role[]) {
       expect(canChangeClientLeads(as(role))).toBe(true);
     }
     for (const role of ["MANAGER", "SENIOR_MANAGER", "AUDIT_ADMIN_ASSISTANT", "SENIOR_1"] as Role[]) {
@@ -89,7 +89,7 @@ describe("client permissions", () => {
 
   it("keeps owner and payment status changes to Admin and Master Admin", () => {
     expect(canChangeOwner(as("ADMIN"))).toBe(true);
-    expect(canChangeOwner(as("AUDIT_ADMIN_MANAGER"))).toBe(false);
+    expect(canChangeOwner(as("AUDIT_ADMINISTRATIVE"))).toBe(false);
     expect(canChangePaymentStatus(as("MASTER_ADMIN"))).toBe(true);
     expect(canChangePaymentStatus(as("PARTNER"))).toBe(false);
   });
