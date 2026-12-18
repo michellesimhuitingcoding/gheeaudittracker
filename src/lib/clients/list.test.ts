@@ -105,3 +105,10 @@ describe("updatedLabel", () => {
     expect(updatedLabel(new Date("2026-12-15T01:00:00Z"), null, now)).toBe("Updated today");
   });
 });
+
+describe("year end filter", () => {
+  it("narrows by the month and ignores anything else", () => {
+    expect(JSON.stringify(clientListWhere({}, parseClientListSearch({ fyeMonth: "6" })))).toContain('"fyeMonth":6');
+    expect(parseClientListSearch({ fyeMonth: "13" }).fyeMonth).toBeUndefined();
+  });
+});

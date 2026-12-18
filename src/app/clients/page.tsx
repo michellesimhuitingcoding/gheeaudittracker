@@ -28,8 +28,9 @@ import {
   SERVICES,
   SERVICE_LABELS,
   formatFye,
+  MONTHS,
 } from "@/lib/clients/options";
-import { canChangeClientLeads, canCreateClient, canEditClient } from "@/lib/clients/permissions";
+import { canCreateClient } from "@/lib/clients/permissions";
 import { PICKER_GROUPS } from "@/lib/clients/staff-picker";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -38,7 +39,7 @@ import { stageLabel } from "@/lib/jobs/stages";
 import { nextTaxDue } from "@/lib/tax/summary";
 import { todayInMyt } from "@/lib/format";
 import { backlogYears } from "@/lib/jobs/backlog";
-import { MANAGER_ROLES, PIC_ROLES } from "@/lib/roles";
+import { MANAGER_ROLES } from "@/lib/roles";
 import { clientStatusTone, paymentTone, stageTone } from "@/lib/status-tones";
 
 export const metadata: Metadata = { title: "Master Listing" };
@@ -92,7 +93,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   // Everyone sees every client, and starts on all of them.
   const removedHidden = search.state === "removed" && !canRemoveClient(viewer.role);
 
-  const [clients, managers, partners, seniors, handlers, sourcers] = await Promise.all([
+  const [clients, managers, partners, handlers, sourcers] = await Promise.all([
     db.client.findMany({
       where: clientListWhere({}, removedHidden ? { ...search, state: "all" } : search, { includeTin: true }),
       select: {
@@ -136,11 +137,6 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       select: { id: true, name: true },
     }),
     db.staff.findMany({ where: { role: "PARTNER", active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    db.staff.findMany({
-      where: { role: { in: [...PIC_ROLES] }, active: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
     db.staff.findMany({
       where: { role: { in: PICKER_GROUPS.map((group) => group.role) }, active: true },
       orderBy: { name: "asc" },
@@ -196,7 +192,6 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
             : CLIENT_STATUS_LABELS[client.status],
         tone: client.closureCase || (client.status === "ACTIVE" && dormant) ? "muted" : clientStatusTone(client.status),
       },
-      editable: canEditClient(viewer, client),
     };
   });
 
@@ -210,7 +205,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   };
   const personOptions = (people: { id: string; name: string }[]) => people.map((p) => ({ value: p.id, label: p.name }));
 
-  const moreInUse = [search.service, search.entityType, search.managerId, search.partnerId, search.picId, search.ownerId, search.payment].some(Boolean);
+  const moreInUse = [search.service, search.entityType, search.managerId, search.partnerId, search.picId, search.ownerId, search.payment, search.fyeMonth].some(Boolean);
 
   return (
     <div className="flex flex-col gap-4">
@@ -243,6 +238,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         <details open={moreInUse} className="order-last w-full">
           <summary className="cursor-pointer font-medium text-cobalt">More filters</summary>
           <div className="mt-3 flex flex-wrap items-end gap-3">
+            <Select name="fyeMonth" label="Year end" value={search.fyeMonth} options={MONTHS.map((month, index) => ({ value: String(index + 1), label: month }))} />
             <Select
               name="service"
               label="Service"
@@ -304,9 +300,6 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         <ClientTable
           rows={rows}
           showPayment
-          managers={managers}
-          seniors={seniors}
-          canChangeManager={canChangeClientLeads(viewer)}
         />
       )}
     </div>

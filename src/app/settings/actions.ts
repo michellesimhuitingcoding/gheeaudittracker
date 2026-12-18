@@ -14,7 +14,7 @@ export async function saveSettingsAction(_prev: FormState, formData: FormData): 
     ...Object.fromEntries(FLAG_KEYS.map((key) => [key, formData.get(key) !== null])),
     overdueEveryDays: formData.get("overdueEveryDays"),
   });
-  if (result.ok) revalidatePath("/settings");
+  if (result.ok) revalidatePath("/", "layout");
   return result;
 }
 

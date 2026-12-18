@@ -62,9 +62,7 @@ theirs; Partners, Admin and Secretarial start on all.
 Secretarial) filter by service, so a client with two services shows under both. A second row sets the status: Active (the
 default), Dormant, Inactive or All statuses. Strike Off and Winding Up (the clients that have a closure case) are on that row too. Other filters are
 Entity, Manager, Partner and Payment, plus search by name, reg. no. or TIN. Each row shows the audit
-stage with "Updated Xd ago by Name". People who may edit a client can tick
-rows and set the PIC (Senior) in bulk; only Admin, Master Admin, Audit Admin Manager and Partners can also set the Manager.
-Nothing changes unless every ticked client passes the edit rules.
+stage with "Updated Xd ago by Name". There is no group assignment on this list.
 **The jobs board** runs top to bottom: one section per audit stage (plus Not started), each with a navy header that opens and
 closes it (empty stages start closed), and a strip of stage counts above. Each row shows the client and FY, the PIC / Manager, a days-in-stage badge and "Updated Xd ago by Name". Days in stage
 count from the last stage move: up to 7 days is calm, 8 to 14 gold, over 14 alert. Each role starts on its own queue:
@@ -251,7 +249,11 @@ Retention: 7 years (MIA minimum is 6)
 
 **Company page (built).** The company's name and basics head the page. The Jobs tab starts with Open jobs, where the client's Manager ticks the year's jobs (audit and any number of tax forms) and the counts the company needs, chooses who handles the company and opens them in one go; it is the only place jobs are opened by hand. The audit and tax job lists are folded under Job history in Client details. An E number, entered under Client details, means we file Form E unless the client is marked as filing it. Any member of staff may set who files Form E, and submitting a Form E we file asks the Manager to include it in the bill. A Form E job is due 30 April and runs: Payroll from client, Preparing, review, Client signs draft, Submitted. Form C still opens by itself after the audit. The Remark is at the foot of the tab. The page has two tabs: Jobs (with Stock count) and Client details (with SSM deadlines and external auditors). Deadlines and Notes tabs are gone; notes are written on the job pages. Name, entity type, registration no., TIN, year end, incorporation date and contacts are changed only by Audit Administrative, its assistant and Master Admin. On the Master Listing each letter (and \#) filters the list to names starting with it.
 
-**Budget and one bill (built).** The company page has a Budget & billing tab for its Manager and Partner (Admin sees only the bill). For each year it shows the audit job and the tax services with budget, actual from timesheets, over or under, billed and profit or loss, and the entries behind the actual figure. The budget is set there, job by job. The Manager sends Admin one bill made of an audit amount and a tax services amount; only Admin marks it billed, once. Job pages keep the timesheet and its lock only.
+**Budget and one bill (built).** Budget & billing is in the sidebar under Monitor, for Managers, Partners and Admin, and shows one chosen company at a time (Admin sees only the bill). For each year it shows the audit job and the tax services with budget, actual from timesheets, over or under, billed and profit or loss, and the entries behind the actual figure. The budget is set there, job by job. The Manager sends Admin one bill made of an audit amount and a tax services amount; only Admin marks it billed, once. Job pages keep the timesheet and its lock only.
+
+**Open jobs page (built).** In the sidebar under Work, for Managers. It lists their companies' jobs not yet opened, grouped by year end: the audit and yearly returns from six months before the year end (the Master Admin changes this in Settings), CP204 from 60 days before it is due. Plan ahead, then Open now once the year has ended, then Overdue (audit: SSM lodgement date; returns: their due date). The menu shows how many are Open now or Overdue. Opening is no longer on the company page.
+
+**Client side panel (built).** Its top has Open jobs (for the client's Manager) or Edit client (for other editors). It has no Documents received button and no link at the foot of the Client tab.
 
 **Settings (built).** The Master Admin's Settings page sets the days for the first and urgent deadline reminders, whether and how often overdue ones repeat, whether the Partner is copied, the no-update, quiet tax job and despatch warnings (0 switches one off), popups and chime, no reminders on weekends and public holidays, and the daily backup. The starting values are the ones described in this file; the check-in badge colours do not change. Notices that someone must act on (your turn, reviews, Partner queries, XBRL waiting) cannot be switched off. Changes are written to the audit log and apply from the next daily check.
 
@@ -584,3 +586,5 @@ utilisation for the month (billable hours over available hours) and the last che
 clients, a Partner for everyone. Seniors and Juniors never see them. The job counts come from the open jobs listed beside the name, so the two always agree.
 
 **Old Bill stage.** Jobs that were waiting at the old Bill stage when printing and billing were joined went back to Printing and billing with their print date kept, so only the billing is left. The old Bill stage stays in old history only.
+
+The Master Listing can also be filtered by accounting year end month (under More filters).

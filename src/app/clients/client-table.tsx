@@ -2,8 +2,6 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import { BulkAssignBar, type PersonChoice } from "@/app/clients/bulk-assign-bar";
 import { ClosureBadge } from "@/components/closure-badge";
 import { StatusPill, type Tone } from "@/components/ui";
 import type { ClosureStage, ClosureType } from "@/generated/prisma/enums";
@@ -35,53 +33,16 @@ export type ClientRow = {
   payment: { label: string; tone: Tone } | null;
   status: { label: string; tone: Tone };
   dormant: boolean;
-  // Whether the viewer may change this client, so it can be ticked for bulk assign.
-  editable: boolean;
 };
 
-export function ClientTable({
-  rows,
-  showPayment,
-  managers,
-  seniors,
-  canChangeManager,
-}: {
-  rows: ClientRow[];
-  showPayment: boolean;
-  managers: PersonChoice[];
-  seniors: PersonChoice[];
-  canChangeManager: boolean;
-}) {
+export function ClientTable({ rows, showPayment }: { rows: ClientRow[]; showPayment: boolean }) {
   const router = useRouter();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const editableIds = useMemo(() => rows.filter((row) => row.editable).map((row) => row.id), [rows]);
-  const canSelect = editableIds.length > 0;
-  const allSelected = canSelect && editableIds.every((id) => selected.has(id));
-
-  function toggle(id: string) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  function toggleAll() {
-    setSelected(allSelected ? new Set() : new Set(editableIds));
-  }
 
   return (
-    <>
       <div className="max-h-[calc(100vh-22rem)] min-h-64 w-full overflow-auto rounded-lg border border-line bg-white [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10">
         <table className="data-table min-w-[76rem]">
           <thead>
             <tr>
-              {canSelect && (
-                <th className="w-10">
-                  <input type="checkbox" aria-label="Select all clients" checked={allSelected} onChange={toggleAll} />
-                </th>
-              )}
               <th>Client</th>
               <th>Entity</th>
               <th>Reg. no.</th>
@@ -104,18 +65,6 @@ export function ClientTable({
                 }}
                 className={`cursor-pointer ${row.closure ? "!bg-line text-navy/60" : row.dormant ? "!bg-navy/15" : ""}`}
                 id={row.startsLetter ? `letter-${row.startsLetter === "#" ? "other" : row.startsLetter}` : undefined}>
-                {canSelect && (
-                  <td>
-                    {row.editable && (
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${row.name}`}
-                        checked={selected.has(row.id)}
-                        onChange={() => toggle(row.id)}
-                      />
-                    )}
-                  </td>
-                )}
                 <td>
                   <Link href={row.drawerHref} className="font-medium underline">
                     {row.name}
@@ -178,16 +127,5 @@ export function ClientTable({
           </tbody>
         </table>
       </div>
-
-      {selected.size > 0 && (
-        <BulkAssignBar
-          clientIds={[...selected]}
-          managers={managers}
-          seniors={seniors}
-          canChangeManager={canChangeManager}
-          onClear={() => setSelected(new Set())}
-        />
-      )}
-    </>
   );
 }

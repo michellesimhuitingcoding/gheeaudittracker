@@ -5,10 +5,11 @@ import { MANAGE_AUDIT_FIRMS } from "@/lib/audit-firms/schema";
 import { VIEW_STAFF_DIRECTORY } from "@/lib/away/schema";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { canViewMonitor } from "@/lib/monitor/monitor";
+import { canViewBilling } from "@/lib/timesheet/lock";
 import { canViewClosures } from "@/lib/closures/permissions";
 import { canViewWorkload } from "@/lib/workload/workload";
 import { hasRole } from "@/lib/permissions";
-import {  } from "@/lib/roles";
+import { isManagerRole } from "@/lib/roles";
 import { VIEW_HOURLY_RATES } from "@/lib/timecost/permissions";
 import { canUseTimesheet } from "@/lib/timesheet/permissions";
 import { canViewOthersTimesheets } from "@/lib/timesheet/visibility";
@@ -16,10 +17,12 @@ import { canViewOthersTimesheets } from "@/lib/timesheet/visibility";
 export type NavKey =
   | "home"
   | "clients"
+  | "openJobs"
   | "jobs"
   | "workload"
   | "closures"
   | "monitor"
+  | "billing"
   | "calendar"
   | "dashboard"
   | "timesheet"
@@ -37,18 +40,20 @@ import type { NavGroup } from "@/lib/nav-groups";
 const GROUP_ORDER: readonly (NavGroup | undefined)[] = [undefined, "clients", "work", "monitor", "admin"];
 
 // Home has no group and stays at the top.
-export type NavItem = { key: NavKey; label: string; href: string; group?: NavGroup };
+export type NavItem = { key: NavKey; label: string; href: string; group?: NavGroup; count?: number };
 
 const GROUP_OF: Record<NavKey, NavGroup | undefined> = {
   home: undefined,
   clients: "clients",
   closures: "clients",
+  openJobs: "work",
   jobs: "work",
   calendar: "work",
   workload: "work",
   timesheet: "work",
   notifications: "work",
   monitor: "monitor",
+  billing: "monitor",
   dashboard: "monitor",
   staff: "admin",
   rates: "admin",
@@ -66,11 +71,13 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   if (clientListFilter(staff)) {
     items.push(
       { key: "clients", label: "Master Listing", href: "/clients" },
+      ...(isManagerRole(staff.role) ? [{ key: "openJobs" as const, label: "Open jobs", href: "/open-jobs" }] : []),
       { key: "jobs", label: "Jobs", href: "/jobs" },
       { key: "calendar", label: "Calendar", href: "/calendar" },
     );
   }
   if (canViewMonitor(staff.role)) items.push({ key: "monitor", label: "Portfolio monitor", href: "/monitor" });
+  if (canViewBilling(staff.role)) items.push({ key: "billing", label: "Budget & billing", href: "/billing" });
   if (canViewWorkload(staff.role)) {
     items.push({ key: "workload", label: "Job Allocation Listing", href: "/workload" });
   }
