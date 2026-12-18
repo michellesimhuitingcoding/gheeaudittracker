@@ -261,9 +261,6 @@ model Client {
   @@index([ownerId])
   @@index([seniorId])
   @@index([auditFirmId])
-  needsStockCount  Boolean        @default(false)
-  needsCashCount   Boolean        @default(false)
-  needsPpeSighting Boolean        @default(false)
   ssmExtensions    SsmExtension[]
   remarks        ClientRemark[]
   remarkRequests RemarkRequest[]
@@ -347,6 +344,10 @@ enum TimesheetLock {
 // One audit per client per financial year (the year the FYE falls in).
 model AuditJob {
   id                            String        @id @default(cuid())
+  // The counts this job needs, set by the Manager when the job is opened or later by the Manager or person in charge.
+  needsStockCount               Boolean       @default(false)
+  needsCashCount                Boolean       @default(false)
+  needsPpeSighting              Boolean       @default(false)
   clientId                      String
   client                        Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
   year                          Int

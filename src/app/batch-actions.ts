@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { recordCount, setClientCounts } from "@/lib/counts/service";
+import { recordCount, setJobCounts } from "@/lib/counts/service";
 import { requireStaff } from "@/lib/current-staff";
 import type { FormState } from "@/lib/form-state";
 import { decideExtension, requestExtension } from "@/lib/jobs/extension";
@@ -12,9 +12,9 @@ const done = (result: Exclude<FormState, null>) => {
   return result;
 };
 
-export async function setClientCountsAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+export async function setJobCountsAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  return done(await setClientCounts(actor, clientId, formData.getAll("counts").map(String)));
+  return done(await setJobCounts(actor, jobId, formData.getAll("counts").map(String)));
 }
 
 export async function recordCountAction(jobId: string, kind: string, _prev: FormState, formData: FormData): Promise<FormState> {

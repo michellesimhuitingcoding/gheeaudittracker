@@ -63,7 +63,7 @@ async function loggableJob(
     return { error: NOT_ASSIGNED };
   }
   const count = COUNTS.find((item) => item.category === category);
-  if (count && !job.client[count.flag]) return { error: `This client does not need a ${count.label.toLowerCase()}.` };
+  if (count && !job[count.flag]) return { error: `This job does not need a ${count.label.toLowerCase()}.` };
   if (job.timesheetLock !== "OPEN") return { error: LOCKED };
   const sent = await sentForBilling(tx, { jobId }, date);
   if (sent) return { error: sent };

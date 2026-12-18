@@ -124,7 +124,7 @@ async function OpenFor({ viewer, clientId, year, rows }: { viewer: { id: string;
                   }
                 : undefined
             }
-            counts={audited ? COUNTS.map((count) => ({ value: count.kind, label: count.label, needed: client[count.flag] })) : undefined}
+            counts={audited ? COUNTS.map((count) => ({ value: count.kind, label: count.label, needed: false })) : undefined}
             team={{ seniors: people.seniors, assignable: people.assignable, seniorId: client.seniorId, assignedStaffIds }}
           />
         ) : (

@@ -24,7 +24,7 @@ import {
   canEditIdentity,
   secretarialSeesJob,
 } from "@/lib/clients/permissions";
-import { CountsCard, SsmCard } from "./client-batch";
+import { SsmCard } from "./client-batch";
 import { auditFirmOptions } from "@/lib/audit-firms/service";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { requireStaff } from "@/lib/current-staff";
@@ -190,10 +190,12 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
         }
         tabs={[
           { key: "jobs", label: "Jobs", content: <div className="flex flex-col gap-6">
-      {!isAuditable(client) && client.auditJobs.length === 0 && !client.services.includes("TAX") && (
-        <p className="text-sm text-navy/70">This client has no audit or tax service.</p>
-      )}
-      <CountsCard client={client} editable={editable} />
+      {!isAuditable(client) && client.auditJobs.length === 0 && !client.services.includes("TAX") && (
+
+        <p className="text-sm text-navy/70">This client has no audit or tax service.</p>
+
+      )}
+
       <div id="remarks" className="scroll-mt-20">
         <Card title="Remark">
           <RemarkBlock

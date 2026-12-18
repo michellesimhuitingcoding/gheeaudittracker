@@ -1,8 +1,9 @@
-import { decideExtensionAction, recordCountAction, requestExtensionAction } from "@/app/batch-actions";
-import { CountDoneForm, ExtensionDecisionForm, ExtensionRequestForm } from "@/components/batch-forms";
+import { decideExtensionAction, recordCountAction, requestExtensionAction, setJobCountsAction } from "@/app/batch-actions";
+import { CountDoneForm, CountsNeededForm, ExtensionDecisionForm, ExtensionRequestForm } from "@/components/batch-forms";
 import { Card } from "@/components/ui";
 import type { AuditStage, Role } from "@/generated/prisma/enums";
 import { COUNTS } from "@/lib/counts/kinds";
+import { canSetJobCounts } from "@/lib/counts/service";
 import { db } from "@/lib/db";
 import { formatDate, isoDate } from "@/lib/deadlines";
 import { todayInMyt } from "@/lib/format";
@@ -15,15 +16,15 @@ type Job = {
   id: string;
   stage: AuditStage | null;
   preAuditDeadline: Date | null;
+  needsStockCount: boolean;
+  needsCashCount: boolean;
+  needsPpeSighting: boolean;
   client: {
     managerId: string | null;
     partnerId: string | null;
     seniorId: string | null;
     assignedStaff: { staffId: string }[];
     signingPartners: { partnerId: string }[];
-    needsStockCount: boolean;
-    needsCashCount: boolean;
-    needsPpeSighting: boolean;
   };
 };
 
@@ -36,12 +37,14 @@ export async function CountsCard({ job, viewer }: { job: Job; viewer: Viewer }) 
       _sum: { hours: true },
     }),
   ]);
-  const shown = COUNTS.filter((count) => job.client[count.flag] || done.some((row) => row.kind === count.kind));
-  if (shown.length === 0) return null;
+  const shown = COUNTS.filter((count) => job[count.flag] || done.some((row) => row.kind === count.kind));
+  const canSet = canSetJobCounts(viewer, job.client);
+  if (shown.length === 0 && !canSet) return null;
   const canRecord = canRecordDocuments(viewer, job.client);
 
   return (
     <Card title="Counts">
+      {shown.length === 0 && <p className="text-sm text-navy">No count is needed on this job.</p>}
       <ul className="flex flex-col gap-4">
         {shown.map((count) => {
           const row = done.find((item) => item.kind === count.kind);
@@ -52,7 +55,7 @@ export async function CountsCard({ job, viewer }: { job: Job; viewer: Viewer }) 
                 <strong>{count.label}</strong>: {row ? `done on ${formatDate(row.countedOn)} by ${row.doneBy.name}` : "not done yet"}
                 <span className="text-navy/60"> · {logged} h logged</span>
               </p>
-              {canRecord && job.client[count.flag] && (
+              {canRecord && job[count.flag] && (
                 <CountDoneForm
                   action={recordCountAction.bind(null, job.id, count.kind)}
                   current={row ? isoDate(row.countedOn) : null}
@@ -63,6 +66,17 @@ export async function CountsCard({ job, viewer }: { job: Job; viewer: Viewer }) 
           );
         })}
       </ul>
+      {canSet && (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium text-cobalt">Change the counts this job needs</summary>
+          <div className="mt-2">
+            <CountsNeededForm
+              action={setJobCountsAction.bind(null, job.id)}
+              options={COUNTS.map((count) => ({ kind: count.kind, label: count.label, needed: job[count.flag] }))}
+            />
+          </div>
+        </details>
+      )}
     </Card>
   );
 }
