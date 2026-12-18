@@ -31,6 +31,7 @@ export type NavKey =
   | "rates"
   | "auditors"
   | "audit"
+  | "dataQuality"
   | "backup"
   | "settings"
   | "password";
@@ -59,6 +60,7 @@ const GROUP_OF: Record<NavKey, NavGroup | undefined> = {
   rates: "admin",
   auditors: "admin",
   audit: "admin",
+  dataQuality: "admin",
   backup: "admin",
   settings: "admin",
   password: "admin",
@@ -91,6 +93,8 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   if (hasRole(staff.role, VIEW_HOURLY_RATES)) items.push({ key: "rates", label: "Rates & holidays", href: "/rates" });
   if (hasRole(staff.role, MANAGE_AUDIT_FIRMS)) items.push({ key: "auditors", label: "Auditors", href: "/auditors" });
   items.push({ key: "audit", label: "Audit log", href: "/audit" });
+  // Inline role check: this file must not import the database.
+  if (["MASTER_ADMIN", "ADMIN", "AUDIT_ADMINISTRATIVE"].includes(staff.role)) items.push({ key: "dataQuality", label: "Data check", href: "/data-quality" });
   if (hasRole(staff.role, MANAGE_BACKUPS)) items.push({ key: "backup", label: "Backup", href: "/backup" });
   if (hasRole(staff.role, MANAGE_SETTINGS)) items.push({ key: "settings", label: "Settings", href: "/settings" });
   if (staff.role === "MASTER_ADMIN") items.push({ key: "password", label: "Change password", href: "/account/password" });
