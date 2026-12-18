@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -27,6 +27,12 @@ jobs:
       TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ghee_ci
     steps:
       - uses: actions/checkout@v4
+
+      # The backup tests dump and restore, so the runner's tools must not be older than the test database.
+      - name: Show PostgreSQL tool versions
+        run: |
+          pg_dump --version
+          pg_restore --version
 
       - uses: actions/setup-node@v4
         with:
