@@ -41,4 +41,11 @@ export const isLeadershipRole = (role: Role) => isManagerRole(role) || role === 
 
 // Everyone opens the audit log. These roles see every entry; for the others, other people's
 // timesheet, log-in and password entries are left out (lib/audit-visibility).
-export const FULL_AUDIT_LOG: readonly Role[] = ["MASTER_ADMIN", "PARTNER", ...MANAGER_ROLES, ...AUDIT_ADMINISTRATIVE_ROLES];
+export const FULL_AUDIT_LOG: readonly Role[] = [
+  "MASTER_ADMIN",
+  "PARTNER",
+  ...MANAGER_ROLES,
+  ...SENIOR_ROLES,
+  ...AUDIT_ADMINISTRATIVE_ROLES,
+  "AUDIT_ADMIN_ASSISTANT",
+];

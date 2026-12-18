@@ -592,3 +592,5 @@ clients, a Partner for everyone. Seniors and Juniors never see them. The job cou
 The Master Listing can also be filtered by accounting year end month (under More filters).
 
 A company with Change of auditor, being struck off or wound up, or removed from the listing is left off the Jobs board, tax jobs, Job Allocation Listing, Open jobs, timesheet job lists, Home, the dashboards and job reminders. Its records stay in the Master Listing (and Strike off & winding up for those cases).
+
+**Audit log access (2026-12-18).** Senior 1 and 2, Assistant Manager, Manager, Senior Manager, Partner, Audit Administrative, Audit Admin Assistant and Master Admin read every entry. Everyone else opens the log but sees only their own timesheet, log-in and password entries. Money (hourly rates, budgets) is still hidden from anyone who may not see it. Entries cannot be edited or deleted: the database refuses it.
