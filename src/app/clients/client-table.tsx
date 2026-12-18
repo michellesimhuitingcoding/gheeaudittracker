@@ -26,6 +26,8 @@ export type ClientRow = {
   manager: string | null;
   partner: string | null;
   senior: string | null;
+  // Who brought the client in. Everyone sees it, secretarial staff included.
+  sourcedBy: string;
   // The Juniors and others assigned alongside the Senior.
   assigned: string[];
   services: string;
@@ -53,6 +55,7 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
                   <th>PIC</th>
                 </>
               )}
+              {limited && <th>Sourced by</th>}
               <th>Services</th>
               {showPayment && <th>Payment</th>}
               <th>Status</th>
@@ -111,6 +114,7 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
                 <td>
                   <div>{row.manager ?? "No Manager yet"}</div>
                   <div className="text-xs text-navy/80">{row.partner ?? "—"}</div>
+                  <div className="text-xs text-navy/80">Sourced: {row.sourcedBy}</div>
                 </td>
                 <td>
                   <div>{row.senior ?? "—"}</div>
@@ -122,6 +126,7 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
                 </td>
                   </>
                 )}
+                {limited && <td>{row.sourcedBy}</td>}
                 <td>{row.services || "—"}</td>
                 {showPayment && (
                   <td>{row.payment ? <StatusPill tone={row.payment.tone}>{row.payment.label}</StatusPill> : "—"}</td>

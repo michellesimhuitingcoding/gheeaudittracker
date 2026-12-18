@@ -121,6 +121,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         manager: { select: { name: true } },
         partner: { select: { name: true } },
         senior: { select: { name: true } },
+        owner: { select: { name: true } },
         taxJobs: {
           where: openTaxJobWhere,
           select: { form: true, title: true, dueDate: true, stage: true },
@@ -186,6 +187,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       manager: client.manager?.name ?? null,
       partner: client.partner?.name ?? null,
       senior: client.senior?.name ?? null,
+      sourcedBy: client.owner.name,
       assigned: client.assignedStaff.map((row) => row.staff.name).filter((name) => name !== client.senior?.name),
       services: client.services.map((service) => SERVICE_LABELS[service]).join(", "),
       payment: { label: PAYMENT_STATUS_LABELS[client.paymentStatus], tone: paymentTone(client.paymentStatus) },
