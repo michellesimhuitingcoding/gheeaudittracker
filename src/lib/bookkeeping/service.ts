@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Role } from "@/generated/prisma/enums";
+import { BookkeepingCategory, type Role } from "@/generated/prisma/enums";
 import { diffFields, recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
@@ -59,7 +59,11 @@ export async function saveBookkeeper(actor: Actor, clientId: string, input: unkn
   });
 }
 
-const billSchema = z.object({
+export const CATEGORY_LABELS: Record<BookkeepingCategory, string> = { BOOKKEEPING: "Bookkeeping", OTHERS: "Others" };
+
+const billSchema = z
+  .object({
+  category: z.enum(BookkeepingCategory, { error: "Choose a category." }).default("BOOKKEEPING"),
   billedOn: z
     .string({ error: "Choose the invoice date." })
     .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Choose the invoice date." })
@@ -71,7 +75,8 @@ const billSchema = z.object({
     .min(1, "Enter the invoice number.")
     .regex(INVOICE_PATTERN, "Use up to 40 letters, numbers, spaces, - / . or #."),
   note: text(200, "The note"),
-});
+  })
+  .refine((bill) => bill.category !== "OTHERS" || bill.note, { path: ["note"], error: "Say what the bill is for." });
 
 const money = (value: unknown) => Number(value).toFixed(2);
 const day = (value: Date) => value.toISOString().slice(0, 10);
@@ -82,10 +87,10 @@ export async function addBookkeepingBill(actor: Actor, clientId: string, input: 
   if (!canEditBookkeeping(actor, company)) return { ok: false, error: "You cannot record a bookkeeping bill for this company." };
   const parsed = billSchema.safeParse(input);
   if (!parsed.success) return { ok: false, fieldErrors: z.flattenError(parsed.error).fieldErrors };
-  const { billedOn, amount, invoiceNo, note } = parsed.data;
+  const { category, billedOn, amount, invoiceNo, note } = parsed.data;
   return db.$transaction(async (tx) => {
-    const bill = await tx.bookkeepingBill.create({ data: { clientId, billedOn: new Date(`${billedOn}T00:00:00Z`), amount, invoiceNo, note, createdById: actor.id } });
-    await recordAudit(tx, { action: "BOOKKEEPING_BILL_ADDED", actorId: actor.id, entityType: "BookkeepingBill", entityId: bill.id, changes: { company: company.name, billedOn, bookkeepingAmount: money(amount), invoiceNo, note } });
+    const bill = await tx.bookkeepingBill.create({ data: { clientId, category, billedOn: new Date(`${billedOn}T00:00:00Z`), amount, invoiceNo, note, createdById: actor.id } });
+    await recordAudit(tx, { action: "BOOKKEEPING_BILL_ADDED", actorId: actor.id, entityType: "BookkeepingBill", entityId: bill.id, changes: { company: company.name, category: CATEGORY_LABELS[category], billedOn, bookkeepingAmount: money(amount), invoiceNo, note } });
     return { ok: true, message: "Bookkeeping bill recorded." };
   });
 }
@@ -96,15 +101,15 @@ export async function updateBookkeepingBill(actor: Actor, billId: string, input:
   if (!canEditBookkeeping(actor, bill.client)) return { ok: false, error: "You cannot change this bookkeeping bill." };
   const parsed = billSchema.safeParse(input);
   if (!parsed.success) return { ok: false, fieldErrors: z.flattenError(parsed.error).fieldErrors };
-  const { billedOn, amount, invoiceNo, note } = parsed.data;
+  const { category, billedOn, amount, invoiceNo, note } = parsed.data;
   const changes = diffFields(
-    { billedOn: day(bill.billedOn), bookkeepingAmount: money(bill.amount), invoiceNo: bill.invoiceNo, note: bill.note },
-    { billedOn, bookkeepingAmount: money(amount), invoiceNo, note },
-    ["billedOn", "bookkeepingAmount", "invoiceNo", "note"],
+    { category: CATEGORY_LABELS[bill.category], billedOn: day(bill.billedOn), bookkeepingAmount: money(bill.amount), invoiceNo: bill.invoiceNo, note: bill.note },
+    { category: CATEGORY_LABELS[category], billedOn, bookkeepingAmount: money(amount), invoiceNo, note },
+    ["category", "billedOn", "bookkeepingAmount", "invoiceNo", "note"],
   );
   if (Object.keys(changes).length === 0) return { ok: true, message: "No changes to save." };
   return db.$transaction(async (tx) => {
-    await tx.bookkeepingBill.update({ where: { id: billId }, data: { billedOn: new Date(`${billedOn}T00:00:00Z`), amount, invoiceNo, note } });
+    await tx.bookkeepingBill.update({ where: { id: billId }, data: { category, billedOn: new Date(`${billedOn}T00:00:00Z`), amount, invoiceNo, note } });
     await recordAudit(tx, { action: "BOOKKEEPING_BILL_UPDATED", actorId: actor.id, entityType: "BookkeepingBill", entityId: billId, changes: { company: bill.client.name, ...changes } });
     return { ok: true, message: "Bookkeeping bill updated." };
   });
@@ -116,7 +121,7 @@ export async function removeBookkeepingBill(actor: Actor, billId: string): Promi
   if (!canEditBookkeeping(actor, bill.client)) return { ok: false, error: "You cannot remove this bookkeeping bill." };
   return db.$transaction(async (tx) => {
     await tx.bookkeepingBill.delete({ where: { id: billId } });
-    await recordAudit(tx, { action: "BOOKKEEPING_BILL_REMOVED", actorId: actor.id, entityType: "BookkeepingBill", entityId: billId, changes: { company: bill.client.name, billedOn: day(bill.billedOn), bookkeepingAmount: money(bill.amount), invoiceNo: bill.invoiceNo } });
+    await recordAudit(tx, { action: "BOOKKEEPING_BILL_REMOVED", actorId: actor.id, entityType: "BookkeepingBill", entityId: billId, changes: { company: bill.client.name, category: CATEGORY_LABELS[bill.category], billedOn: day(bill.billedOn), bookkeepingAmount: money(bill.amount), invoiceNo: bill.invoiceNo } });
     return { ok: true, message: "Bookkeeping bill removed." };
   });
 }

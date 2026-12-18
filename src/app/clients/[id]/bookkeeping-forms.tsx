@@ -32,12 +32,20 @@ export function BookkeeperForm({ action, name, phone }: { action: Action; name: 
   );
 }
 
-type BillDefaults = { billedOn: string; amount: string; invoiceNo: string; note: string };
+type BillDefaults = { category: string; billedOn: string; amount: string; invoiceNo: string; note: string };
 
 export function BookkeepingBillForm({ action, defaults, submitLabel }: { action: Action; defaults?: BillDefaults; submitLabel: string }) {
   const [state, onSubmit, pending] = useFormAction(action);
   return (
     <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3 text-sm text-navy">
+      <label className={labelClass}>
+        Category
+        <select name="category" defaultValue={defaults?.category ?? "BOOKKEEPING"} className={`${inputClass} !w-40`}>
+          <option value="BOOKKEEPING">Bookkeeping</option>
+          <option value="OTHERS">Others</option>
+        </select>
+        <FieldError state={state} name="category" />
+      </label>
       <label className={labelClass}>
         Invoice date
         <input name="billedOn" type="date" required defaultValue={defaults?.billedOn} className={`${inputClass} !w-44`} />
@@ -55,7 +63,7 @@ export function BookkeepingBillForm({ action, defaults, submitLabel }: { action:
       </label>
       <label className={labelClass}>
         Note (optional)
-        <input name="note" maxLength={200} defaultValue={defaults?.note} placeholder="e.g. Quotation Q-2026-014" className={`${inputClass} !w-64`} />
+        <input name="note" maxLength={200} defaultValue={defaults?.note} placeholder="Quotation no.; required for Others" className={`${inputClass} !w-64`} />
         <FieldError state={state} name="note" />
       </label>
       <button type="submit" disabled={pending} className={primaryButtonClass}>

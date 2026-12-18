@@ -51,7 +51,10 @@ describe("bookkeeping (database)", () => {
     expect(await addBookkeepingBill(auditAdmin, clientId, bill({ invoiceNo: "" }))).toMatchObject({ ok: false, fieldErrors: { invoiceNo: expect.any(Array) } });
     expect(await addBookkeepingBill(auditAdmin, clientId, bill({ invoiceNo: "bad;drop" }))).toMatchObject({ ok: false });
     expect(await addBookkeepingBill(auditAdmin, clientId, bill({ billedOn: "2026-02-31" }))).toMatchObject({ ok: false });
+    expect(await addBookkeepingBill(auditAdmin, clientId, bill({ category: "OTHERS", note: "" }))).toMatchObject({ ok: false, fieldErrors: { note: ["Say what the bill is for."] } });
+    expect(await addBookkeepingBill(auditAdmin, clientId, bill({ category: "SOMETHING" }))).toMatchObject({ ok: false, fieldErrors: { category: expect.any(Array) } });
     expect(await addBookkeepingBill(auditAdmin, clientId, bill())).toMatchObject({ ok: true });
+    expect((await db.bookkeepingBill.findFirstOrThrow({ where: { clientId } })).category).toBe("BOOKKEEPING");
     const row = await db.bookkeepingBill.findFirstOrThrow({ where: { clientId } });
     expect(Number(row.amount)).toBe(1500);
 

@@ -6,7 +6,7 @@ import { requireStaff } from "@/lib/current-staff";
 import type { FormState } from "@/lib/form-state";
 
 const field = (formData: FormData, name: string) => formData.get(name) ?? undefined;
-const billInput = (formData: FormData) => ({ billedOn: field(formData, "billedOn"), amount: field(formData, "amount"), invoiceNo: field(formData, "invoiceNo"), note: field(formData, "note") });
+const billInput = (formData: FormData) => ({ category: field(formData, "category"), billedOn: field(formData, "billedOn"), amount: field(formData, "amount"), invoiceNo: field(formData, "invoiceNo"), note: field(formData, "note") });
 
 export async function saveBookkeeperAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const result = await saveBookkeeper(await requireStaff(), clientId, { name: field(formData, "name"), phone: field(formData, "phone") });

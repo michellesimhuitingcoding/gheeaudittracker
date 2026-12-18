@@ -2,7 +2,7 @@ import { addBookkeepingBillAction, removeBookkeepingBillAction, saveBookkeeperAc
 import { TimesheetLockButton } from "@/app/jobs/job-forms";
 import { Card, DataTable } from "@/components/ui";
 import type { Role } from "@/generated/prisma/enums";
-import { BOOKKEEPING_BILLER, canEditBookkeeping, canSeeBookkeepingBills } from "@/lib/bookkeeping/service";
+import { BOOKKEEPING_BILLER, CATEGORY_LABELS, canEditBookkeeping, canSeeBookkeepingBills } from "@/lib/bookkeeping/service";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
 import { formatRinggit } from "@/lib/timecost/timecost";
@@ -38,6 +38,7 @@ export async function BookkeepingCard({ client, viewer }: { client: Company; vie
             <DataTable>
               <thead>
                 <tr>
+                  <th>Category</th>
                   <th>Invoice date</th>
                   <th>Invoice no.</th>
                   <th>Amount</th>
@@ -48,6 +49,7 @@ export async function BookkeepingCard({ client, viewer }: { client: Company; vie
               <tbody>
                 {bills.map((bill) => (
                   <tr key={bill.id}>
+                    <td>{CATEGORY_LABELS[bill.category]}</td>
                     <td>{formatDate(bill.billedOn)}</td>
                     <td>{bill.invoiceNo}</td>
                     <td>{formatRinggit(Number(bill.amount))}</td>
@@ -59,7 +61,7 @@ export async function BookkeepingCard({ client, viewer }: { client: Company; vie
                           <div className="flex flex-col gap-3 pt-3">
                             <BookkeepingBillForm
                               action={updateBookkeepingBillAction.bind(null, client.id, bill.id)}
-                              defaults={{ billedOn: bill.billedOn.toISOString().slice(0, 10), amount: Number(bill.amount).toFixed(2), invoiceNo: bill.invoiceNo, note: bill.note ?? "" }}
+                              defaults={{ category: bill.category, billedOn: bill.billedOn.toISOString().slice(0, 10), amount: Number(bill.amount).toFixed(2), invoiceNo: bill.invoiceNo, note: bill.note ?? "" }}
                               submitLabel="Save"
                             />
                             <TimesheetLockButton action={removeBookkeepingBillAction.bind(null, client.id, bill.id)} label="Remove this bill" />

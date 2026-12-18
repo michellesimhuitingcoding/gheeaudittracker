@@ -1082,6 +1082,7 @@ model BookkeepingBill {
   clientId    String
   client      Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
   billedOn    DateTime @db.Date
+  category    BookkeepingCategory @default(BOOKKEEPING)
   amount      Decimal  @db.Decimal(12, 2)
   invoiceNo   String
   note        String?
@@ -1091,4 +1092,9 @@ model BookkeepingBill {
   updatedAt   DateTime @updatedAt
 
   @@index([clientId, billedOn])
+}
+
+enum BookkeepingCategory {
+  BOOKKEEPING
+  OTHERS
 }
