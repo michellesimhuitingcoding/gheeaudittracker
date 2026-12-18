@@ -83,6 +83,8 @@ export const AUDIT_ACTIONS = {
   PRE_AUDIT_EXTENSION_REFUSED: "Refused pre-audit extension",
   CLIENT_COUNTS_CHANGED: "Changed stock count",
   AUDIT_JOB_COUNTS_CHANGED: "Changed the counts a job needs",
+  NOTICE_POSTED: "Posted a notice",
+  NOTICE_REMOVED: "Removed a notice",
   AUDIT_COUNT_DONE: "Recorded a count",
   FIRM_DEADLINE_ADDED: "Added firm deadline",
   FIRM_DEADLINE_REMOVED: "Removed firm deadline",

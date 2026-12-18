@@ -44,6 +44,9 @@ model Staff {
   unavailableReason  String?
   // The day the Morning Briefing was last dismissed, so it shows once a day.
   briefingSeenOn     DateTime? @db.Date
+  noticesPosted      Notice[]  @relation("NoticePostedBy")
+  noticesRemoved     Notice[]  @relation("NoticeRemovedBy")
+  noticesRead        NoticeRead[]
   // Set when the Master Admin gives a temporary password; the staff member
   // must choose their own before using the app.
   mustChangePassword Boolean   @default(false)
@@ -1031,4 +1034,32 @@ model ClosureUpdate {
   summary   String
 
   @@index([caseId, at])
+}
+
+// A message from the Master Admin, shown on every Home page and in the morning briefing until its end date.
+model Notice {
+  id          String       @id @default(cuid())
+  text        String
+  // The last day it is shown.
+  endsOn      DateTime     @db.Date
+  postedById  String
+  postedBy    Staff        @relation("NoticePostedBy", fields: [postedById], references: [id], onDelete: Restrict)
+  postedAt    DateTime     @default(now())
+  removedAt   DateTime?
+  removedById String?
+  removedBy   Staff?       @relation("NoticeRemovedBy", fields: [removedById], references: [id], onDelete: Restrict)
+  reads       NoticeRead[]
+
+  @@index([endsOn])
+}
+
+// Who has marked a notice as read.
+model NoticeRead {
+  noticeId String
+  notice   Notice   @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  staffId  String
+  staff    Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  readAt   DateTime @default(now())
+
+  @@id([noticeId, staffId])
 }

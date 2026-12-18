@@ -6,6 +6,7 @@ import { daysSince } from "@/lib/checkin/activity";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
 import { todayDate } from "@/lib/deadlines";
+import { activeNotices } from "@/lib/notices/service";
 import { openCounts } from "@/lib/notifications/service";
 import { openRevisionReminders } from "@/lib/tax/service";
 
@@ -16,6 +17,8 @@ export type Briefing = {
   jobs: { open: number; stuck: number } | null;
   // CP204 revise-or-not reminders still waiting for the client's answer. jobId is set when there is one.
   revisions: { count: number; jobId: string | null };
+  // Notices from the Master Admin that the viewer has not marked as read.
+  notices?: string[];
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -23,6 +26,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 // The sentences of the Morning Briefing.
 export function briefingLines(briefing: Briefing): string[] {
   const lines = [
+    ...(briefing.notices ?? []).map((text) => `Notice: ${text}`),
     briefing.action === 0
       ? "Nothing needs your action."
       : `${plural(briefing.action, "item")} ${briefing.action === 1 ? "needs" : "need"} your action.`,
@@ -62,7 +66,8 @@ export async function briefingFor(viewer: { id: string; role: Role }, now = new 
   }
   const reminders = await openRevisionReminders(viewer, today.toISOString().slice(0, 10));
   const revisions = { count: reminders.length, jobId: reminders.length === 1 ? reminders[0].taxJobId : null };
-  return { action: counts.ACTION_REQUIRED, fyi: counts.FYI, jobs, revisions };
+  const notices = (await activeNotices(viewer, now)).filter((notice) => !notice.read).map((notice) => notice.text);
+  return { action: counts.ACTION_REQUIRED, fyi: counts.FYI, jobs, revisions, notices };
 }
 
 export async function dismissBriefing(viewerId: string, now = new Date()) {

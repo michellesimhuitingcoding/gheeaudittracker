@@ -5,8 +5,6 @@ import { type Deadline, DUE_SOON_DAYS } from "@/lib/dashboard/summary";
 import { managerDashboard } from "@/lib/dashboard/service";
 import { formatDate } from "@/lib/deadlines";
 import { drawerHref } from "@/lib/jobs/drawer";
-import { urgentCount, WAITING_RED_DAYS } from "@/lib/jobs/to-open";
-import { canOpenJobs, toOpenFor } from "@/lib/jobs/to-open-service";
 import { isLeadershipRole } from "@/lib/roles";
 import { formatRinggit } from "@/lib/timecost/timecost";
 
@@ -40,21 +38,9 @@ export async function HomeDashboard({ raw }: { raw: Record<string, string | stri
   const firm = viewer.role === "PARTNER";
 
   const { overBudget, overdue, dueSoon } = await managerDashboard(viewer);
-  // A Manager must open a job before staff can be assigned to it, so it is the first thing on their Home.
-  const waiting = canOpenJobs(viewer.role) ? (await toOpenFor(viewer)).rows.filter((row) => row.status !== "plan") : [];
-  const late = waiting.filter((row) => (row.waiting ?? 0) >= WAITING_RED_DAYS).length;
 
   return (
     <div className="flex flex-col gap-8">
-      {urgentCount(waiting) > 0 && (
-        <Link href="/open-jobs" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 border-gold bg-gold/15 px-4 py-3 text-navy">
-          <span className="font-semibold">
-            {new Set(waiting.map((row) => row.clientId)).size} {new Set(waiting.map((row) => row.clientId)).size === 1 ? "company is" : "companies are"} waiting for you to open a job
-            {late > 0 && ` · ${late} waiting ${WAITING_RED_DAYS} days or more`}
-          </span>
-          <span className="rounded-md bg-navy px-3 py-1.5 text-sm font-semibold text-gold">Open jobs</span>
-        </Link>
-      )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <DeadlineList
           title="Overdue pre-audit deadlines"
