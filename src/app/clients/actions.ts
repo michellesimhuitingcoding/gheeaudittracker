@@ -6,7 +6,7 @@ import { CLIENT_CREATE_ROLES } from "@/lib/clients/permissions";
 import { setClientRemoved } from "@/lib/clients/remove";
 import { teamFormValues } from "@/lib/clients/team";
 import { openJobs } from "@/lib/jobs/open";
-import { sendCompanyBill } from "@/lib/timesheet/billing";
+import { sendAdminWorkBill, sendCompanyBill } from "@/lib/timesheet/billing";
 import { bulkAssignClients } from "@/lib/clients/bulk";
 import { clientFormValues, externalAuditorFormValues } from "@/lib/clients/schema";
 import {
@@ -85,6 +85,17 @@ export async function sendCompanyBillAction(clientId: string, year: number, _pre
     auditReason: formData.get("auditReason") ?? undefined,
     taxNoCharge: formData.get("taxNoCharge") ?? undefined,
     taxReason: formData.get("taxReason") ?? undefined,
+  });
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function sendAdminWorkBillAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await sendAdminWorkBill(actor, clientId, {
+    amount: formData.get("amount") ?? undefined,
+    noCharge: formData.get("noCharge") === "on",
+    reason: formData.get("reason") ?? undefined,
   });
   if (result.ok) revalidatePath("/", "layout");
   return result;

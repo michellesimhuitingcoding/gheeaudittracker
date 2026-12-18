@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { confirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { assignJobTeam } from "@/lib/jobs/team";
 import { addInternalNote } from "@/lib/notes/service";
-import { markTimeBilled, sendCompanyBill, setTimeLock } from "@/lib/timesheet/billing";
+import { markTimeBilled, sendAdminWorkBill, sendCompanyBill, setTimeLock } from "@/lib/timesheet/billing";
 import { addTimesheetEntry, removeTimesheetEntry } from "@/lib/timesheet/service";
 
 type Person = { id: string; role: Role };
@@ -111,5 +111,41 @@ describe("job page actions (database)", () => {
     expect(Number(row.amount)).toBe(0);
     expect(row.noChargeReason).toBe("Goodwill");
     expect(await markTimeBilled(admin, row.id)).toMatchObject({ ok: true });
+  });
+});
+
+describe("admin work on a closed company (database)", () => {
+  it("lets the company's Manager send Admin an amount, or no charge with a reason, with no hours kept", async () => {
+    const closed = await db.client.create({
+      data: { name: `Closed Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, services: ["AUDIT"], status: "INACTIVE" },
+    });
+    // Only the company's Manager or Partner, and something has to be entered.
+    expect(await sendAdminWorkBill(senior, closed.id, { amount: "300" }, now)).toMatchObject({ ok: false });
+    expect(await sendAdminWorkBill(otherManager, closed.id, { amount: "300" }, now)).toMatchObject({ ok: false });
+    expect(await sendAdminWorkBill(manager, closed.id, {}, now)).toMatchObject({ ok: false, fieldErrors: { amount: expect.any(Array) } });
+    expect(await sendAdminWorkBill(manager, closed.id, { amount: "300" }, now)).toMatchObject({ ok: true });
+    const waiting = await db.timeBilling.findFirstOrThrow({ where: { clientId: closed.id } });
+    expect([Number(waiting.hours), Number(waiting.amount), waiting.billedAt, waiting.jobId, waiting.taxJobId]).toEqual([0, 300, null, null, null]);
+    expect((await db.notification.findMany({ where: { clientId: closed.id, kind: "TIME_TO_BILL", recipientId: admin.id } })).length).toBe(1);
+
+    // Sending again before it is billed replaces it.
+    expect(await sendAdminWorkBill(manager, closed.id, { amount: "350" }, now)).toMatchObject({ ok: true });
+    expect((await db.timeBilling.findMany({ where: { clientId: closed.id } })).map((row) => Number(row.amount))).toEqual([350]);
+    expect((await db.notification.findMany({ where: { clientId: closed.id, kind: "TIME_TO_BILL", closedAt: null, recipientId: admin.id } })).length).toBe(1);
+
+    // Only Admin marks it billed, and a charged bill needs an invoice number.
+    const row = await db.timeBilling.findFirstOrThrow({ where: { clientId: closed.id } });
+    expect(await markTimeBilled(manager, row.id, "INV-9")).toMatchObject({ ok: false });
+    expect(await markTimeBilled(admin, row.id)).toMatchObject({ ok: false, fieldErrors: { invoiceNo: expect.any(Array) } });
+    expect(await markTimeBilled(admin, row.id, "INV-9")).toMatchObject({ ok: true });
+    expect((await db.timeBilling.findUniqueOrThrow({ where: { id: row.id } })).invoiceNo).toBe("INV-9");
+
+    // No charge needs a reason, still goes to Admin to record, and needs no invoice number.
+    expect(await sendAdminWorkBill(manager, closed.id, { noCharge: true }, now)).toMatchObject({ ok: false, fieldErrors: { reason: expect.any(Array) } });
+    expect(await sendAdminWorkBill(manager, closed.id, { noCharge: true, reason: "Goodwill, long-time client" }, now)).toMatchObject({ ok: true });
+    const free = await db.timeBilling.findFirstOrThrow({ where: { clientId: closed.id, billedAt: null } });
+    expect([Number(free.amount), free.noChargeReason]).toEqual([0, "Goodwill, long-time client"]);
+    expect(await markTimeBilled(admin, free.id)).toMatchObject({ ok: true, message: "Recorded as no charge." });
+    expect(await db.timeBilling.count({ where: { clientId: closed.id } })).toBe(2);
   });
 });

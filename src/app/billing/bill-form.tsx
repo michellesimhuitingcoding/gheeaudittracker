@@ -59,3 +59,33 @@ export function CompanyBillForm({ action, parts }: { action: (state: FormState, 
     </form>
   );
 }
+
+// Admin work for a company that has changed auditor or is closing: one amount for Admin to bill, or no charge with a reason.
+export function AdminWorkBillForm({ action, current }: { action: (state: FormState, formData: FormData) => Promise<FormState>; current: string }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+  const [free, setFree] = useState(false);
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col items-start gap-3">
+      <label className={labelClass}>
+        Amount to bill (RM)
+        <input name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" disabled={free} defaultValue={current} className={`${inputClass} !w-48`} />
+        <FieldError state={state} name="amount" />
+      </label>
+      <label className="flex items-center gap-2 text-sm font-normal text-navy">
+        <input type="checkbox" name="noCharge" checked={free} onChange={(event) => setFree(event.target.checked)} />
+        No charge
+      </label>
+      {free && (
+        <label className={labelClass}>
+          Reason for no charge
+          <input name="reason" maxLength={200} placeholder="e.g. Goodwill, clearance letter for a long-time client" className={`${inputClass} !w-96 max-w-full`} />
+          <FieldError state={state} name="reason" />
+        </label>
+      )}
+      <button type="submit" disabled={pending} className={primaryButtonClass}>
+        {pending ? "Sending…" : free ? "Send to Admin as no charge" : "Send to Admin to bill"}
+      </button>
+      <FormMessage state={state} />
+    </form>
+  );
+}

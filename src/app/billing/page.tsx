@@ -24,7 +24,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
   const billed = { timeBillings: { some: {} } };
   const companies = await db.client.findMany({
     where: admin
-      ? { OR: [{ auditJobs: { some: billed } }, { taxJobs: { some: billed } }] }
+      ? { OR: [{ auditJobs: { some: billed } }, { taxJobs: { some: billed } }, { adminTimeBillings: { some: {} } }] }
       : { removedAt: null, OR: [{ managerId: viewer.id }, { partnerId: viewer.id }] },
     orderBy: { name: "asc" },
     select: {
@@ -32,6 +32,9 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
       name: true,
       managerId: true,
       partnerId: true,
+      status: true,
+      closureCase: { where: { withdrawnAt: null }, select: { id: true } },
+      adminTimeBillings: { where: { billedAt: null }, select: { id: true, sentAt: true } },
       auditJobs: { select: { timeBillings: { where: { billedAt: null }, select: { id: true, sentAt: true } } } },
       taxJobs: { select: { timeBillings: { where: { billedAt: null }, select: { id: true, sentAt: true } } } },
     },
@@ -41,8 +44,8 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
   const today = new Date();
   // The oldest unbilled bill decides how long a company has been waiting.
   const oldestDays = (company: (typeof companies)[number]) =>
-    Math.max(0, ...[...company.auditJobs, ...company.taxJobs].flatMap((job) => job.timeBillings.map((bill) => daysWaitingFor(bill.sentAt, today))));
-  const waiting = companies.filter((company) => [...company.auditJobs, ...company.taxJobs].some((job) => job.timeBillings.length > 0));
+    Math.max(0, ...company.adminTimeBillings.map((bill) => daysWaitingFor(bill.sentAt, today)), ...[...company.auditJobs, ...company.taxJobs].flatMap((job) => job.timeBillings.map((bill) => daysWaitingFor(bill.sentAt, today))));
+  const waiting = companies.filter((company) => company.adminTimeBillings.length > 0 || [...company.auditJobs, ...company.taxJobs].some((job) => job.timeBillings.length > 0));
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -68,7 +71,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
       {client ? (
         <>
           <h2 className="text-xl font-semibold text-navy">{client.name}</h2>
-          <BillingTab key={client.id} viewer={viewer} client={client} />
+          <BillingTab key={client.id} viewer={viewer} client={client} closed={client.status === "INACTIVE" || client.closureCase !== null} />
         </>
       ) : (
         <div className="flex flex-col gap-2 text-sm text-navy">

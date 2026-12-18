@@ -4,14 +4,14 @@ import { formatDate } from "@/lib/deadlines";
 import { BILLING_ROLES } from "@/lib/jobs/stages";
 import { canSeeRate } from "@/lib/timecost/permissions";
 import { formatRinggit } from "@/lib/timecost/timecost";
-import { companyBudget } from "@/lib/timesheet/company-budget";
+import { adminBills, companyBudget } from "@/lib/timesheet/company-budget";
 import { UNBILLED_FLAG_DAYS, daysWaitingFor } from "@/lib/timesheet/billing";
 import { canAdvanceLock } from "@/lib/timesheet/lock";
 import { setJobBudgetAction, markTimeBilledAction } from "../jobs/actions";
 import { JobBudgetForm, MarkBilledForm } from "../jobs/job-forms";
 import { setTaxJobBudgetAction } from "../tax-jobs/actions";
-import { sendCompanyBillAction } from "../clients/actions";
-import { CompanyBillForm } from "./bill-form";
+import { sendAdminWorkBillAction, sendCompanyBillAction } from "../clients/actions";
+import { AdminWorkBillForm, CompanyBillForm } from "./bill-form";
 
 type Viewer = { id: string; role: Role };
 type Year = Awaited<ReturnType<typeof companyBudget>>[number];
@@ -207,12 +207,62 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
   );
 }
 
-export async function BillingTab({ viewer, client }: { viewer: Viewer; client: { id: string; managerId: string | null; partnerId: string | null } }) {
+// A bill for admin work on a company that has changed auditor or is closing (a clearance letter, say). No job is
+// open for it and no hours are logged, so the Manager or Partner just sets the amount, or no charge with a reason.
+async function AdminWorkSection({ viewer, client, closed }: { viewer: Viewer; client: { id: string; managerId: string | null; partnerId: string | null }; closed: boolean }) {
+  const { bills, waiting } = await adminBills(client.id);
+  if (!closed && bills.length === 0) return null;
+  const settles = canAdvanceLock(viewer, client, "REVIEWED");
+  const admin = BILLING_ROLES.includes(viewer.role);
+  if (!settles && !admin && bills.length === 0) return null;
+  const now = new Date();
+
+  return (
+    <Card title="Admin work (clearance letters and similar)">
+      {settles && (
+        <AdminWorkBillForm action={sendAdminWorkBillAction.bind(null, client.id)} current={waiting && !waiting.noChargeReason ? Number(waiting.amount).toFixed(2) : ""} />
+      )}
+      {bills.length > 0 && (
+        <ul className="flex flex-col divide-y divide-line text-sm text-navy">
+          {bills.map((bill) => (
+            <li key={bill.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+              <span>
+                <span className="font-semibold">{bill.noChargeReason ? "No charge" : formatRinggit(Number(bill.amount))}</span>
+                <span className="text-navy/80"> · sent by {bill.sentBy.name} on {formatDate(bill.upTo)}</span>
+                <span className="block">
+                  {bill.billedAt ? (
+                    <>
+                      Billed on {formatDate(bill.billedAt)}
+                      {bill.billedBy ? ` by ${bill.billedBy.name}` : ""}
+                      {bill.invoiceNo ? ` · Invoice ${bill.invoiceNo}` : ""}
+                    </>
+                  ) : (
+                    <>
+                      Waiting for Admin to bill{" "}
+                      {daysWaitingFor(bill.sentAt, now) >= UNBILLED_FLAG_DAYS ? (
+                        <StatusPill tone="alert">Unbilled {daysWaitingFor(bill.sentAt, now)} days</StatusPill>
+                      ) : (
+                        <span className="text-navy/80">· {daysWaitingFor(bill.sentAt, now)} days</span>
+                      )}
+                    </>
+                  )}
+                </span>
+                {bill.noChargeReason && <span className="block text-xs text-navy/80">No charge: {bill.noChargeReason}</span>}
+              </span>
+              {!bill.billedAt && admin && <MarkBilledForm action={markTimeBilledAction.bind(null, bill.id)} needsInvoice={!bill.noChargeReason && Number(bill.amount) > 0} />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+export async function BillingTab({ viewer, client, closed }: { viewer: Viewer; client: { id: string; managerId: string | null; partnerId: string | null }; closed: boolean }) {
   const [latest, ...earlier] = await companyBudget(client.id);
-  if (!latest) return <p className="text-sm text-navy/80">No jobs have been opened yet.</p>;
   return (
     <div className="flex flex-col gap-6">
-      <YearFigures year={latest} viewer={viewer} client={client} />
+      {latest ? <YearFigures year={latest} viewer={viewer} client={client} /> : <p className="text-sm text-navy/80">No jobs have been opened yet.</p>}
       {earlier.map((year) => (
         <details key={year.year}>
           <summary className="cursor-pointer text-sm font-semibold text-cobalt">{year.year}</summary>
@@ -221,6 +271,7 @@ export async function BillingTab({ viewer, client }: { viewer: Viewer; client: {
           </div>
         </details>
       ))}
+      <AdminWorkSection viewer={viewer} client={client} closed={closed} />
     </div>
   );
 }

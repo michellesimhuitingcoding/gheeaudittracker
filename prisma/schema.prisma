@@ -207,6 +207,7 @@ enum AuditBy {
 
 // WORKFLOW.md §5 client fields.
 model Client {
+  adminTimeBillings TimeBilling[]
   id                String        @id @default(cuid())
   name              String
   entityType        EntityType
@@ -442,6 +443,9 @@ model TimeBilling {
   job        AuditJob? @relation(fields: [jobId], references: [id], onDelete: Restrict)
   taxJobId   String?
   taxJob     TaxJob?   @relation(fields: [taxJobId], references: [id], onDelete: Restrict)
+  // Admin work billed for the company itself.
+  clientId   String?
+  client     Client?   @relation(fields: [clientId], references: [id], onDelete: Restrict)
   upTo       DateTime  @db.Date
   hours      Decimal   @db.Decimal(8, 2)
   // The figure the Manager settled on for Admin to bill.
@@ -460,6 +464,7 @@ model TimeBilling {
   noChargeReason String?
 
   @@index([groupId])
+  @@index([clientId, upTo])
   @@index([jobId, upTo])
   @@index([taxJobId, upTo])
 }

@@ -27,6 +27,16 @@ const total = (values: (number | null)[]) => {
 };
 const numberOrNull = (value: { toString(): string } | null) => (value === null ? null : Number(value));
 
+// Bills for admin work on the company itself (it has changed auditor or is closing): newest first.
+export async function adminBills(clientId: string) {
+  const bills = await db.timeBilling.findMany({
+    where: { clientId },
+    orderBy: { sentAt: "desc" },
+    include: { sentBy: { select: { name: true } }, billedBy: { select: { name: true } } },
+  });
+  return { bills, waiting: bills.find((bill) => !bill.billedAt) ?? null };
+}
+
 // Each financial year's audit job and tax services, with budget, time logged and what has been billed.
 export async function companyBudget(clientId: string) {
   const [audits, taxes] = await Promise.all([
