@@ -10,7 +10,6 @@ type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 // `counts` lists the count categories an audit job's client needs.
 type Option = { value: string; label: string; group?: string; counts?: string[] };
 type Defaults = {
-  clientId?: string;
   category: string;
   jobId: string;
   hours: string;
@@ -39,7 +38,7 @@ const ADMIN_STARTERS = [
 const COUNT_CATEGORIES = ["STOCK_COUNT", "CASH_COUNT", "PPE_SIGHTING"];
 
 // Work and Overtime are charged to a job; these two never are.
-const NO_JOB = ["INTERNAL_AI_OPS", "TRAINING_CPD", "ACCOUNTING"];
+const NO_JOB = ["INTERNAL_AI_OPS", "TRAINING_CPD"];
 
 export function EntryForm({
   action,
@@ -48,7 +47,6 @@ export function EntryForm({
   firmJobs,
   pinnedIds = [],
   categories,
-  companies = [],
   frequent = {},
   defaults,
   initialJobId,
@@ -62,8 +60,6 @@ export function EntryForm({
   firmJobs: Option[] | null;
   pinnedIds?: string[];
   categories: Option[];
-  // Companies an Accounting entry may name; empty for roles without Accounting.
-  companies?: Option[];
   // The person's most repeated notes per category.
   frequent?: Record<string, string[]>;
   defaults?: Defaults;
@@ -82,7 +78,6 @@ export function EntryForm({
     if (state?.ok && !defaults) ref.current?.reset();
   }, [state, defaults]);
 
-  const accounting = category === "ACCOUNTING";
   const noJob = NO_JOB.includes(category);
   const offered = includeAll && firmJobs ? firmJobs : ownJobs;
   // A count is only offered for jobs whose client needs it.
@@ -94,7 +89,7 @@ export function EntryForm({
       [...ownJobs, ...(firmJobs ?? [])].some((job) => job.counts?.includes(option.value)),
   );
   const pinned = pinnedIds.flatMap((id) => jobs.filter((job) => job.value === id));
-  const isAdmin = category === "INTERNAL_AI_OPS" || accounting;
+  const isAdmin = category === "INTERNAL_AI_OPS";
   const mine = frequent[category] ?? [];
 
   // The quick buttons fill the fields directly; there is no timer anywhere.
@@ -114,20 +109,6 @@ export function EntryForm({
     <form ref={ref} onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-4">
       <input type="hidden" name="date" value={date} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr_1fr]">
-        {accounting ? (
-          <label className={labelClass}>
-            Company (optional)
-            <select name="clientId" defaultValue={defaults?.clientId ?? ""} className={inputClass}>
-              <option value="">— No company —</option>
-              {companies.map((company) => (
-                <option key={company.value} value={company.value}>
-                  {company.label}
-                </option>
-              ))}
-            </select>
-            <FieldError state={state} name="clientId" />
-          </label>
-        ) : (
         <div className={labelClass}>
           <label htmlFor={jobFieldId}>Job</label>
           <select
@@ -174,7 +155,6 @@ export function EntryForm({
             </label>
           )}
         </div>
-        )}
         <label className={labelClass}>
           Category
           <select

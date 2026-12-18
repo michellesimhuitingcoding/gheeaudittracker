@@ -106,7 +106,7 @@ async function checkEntry(
   actor: Actor,
   entry: TimesheetEntryInput,
   excludeId?: string,
-): Promise<{ jobName: string | null; companyName: string | null } | Result> {
+): Promise<{ jobName: string | null } | Result> {
   if (!timesheetCategories(actor.role).includes(entry.category)) {
     return { ok: false, fieldErrors: { category: [`You cannot log ${CATEGORY_LABELS[entry.category]} time.`] } };
   }
@@ -123,13 +123,6 @@ async function checkEntry(
     jobName = job.name;
   }
 
-  let companyName: string | null = null;
-  if (entry.clientId) {
-    const company = await tx.client.findUnique({ where: { id: entry.clientId }, select: { name: true, removedAt: true } });
-    if (!company || company.removedAt) return { ok: false, fieldErrors: { clientId: ["Company not found."] } };
-    companyName = company.name;
-  }
-
   const logged = await tx.timesheetEntry.aggregate({
     where: { staffId: actor.id, date: entry.date, ...(excludeId ? { id: { not: excludeId } } : {}) },
     _sum: { hours: true },
@@ -139,13 +132,13 @@ async function checkEntry(
     const left = Math.max(0, MAX_HOURS_PER_DAY * 100 - loggedHundredths) / 100;
     return { ok: false, fieldErrors: { hours: [`Only ${left} more hours can be logged on this day.`] } };
   }
-  return { jobName, companyName };
+  return { jobName };
 }
 
 // The fields stored on the entry (includeAllFirm only widens the job check).
 function columns(entry: TimesheetEntryInput) {
-  const { date, category, jobId, taxJobId, clientId, hours, note, aiAssisted } = entry;
-  return { date, category, jobId, taxJobId, clientId, hours, note, aiAssisted };
+  const { date, category, jobId, taxJobId, hours, note, aiAssisted } = entry;
+  return { date, category, jobId, taxJobId, hours, note, aiAssisted };
 }
 
 const serializable = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
@@ -164,15 +157,14 @@ export async function logTimeWithMove(
 ): Promise<{ error?: string; warning: string }> {
   const categories = timesheetCategories(actor.role);
   if (!hours || categories.length === 0) return { warning: "" };
-  // Audit Administrative keeps accounting and admin time only, so job hours are not logged.
-  if (!categories.includes("WORK")) return { warning: " The hours were not added to your timesheet: it keeps Accounting and Admin time only." };
+  // Audit Administrative keeps admin and training time only, so job hours are not logged.
+  if (!categories.includes("WORK")) return { warning: " The hours were not added to your timesheet: it keeps Admin and Training time only." };
   if (Math.round(hours * 100) % 25 !== 0) return { error: "Enter hours in quarters, such as 1.25.", warning: "" };
   const entry: TimesheetEntryInput = {
     date: new Date(`${date}T00:00:00Z`),
     category: "WORK",
     jobId: "jobId" in target ? target.jobId : null,
     taxJobId: "taxJobId" in target ? target.taxJobId : null,
-    clientId: null,
     hours,
     note,
     aiAssisted: false,
@@ -219,7 +211,7 @@ export async function addTimesheetEntry(actor: Actor, input: unknown): Promise<R
       entityId: created.id,
       changes: {
         date: isoDate(entry.date),
-        job: check.jobName ?? check.companyName,
+        job: check.jobName,
         category: CATEGORY_LABELS[entry.category],
         hours: entry.hours,
         aiAssisted: entry.aiAssisted,
@@ -241,7 +233,6 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
       include: {
         job: { include: { client: { select: { name: true } } } },
         taxJob: { include: { client: { select: { name: true } } } },
-        client: { select: { name: true } },
       },
     });
     if (!existing || existing.staffId !== actor.id) {
@@ -262,7 +253,7 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
         ? `${existing.job.client.name} · FY ${existing.job.year}`
         : existing.taxJob
           ? `${existing.taxJob.client.name} · ${taxJobName(existing.taxJob)}`
-          : (existing.client?.name ?? null),
+          : null,
       category: CATEGORY_LABELS[existing.category],
       hours: Number(existing.hours),
       aiAssisted: existing.aiAssisted,
@@ -270,7 +261,7 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
     };
     const after = {
       date: isoDate(entry.date),
-      job: check.jobName ?? check.companyName,
+      job: check.jobName,
       category: CATEGORY_LABELS[entry.category],
       hours: entry.hours,
       aiAssisted: entry.aiAssisted,

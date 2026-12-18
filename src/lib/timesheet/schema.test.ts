@@ -17,7 +17,6 @@ describe("timesheet entry", () => {
       category: "WORK",
       jobId: "job1",
       taxJobId: null,
-      clientId: null,
       hours: 7.5,
       includeAllFirm: false,
       aiAssisted: false,
@@ -75,20 +74,5 @@ describe("Admin & Internal Ops and the AI-assisted flag", () => {
   it("reads the AI-assisted tick box", () => {
     expect(timesheetEntrySchema.parse({ ...base, aiAssisted: "on" }).aiAssisted).toBe(true);
     expect(timesheetEntrySchema.parse(base).aiAssisted).toBe(false);
-  });
-});
-
-describe("accounting entry", () => {
-  const accounting = { date: "2026-01-05", category: "ACCOUNTING", hours: "2", note: "Bank reconciliation", clientId: "co1", jobId: "job1" };
-
-  it("keeps the company, drops any job, and needs a description", () => {
-    const parsed = timesheetEntrySchema.parse(accounting);
-    expect(parsed).toMatchObject({ clientId: "co1", jobId: null, taxJobId: null });
-    expect(timesheetEntrySchema.parse({ ...accounting, clientId: "" })).toMatchObject({ clientId: null });
-    expect(timesheetEntrySchema.safeParse({ ...accounting, note: "" }).success).toBe(false);
-  });
-
-  it("ignores a company on any other category", () => {
-    expect(timesheetEntrySchema.parse({ ...accounting, category: "TRAINING_CPD", note: "" })).toMatchObject({ clientId: null });
   });
 });

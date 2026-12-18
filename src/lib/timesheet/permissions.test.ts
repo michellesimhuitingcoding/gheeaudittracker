@@ -13,11 +13,8 @@ describe("timesheet permissions", () => {
     expect(timesheetCategories("PARTNER")).toHaveLength(7);
   });
 
-  it("limits Audit Administrative to Accounting, Admin and Training, and nobody else gets Accounting", () => {
-    expect(timesheetCategories("AUDIT_ADMINISTRATIVE")).toEqual(["ACCOUNTING", "INTERNAL_AI_OPS", "TRAINING_CPD"]);
-    for (const role of ["JUNIOR_1", "SENIOR_2", "MANAGER", "PARTNER"] as Role[]) {
-      expect(timesheetCategories(role)).not.toContain("ACCOUNTING");
-    }
+  it("limits Audit Administrative to Admin and Training", () => {
+    expect(timesheetCategories("AUDIT_ADMINISTRATIVE")).toEqual(["INTERNAL_AI_OPS", "TRAINING_CPD"]);
   });
 
   it("gives Admin, the Secretarial roles, the Audit Admin Assistant and Master Admin no timesheet", () => {

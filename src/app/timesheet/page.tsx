@@ -79,7 +79,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
     `/timesheet?date=${params.date ?? date}&view=${params.view ?? view}${staffQuery}`;
 
   const taxSelect = { id: true, form: true, title: true, periodEnd: true, client: { select: { name: true } } } as const;
-  const [jobs, firmJobs, history, entries, utilisation, weekEntries, recent, taxJobs, firmTaxJobs, companies] = await Promise.all([
+  const [jobs, firmJobs, history, entries, utilisation, weekEntries, recent, taxJobs, firmTaxJobs] = await Promise.all([
     // Work and Overtime are limited to the jobs you are assigned to.
     isOwn
       ? db.auditJob.findMany({
@@ -106,7 +106,6 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
       include: {
         job: { select: { year: true, timesheetLock: true, timeLockedTo: true, client: { select: { name: true } } } },
         taxJob: { select: { ...taxSelect, timesheetLock: true, timeLockedTo: true } },
-        client: { select: { name: true } },
       },
     }),
     // Partners log overtime only, so utilisation does not apply to them.
@@ -146,10 +145,6 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
     canCover
       ? db.taxJob.findMany({ where: { ...openTaxJobWhere, timesheetLock: "OPEN", client: stillOurClient }, orderBy: [{ client: { name: "asc" } }, { periodEnd: "desc" }], select: taxSelect })
       : [],
-    // Accounting time may name any company that is still ours.
-    isOwn && allowed.includes("ACCOUNTING")
-      ? db.client.findMany({ where: stillOurClient, orderBy: { name: "asc" }, select: { id: true, name: true } })
-      : [],
   ]);
   // One job box holds both kinds of job: audit jobs by id, tax jobs as "tax:<id>".
   const auditOption = (job: (typeof jobs)[number]) => ({
@@ -174,7 +169,6 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
   const entryJobValue = (entry: { jobId: string | null; taxJobId: string | null }) =>
     entry.taxJobId ? `tax:${entry.taxJobId}` : (entry.jobId ?? "");
   const frequent = frequentNotes(history) as Record<string, string[]>;
-  const companyOptions = companies.map((company) => ({ value: company.id, label: company.name }));
   const categoryOptions = allowed.map((category) => ({ value: category, label: CATEGORY_LABELS[category] }));
   const total = entries.reduce((sum, entry) => sum + Math.round(Number(entry.hours) * 100), 0) / 100;
 
@@ -275,7 +269,6 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             pinnedIds={pinnedIds}
             frequent={frequent}
             categories={categoryOptions}
-            companies={companyOptions}
             submitLabel="Add entry"
           />
         </Card>
@@ -307,7 +300,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
                     ? `${entry.job.client.name} · FY ${entry.job.year}`
                     : entry.taxJob
                       ? `${entry.taxJob.client.name} · ${taxJobLabel(entry.taxJob)}`
-                      : (entry.client?.name ?? "—")}
+                      : "—"}
                 </td>
                 <td>{CATEGORY_LABELS[entry.category]}</td>
                 <td>{entry.hours.toString()}</td>
@@ -335,9 +328,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
                               firmJobs={firmOptions}
                               frequent={frequent}
                               categories={categoryOptions}
-                              companies={companyOptions}
                               defaults={{
-                                clientId: entry.clientId ?? "",
                                 category: entry.category,
                                 jobId: entryJobValue(entry),
                                 hours: entry.hours.toString(),

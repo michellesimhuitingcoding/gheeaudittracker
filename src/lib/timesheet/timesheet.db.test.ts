@@ -173,24 +173,4 @@ describe("timesheet (database)", () => {
     expect(await setTimeLock(manager, { jobId: job.id }, false)).toMatchObject({ ok: true });
     expect(await db.auditJob.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({ timesheetLock: "OPEN", frozenHours: null });
   });
-
-  it("lets Audit Administrative log Accounting for a company, but never job time, and keeps it out of the budget", async () => {
-    const aa = await staff("AUDIT_ADMINISTRATIVE", "Time Audit Administrative");
-    const job = await db.auditJob.findUniqueOrThrow({ where: { id: jobId }, select: { clientId: true } });
-    const accounting = (extra: Record<string, unknown> = {}) => ({ date: "2026-01-05", category: "ACCOUNTING", hours: "3", note: "Bank reconciliation", clientId: job.clientId, ...extra });
-
-    expect(await addTimesheetEntry(aa, entry())).toMatchObject({ ok: false, fieldErrors: { category: ["You cannot log Work time."] } });
-    expect(await addTimesheetEntry(aa, accounting({ note: "" }))).toMatchObject({ ok: false });
-    expect(await addTimesheetEntry(aa, accounting({ clientId: "missing" }))).toMatchObject({ ok: false, fieldErrors: { clientId: ["Company not found."] } });
-    expect(await addTimesheetEntry(aa, accounting())).toMatchObject({ ok: true });
-    expect(await addTimesheetEntry(aa, accounting({ clientId: "", hours: "1" }))).toMatchObject({ ok: true });
-    // Nobody else may log Accounting.
-    expect(await addTimesheetEntry(senior, accounting())).toMatchObject({ ok: false, fieldErrors: { category: ["You cannot log Accounting time."] } });
-
-    const rows = await db.timesheetEntry.findMany({ where: { staffId: aa.id }, orderBy: { hours: "desc" } });
-    expect(rows.map((row) => [row.category, row.clientId, row.jobId])).toEqual([["ACCOUNTING", job.clientId, null], ["ACCOUNTING", null, null]]);
-    // Accounting time is not charged to the audit job.
-    const onJob = await db.timesheetEntry.count({ where: { jobId, category: { in: ["WORK", "OT", "STOCK_COUNT", "CASH_COUNT", "PPE_SIGHTING"] }, staffId: aa.id } });
-    expect(onJob).toBe(0);
-  });
 });
