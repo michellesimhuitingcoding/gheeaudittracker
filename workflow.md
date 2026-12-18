@@ -658,3 +658,5 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 **Master Listing fits one page (built).** The list has no sideways scroll. The registration number sits under the company name and the year end under the entity, so "View" and the separate Reg. no. and FYE columns are gone (the company name and the row open the company). The STRIKE OFF / WINDING UP badge under the name is removed here because the Status column already says it; the badge stays on the other pages.
 
 **Sourced by on the list (built).** The Master Listing shows who sourced each company: a third small line "Sourced: name" under the Manager and Partner, and a Sourced by column for Secretarial staff, who do not see the Manager column. The filter under More filters is unchanged.
+
+**Master Listing searches by itself (built).** Choosing from any list on the Master Listing searches at once, and Enter in the Search box searches too. There is no Apply button. Clear is still there.

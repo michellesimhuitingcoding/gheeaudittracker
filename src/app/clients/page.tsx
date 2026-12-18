@@ -4,6 +4,7 @@ import type { EntityType, TaxForm, TaxStage } from "@/generated/prisma/enums";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ClientTable, type ClientRow } from "@/app/clients/client-table";
+import { FilterForm } from "@/app/clients/filter-form";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
 import { PageShell } from "@/components/page-shell";
 import { drawerHref } from "@/lib/jobs/drawer";
@@ -226,13 +227,13 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       )}
 
       {/* The key puts the boxes back to the address after Clear. */}
-      <form key={JSON.stringify(search)} className="flex flex-wrap items-end gap-3 text-sm">
+      <FilterForm key={JSON.stringify(search)}>
         <label className="flex flex-col gap-1 text-navy">
           Search
           <input
             name="q"
             defaultValue={search.q ?? ""}
-            placeholder="Name, reg. no. or TIN"
+            placeholder="Name, reg. no. or TIN, then Enter"
             className={selectClass}
           />
         </label>
@@ -282,13 +283,10 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
             )}
           </div>
         </details>
-        <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
-          Apply
-        </button>
         <Link href="/clients" className="py-2 text-navy/80 underline">
           Clear
         </Link>
-      </form>
+      </FilterForm>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-navy/80">
