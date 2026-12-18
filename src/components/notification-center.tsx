@@ -43,15 +43,39 @@ export function NotificationCenter({ initial }: { initial: Counts }) {
     };
   }, []);
 
+  // 4.30pm on a working day with nothing logged: one pop-up a day, here and on the desktop.
+  function remindTimesheet(timesheet: { due: boolean; key: string } | undefined) {
+    if (!timesheet?.due) return;
+    const key = "ghee-timesheet-popup";
+    try {
+      if (window.localStorage.getItem(key) === timesheet.key) return;
+      window.localStorage.setItem(key, timesheet.key);
+    } catch {
+      // Storage blocked: the popup then shows once per page load.
+    }
+    const item: Popup = {
+      id: `timesheet-${timesheet.key}`,
+      kind: "TIMESHEET_DUE",
+      title: "Timesheet",
+      message: "It is past 4.30pm and you have not logged any time today. Please fill in your timesheet.",
+      href: "/timesheet#log-entry",
+      createdAt: new Date().toISOString(),
+    };
+    showDesktopPopup(item);
+    setToasts((current) => [item, ...current].slice(0, MAX_TOASTS));
+    if (audio.current?.state === "running") playChime(audio.current);
+  }
+
   useEffect(() => {
     let stopped = false;
     async function poll() {
       try {
         const response = await fetch("/api/notifications/unread", { cache: "no-store" });
         if (!response.ok || !response.headers.get("content-type")?.includes("json")) return;
-        const data = (await response.json()) as { counts: Counts; items: Popup[] };
+        const data = (await response.json()) as { counts: Counts; items: Popup[]; timesheet?: { due: boolean; key: string } };
         if (stopped) return;
         setCounts(data.counts);
+        remindTimesheet(data.timesheet);
         const fresh = data.items.filter((item) => !seen.current.has(item.id));
         if (fresh.length === 0) return;
         for (const item of fresh) {
