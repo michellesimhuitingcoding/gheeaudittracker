@@ -68,7 +68,7 @@ export async function dayPlanFor(viewer: Viewer, now = new Date()): Promise<DayP
   });
   // Someone with no company assigned gets told so, instead of an empty list.
   const noWork =
-    lines.length === 0 && !leader && ["JUNIOR_1", "JUNIOR_2", "SENIOR_1", "SENIOR_2"].includes(viewer.role) && (await db.client.count({ where: { AND: [assignedClientWhere(viewer.id), stillOurClient] } })) === 0;
+    lines.length === 0 && !leader && ["JUNIOR_1", "JUNIOR_2", "ACCOUNT_ASSISTANT", "SENIOR_1", "SENIOR_2"].includes(viewer.role) && (await db.client.count({ where: { AND: [assignedClientWhere(viewer.id), stillOurClient] } })) === 0;
   return {
     lines,
     waiting,

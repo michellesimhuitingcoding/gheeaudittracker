@@ -6,7 +6,7 @@ export const FILTERS: readonly { key: FilterKey; label: string }[] = [
   { key: "ALL", label: "All Staff" },
   { key: "LEADERS", label: "Partners & Managers" },
   { key: "SENIORS", label: "Seniors (1 & 2)" },
-  { key: "JUNIORS", label: "Juniors (1 & 2)" },
+  { key: "JUNIORS", label: "Juniors and Account Assistants" },
   { key: "AUDIT_ADMIN", label: "Audit Admin" },
   { key: "SECRETARIAL", label: "Secretarial" },
 ];
@@ -23,6 +23,7 @@ export const GROUPS: readonly Group[] = [
   { key: "senior-1", label: "Senior 1", roles: ["SENIOR_1"], filter: "SENIORS" },
   { key: "junior-2", label: "Junior 2", roles: ["JUNIOR_2"], filter: "JUNIORS" },
   { key: "junior-1", label: "Junior 1", roles: ["JUNIOR_1"], filter: "JUNIORS" },
+  { key: "account-assistant", label: "Account Assistant", roles: ["ACCOUNT_ASSISTANT"], filter: "JUNIORS" },
   {
     key: "audit-admin",
     label: "Audit Administrative",

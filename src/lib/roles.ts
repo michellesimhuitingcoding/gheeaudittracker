@@ -15,12 +15,13 @@ export const ROLE_LABELS: Record<Role, string> = {
   SECRETARIAL: "Secretarial",
   SECRETARIAL_ASSISTANT: "Secretarial Assistant",
   MASTER_ADMIN: "Master Admin",
+  ACCOUNT_ASSISTANT: "Account Assistant",
 };
 
 export const ROLES = Object.values(Role);
 
 // WORKFLOW.md §4: grades that share one set of permissions.
-export const JUNIOR_ROLES: readonly Role[] = ["JUNIOR_1", "JUNIOR_2"];
+export const JUNIOR_ROLES: readonly Role[] = ["JUNIOR_1", "JUNIOR_2", "ACCOUNT_ASSISTANT"];
 export const SENIOR_ROLES: readonly Role[] = ["SENIOR_1", "SENIOR_2"];
 // Who may be the person in charge of a client.
 export const PIC_ROLES: readonly Role[] = [...JUNIOR_ROLES, ...SENIOR_ROLES];

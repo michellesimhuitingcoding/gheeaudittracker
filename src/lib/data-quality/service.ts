@@ -6,7 +6,7 @@ import { possibleDuplicates } from "./names";
 export const VIEW_DATA_QUALITY: readonly Role[] = ["MASTER_ADMIN", "ADMIN", "AUDIT_ADMINISTRATIVE"];
 
 // Staff who keep a timesheet need an hourly rate or their time is costed at nothing.
-const KEEPS_TIMESHEET: readonly Role[] = ["JUNIOR_1", "JUNIOR_2", "SENIOR_1", "SENIOR_2", "ASSISTANT_MANAGER", "MANAGER", "SENIOR_MANAGER", "PARTNER"];
+const KEEPS_TIMESHEET: readonly Role[] = ["JUNIOR_1", "JUNIOR_2", "ACCOUNT_ASSISTANT", "SENIOR_1", "SENIOR_2", "ASSISTANT_MANAGER", "MANAGER", "SENIOR_MANAGER", "PARTNER"];
 
 export async function dataQualityReport() {
   const [noRate, noTin, openNoPic, unbilledNoInvoice, clients] = await Promise.all([

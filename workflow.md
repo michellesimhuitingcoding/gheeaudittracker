@@ -8,7 +8,7 @@
 - SME clients only (no listed companies)
 
 **Login roles:**
-Junior 1, Junior 2, Senior 1, Senior 2, Assistant Manager, Manager, Senior Manager, Partner, Admin, Audit Administrative, Audit Admin Assistant, Secretarial, Secretarial Assistant, Master Admin
+Junior 1, Junior 2, Senior 1, Senior 2, Assistant Manager, Manager, Senior Manager, Partner, Admin, Audit Administrative, Audit Admin Assistant, Secretarial, Secretarial Assistant, Master Admin, Account Assistant
 
 **External (no login):**
 Bookkeeper (homestaff/outsourced), Outsider referrer
@@ -48,7 +48,7 @@ Form E job (employer return): Receive payroll → Prepare Form E → Manager rev
 
 ## 4. Roles & Permissions
 
-Grades share permissions. Below, **Junior** means Junior 1 and 2, **Senior** means Senior 1 and 2, and
+Grades share permissions. Below, **Junior** means Junior 1, Junior 2 and Account Assistant (a grade added 2026-12-18 that works exactly like Junior 1), **Senior** means Senior 1 and 2, and
 **Manager** means Assistant Manager, Manager and Senior Manager. **Audit Administrative** is operational
 staff with the same permissions as Junior and Senior.
 

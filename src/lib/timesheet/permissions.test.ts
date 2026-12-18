@@ -32,6 +32,7 @@ describe("timesheet permissions", () => {
   it("lists exactly the roles that keep a timesheet", () => {
     expect([...TIMESHEET_ROLES].sort()).toEqual(
       [
+        "ACCOUNT_ASSISTANT",
         "ASSISTANT_MANAGER",
         "AUDIT_ADMINISTRATIVE",
         "JUNIOR_1",

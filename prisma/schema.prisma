@@ -23,6 +23,8 @@ enum Role {
   SECRETARIAL
   SECRETARIAL_ASSISTANT
   MASTER_ADMIN
+  // Works exactly like Junior 1.
+  ACCOUNT_ASSISTANT
 }
 
 model Staff {
