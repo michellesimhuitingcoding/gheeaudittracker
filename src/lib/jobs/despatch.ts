@@ -13,7 +13,7 @@ import { todayInMyt } from "@/lib/format";
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
 
-// Every audit and tax job needs its despatch dealt with once it is done: record the date it went out, or say
+// Every audit and tax job needs its despatch dealt with once it is done: record the date everything was sent back to the client, or say
 // there is nothing to despatch (for example the client collects the documents). The office boy does not log in,
 // so the team keeps track. One reminder to the whole team after 15 days (Settings can change the days), and no more.
 // Nothing waits for it: an audit is complete once printing and billing are done.
@@ -39,8 +39,8 @@ export const canRecordDespatch = (role: Role): boolean => canCheckIn(role);
 
 const despatchSchema = z.object({
   date: z
-    .string({ error: "Choose the date it was despatched." })
-    .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Choose the date it was despatched." })
+    .string({ error: "Choose the date everything was sent back." })
+    .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Choose the date everything was sent back." })
     .refine((value) => value <= todayInMyt(), { error: "The date cannot be in the future." }),
 });
 
@@ -221,7 +221,7 @@ export async function raiseDespatchChecks(now = new Date(), settings?: Settings)
           jobId: job.auditJobId,
           taxJobId: job.taxJobId,
           kind: "DESPATCH_CHECK",
-          message: `The ${job.label} for ${job.client.name} was finished ${days} days ago. Has it been despatched? Record the date, or say there is no need to despatch (for example the client collects the documents).`,
+          message: `The ${job.label} for ${job.client.name} was finished ${days} days ago. Has everything been sent back to the client? Record the date, or say there is no need to despatch (for example the client collects the documents).`,
         },
       });
       raised++;

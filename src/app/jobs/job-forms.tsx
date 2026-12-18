@@ -269,14 +269,14 @@ export function NoDespatchForm({ action }: { action: Action }) {
   );
 }
 
-// The team records when the signed report went out, or says there is nothing to despatch. Nothing waits for it.
+// The team records when everything was sent back to the client, or says there is nothing to despatch. Nothing waits for it.
 export function DespatchForm({ action, today }: { action: Action; today: string }) {
   const [state, onSubmit, pending] = useFormAction(action);
 
   return (
     <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-3">
       <label className={labelClass}>
-        Date despatched
+        Date everything was sent back to the client
         <input name="date" type="date" required defaultValue={today} max={today} className={`${inputClass} !w-48`} />
         <FieldError state={state} name="date" />
       </label>

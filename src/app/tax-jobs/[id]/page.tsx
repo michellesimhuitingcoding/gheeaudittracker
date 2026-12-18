@@ -242,7 +242,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
           ) : (
             <>
               <p className="text-sm text-navy">
-                Waiting for the team to confirm the signed report was despatched
+                Waiting for the team to confirm everything was sent back to the client (despatch)
                 {" "}
                 ({daysSince(job.stageChanges[0]?.at ?? job.createdAt)} {daysSince(job.stageChanges[0]?.at ?? job.createdAt) === 1 ? "day" : "days"} so far). Record the date, or say there is no need to despatch. The team is reminded after 15 days.
               </p>

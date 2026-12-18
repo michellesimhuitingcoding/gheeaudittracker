@@ -476,7 +476,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           ) : (
             <>
               <p className="text-sm text-navy">
-                This audit is complete. Record the date the signed report went out, or say there is no need to despatch. The team is reminded after 15 days.
+                This audit is complete. Record the date everything (documents, signed copies and the report) was sent back to the client, or say there is no need to despatch, for example the client collects. The team is reminded after 15 days.
               </p>
               {canWork && canRecordDespatch(viewer.role) && (
                 <div className="flex flex-col gap-4">
