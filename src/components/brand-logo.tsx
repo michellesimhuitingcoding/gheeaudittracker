@@ -71,9 +71,10 @@ function SidebarBrand() {
   return (
     <div className="flex flex-col items-center gap-1 rounded-md bg-white px-2.5 py-2 text-navy">
       <div className={status === "loaded" ? "flex justify-center" : "hidden"}>
-        <LogoImage className="h-9 w-auto object-contain" onStatus={setStatus} />
+        <LogoImage className="h-12 w-auto object-contain" onStatus={setStatus} />
       </div>
-      <WordMark />
+      {/* The logo is enough; the name shows only if the logo file cannot be found. */}
+      {status === "missing" && <WordMark />}
     </div>
   );
 }
