@@ -14,9 +14,9 @@ type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
 
 // Enterprise tax jobs: the office boy does not log in, so the person in charge keeps track of whether the
-// signed report went out. One reminder after a month with no confirmation, and no more. Audit jobs no
+// signed report went out. One reminder after 15 days with no confirmation (Settings can change the days), and no more. Audit jobs no
 // longer wait for this: they are complete once printing and billing are done, and the date is optional.
-export const DESPATCH_WARNING_DAYS = 30;
+export const DESPATCH_WARNING_DAYS = 15;
 
 // People on the client's team who work on jobs: Junior, Senior, Manager roles and Partners.
 export const canRecordDespatch = (role: Role): boolean => canCheckIn(role);
@@ -103,7 +103,7 @@ export async function recordTaxDespatch(actor: Actor, taxJobId: string, input: u
   });
 }
 
-// The same one-time warning for a tax report that has sat at despatch for a month.
+// The same one-time warning for a tax report that has sat at despatch for the set days (15 unless Settings says otherwise).
 export async function raiseTaxDespatchChecks(now = new Date(), settings?: Settings): Promise<number> {
   const { despatchDays } = settings ?? (await getSettings());
   if (!despatchDays) return 0;
