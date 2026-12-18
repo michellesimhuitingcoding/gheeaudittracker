@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { picLine } from "@/lib/clients/pic-line";
 import { stillOurClient } from "@/lib/clients/working";
 import { openTaxJobWhere } from "@/lib/tax/forms";
 import Link from "next/link";
@@ -68,7 +69,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       manager: { select: { name: true } },
       senior: { select: { name: true } },
       closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } },
-      assignedStaff: { select: { staffId: true } },
+      assignedStaff: { select: { staffId: true, staff: { select: { name: true } } } },
       signingPartners: { select: { partnerId: true } },
       ...remarkInclude,
       auditJobs: {
@@ -207,7 +208,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
                 <ClosureBadge closure={row.client.closureCase} />
               </td>
               <td className="align-top">
-                <div>{row.client.senior?.name ?? "No PIC"}</div>
+                <div>{picLine(row.client.senior?.name, row.client.assignedStaff.map((entry) => entry.staff.name), "No PIC")}</div>
                 <div className="text-xs text-navy/60">{row.client.manager?.name ?? "No Manager"}</div>
               </td>
               <td className="align-top">
@@ -216,6 +217,8 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
                     <span>{stageLabel(row.audit.stage)}</span>
                     <span className="text-xs text-navy/60">{row.audit.daysInStage}d in stage</span>
                   </div>
+                ) : isAuditable(row.client) ? (
+                  <StatusPill tone="gold">Job not opened</StatusPill>
                 ) : (
                   <span className="text-xs text-navy/60">Tax only</span>
                 )}

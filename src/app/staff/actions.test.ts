@@ -53,7 +53,7 @@ describe("staff actions", () => {
     expect(service.setStaffActive).toHaveBeenCalledWith("actor", "s1", false);
   });
 
-  it.each(["JUNIOR_1", "MANAGER", "PARTNER", "AUDIT_ADMIN_MANAGER"])("block %s from recording a last day", async (role) => {
+  it.each(["JUNIOR_1", "MANAGER", "PARTNER", "AUDIT_ADMINISTRATIVE"])("block %s from recording a last day", async (role) => {
     currentRole = role;
     await expect(actions.setLastDayAction("s1", null, form)).rejects.toThrow(ForbiddenError);
     expect(resignation.setStaffLastDay).not.toHaveBeenCalled();

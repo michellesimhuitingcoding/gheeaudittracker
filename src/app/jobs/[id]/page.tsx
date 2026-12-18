@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
 import { Card, DataTable, StatusPill } from "@/components/ui";
-import { canViewClient } from "@/lib/clients/permissions";
+import { NoPermission } from "@/components/no-permission";
+import { canViewClient, secretarialSeesJob } from "@/lib/clients/permissions";
+import { isSecretarialRole } from "@/lib/roles";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { periodEndFor, taxStageName } from "@/lib/tax/forms";
@@ -13,6 +15,9 @@ import { formatDateTime, todayInMyt } from "@/lib/format";
 import { canConfirmPreAuditDeadline, canSetPreAuditDeadline } from "@/lib/jobs/deadline";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { canCreateAuditJob } from "@/lib/jobs/service";
+import { picLine } from "@/lib/clients/pic-line";
+import { recentWorkText } from "@/lib/checkin/recent";
+import { canAddAssistingStaff } from "@/lib/jobs/team";
 import { TeamCard, TimesheetCard } from "../job-cards";
 import { stageTone } from "@/lib/status-tones";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
@@ -74,6 +79,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         include: {
           signingPartners: true,
           senior: { select: { name: true } },
+          manager: { select: { name: true } },
           assignedStaff: { include: { staff: { select: { name: true } } } },
         },
       },
@@ -92,6 +98,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
     },
   });
   if (!job) notFound();
+  // Secretarial read only the audit jobs that have reached final review.
+  const secretarial = isSecretarialRole(viewer.role);
+  if (secretarial && !secretarialSeesJob(job.stage)) return <NoPermission />;
   // The Form C job for the same year end. It opens by itself when final review and finalisation is done.
   const formC =
     job.client.entityType === "SDN_BHD" && job.client.services.includes("TAX")
@@ -106,17 +115,18 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   const signingPartnerIds = job.client.signingPartners.map((row) => row.partnerId);
   const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
   // Everyone can read a job. Only the client's team can move the stage or add notes.
-  const canWork = canViewClient(viewer, { ...job.client, assignedStaffIds });
+  const canWork = secretarial || canViewClient(viewer, { ...job.client, assignedStaffIds });
 
   const entries = await db.timesheetEntry.findMany({
     where: { jobId: job.id },
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     include: { staff: { select: { id: true, name: true, role: true } } },
   });
-  const people = canCreateAuditJob(viewer, job.client)
+  const asManager = canCreateAuditJob(viewer, job.client);
+  const people = asManager || canAddAssistingStaff(viewer, job.client)
     ? await clientPeopleOptions({ ...job.client, signingPartnerIds, assignedStaffIds })
     : null;
-  const teamChoice = people ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds } : null;
+  const teamChoice = people ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds, assistOnly: !asManager } : null;
 
   const move = checkStageMove(viewer, job.stage, {
     ...job.client,
@@ -137,6 +147,14 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
               {job.client.name}
             </Link>
             <span className="text-sm text-navy/70">Financial year {job.year}</span>
+            {!secretarial && (
+              <>
+                <span className="text-sm text-navy/70">
+                  Manager {job.client.manager?.name ?? "—"} · PIC {picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name))}
+                </span>
+                <span className="text-sm text-navy/70">{recentWorkText(entries.map((entry) => ({ name: entry.staff.name, date: entry.date })))}</span>
+              </>
+            )}
           </div>
           <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
         </div>
@@ -176,6 +194,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </ol>
       </section>
 
+      {!secretarial && (
+      <>
       {job.stage === "PRINTING" ? (
         <div id="action" className="scroll-mt-20">
         <Card title="Printing and billing">
@@ -381,6 +401,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </div>
       )}
 
+      </>
+      )}
+
       {job.stage && SECRETARIAL_STAGES.includes(job.stage) && (
         <div id="secretarial" className="scroll-mt-20">
         <Card title="Secretarial">
@@ -437,6 +460,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </div>
       )}
 
+      {!secretarial && (
+      <>
       {job.stage === "DESPATCH" && (
         <div id="despatch" className="scroll-mt-20">
         <Card title="Despatch">
@@ -516,6 +541,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           </tbody>
         </DataTable>
       </section>
+      </>
+      )}
     </div>
   );
 }

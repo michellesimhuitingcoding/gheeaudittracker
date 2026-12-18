@@ -9,6 +9,19 @@ import { notifyAssignedTeam } from "@/lib/notifications/service";
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
 
+// The person in charge of a company may add assisting staff to its jobs.
+export const canAddAssistingStaff = (actor: Actor, client: { seniorId: string | null }): boolean => client.seniorId === actor.id;
+
+// The client's Manager is told, as an FYI, who the person in charge brought in.
+async function tellManager(tx: Prisma.TransactionClient, actorId: string, client: { id: string; name: string; managerId: string | null }, addedIds: string[]) {
+  if (!client.managerId || client.managerId === actorId || addedIds.length === 0) return;
+  const names = (await tx.staff.findMany({ where: { id: { in: addedIds } }, select: { name: true } })).map((row) => row.name).sort();
+  const actor = await tx.staff.findUnique({ where: { id: actorId }, select: { name: true } });
+  await tx.notification.create({
+    data: { recipientId: client.managerId, clientId: client.id, kind: "JOB_ASSIGNED", message: `${actor?.name ?? "The person in charge"} added ${names.join(", ")} to ${client.name}` },
+  });
+}
+
 const withTeam = { include: { client: { include: { assignedStaff: { select: { staffId: true } } } } } } as const;
 
 // The client's Manager changes who handles the work from an audit or tax job page. It is saved on the client.
@@ -24,14 +37,22 @@ export async function assignJobTeam(actor: Actor, target: { jobId: string } | { 
           ? await tx.auditJob.findUnique({ where: { id: target.jobId }, ...withTeam })
           : await tx.taxJob.findUnique({ where: { id: target.taxJobId }, ...withTeam });
       if (!job) return { ok: false, error: "Job not found." };
-      if (!canCreateAuditJob(actor, job.client)) return { ok: false, error: "Only the client's Manager can assign staff to this job." };
+      const manager = canCreateAuditJob(actor, job.client);
+      const pic = !manager && canAddAssistingStaff(actor, job.client);
+      if (!manager && !pic) return { ok: false, error: "Only the client's Manager or person in charge can assign staff to this job." };
+      const kept = new Set(job.client.assignedStaff.map((row) => row.staffId));
+      // The person in charge can add helpers but not change who is in charge or take anyone off.
+      if (pic && (team.seniorId !== job.client.seniorId || [...kept].some((id) => !team.assignedStaffIds.includes(id)))) {
+        return { ok: false, error: "The person in charge can add assisting staff. To change or remove anyone, ask the client's Manager." };
+      }
       const problem = await teamProblem(tx, team, job.client);
       if (problem) return { ok: false, error: problem };
 
       await saveTeam(tx, actor.id, job.clientId, team, job.client);
-      const before = new Set([job.client.seniorId, ...job.client.assignedStaff.map((row) => row.staffId)]);
+      const before = new Set([job.client.seniorId, ...kept]);
       const added = [team.seniorId, ...team.assignedStaffIds].filter((id) => id && !before.has(id));
       await notifyAssignedTeam(tx, actor.id, job.client, added);
+      if (pic) await tellManager(tx, actor.id, job.client, added);
       return { ok: true, message: "Saved." };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },

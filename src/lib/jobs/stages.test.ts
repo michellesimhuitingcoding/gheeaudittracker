@@ -20,7 +20,7 @@ describe("nextStage", () => {
 
 describe("checkStageMove", () => {
   it("lets Audit Admin and Junior/Senior start a job, but not others", () => {
-    for (const role of ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER", "JUNIOR_1", "SENIOR_1"] as Role[]) {
+    for (const role of ["AUDIT_ADMIN_ASSISTANT", "JUNIOR_1", "SENIOR_1"] as Role[]) {
       expect(canMove(role, null)).toBe(true);
     }
     for (const role of ["MANAGER", "PARTNER", "ADMIN", "SECRETARIAL"] as Role[]) {

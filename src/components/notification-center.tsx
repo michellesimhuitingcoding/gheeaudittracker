@@ -36,7 +36,7 @@ function showDesktopPopup(item: Popup) {
   if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
   if (!document.hidden && document.hasFocus()) return;
   try {
-    const popup = new Notification(`GHEE SPACE: ${item.title}`, { body: item.message, tag: item.id, requireInteraction: true });
+    const popup = new Notification(`Ghee Space: ${item.title}`, { body: item.message, tag: item.id, requireInteraction: true });
     popup.onclick = () => {
       window.focus();
       popup.close();

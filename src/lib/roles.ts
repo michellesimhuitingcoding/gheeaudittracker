@@ -12,26 +12,26 @@ export const ROLE_LABELS: Record<Role, string> = {
   ADMIN: "Admin",
   AUDIT_ADMINISTRATIVE: "Audit Administrative",
   AUDIT_ADMIN_ASSISTANT: "Audit Administrative Assistant",
-  // Merged into Audit Administrative; kept only so old records still read correctly.
-  AUDIT_ADMIN_MANAGER: "Audit Administrative",
   SECRETARIAL: "Secretarial",
   SECRETARIAL_ASSISTANT: "Secretarial Assistant",
   MASTER_ADMIN: "Master Admin",
+  ACCOUNT_ASSISTANT: "Account Assistant",
 };
 
 export const ROLES = Object.values(Role);
 
 // WORKFLOW.md §4: grades that share one set of permissions.
-export const JUNIOR_ROLES: readonly Role[] = ["JUNIOR_1", "JUNIOR_2"];
+export const JUNIOR_ROLES: readonly Role[] = ["JUNIOR_1", "JUNIOR_2", "ACCOUNT_ASSISTANT"];
 export const SENIOR_ROLES: readonly Role[] = ["SENIOR_1", "SENIOR_2"];
 // Who may be the person in charge of a client.
 export const PIC_ROLES: readonly Role[] = [...JUNIOR_ROLES, ...SENIOR_ROLES];
-// The Audit Admin Manager and Audit Administrative are the same person, so the two roles carry the same access.
-export const AUDIT_ADMINISTRATIVE_ROLES: readonly Role[] = ["AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_MANAGER"];
+// Audit Administrative heads the Audit Admin Assistants.
+export const AUDIT_ADMINISTRATIVE_ROLES: readonly Role[] = ["AUDIT_ADMINISTRATIVE"];
 export const OPERATIONAL_ROLES: readonly Role[] = [...JUNIOR_ROLES, ...SENIOR_ROLES, "AUDIT_ADMINISTRATIVE"];
 
 export const MANAGER_ROLES: readonly Role[] = ["ASSISTANT_MANAGER", "MANAGER", "SENIOR_MANAGER"];
 
+export const isSecretarialRole = (role: Role) => role === "SECRETARIAL" || role === "SECRETARIAL_ASSISTANT";
 export const isOperationalRole = (role: Role) => OPERATIONAL_ROLES.includes(role);
 export const isManagerRole = (role: Role) => MANAGER_ROLES.includes(role);
 
@@ -43,4 +43,11 @@ export const isLeadershipRole = (role: Role) => isManagerRole(role) || role === 
 
 // Everyone opens the audit log. These roles see every entry; for the others, other people's
 // timesheet, log-in and password entries are left out (lib/audit-visibility).
-export const FULL_AUDIT_LOG: readonly Role[] = ["MASTER_ADMIN", "PARTNER", ...MANAGER_ROLES, ...AUDIT_ADMINISTRATIVE_ROLES];
+export const FULL_AUDIT_LOG: readonly Role[] = [
+  "MASTER_ADMIN",
+  "PARTNER",
+  ...MANAGER_ROLES,
+  ...SENIOR_ROLES,
+  ...AUDIT_ADMINISTRATIVE_ROLES,
+  "AUDIT_ADMIN_ASSISTANT",
+];

@@ -10,8 +10,8 @@ import { isoDate } from "@/lib/deadlines";
 import { formatDateTime } from "@/lib/format";
 import { hasRole } from "@/lib/permissions";
 import { RECORD_LAST_DAY } from "@/lib/resignation/schema";
-import { resetPasswordAction, setLastDayAction, setStaffActiveAction, updateStaffAction } from "../actions";
-import { ActiveToggle, LastDayForm, ResetPasswordForm } from "../staff-account";
+import { resetPasswordAction, setLastDayAction, setStaffActiveAction, unlockStaffAction, updateStaffAction } from "../actions";
+import { ActiveToggle, LastDayForm, ResetPasswordForm, UnlockForm } from "../staff-account";
 import { StaffForm } from "../staff-form";
 
 export const metadata: Metadata = { title: "Edit staff" };
@@ -32,6 +32,7 @@ async function EditStaff({ params }: { params: Promise<{ id: string }> }) {
       role: true,
       active: true,
       lastDay: true,
+      lockedAt: true,
       officeExtension: true,
       passwordResetRequests: { where: { resolvedAt: null }, take: 1, select: { createdAt: true } },
     },
@@ -73,6 +74,7 @@ async function EditStaff({ params }: { params: Promise<{ id: string }> }) {
             <ActiveToggle action={setStaffActiveAction.bind(null, staff.id)} active={staff.active} />
           </Card>
           <Card title="Password">
+            {staff.lockedAt && <UnlockForm action={unlockStaffAction.bind(null, staff.id)} />}
             {staff.passwordResetRequests[0] && (
               <p role="status" className="self-start rounded-md border border-gold/40 bg-gold/15 px-3 py-2 text-sm font-medium text-gold-ink">
                 Asked for a password reset at {formatDateTime(staff.passwordResetRequests[0].createdAt)}.

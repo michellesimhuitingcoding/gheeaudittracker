@@ -20,7 +20,9 @@ import {
 } from "@/lib/tax/forms";
 import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, needsMitrs, mitrsDueDate, MITRS_DAYS, recordsTaxPaid, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { teamOf } from "@/lib/tax/service";
+import { NoPermission } from "@/components/no-permission";
 import { canViewClient } from "@/lib/clients/permissions";
+import { isSecretarialRole } from "@/lib/roles";
 import { AdminStepButton, DespatchForm, MitrsForm, StageMoveForm, SubmittedDateForm, TaxPaidForm } from "../../jobs/job-forms";
 import { daysSince } from "@/lib/checkin/activity";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, closingStepsFor } from "@/lib/jobs/stages";
@@ -29,6 +31,9 @@ import type { TaxStage } from "@/generated/prisma/enums";
 import { TeamCard, TimesheetCard } from "../../jobs/job-cards";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { canCreateAuditJob } from "@/lib/jobs/service";
+import { recentWorkText } from "@/lib/checkin/recent";
+import { picLine } from "@/lib/clients/pic-line";
+import { canAddAssistingStaff } from "@/lib/jobs/team";
 import { NotesSection } from "../../notes/notes-section";
 import { assignTaxJobTeamAction } from "../../jobs/actions";
 import { timesheetCategories } from "@/lib/timesheet/permissions";
@@ -90,6 +95,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
     },
   });
   if (!job) notFound();
+  if (isSecretarialRole(viewer.role)) return <NoPermission />;
 
   const team = teamOf(job.client);
   // Everyone can read a tax job. Only the client's team moves it or adds notes.
@@ -107,11 +113,12 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     include: { staff: { select: { id: true, name: true, role: true } } },
   });
-  const people = canCreateAuditJob(viewer, job.client)
+  const asManager = canCreateAuditJob(viewer, job.client);
+  const people = asManager || canAddAssistingStaff(viewer, job.client)
     ? await clientPeopleOptions({ ...job.client, signingPartnerIds: team.signingPartnerIds, assignedStaffIds: team.assignedStaffIds })
     : null;
   const teamChoice = people
-    ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds: team.assignedStaffIds }
+    ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds: team.assignedStaffIds, assistOnly: !asManager }
     : null;
   const finished = isTaxJobFinished(job);
   const currentIndex = stages.indexOf(job.stage);
@@ -142,8 +149,9 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
                   : " · please confirm whether the company has staff")}
             </span>
             <span className="text-sm text-navy/70">
-              Manager {job.client.manager?.name ?? "—"} · PIC {job.client.senior?.name ?? "—"}
+              Manager {job.client.manager?.name ?? "—"} · PIC {picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name))}
             </span>
+            <span className="text-sm text-navy/70">{recentWorkText(entries.map((entry) => ({ name: entry.staff.name, date: entry.date })))}</span>
           </div>
           <StatusPill tone={finished ? "cobalt" : job.stage === "DOCS_IN" ? "muted" : "gold"}>
             {label(job.stage)}

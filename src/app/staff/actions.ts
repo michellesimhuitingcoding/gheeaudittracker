@@ -7,6 +7,7 @@ import { requireStaff } from "@/lib/current-staff";
 import type { FormState } from "@/lib/form-state";
 import { RECORD_LAST_DAY } from "@/lib/resignation/schema";
 import { setStaffLastDay } from "@/lib/resignation/service";
+import { unlockStaff } from "@/lib/login-lock";
 import { createStaff, resetStaffPassword, setStaffActive, updateStaff } from "@/lib/staff-service";
 
 const MANAGE_STAFF = ["MASTER_ADMIN"] as const;
@@ -59,6 +60,13 @@ export async function resetPasswordAction(
   const result = await resetStaffPassword(actor.id, id, formData.get("password"));
   // Clears the request from everyone's notification bell too.
   if (result?.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function unlockStaffAction(id: string): Promise<FormState> {
+  const actor = await requireStaff(MANAGE_STAFF);
+  const result = await unlockStaff(actor.id, id);
+  if (result.ok) revalidatePath("/", "layout");
   return result;
 }
 

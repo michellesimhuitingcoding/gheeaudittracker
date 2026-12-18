@@ -1,0 +1,81 @@
+import { stillOurClient } from "@/lib/clients/working";
+import type { Role } from "@/generated/prisma/enums";
+import { assignedClientWhere } from "@/lib/timesheet/permissions";
+import { isLeadershipRole } from "@/lib/roles";
+import { managerDashboard } from "@/lib/dashboard/service";
+import { db } from "@/lib/db";
+import { todayDate } from "@/lib/deadlines";
+import { buildPlan, type PlanInput, type PlanLine } from "@/lib/home/plan";
+import { waitingOnMe, type WaitingItem } from "@/lib/home/waiting";
+import { jobsToOpen, needsCountPlan, urgentCount } from "@/lib/jobs/to-open";
+import { canOpenJobs, toOpenFor } from "@/lib/jobs/to-open-service";
+import { openCounts } from "@/lib/notifications/service";
+import { getSettings } from "@/lib/settings/service";
+import { todayInMyt } from "@/lib/format";
+
+type Viewer = { id: string; role: Role };
+
+export type DayPlan = {
+  lines: PlanLine[];
+  // Everything waiting on the person, for the fold below the plan.
+  waiting: WaitingItem[];
+  actionAlerts: number;
+  updates: number;
+  // Shown instead of an empty plan to someone with no work: "No jobs are assigned to you."
+  noWork: boolean;
+  overdueDeadlines: number;
+  overBudget: number;
+};
+
+// The companies whose person in charge is this staff member, for the stock count line.
+async function countPlansFor(viewer: Viewer, now: Date): Promise<PlanInput["countPlans"]> {
+  const companies = await db.client.findMany({
+    where: { seniorId: viewer.id, removedAt: null, status: "ACTIVE", closureCase: { isNot: { withdrawnAt: null } }, AND: [stillOurClient] },
+    select: {
+      id: true,
+      name: true,
+      entityType: true,
+      services: true,
+      fyeDay: true,
+      fyeMonth: true,
+      auditJobs: { select: { year: true, needsStockCount: true, needsCashCount: true, needsPpeSighting: true } },
+      taxJobs: { select: { form: true, periodEnd: true } },
+    },
+  });
+  const rows = jobsToOpen(companies, todayInMyt(now), await getSettings()).filter(needsCountPlan);
+  return rows.map((row) => ({ clientId: row.clientId, client: row.client, daysToYearEnd: row.yearEndIn ?? 0, counts: row.lastCounts }));
+}
+
+// What this person should do today, from what the system already knows: overdue deadlines, jobs at their turn,
+// deadlines coming up, alerts and, for a Manager, jobs waiting to be opened.
+export async function dayPlanFor(viewer: Viewer, now = new Date()): Promise<DayPlan> {
+  const leader = isLeadershipRole(viewer.role);
+  const [waiting, counts, dashboard, toOpen, countPlans] = await Promise.all([
+    waitingOnMe(viewer, now),
+    openCounts(viewer.id),
+    leader ? managerDashboard(viewer, now) : null,
+    canOpenJobs(viewer.role) ? toOpenFor(viewer).then((result) => urgentCount(result.rows)) : 0,
+    countPlansFor(viewer, now),
+  ]);
+  const lines = buildPlan({
+    today: todayDate(now),
+    overdue: dashboard?.overdue ?? [],
+    soon: dashboard?.dueSoon ?? [],
+    waiting,
+    toOpen,
+    actionAlerts: counts.ACTION_REQUIRED,
+    countPlans,
+  });
+  // Someone with no company assigned gets told so, instead of an empty list.
+  const noWork =
+    lines.length === 0 && !leader && ["JUNIOR_1", "JUNIOR_2", "ACCOUNT_ASSISTANT", "SENIOR_1", "SENIOR_2"].includes(viewer.role) && (await db.client.count({ where: { AND: [assignedClientWhere(viewer.id), stillOurClient] } })) === 0;
+  return {
+    lines,
+    waiting,
+    actionAlerts: counts.ACTION_REQUIRED,
+    updates: counts.FYI,
+    noWork,
+    overdueDeadlines: dashboard?.overdue.length ?? 0,
+    overBudget: dashboard?.overBudget.length ?? 0,
+  };
+}

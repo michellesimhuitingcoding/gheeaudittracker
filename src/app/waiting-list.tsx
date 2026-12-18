@@ -1,17 +1,14 @@
 import Link from "next/link";
-import type { Role } from "@/generated/prisma/enums";
 import { DataTable } from "@/components/ui";
-import { waitingOnMe } from "@/lib/home/waiting";
+import { type WaitingItem } from "@/lib/home/waiting";
 
 const SHOWN = 15;
 
 // The jobs that are waiting on this person, on the Home page. Nothing is shown when nothing is.
-export async function WaitingList({ viewer }: { viewer: { id: string; role: Role } }) {
-  const items = await waitingOnMe(viewer);
+export function WaitingList({ items }: { items: WaitingItem[] }) {
   if (items.length === 0) return null;
   return (
     <section aria-label="Waiting on you" className="flex flex-col gap-3">
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Waiting on you ({items.length})</h2>
       <DataTable>
         <thead>
           <tr>

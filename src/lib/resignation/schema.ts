@@ -14,8 +14,3 @@ export function parseLastDay(value: unknown, today: Date): { ok: true; lastDay: 
   if (lastDay < today) return { ok: false, error: "Last day cannot be in the past." };
   return { ok: true, lastDay };
 }
-
-// A leaver is deactivated the day after their last day.
-export function hasLeft(lastDay: Date | null, today: Date): boolean {
-  return lastDay !== null && lastDay < today;
-}

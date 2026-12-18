@@ -40,6 +40,8 @@ export const AUDIT_ACTIONS = {
   AUDIT_ARCHIVED: "Archived the audit",
   SETTINGS_CHANGED: "Changed settings",
   BACKUP_CREATED: "Made a database backup",
+  BACKUP_RESTORE_TESTED: "Tested restoring a backup",
+  BACKUP_RESTORED: "Restored the database from a backup",
   AUDIT_DOCUMENT_ADDED: "Recorded a document received",
   AUDIT_DOCUMENT_REMOVED: "Removed a document received entry",
   PRE_AUDIT_DELEGATED: "Handed pre-audit approval to the Manager",
@@ -80,6 +82,14 @@ export const AUDIT_ACTIONS = {
   PRE_AUDIT_EXTENSION_APPROVED: "Approved pre-audit extension",
   PRE_AUDIT_EXTENSION_REFUSED: "Refused pre-audit extension",
   CLIENT_COUNTS_CHANGED: "Changed stock count",
+  AUDIT_JOB_COUNTS_CHANGED: "Changed the counts a job needs",
+  JOB_OPENING_UNDONE: "Undid a job opening",
+  BOOKKEEPER_CHANGED: "Changed who does the bookkeeping",
+  BOOKKEEPING_BILL_ADDED: "Recorded a bookkeeping bill",
+  BOOKKEEPING_BILL_UPDATED: "Changed a bookkeeping bill",
+  BOOKKEEPING_BILL_REMOVED: "Removed a bookkeeping bill",
+  NOTICE_POSTED: "Posted a notice",
+  NOTICE_REMOVED: "Removed a notice",
   AUDIT_COUNT_DONE: "Recorded a count",
   FIRM_DEADLINE_ADDED: "Added firm deadline",
   FIRM_DEADLINE_REMOVED: "Removed firm deadline",
@@ -89,6 +99,8 @@ export const AUDIT_ACTIONS = {
   LEAVE_REMOVED: "Removed leave",
   LOGIN_SUCCEEDED: "Logged in",
   LOGIN_FAILED: "Failed login",
+  ACCOUNT_LOCKED: "Account locked after wrong passwords",
+  ACCOUNT_UNLOCKED: "Unlocked an account",
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

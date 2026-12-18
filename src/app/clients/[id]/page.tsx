@@ -22,8 +22,11 @@ import {
   canChangePaymentStatus,
   canEditClient,
   canEditIdentity,
+  secretarialSeesJob,
 } from "@/lib/clients/permissions";
-import { CountsCard, SsmCard } from "./client-batch";
+import { BookkeepingCard } from "./bookkeeping-card";
+import { SsmCard } from "./client-batch";
+import { PaymentHistory } from "./payment-history";
 import { auditFirmOptions } from "@/lib/audit-firms/service";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { requireStaff } from "@/lib/current-staff";
@@ -36,7 +39,7 @@ import { stageTone } from "@/lib/status-tones";
 import { setFormEFieldsAction } from "../../tax-jobs/actions";
 import { FormEFieldsForm } from "../../tax-jobs/tax-forms";
 import { TAX_FORM_LABELS, needsMitrs, taxStageName } from "@/lib/tax/forms";
-import { isManagerRole } from "@/lib/roles";
+import { isManagerRole, isSecretarialRole } from "@/lib/roles";
 import { canAskRemark, canWriteRemark } from "@/lib/remarks/service";
 import { RemarkBlock, remarkInclude } from "../../remarks/remark-block";
 import {
@@ -95,6 +98,50 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   const assignedStaffIds = client.assignedStaff.map((row) => row.staffId);
   // Everyone sees every client in full, read-only. Only the client's team works on its jobs.
 
+  // Secretarial read a company's details for their filings, and nothing of its jobs, notes, payment or progress.
+  if (isSecretarialRole(viewer.role)) {
+    return (
+      <div className="flex max-w-5xl flex-col gap-6">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-xl font-semibold text-navy">{client.name}</h2>
+          <p className="text-sm text-navy/70">
+            {[ENTITY_TYPE_LABELS[client.entityType], client.regNo, `FYE ${formatFye(client.fyeDay, client.fyeMonth)}`].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        <Card title="Client details">
+          <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            <Detail label="Entity type" value={ENTITY_TYPE_LABELS[client.entityType]} />
+            <Detail label="Registration no." value={client.regNo} />
+            <Detail label="TIN" value={client.tin} />
+            <Detail label="FYE" value={formatFye(client.fyeDay, client.fyeMonth)} />
+            <Detail label="Incorporation date" value={dateOnly(client.incorporationDate)} />
+            <Detail label="Contact name" value={client.contactName} />
+            <Detail label="Contact phone" value={client.contactPhone} />
+            <Detail label="Contact email" value={client.contactEmail} />
+            <Detail label="Address" value={client.address} />
+          </dl>
+          <p className="text-sm text-navy/70">View only.</p>
+        </Card>
+        {client.auditJobs.some((job) => secretarialSeesJob(job.stage)) && (
+          <Card title="Audit jobs for Secretarial">
+            <ul className="flex flex-col gap-1 text-sm">
+              {client.auditJobs
+                .filter((job) => secretarialSeesJob(job.stage))
+                .map((job) => (
+                  <li key={job.id}>
+                    <Link href={`/jobs/${job.id}`} className="font-medium text-navy underline hover:text-cobalt">
+                      Audit FY {job.year}
+                    </Link>{" "}
+                    · {stageLabel(job.stage)}
+                  </li>
+                ))}
+            </ul>
+          </Card>
+        )}
+      </div>
+    );
+  }
+
   const lastChange = await db.auditLog.findFirst({
     where: { entityType: "Client", entityId: client.id },
     orderBy: [{ at: "desc" }, { id: "desc" }],
@@ -145,10 +192,12 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
         }
         tabs={[
           { key: "jobs", label: "Jobs", content: <div className="flex flex-col gap-6">
-      {!isAuditable(client) && client.auditJobs.length === 0 && !client.services.includes("TAX") && (
-        <p className="text-sm text-navy/70">This client has no audit or tax service.</p>
-      )}
-      <CountsCard client={client} editable={editable} />
+      {!isAuditable(client) && client.auditJobs.length === 0 && !client.services.includes("TAX") && (
+
+        <p className="text-sm text-navy/70">This client has no audit or tax service.</p>
+
+      )}
+
       <div id="remarks" className="scroll-mt-20">
         <Card title="Remark">
           <RemarkBlock
@@ -200,6 +249,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
           <Detail label="Status" value={CLIENT_STATUS_LABELS[client.status]} />
           <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
+          <PaymentHistory clientId={client.id} />
           <Detail label="Dormant" value={client.dormant ? "Yes" : "No"} />
           <Detail label="Audit by" value={client.auditFirm?.name} />
           <Detail
@@ -225,6 +275,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           defaults={{ hasEmployees: client.hasEmployees, employerENo: client.employerENo ?? "", formEService: client.formEService ?? "" }}
         />
       </Card>
+      <BookkeepingCard client={client} viewer={viewer} />
       <SsmCard client={client} role={viewer.role} />
       <Card title="External auditors">
         {client.externalAuditors.length === 0 && <p className="text-sm text-navy/70">None recorded.</p>}

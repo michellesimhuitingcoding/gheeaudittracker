@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* GHEE SPACE palette. Light mode only. */
+/* Ghee Space palette. Light mode only. */
 @theme {
   --color-navy: #13235a;
   --color-cobalt: #233b96;

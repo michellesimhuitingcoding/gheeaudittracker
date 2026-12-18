@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { picLine } from "@/lib/clients/pic-line";
 import { stillOurClient } from "@/lib/clients/working";
 import { BoardColumns, type BoardColumnData } from "@/app/jobs/board-columns";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { JobsTabs } from "@/components/jobs-tabs";
 import { daysSince, lastActivity } from "@/lib/checkin/activity";
-import { canChangeClientLeads, canEditClient, canViewClient, clientListFilter } from "@/lib/clients/permissions";
+import { SECRETARIAL_JOB_STAGES, canChangeClientLeads, canEditClient, canViewClient, clientListFilter } from "@/lib/clients/permissions";
+import { isSecretarialRole } from "@/lib/roles";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import {
@@ -53,7 +55,11 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
   const [rows, managers, seniors] = await Promise.all([
     db.auditJob.findMany({
       // Archived audits are off the board; they stay on the client's page.
-      where: { archivedAt: null, client: stillOurClient },
+      where: {
+        archivedAt: null,
+        client: stillOurClient,
+        ...(isSecretarialRole(viewer.role) ? { stage: { in: [...SECRETARIAL_JOB_STAGES] } } : {}),
+      },
       select: {
         id: true,
         year: true,
@@ -70,7 +76,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
             seniorId: true,
             manager: { select: { name: true } },
             senior: { select: { name: true } },
-            assignedStaff: { select: { staffId: true } },
+            assignedStaff: { select: { staffId: true, staff: { select: { name: true } } } },
           },
         },
         checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true, staff: { select: { name: true } } } },
@@ -130,7 +136,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
       name: job.client.name,
       closure: job.client.closureCase,
       year: job.year,
-      people: `${job.client.senior?.name ?? "No PIC"} / ${job.client.manager?.name ?? "No Manager"}`,
+      people: `${picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name), "No PIC")} / ${job.client.manager?.name ?? "No Manager"}`,
       days: job.daysInStage,
       tone: daysInStageTone(job.daysInStage),
       updated: job.updated,

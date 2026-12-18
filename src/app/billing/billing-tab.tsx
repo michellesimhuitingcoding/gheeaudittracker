@@ -5,9 +5,10 @@ import { BILLING_ROLES } from "@/lib/jobs/stages";
 import { canSeeRate } from "@/lib/timecost/permissions";
 import { formatRinggit } from "@/lib/timecost/timecost";
 import { companyBudget } from "@/lib/timesheet/company-budget";
+import { UNBILLED_FLAG_DAYS, daysWaitingFor } from "@/lib/timesheet/billing";
 import { canAdvanceLock } from "@/lib/timesheet/lock";
 import { setJobBudgetAction, markTimeBilledAction } from "../jobs/actions";
-import { JobBudgetForm, TimesheetLockButton } from "../jobs/job-forms";
+import { JobBudgetForm, MarkBilledForm } from "../jobs/job-forms";
 import { setTaxJobBudgetAction } from "../tax-jobs/actions";
 import { sendCompanyBillAction } from "../clients/actions";
 import { CompanyBillForm } from "./bill-form";
@@ -34,13 +35,25 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
   // The Manager and Partner see budget and profit; Admin sees only what there is to bill.
   const settles = canAdvanceLock(viewer, client, "REVIEWED");
   // Each bill once, however many parts it has.
-  const bills = new Map<string, { id: string; amount: number; sentBy: string; sentOn: Date; billedAt: Date | null; billedBy: string | null }>();
+  const bills = new Map<
+    string,
+    { id: string; amount: number; sentBy: string; sentOn: Date; sentAt: Date; billedAt: Date | null; billedBy: string | null; invoiceNo: string | null; free: string[]; charged: boolean }
+  >();
   for (const bill of year.lines.flatMap((line) => line.bills)) {
     const key = bill.groupId ?? bill.id;
     const seen = bills.get(key);
-    if (seen) seen.amount += Number(bill.amount);
-    else bills.set(key, { id: bill.id, amount: Number(bill.amount), sentBy: bill.sentBy.name, sentOn: bill.upTo, billedAt: bill.billedAt, billedBy: bill.billedBy?.name ?? null });
+    const free = bill.noChargeReason ? [bill.noChargeReason] : [];
+    const charged = !bill.noChargeReason && Number(bill.amount) > 0;
+    if (seen) {
+      seen.amount += Number(bill.amount);
+      seen.free.push(...free);
+      seen.charged = seen.charged || charged;
+      seen.invoiceNo = seen.invoiceNo ?? bill.invoiceNo;
+    } else {
+      bills.set(key, { id: bill.id, amount: Number(bill.amount), sentBy: bill.sentBy.name, sentOn: bill.upTo, sentAt: bill.sentAt, billedAt: bill.billedAt, billedBy: bill.billedBy?.name ?? null, invoiceNo: bill.invoiceNo, free, charged });
+    }
   }
+  const now = new Date();
 
   return (
     <div className="flex flex-col gap-6">
@@ -148,13 +161,29 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
             {[...bills.values()].map((bill) => (
               <li key={bill.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
                 <span>
-                  <span className="font-semibold">{formatRinggit(bill.amount)}</span>
+                  <span className="font-semibold">{bill.amount > 0 ? formatRinggit(bill.amount) : "No charge"}</span>
                   <span className="text-navy/60"> · sent by {bill.sentBy} on {formatDate(bill.sentOn)}</span>
                   <span className="block">
-                    {bill.billedAt ? `Billed on ${formatDate(bill.billedAt)}${bill.billedBy ? ` by ${bill.billedBy}` : ""}` : "Waiting for Admin to bill"}
+                    {bill.billedAt ? (
+                      <>
+                        Billed on {formatDate(bill.billedAt)}
+                        {bill.billedBy ? ` by ${bill.billedBy}` : ""}
+                        {bill.invoiceNo ? ` · Invoice ${bill.invoiceNo}` : ""}
+                      </>
+                    ) : (
+                      <>
+                        Waiting for Admin to bill{" "}
+                        {daysWaitingFor(bill.sentAt, now) >= UNBILLED_FLAG_DAYS ? (
+                          <StatusPill tone="alert">Unbilled {daysWaitingFor(bill.sentAt, now)} days</StatusPill>
+                        ) : (
+                          <span className="text-navy/60">· {daysWaitingFor(bill.sentAt, now)} days</span>
+                        )}
+                      </>
+                    )}
                   </span>
+                  {bill.free.length > 0 && <span className="block text-xs text-navy/70">No charge: {bill.free.join("; ")}</span>}
                 </span>
-                {!bill.billedAt && BILLING_ROLES.includes(viewer.role) && <TimesheetLockButton action={markTimeBilledAction.bind(null, bill.id)} label="Mark billed" />}
+                {!bill.billedAt && BILLING_ROLES.includes(viewer.role) && <MarkBilledForm action={markTimeBilledAction.bind(null, bill.id)} needsInvoice={bill.charged} />}
               </li>
             ))}
           </ul>
@@ -166,7 +195,8 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
               name: line.kind,
               label: line.label,
               detail: `${line.detail ? `${line.detail} · ` : ""}time cost ${formatRinggit(line.actual.cost)}`,
-              current: line.waiting ? Number(line.waiting.amount).toFixed(2) : "",
+              current: line.waiting && !line.waiting.noChargeReason ? Number(line.waiting.amount).toFixed(2) : "",
+              noCharge: line.waiting?.noChargeReason ?? undefined,
             }))}
           />
         ) : (

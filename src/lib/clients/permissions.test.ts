@@ -8,6 +8,8 @@ import {
   canEditClient,
   canViewClient,
   clientListFilter,
+  secretarialClientWhere,
+  secretarialSeesJob,
 } from "@/lib/clients/permissions";
 
 const as = (role: Role, id = "me") => ({ id, role });
@@ -15,7 +17,7 @@ const client = { ownerId: "owner", managerId: "mgr", partnerId: "ptr", seniorId:
 
 describe("client permissions", () => {
   it("lets only Audit Administrative, its assistant and Master Admin add clients", () => {
-    for (const role of ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMIN_MANAGER", "AUDIT_ADMINISTRATIVE", "MASTER_ADMIN"] as Role[]) {
+    for (const role of ["AUDIT_ADMIN_ASSISTANT", "AUDIT_ADMINISTRATIVE", "MASTER_ADMIN"] as Role[]) {
       expect(canCreateClient(as(role))).toBe(true);
     }
     for (const role of ["JUNIOR_1", "SENIOR_1", "MANAGER", "PARTNER", "SECRETARIAL", "ADMIN"] as Role[]) {
@@ -37,8 +39,8 @@ describe("client permissions", () => {
     }
   });
 
-  it("lets only Admin, Master Admin, Audit Admin Manager and Partners change a client's Manager or Partner", () => {
-    for (const role of ["ADMIN", "MASTER_ADMIN", "AUDIT_ADMIN_MANAGER", "AUDIT_ADMINISTRATIVE", "PARTNER"] as Role[]) {
+  it("lets only Admin, Master Admin, Audit Administrative and Partners change a client's Manager or Partner", () => {
+    for (const role of ["ADMIN", "MASTER_ADMIN", "AUDIT_ADMINISTRATIVE", "PARTNER"] as Role[]) {
       expect(canChangeClientLeads(as(role))).toBe(true);
     }
     for (const role of ["MANAGER", "SENIOR_MANAGER", "AUDIT_ADMIN_ASSISTANT", "SENIOR_1"] as Role[]) {
@@ -61,10 +63,24 @@ describe("client permissions", () => {
     expect(clientListFilter(as("MANAGER", "mgr"))).toEqual({ OR: [{ managerId: "mgr" }, { ownerId: "mgr" }] });
   });
 
-  it("lets Partners, Secretarial and intake roles see all clients", () => {
-    for (const role of ["PARTNER", "SECRETARIAL", "SECRETARIAL_ASSISTANT", "ADMIN"] as Role[]) {
+  it("lets Partners and intake roles see all clients", () => {
+    for (const role of ["PARTNER", "ADMIN"] as Role[]) {
       expect(canViewClient(as(role, "other"), client)).toBe(true);
       expect(clientListFilter(as(role))).toEqual({});
+    }
+  });
+
+  it("limits Secretarial to audit jobs from final review onwards and to closure cases", () => {
+    for (const role of ["SECRETARIAL", "SECRETARIAL_ASSISTANT"] as Role[]) {
+      expect(canViewClient(as(role, "other"), client)).toBe(false);
+      expect(clientListFilter(as(role))).toEqual(secretarialClientWhere);
+    }
+    expect(JSON.stringify(secretarialClientWhere)).toContain("closureCase");
+    for (const stage of ["FINAL_REVIEW", "FINALISATION", "PRINTING", "BILL", "DESPATCH"] as const) {
+      expect(secretarialSeesJob(stage)).toBe(true);
+    }
+    for (const stage of ["DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY", "IN_PROGRESS", "MANAGER_REVIEW", "PARTNER_REVIEW", "CLEAR_REVIEW", null] as const) {
+      expect(secretarialSeesJob(stage)).toBe(false);
     }
   });
 
@@ -89,7 +105,7 @@ describe("client permissions", () => {
 
   it("keeps owner and payment status changes to Admin and Master Admin", () => {
     expect(canChangeOwner(as("ADMIN"))).toBe(true);
-    expect(canChangeOwner(as("AUDIT_ADMIN_MANAGER"))).toBe(false);
+    expect(canChangeOwner(as("AUDIT_ADMINISTRATIVE"))).toBe(false);
     expect(canChangePaymentStatus(as("MASTER_ADMIN"))).toBe(true);
     expect(canChangePaymentStatus(as("PARTNER"))).toBe(false);
   });

@@ -20,10 +20,11 @@ enum Role {
   ADMIN
   AUDIT_ADMINISTRATIVE
   AUDIT_ADMIN_ASSISTANT
-  AUDIT_ADMIN_MANAGER
   SECRETARIAL
   SECRETARIAL_ASSISTANT
   MASTER_ADMIN
+  // Works exactly like Junior 1.
+  ACCOUNT_ASSISTANT
 }
 
 model Staff {
@@ -45,10 +46,16 @@ model Staff {
   unavailableReason  String?
   // The day the Morning Briefing was last dismissed, so it shows once a day.
   briefingSeenOn     DateTime? @db.Date
+  noticesPosted      Notice[]  @relation("NoticePostedBy")
+  noticesRemoved     Notice[]  @relation("NoticeRemovedBy")
+  noticesRead        NoticeRead[]
   // Set when the Master Admin gives a temporary password; the staff member
   // must choose their own before using the app.
   mustChangePassword Boolean   @default(false)
   officeExtension    String?
+  // Wrong passwords in a row. At the limit the account is locked, and only the Master Admin unlocks it.
+  failedLogins       Int       @default(0)
+  lockedAt           DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -92,6 +99,7 @@ model Staff {
   closedQueries         AuditQuery[]           @relation("AuditQueryClosedBy")
   xbrlAuditJobs         AuditJob[]             @relation("AuditJobXbrlBy")
   archivedAuditJobs     AuditJob[]             @relation("AuditJobArchivedBy")
+  bookkeepingBills      BookkeepingBill[]      @relation("BookkeepingBillCreatedBy")
   mitrsTaxJobs          TaxJob[]               @relation("TaxJobMitrsBy")
   settingsChanges       FirmSettings[]
   firmDeadlines         FirmDeadline[]
@@ -223,6 +231,10 @@ model Client {
   services          Service[]
   dormant           Boolean       @default(false)
   // Taken off the listing after a change of auditor. The records are kept.
+  // Bookkeeping is outsourced to home staff; everyone may see who handles it.
+  bookkeeperName    String?
+  bookkeeperPhone   String?
+  bookkeepingBills  BookkeepingBill[]
   removedAt         DateTime?
   status            ClientStatus  @default(ACTIVE)
   // Replaced by formEService below; kept (unused) until removal is approved (RULES.md 5).
@@ -259,9 +271,6 @@ model Client {
   @@index([ownerId])
   @@index([seniorId])
   @@index([auditFirmId])
-  needsStockCount  Boolean        @default(false)
-  needsCashCount   Boolean        @default(false)
-  needsPpeSighting Boolean        @default(false)
   ssmExtensions    SsmExtension[]
   remarks        ClientRemark[]
   remarkRequests RemarkRequest[]
@@ -345,6 +354,10 @@ enum TimesheetLock {
 // One audit per client per financial year (the year the FYE falls in).
 model AuditJob {
   id                            String        @id @default(cuid())
+  // The counts this job needs, set by the Manager when the job is opened or later by the Manager or person in charge.
+  needsStockCount               Boolean       @default(false)
+  needsCashCount                Boolean       @default(false)
+  needsPpeSighting              Boolean       @default(false)
   clientId                      String
   client                        Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
   year                          Int
@@ -436,6 +449,10 @@ model TimeBilling {
   billedAt   DateTime?
   // Rows sent together as one bill for the company (audit and tax services) share this.
   groupId    String?
+  // Admin enters the invoice number when marking a bill raised. Not needed for a part with no charge.
+  invoiceNo  String?
+  // Set instead of an amount when the Manager decides not to charge for that part.
+  noChargeReason String?
 
   @@index([groupId])
   @@index([jobId, upTo])
@@ -704,6 +721,8 @@ enum TimesheetCategory {
   TRAINING_CPD
   // AI and internal operations: never charged to a job.
   INTERNAL_AI_OPS
+  // No longer used: bookkeeping is outsourced and keeps no timesheet. A Postgres enum value cannot be dropped easily.
+  ACCOUNTING
 }
 
 // WORKFLOW.md §10: daily time logged by staff. Separate from stage-gate hours.
@@ -1028,4 +1047,56 @@ model ClosureUpdate {
   summary   String
 
   @@index([caseId, at])
+}
+
+// A message from the Master Admin, shown on every Home page and in the morning briefing until its end date.
+model Notice {
+  id          String       @id @default(cuid())
+  text        String
+  // The last day it is shown.
+  endsOn      DateTime     @db.Date
+  postedById  String
+  postedBy    Staff        @relation("NoticePostedBy", fields: [postedById], references: [id], onDelete: Restrict)
+  postedAt    DateTime     @default(now())
+  removedAt   DateTime?
+  removedById String?
+  removedBy   Staff?       @relation("NoticeRemovedBy", fields: [removedById], references: [id], onDelete: Restrict)
+  reads       NoticeRead[]
+
+  @@index([endsOn])
+}
+
+// Who has marked a notice as read.
+model NoticeRead {
+  noticeId String
+  notice   Notice   @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  staffId  String
+  staff    Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  readAt   DateTime @default(now())
+
+  @@id([noticeId, staffId])
+}
+
+// A bookkeeping bill agreed by quotation. It is issued outside Ghee Space (by B.C. Sim & Rakan Rakan Sdn Bhd),
+// so it is only recorded here and never joins an audit or tax bill.
+model BookkeepingBill {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  billedOn    DateTime @db.Date
+  category    BookkeepingCategory @default(BOOKKEEPING)
+  amount      Decimal  @db.Decimal(12, 2)
+  invoiceNo   String
+  note        String?
+  createdById String
+  createdBy   Staff    @relation("BookkeepingBillCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([clientId, billedOn])
+}
+
+enum BookkeepingCategory {
+  BOOKKEEPING
+  OTHERS
 }

@@ -9,7 +9,7 @@ describe("describeChanges", () => {
   });
 
   it("describes a created record snapshot", () => {
-    expect(describeChanges({ role: "AUDIT_ADMIN_MANAGER", name: "Wong", staffId: "G002" })).toEqual([
+    expect(describeChanges({ role: "AUDIT_ADMINISTRATIVE", name: "Wong", staffId: "G002" })).toEqual([
       "Staff ID: G002",
       "Name: Wong",
       "Role: Audit Administrative",

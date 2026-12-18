@@ -15,6 +15,19 @@ export const sortBackups = (names: readonly string[]) => names.filter((name) => 
 
 export const toDelete = (names: readonly string[], keep = KEEP_BACKUPS) => sortBackups(names).slice(keep);
 
+export const isBackupName = (name: string): boolean => PATTERN.test(name);
+
+// What the Master Admin types to confirm a real restore: the word and the backup's date, so a
+// stray click or a pasted line cannot restore the wrong file.
+export const restorePhrase = (name: string): string => `RESTORE ${backupDay(name) ?? ""}`;
+
+// The same connection string pointed at another database on the same server.
+export function withDatabase(databaseUrl: string, database: string): string {
+  const url = new URL(databaseUrl);
+  url.pathname = `/${encodeURIComponent(database)}`;
+  return url.toString();
+}
+
 // pg_dump takes the password from the environment, so it never appears in a command line.
 export function pgEnvFrom(databaseUrl: string): Record<string, string> {
   const url = new URL(databaseUrl);

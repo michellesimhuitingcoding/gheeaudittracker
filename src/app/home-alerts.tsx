@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatDateTime } from "@/lib/format";
 import { notificationHref } from "@/lib/notifications/rules";
-import { openCounts, openNotifications } from "@/lib/notifications/service";
+import { openNotifications } from "@/lib/notifications/service";
 import { openResetRequests } from "@/lib/password-reset/service";
 import type { Role } from "@/generated/prisma/enums";
 
@@ -9,8 +9,7 @@ const SHOWN = 6;
 
 // The alerts that need this person, newest first, with a way to the rest.
 export async function HomeAlerts({ viewer }: { viewer: { id: string; role: Role } }) {
-  const [counts, groups, updateGroups, resets] = await Promise.all([
-    openCounts(viewer.id),
+  const [groups, updateGroups, resets] = await Promise.all([
     openNotifications(viewer.id, "ACTION_REQUIRED"),
     openNotifications(viewer.id, "FYI"),
     openResetRequests(viewer.role),
@@ -22,14 +21,10 @@ export async function HomeAlerts({ viewer }: { viewer: { id: string; role: Role 
     .flatMap((group) => group.items.map((item) => ({ ...item, clientName: group.clientName })))
     .filter((item) => item.kind === "NOTE_ADDED" || item.kind === "STAGE_CHANGED")
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  const action = counts.ACTION_REQUIRED + resets.length;
 
   return (
     <section aria-label="Alerts" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">
-          Alerts: action required ({action}) · new updates ({counts.FYI})
-        </h2>
+      <div className="flex justify-end">
         <Link href="/notifications" className="text-sm font-medium text-cobalt underline">
           View all
         </Link>

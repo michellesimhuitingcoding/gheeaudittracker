@@ -1,8 +1,7 @@
-import { removeSsmExtensionAction, saveSsmExtensionAction, setClientCountsAction } from "@/app/batch-actions";
-import { CountsNeededForm, RemoveExtensionButton, SsmExtensionForm } from "@/components/batch-forms";
+import { removeSsmExtensionAction, saveSsmExtensionAction } from "@/app/batch-actions";
+import { RemoveExtensionButton, SsmExtensionForm } from "@/components/batch-forms";
 import { Card, DataTable } from "@/components/ui";
 import type { EntityType, Role, Service } from "@/generated/prisma/enums";
-import { COUNTS } from "@/lib/counts/kinds";
 import { db } from "@/lib/db";
 import { formatDate, isoDate } from "@/lib/deadlines";
 import { todayInMyt } from "@/lib/format";
@@ -17,29 +16,9 @@ type Client = {
   fyeDay: number;
   fyeMonth: number;
   incorporationDate: Date | null;
-  needsStockCount: boolean;
-  needsCashCount: boolean;
-  needsPpeSighting: boolean;
 };
 
 const asDay = (value: string) => formatDate(new Date(`${value}T00:00:00Z`));
-
-export async function CountsCard({ client, editable }: { client: Client; editable: boolean }) {
-  if (!client.services.includes("AUDIT")) return null;
-  const needed = COUNTS.filter((count) => client[count.flag]);
-  return (
-    <Card title="Stock count">
-      {editable ? (
-        <CountsNeededForm
-          action={setClientCountsAction.bind(null, client.id)}
-          options={COUNTS.map((count) => ({ kind: count.kind, label: count.label, needed: client[count.flag] }))}
-        />
-      ) : (
-        <p className="text-sm text-navy">{needed.map((count) => count.label).join(", ") || "None."}</p>
-      )}
-    </Card>
-  );
-}
 
 export async function SsmCard({ client, role }: { client: Client; role: Role }) {
   if (client.entityType !== "SDN_BHD") return null;

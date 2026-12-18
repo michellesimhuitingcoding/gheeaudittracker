@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { Card, DataTable } from "@/components/ui";
-import { KEEP_BACKUPS, STALE_DAYS } from "@/lib/backup/files";
+import { KEEP_BACKUPS, STALE_DAYS, restorePhrase } from "@/lib/backup/files";
 import { MANAGE_BACKUPS } from "@/lib/backup/permissions";
 import { backupDir, listBackups } from "@/lib/backup/service";
 import { requireStaff } from "@/lib/current-staff";
@@ -12,8 +12,9 @@ import { todayInMyt } from "@/lib/format";
 import { hasRole } from "@/lib/permissions";
 import { getSettings } from "@/lib/settings/service";
 import { daysUntil } from "@/lib/tax/forms";
-import { backUpNowAction } from "./actions";
+import { backUpNowAction, restoreAction, testRestoreAction } from "./actions";
 import { BackupButton } from "./backup-button";
+import { RestoreForm, TestRestoreButton } from "./restore-forms";
 
 export const metadata: Metadata = { title: "Backup" };
 
@@ -42,12 +43,13 @@ async function Backups() {
         <BackupButton action={backUpNowAction} />
       </Card>
       {backups.length > 0 && (
-        <DataTable className="max-w-3xl">
+        <DataTable className="max-w-4xl">
           <thead>
             <tr>
               <th>File</th>
               <th>Date</th>
               <th>Size</th>
+              <th>Restore</th>
             </tr>
           </thead>
           <tbody>
@@ -56,6 +58,17 @@ async function Backups() {
                 <td>{backup.name}</td>
                 <td>{formatDate(new Date(`${backup.day}T00:00:00Z`))}</td>
                 <td>{size(backup.bytes)}</td>
+                <td>
+                  <div className="flex flex-col gap-3">
+                    <TestRestoreButton action={testRestoreAction.bind(null, backup.name)} />
+                    <details>
+                      <summary className="cursor-pointer text-sm font-medium text-cobalt">Restore this backup…</summary>
+                      <div className="mt-2">
+                        <RestoreForm action={restoreAction.bind(null, backup.name)} phrase={restorePhrase(backup.name)} day={formatDate(new Date(`${backup.day}T00:00:00Z`))} />
+                      </div>
+                    </details>
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>

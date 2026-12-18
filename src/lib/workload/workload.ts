@@ -13,7 +13,6 @@ export const WORKLOAD_ROLES: readonly Role[] = [
   "ADMIN",
   "MASTER_ADMIN",
   "AUDIT_ADMIN_ASSISTANT",
-  "AUDIT_ADMIN_MANAGER",
 ];
 
 export const canViewWorkload = (role: Role) => WORKLOAD_ROLES.includes(role);

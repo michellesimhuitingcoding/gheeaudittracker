@@ -8,6 +8,7 @@ export const PICKER_GROUPS: readonly Group[] = [
   { key: "senior-1", label: "Senior 1", role: "SENIOR_1" },
   { key: "junior-2", label: "Junior 2", role: "JUNIOR_2" },
   { key: "junior-1", label: "Junior 1", role: "JUNIOR_1" },
+  { key: "account-assistant", label: "Account Assistant", role: "ACCOUNT_ASSISTANT" },
   { key: "audit-admin", label: "Audit Administrative", role: "AUDIT_ADMINISTRATIVE" },
 ];
 

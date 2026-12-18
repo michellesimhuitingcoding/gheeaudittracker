@@ -18,7 +18,7 @@ import { formatDate } from "@/lib/deadlines";
 import { TAX_STAGE_LABELS, daysUntil, dueTone } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
 import { STAGES, STAGE_LABELS, stageLabel } from "@/lib/jobs/stages";
-import { ROLE_LABELS } from "@/lib/roles";
+import { ROLE_LABELS, isSecretarialRole } from "@/lib/roles";
 import { stageTone } from "@/lib/status-tones";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import { canViewTimesheetOf } from "@/lib/timesheet/visibility";
@@ -78,9 +78,12 @@ export async function ClientDrawer({
   searchParams: Promise<RawSearch>;
 }) {
   const raw = await searchParams;
-  const request = parseDrawer(raw);
-  if (!request) return null;
+  const parsed = parseDrawer(raw);
+  if (!parsed) return null;
   const viewer = await requireStaff();
+  // Secretarial read a company's details only: no progress, hours, payment or team.
+  const secretarial = isSecretarialRole(viewer.role);
+  const request = secretarial ? { ...parsed, tab: "details" as const } : parsed;
   const closeHref = drawerHref(basePath, raw, null);
   const here = (tab: DrawerTab, year?: number | null) =>
     drawerHref(basePath, raw, { clientId: request.clientId, year: year ?? request.year, tab });
@@ -145,7 +148,7 @@ export async function ClientDrawer({
 
   const tabs = (
     <nav aria-label="Drawer tabs" className="flex border-b border-line bg-alabaster text-sm">
-      {DRAWER_TABS.map((tab) => (
+      {DRAWER_TABS.filter((tab) => !secretarial || tab === "details").map((tab) => (
         <Link
           key={tab}
           href={here(tab)}
@@ -256,6 +259,9 @@ export async function ClientDrawer({
             <Link href={`/jobs/${job.id}`} className="self-start text-sm font-semibold text-cobalt underline">
             Audit job FY {job.year}
           </Link>
+            <Link href={`/jobs/${job.id}#action`} className="self-start text-sm font-semibold text-cobalt underline">
+              Go to Move stage
+            </Link>
             <p className="text-xs text-navy/70">{updatedLabel(stageSince, lastChange?.by.name ?? null, now)}</p>
             <ol className="flex flex-col gap-1 text-sm">
               {STAGES.map((stage, index) => (
@@ -294,9 +300,10 @@ export async function ClientDrawer({
           <Detail label="FYE" value={formatFye(client.fyeDay, client.fyeMonth)} />
           <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
           <Detail label="Status" value={client.dormant && client.status === "ACTIVE" ? "Dormant" : CLIENT_STATUS_LABELS[client.status]} />
-          <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
+          {!secretarial && <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />}
           <Detail label="Audit by" value={client.auditFirm?.name} />
         </dl>
+        {!secretarial && (
         <section className="flex flex-col gap-3">
           <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Team</h3>
           <dl className="grid grid-cols-2 gap-4">
@@ -308,6 +315,7 @@ export async function ClientDrawer({
             <Detail label="Signing partners" value={client.signingPartners.map((row) => row.partner.name).join(", ")} />
           </dl>
         </section>
+        )}
         <section className="flex flex-col gap-3">
           <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Contact</h3>
           <dl className="grid grid-cols-2 gap-4">

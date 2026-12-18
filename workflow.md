@@ -1,4 +1,4 @@
-# WORKFLOW.md — Engagement Tracker Specification
+# WORKFLOW.md — Ghee Space Specification
 
 ## 1. Firm Structure
 - Malaysian accounting firm, Kuching, Sarawak
@@ -8,7 +8,7 @@
 - SME clients only (no listed companies)
 
 **Login roles:**
-Junior 1, Junior 2, Senior 1, Senior 2, Assistant Manager, Manager, Senior Manager, Partner, Admin, Audit Administrative, Audit Admin Assistant, Audit Admin Manager, Secretarial, Secretarial Assistant, Master Admin
+Junior 1, Junior 2, Senior 1, Senior 2, Assistant Manager, Manager, Senior Manager, Partner, Admin, Audit Administrative, Audit Admin Assistant, Secretarial, Secretarial Assistant, Master Admin, Account Assistant
 
 **External (no login):**
 Bookkeeper (homestaff/outsourced), Outsider referrer
@@ -48,7 +48,7 @@ Form E job (employer return): Receive payroll → Prepare Form E → Manager rev
 
 ## 4. Roles & Permissions
 
-Grades share permissions. Below, **Junior** means Junior 1 and 2, **Senior** means Senior 1 and 2, and
+Grades share permissions. Below, **Junior** means Junior 1, Junior 2 and Account Assistant (a grade added 2026-12-18 that works exactly like Junior 1), **Senior** means Senior 1 and 2, and
 **Manager** means Assistant Manager, Manager and Senior Manager. **Audit Administrative** is operational
 staff with the same permissions as Junior and Senior.
 
@@ -93,9 +93,9 @@ and tax jobs in a table with the client, job, stage, days in stage, the client's
 are stuck over 14 days), because their jobs are the same ones the team already shows. It fits on one page with no sideways scrolling. Jobs with nobody assigned are listed first so
 they are not missed. Everyone who handles jobs (not Secretarial) can open it; it shows progress only. A client name opens the progress drawer.
 
-**Editing a client:** Admin, Master Admin, Audit Admin Manager and Audit Admin Assistant (intake) and Partners can edit
+**Editing a client:** Admin, Master Admin, Audit Administrative and Audit Admin Assistant (intake) and Partners can edit
 any client. A Manager can edit and assign staff only on clients they manage or sourced. Only Admin, Master Admin, Audit
-Admin Manager and Partners can move a client to another Manager or Partner. A client can be added with no Manager.
+Administrative and Partners can move a client to another Manager or Partner. A client can be added with no Manager.
 
 Staff can be marked away with a from date, a to date and a reason. Admin, Master Admin, Partners and
 Managers see the staff directory and can set or clear away dates; only Admin and Master Admin open a
@@ -109,9 +109,9 @@ staff record.
 | Partner | All + "My Clients" toggle | Sign-off stage 6; raise queries; bill; own commission | Others' commission |
 | Admin | Invoices, payments | Set owner; invoice; payment; reminders; document received; edit hourly rates, salaries, OT pay | Assign; move audit stages; edit timecost |
 | Audit Admin Assistant | Master list, allocations | Document received; print; sign coordination; intake | Bill; payments; assign; timesheet |
-| Audit Admin Manager | Same + timesheet | + review Partner-owned bookkeeping; edit hourly rates | Bill; payments; edit fees |
-| Secretarial | All clients (MBRS) | Only two things on an audit job: record the report and XBRL acknowledged and the MBRS submitted, each with a date (plus Strike Off & Winding Up cases) | Audit stages; tax; billing; timesheet |
-| Secretarial Assistant | Same as Secretarial (all clients, MBRS) | The same two dates as Secretarial, recorded directly with no approval step (decided 2026-12-16) | Audit stages; tax; billing |
+| Audit Administrative | Same + timesheet; heads the Audit Admin Assistants | + review Partner-owned bookkeeping; edit hourly rates | Bill; payments; edit fees |
+| Secretarial | All clients' details, read only; jobs from Final review onwards | Only two things on an audit job: record the report and XBRL acknowledged and the MBRS submitted, each with a date (plus Strike Off & Winding Up cases) | Audit stages; tax; billing; timesheet |
+| Secretarial Assistant | Same as Secretarial | The same two dates as Secretarial, recorded directly with no approval step (decided 2026-12-16) | Audit stages; tax; billing |
 | Master Admin | Everything | Assign roles; settings; backup | Business work |
 | Bookkeeper (ext) | — | — | — |
 | Outsider referrer (ext) | — | — | — |
@@ -126,7 +126,7 @@ staff record.
 - Junior/Senior: own only
 - Manager: own + all Juniors/Seniors firm-wide
 - Partner/Admin/Master Admin: all
-- Audit Admin Manager/Assistant, Secretarial: none
+- Audit Administrative, Audit Admin Assistant, Secretarial: none
 
 **Hourly rate visibility:**
 - Editable: Audit Administrative and Master Admin (changed 2026-12-17)
@@ -158,7 +158,7 @@ staff record.
 - Multiple entries per client
 - Flag: accountReceived (soft gate for Pre-audit)
 
-**Built.** Each audit job page has a "Documents received" card, with a button to it at the top of the job, the client page and the drawer. The Admin roles (Admin, Audit Admin Assistant, Audit Admin Manager, Master Admin), the client's Manager, the person in charge and assigned Juniors and Seniors add one line per document (name, date received, and whether it is the accounts); the person adding it is recorded as the receiver. A wrong line is removed from the list but kept in the database and the audit log. Everyone who can open the job can read the list. Until the accounts are recorded, a job at Documents received or Pre-audit says "The accounts have not been received yet." It is a warning only and blocks nothing.
+**Built.** Each audit job page has a "Documents received" card, with a button to it at the top of the job, the client page and the drawer. The Admin roles (Admin, Audit Admin Assistant, Audit Administrative, Master Admin), the client's Manager, the person in charge and assigned Juniors and Seniors add one line per document (name, date received, and whether it is the accounts); the person adding it is recorded as the receiver. A wrong line is removed from the list but kept in the database and the audit log. Everyone who can open the job can read the list. Until the accounts are recorded, a job at Documents received or Pre-audit says "The accounts have not been received yet." It is a warning only and blocks nothing.
 
 ## 7. Stage Change Gate
 Moving a stage is quick. The progress note, hours and next action are all optional: when they are left empty the history
@@ -179,8 +179,8 @@ Retention: 7 years (MIA minimum is 6)
 
 **Timesheet:**
 - Staff log daily (Junior, Senior, Audit Administrative, Manager); entries are typed in by hand, there is no stopwatch or timer
-- Partners, Admin, Audit Admin Assistant and Audit Admin Manager also log time, in every category; Master Admin and the Secretarial roles do not (no Timesheet link in the menu, and Master Admin only reads)
-- **Work and Overtime are limited to the person's own portfolio**: only jobs of clients where they are named as Partner, Signing Partner, Manager, Senior or assisting staff. This is enforced on the server when an entry is added or changed, not only in the list. Assistant Manager, Manager, Senior Manager, Partner, Admin and Audit Admin Manager can tick "Include all firm jobs" to cover another file; nobody else can
+- Partners and Audit Administrative also log time, in every category; Admin (who issues the bills), Master Admin and the Secretarial roles do not (decided 2026-12-18) (no Timesheet link in the menu, and Master Admin only reads)
+- **Work and Overtime are limited to the person's own portfolio**: only jobs of clients where they are named as Partner, Signing Partner, Manager, Senior or assisting staff. This is enforced on the server when an entry is added or changed, not only in the list. Assistant Manager, Manager, Senior Manager, Partner, Admin and Audit Administrative can tick "Include all firm jobs" to cover another file; nobody else can
 - Admin & Internal Ops needs no job and is not billable; it requires a Work Description. Starter buttons (Calling / Follow-up, Typing Letter / Correspondence, Scanning & Binding, Filing & Dispatch, AI & Internal Ops, Other Admin) start the description with their name, and the person types the rest
 - "Frequent:" buttons show the person's own six most repeated notes for the chosen category (same note ignoring case and spacing, most used first, ties to the most recent); they come only from that person's own entries
 - Categories: Work, Overtime, Admin & Internal Ops (no job), Training/CPD (no job, information only); an "AI-assisted" tick can be set on any entry
@@ -235,7 +235,7 @@ Retention: 7 years (MIA minimum is 6)
 
 **Company tax record (built).** The company page lists its tax jobs as a table: year, form, stage, date submitted and date the tax was paid, newest first. A submitted Form C or Form PT has a separate MITRS line under it, with its date or "Not yet submitted".
 
-**Access and timesheet fixes (built).** Only the Master Admin changes a tax due date: on one job, or in Settings under "Tax due date extensions" for a government announcement, which moves every open job of that form normally due on that day (including ones opened later) and the MITRS date with it. Audit Admin Manager is merged into Audit Administrative (existing staff are moved over), Audit Admin Assistant is now called Audit Administrative Assistant, and Audit Administrative moves an audit past Documents received only when assigned to the client. Work and Overtime entries need a note. Stock count, cash count and PPE sighting are offered and accepted only for clients ticked as needing them.
+**Access and timesheet fixes (built).** Only the Master Admin changes a tax due date: on one job, or in Settings under "Tax due date extensions" for a government announcement, which moves every open job of that form normally due on that day (including ones opened later) and the MITRS date with it. Audit Admin Manager is merged into Audit Administrative (existing staff are moved over), Audit Admin Assistant is now called Audit Administrative Assistant, and Audit Administrative moves an audit past Documents received only when assigned to the client. Work and Overtime entries need a note. Stock count, cash count and PPE sighting are offered and accepted only for audit jobs ticked as needing them.
 
 **PIC filter (built).** The Master Listing has a "PIC / assisting" filter listing Seniors, Juniors and Audit Administrative. It shows the clients that person is in charge of or assists on.
 
@@ -243,17 +243,25 @@ Retention: 7 years (MIA minimum is 6)
 
 **Listing, lock and person in charge (built).** The Master Listing opens on all clients and all statuses. The company page has no Documents received button; it is inside each audit and tax job. A job has one timesheet lock: the Manager or Partner locks the time up to today and can unlock it; there is no separate close for the whole job, so timecost uses current hourly rates. The person in charge may be a Junior or Senior (grades 1 and 2) and is not also listed as assisting.
 
-**Change of auditor (built).** The status once called Inactive is Change of auditor. The Master Listing status row also filters by Strike off and Winding up, and by Backlog (companies with an older year still being audited), which combines with the Payment filter. When a change of auditor is done, Audit Administrative removes the company from the Master Listing: it also leaves the job lists and alerts, but nothing is deleted, and Audit Administrative can see it under Removed and put it back.
+**Change of auditor (built).** The status once called Inactive is Change of auditor. The Master Listing status row also filters by Strike off and Winding up, and by Backlog (companies with an older year still being audited), which combines with the Payment filter. When a change of auditor is done, Audit Administrative or the Audit Admin Assistant removes the company from the Master Listing: it also leaves the job lists and alerts, but nothing is deleted, and both can see it under Removed and put it back.
 
 **Sourced by and filters (built).** Any active staff member can be recorded as having sourced a client; being the source gives a Junior or Senior no extra rights. The Master Listing shows Search and a Status list; Service, Entity, Manager (including No Manager yet), Partner, PIC / assisting, Payment and Sourced by sit under More filters. There is no My Clients button: a person's own portfolio is the PIC / assisting or Manager filter. Only Audit Administrative, its assistant and Master Admin add clients.
 
-**Company page (built).** The company's name and basics head the page. The Jobs tab starts with Open jobs, where the client's Manager ticks the year's jobs (audit and any number of tax forms) and the counts the company needs, chooses who handles the company and opens them in one go; it is the only place jobs are opened by hand. The audit and tax job lists are folded under Job history in Client details. An E number, entered under Client details, means we file Form E unless the client is marked as filing it. Any member of staff may set who files Form E, and submitting a Form E we file asks the Manager to include it in the bill. A Form E job is due 30 April and runs: Payroll from client, Preparing, review, Client signs draft, Submitted. Form C still opens by itself after the audit. The Remark is at the foot of the tab. The page has two tabs: Jobs (with Stock count) and Client details (with SSM deadlines and external auditors). Deadlines and Notes tabs are gone; notes are written on the job pages. Name, entity type, registration no., TIN, year end, incorporation date and contacts are changed only by Audit Administrative, its assistant and Master Admin. On the Master Listing each letter (and \#) filters the list to names starting with it.
+**Company page (built).** The company's name and basics head the page. The Jobs tab starts with Open jobs, where the client's Manager ticks the year's jobs (audit and any number of tax forms) and the counts the company needs, chooses who handles the company and opens them in one go (the counts are ticked per audit job, see "Counts move to the job"); it is the only place jobs are opened by hand. The audit and tax job lists are folded under Job history in Client details. An E number, entered under Client details, means we file Form E unless the client is marked as filing it. Any member of staff may set who files Form E, and submitting a Form E we file asks the Manager to include it in the bill. A Form E job is due 30 April and runs: Payroll from client, Preparing, review, Client signs draft, Submitted. Form C still opens by itself after the audit. The Remark is at the foot of the tab. The page has two tabs: Jobs and Client details (with SSM deadlines and external auditors). Deadlines and Notes tabs are gone; notes are written on the job pages. Name, entity type, registration no., TIN, year end, incorporation date and contacts are changed only by Audit Administrative, its assistant and Master Admin. On the Master Listing each letter (and \#) filters the list to names starting with it.
 
 **Budget and one bill (built).** Budget & billing is in the sidebar under Monitor, for Managers, Partners and Admin, and shows one chosen company at a time (Admin sees only the bill). For each year it shows the audit job and the tax services with budget, actual from timesheets, over or under, billed and profit or loss, and the entries behind the actual figure. The budget is set there, job by job. The Manager sends Admin one bill made of an audit amount and a tax services amount; only Admin marks it billed, once. Job pages keep the timesheet and its lock only.
 
 **Open jobs page (built).** In the sidebar under Work, for Managers. It lists their companies' jobs not yet opened, grouped by year end: the audit and yearly returns from six months before the year end (the Master Admin changes this in Settings), CP204 from 60 days before it is due. Plan ahead, then Open now once the year has ended, then Overdue (audit: SSM lodgement date; returns: their due date). The menu shows how many are Open now or Overdue. Opening is no longer on the company page.
 
 **Client side panel (built).** Its top has Open jobs (for the client's Manager) or Edit client (for other editors). It has no Documents received button and no link at the foot of the Client tab.
+
+**Invoice number, no charge and the 30-day flag (built, Batch 3).** When Admin marks a bill raised, an invoice number is required (up to 40 letters, numbers, spaces, - / . or #) and is saved on every part of that bill. The Manager may tick No charge on the audit or tax part; a reason of 3 to 200 characters is then required, the amount is stored as RM 0 and the reason is shown on the bill. A bill that is all no charge needs no invoice number; Admin just records it. A bill still waiting for Admin shows how many days it has waited, and turns red at 30 days, both on the company's Budget & billing page and in the waiting list. The audit log records the invoice number and the no-charge reason.
+
+**Data check page (built, Batch 3).** Data check, under Admin in the menu, is for Master Admin, Admin and Audit Administrative. It only lists gaps; each fix is made on the usual page. It shows: active staff who keep a timesheet but have no hourly rate; open audit jobs where the company has no person in charge; bills marked billed with no invoice number (older bills, latest 200); active companies with no TIN; and company names that match once case, punctuation and the suffix (Sdn Bhd, Berhad, PLT and so on) are ignored. Companies are never merged automatically.
+
+**Month-end view and payment history (built, Batch 3).** On Budget & billing, before a company is chosen, a Manager or Partner sees each open audit job on their companies as hours used out of budget hours, worst first: Over budget, Near budget (90% or more), or Set a budget when none is set, plus any hours logged by staff who have no hourly rate. Admin does not see this list. On the company page, Payment status history lists each change with the date, the old and new status and who made it. It is read from the audit log, so it cannot be edited and no new table is kept.
+
+**Bookkeeping (built, decided 2026-12-18).** Bookkeeping is normally outsourced to home staff and keeps no timesheet and no time cost. The company page has a Bookkeeping box that names who handles it (a home staff member or a team member) with a phone number; everyone who can open the company sees it. The Manager of that company (any Manager grade), Audit Administrative, Audit Admin Assistant and Admin can change it, and every change is in the audit log. Bookkeeping bills are agreed by quotation and issued outside Ghee Space, under B.C. Sim & Rakan Rakan Sdn Bhd. The same people record each bill's category (Bookkeeping or Others; Others needs a note saying what it is for), invoice date, amount, invoice number and an optional note, and may change or remove it. The amounts are seen only by those people, the company's Partner and the Master Admin (read only); the audit log hides the amount from everyone else. A bookkeeping bill never joins an audit or tax bill. A Junior or Senior who does some bookkeeping logs the time under Admin & Internal Ops with a description. The Accounting timesheet category built earlier the same day was removed (its value stays unused in the database).
 
 **Closing a company with a bill outstanding (built).** Setting a company to Change of auditor, or opening a strike off or winding up case, checks for an outstanding bill: payment status not Paid, or a bill sent to Admin and not yet marked billed. If there is one, the person must tick a confirmation box before it goes ahead, and the company's Manager gets an Outstanding bill notice (FYI) linking to Budget & billing.
 
@@ -348,7 +356,7 @@ prepared by us) and, for clients with rental income, whether the rental income s
 CP204 revise reminders. A CP204 estimate is revised (with a CP204A) in the 6th, 9th and 11th month of the basis period (the 12
 months ending on the job's year end). Each CP204 job gets three reminders, "Revise the estimate?" on the job page. Each shows the
 date the firm wants the client's answer by (default: the 15th of that month, the instalment date, because a revision received after the 15th only applies from the next instalment), and opens a month before it. Staff (Junior,
-Senior, Audit Administrative), Audit Admin Assistant, Audit Admin Manager and the managers can move that date and record the
+Senior, Audit Administrative), Audit Admin Assistant, Audit Administrative and the managers can move that date and record the
 answer: "Client will revise" opens a CP204A job named "6th month revision" (or 9th, 11th); "No change" just closes it. A
 reminder stays open until answered, and drops away once its month has ended. The client's manager, senior, assigned staff
 and the client's own Partner see open reminders in the Morning Briefing ("N CP204 revise reminders need the client's answer")
@@ -364,7 +372,7 @@ companies file their own ("Client does it": no job); for the rest the job opens 
 Partner or Admin can still press "Open Form E jobs" for a year to open or catch up by hand. The jobs we file are the ones to
 bill the client for; billing is still done outside the system. Tax jobs also appear under Tax Jobs in the timesheet job list, with the same own-portfolio rule as audit jobs.
 
-Tax job notifications, documents received, timecost and locks (built). Admin, Audit Admin Assistant and Audit Admin Manager
+Tax job notifications, documents received, timecost and locks (built). Admin, Audit Admin Assistant and Audit Administrative
 (the same people who record documents received on audit jobs) can tick "Documents received" on a tax job, which tells the
 client's Manager (an Action Required item); taking the tick off tells no one. A new tax job tells the client's PIC and
 assigned staff (FYI, "New tax job ... - you are on this client's team"; tax jobs follow the client's team, there is no
@@ -377,10 +385,10 @@ Manager or Partner; freezes the timecost at current rates), then Billed (they or
 add, change or remove time on that tax job, and it leaves the timesheet job list.
 
 **Strike Off & Winding Up (built).** Strike Off & Winding Up is a menu page (/closures) for Secretarial, Secretarial Assistant,
-Partners, Managers (Assistant, Manager, Senior), Audit Administrative, Admin, Audit Admin Manager and Master Admin to view.
+Partners, Managers (Assistant, Manager, Senior), Audit Administrative, Admin and Master Admin to view.
 Managers, Audit Administrative and Admin update a case at any stage. Secretarial and Secretarial Assistant open a case, change
 its details (not the LHDN clearance) and move it to their own stages (SSM lodgement, gazette, struck off), not to final accounts
-and tax clearance. Partners, Audit Admin Manager and Master Admin view only. A case that is not yet struck off or dissolved can be
+and tax clearance. Partners, Audit Administrative and Master Admin view only. A case that is not yet struck off or dissolved can be
 withdrawn with a reason by Managers, Audit Administrative or Admin: the client is active again and the history stays. A client has at most one case, of type Strike off (Section 550, Companies Act 2016) or Winding
 up (members' voluntary, creditors' or court; say which in the notes). The case moves one stage at a time through five
 stages with a different name on each track: 1 Directors' and members' resolution, cessation of business; 2 Final accounts
@@ -531,7 +539,7 @@ shows the extended date.
 deadline with a reason; the client's Partner or a signing partner approves it (the deadline moves) or refuses it with a reason.
 Both sides are told.
 
-**Counts (2026-12-17).** Each audit client is ticked for Stock count, Cash count and PPE sighting as needed. The audit job lists
+**Counts (2026-12-17).** Each audit job is ticked for Stock count, Cash count and PPE sighting as needed (see "Counts move to the job" below). The audit job lists
 them; the team records the date each was done. The timesheet has a category for each, and those hours count in the job's timecost.
 
 **Log time (2026-12-17).** Time is logged on the Timesheet only. Audit and tax job pages have a Log time button that opens it
@@ -555,11 +563,11 @@ one. The form that opens a job also sets the person in charge and assisting staf
 Remark instead of Waiting on: the client's Manager or Partner asks for an update, the person in charge or assisting staff write
 it (also on the client page), and the asker is told.
 
-**Audit Administrative (2026-12-17).** The Audit Admin Manager and Audit Administrative are one person, so both roles have the
-same access, and only Audit Administrative is offered when adding staff. "Audit admin" means the Audit Admin Assistant. Admin is
+**Audit Administrative (2026-12-17).** The Audit Admin Manager and Audit Administrative were one person, so the two roles had the
+same access. The Audit Admin Manager role was removed entirely on 2026-12-18 and its staff are Audit Administrative. "Audit admin" means the Audit Admin Assistant. Admin is
 billing.
 
-**Access (2026-12-17).** Only Admin, Audit Admin Assistant, Audit Admin Manager and Master Admin mark staff away. Staff have an
+**Access (2026-12-17).** Only Admin, Audit Admin Assistant, Audit Administrative and Master Admin mark staff away. Staff have an
 office extension, set by the Master Admin. Everyone opens the Audit log; only the Master Admin, Partners and Managers see other
 people's timesheet, log-in and password entries, and money is left out for those who may not see it. Only the Master Admin sets or
 changes passwords: there is no Change password for others and nobody is made to change one. The Master Listing marks a client
@@ -592,3 +600,51 @@ clients, a Partner for everyone. Seniors and Juniors never see them. The job cou
 The Master Listing can also be filtered by accounting year end month (under More filters).
 
 A company with Change of auditor, being struck off or wound up, or removed from the listing is left off the Jobs board, tax jobs, Job Allocation Listing, Open jobs, timesheet job lists, Home, the dashboards and job reminders. Its records stay in the Master Listing (and Strike off & winding up for those cases).
+
+**Audit log access (2026-12-18).** Senior 1 and 2, Assistant Manager, Manager, Senior Manager, Partner, Audit Administrative, Audit Admin Assistant and Master Admin read every entry. Everyone else opens the log but sees only their own timesheet, log-in and password entries. Money (hourly rates, budgets) is still hidden from anyone who may not see it. Entries cannot be edited or deleted: the database refuses it.
+
+**No timesheet for the Audit Admin Assistant (2026-12-18).** Their work is minor updates, so they keep no timesheet and get no reminders. Audit Administrative, who heads them, still keeps one.
+
+**Master Admin reads Budget & billing and Open jobs (2026-12-18).** Both are in the Master Admin's menu to read. Budget & billing lists every company with a bill, like Admin; Open jobs lists every company's jobs waiting to be opened. The Master Admin cannot review, bill, set a budget or open a job: the server refuses it, as it does for any role that is not the client's Manager, Partner or Admin.
+
+**Secretarial and Secretarial Assistant see only their own work (2026-12-18).** They read every company's details (name, registration no., TIN, year end, contacts, address) on the Master Listing, the company page and the side panel, and can change none. They see no payment status, audit stage, tax, manager or staff, notes, hours, billing or queries. They open and update only audit jobs from Final review and finalisation onwards (acknowledgement and MBRS), plus strike off and winding up cases, and the SSM extensions they already handle. Their Jobs board, calendar, Home and alerts cover those companies only, they cannot open tax jobs, and they keep no timesheet. The server refuses anything outside this.
+
+**Passwords and the log-in lock (2026-12-18).** Everyone has their own password, at least 8 characters, with no other rule (all numbers are allowed). After 5 wrong passwords in a row the account locks, with no automatic unlock. The person is told it is locked and to ask the Master Admin; the Master Admin sees a request in the bell and on the staff page, and unlocks it (Unlock account, or by setting a new password). A right password starts the count again. Locks and unlocks are in the audit log. If the Master Admin is the one locked out, `npm run reset-master-admin-password` on the server gives a temporary password and lifts the lock.
+
+**Restore (2026-12-18).** The Master Admin, on the Backup page, can Test restore any backup: it loads into a spare database, shows the counts of staff, clients, jobs and audit entries, and is thrown away, so live data is untouched. Restore this backup puts it back over the live data after the Master Admin types RESTORE and its date. The current data is saved first, the restore is one step (all or nothing), and only a backup from the same version of the app is accepted. Entries made after the backup are removed from the app but kept in the safety copy; the audit log rolls back with the rest, and the restore itself is recorded. Staff stay signed in. The audit log stays append-only.
+
+**Clean-up (2026-12-18).** Removed code nobody used: the old log-out button, the stat cards, the closure badge lookup, the next Form C due helper, the leaver check, two unused tax form helpers and constants, and the separate action for tax documents received (documents received on a tax job are recorded on its document list). Nothing staff see changed.
+
+**Counts move to the job (2026-12-18).** Stock count, cash count and PPE sighting are now ticked on each audit job, not on the company. The Manager ticks them when opening the job (all three start off); later, the client's Manager or person in charge can change them on the job page, under Counts. Every change is in the audit log. Time for a count can be logged only on a job with that tick, and only by people on the job, as before. The company page no longer has a Stock count box. Jobs not yet despatched took their company's ticks when this was introduced, so staff can keep logging; finished jobs start off, unless a count was already recorded on them. Time already logged is unchanged.
+
+**Person in charge adds assisting staff (2026-12-18).** On an audit or tax job page, the client's person in charge can add assisting staff (Add assisting staff). They cannot change who is in charge or take anyone off; that stays with the client's Manager. The Manager gets an FYI in the bell ("Ben added Chong, Aisha to ABC Sdn Bhd") and each person added is told they were assigned. The change is saved on the company, as before, and is in the audit log. The server refuses anyone else. People who may log time on a job are unchanged: its team, the client's Manager and Partner.
+
+**Assisting staff shown with the person in charge (2026-12-18).** Wherever a list or header names the person in charge, the assisting staff now follow, e.g. "Ben (with Aisha, Chong)": the tax job page, the Tax jobs list, the Jobs board and the Portfolio monitor. The company page and the side panel already listed them.
+
+**Easier to find (2026-12-18).** The Master Listing has a View link on every row (the row still opens on a click). "Enter the date submitted" on a tax job is open when no date is set. The side panel has a Go to Move stage link that jumps to the Move stage card on the job page. The unused pages /dashboard, /progress and /team were removed (they only redirected).
+
+**Open jobs made easier to see (2026-12-18).** For a Manager, Open jobs now comes first under Work in the menu, with the count of jobs waiting, and the top of Home plan shows "3 companies waiting for you to open a job" (the Manager's banner became a line of the plan, see "Shorter Home"). The Open jobs list runs overdue first, then open now, then plan ahead, nearest year end first. Each row says how many days it has waited (a dark label from 7 days), and shows the year end and the date to submit by. The Manager can filter by year-end month and show only overdue. Clicking Open puts the form beside the list, with no drop-down; a company not on the list is opened from the link under it. Because the count ticks now belong to a job, a row shows "Last year: Stock · PPE" from last year's job, and from 30 days before the year end it adds "Open the job and assign staff for the count".
+
+**Shorter Home and notices (2026-12-18).** Home starts with, in order: a notice from the Master Admin (if any), the Morning briefing, the timesheet reminder, and Your plan for today. The plan is built by the system for every role, five lines at most, with "Show more" for the rest, each line saying why it is there. Order: deadlines passed on your clients (Managers and Partners); for a Manager, companies waiting for a job to be opened; jobs at your turn, longest wait first; deadlines in the next 7 days (Managers and Partners); alerts needing your action; and, for the client's person in charge, a company whose year end is within 30 days, that needed a count last year and has no job opened ("Ask the Manager"). A Junior or Senior with no company assigned sees "No jobs are assigned to you yet. Ask your Manager." Alerts, Everything waiting on you, and (Managers and Partners) Deadlines and budget sit below in folds that show their counts. A notice is written by the Master Admin only: up to 300 characters, shown until a chosen last day (at most 90 days ahead). It appears at the top of everyone's Home and as the first line of the briefing. Staff press Got it to put it away; the Master Admin sees every notice that is up and can remove it. Posting and removing are in the audit log.
+
+**Friendlier Home (2026-12-18).** Home opens with a greeting by time of day and the person's first name ("Good afternoon, Ben"), the date, and one line on the day ("3 things to do first" or "All clear today"). There are no shortcut buttons; the side menu already has them. Each line of the plan has its own button (Open job, Open jobs, See alerts, See company) and larger text. An empty plan says "All clear. Nothing is waiting on you today. Go and get a coffee."
+
+**Festive Home (2026-12-18).** From three days before a festival until the day itself, Home starts with a gold banner and a greeting: Gong Xi Fa Cai (Chinese New Year), Selamat Hari Raya (Aidilfitri), Selamat Hari Raya Aidiladha, Happy Deepavali, Merry Christmas, Selamat Hari Gawai, Selamat Hari Malaysia, Selamat Hari Merdeka, Happy Wesak Day and Happy New Year. It reads the firm's own public holiday list (Calendar, Set holidays), so the moving lunar dates are never typed twice: a festival shows only if the holiday is in that list with its usual name. The line under it says "Plan your jobs around it" before the day and "Enjoy it" on the day.
+
+**Home rearranged (2026-12-18).** Home now reads top to bottom: the greeting, date and one line on the day, with any festive greeting as a small line under it; a notice from the Master Admin (one slim box); Your plan for today; then one slim row each for the timesheet reminder and the Morning briefing (one sentence, closed with the cross for the day; the notice is not repeated in it), and the folds for Alerts, Everything waiting on you, and Deadlines and budget.
+
+**Recent work and "Job not opened" (2026-12-18).** Audit and tax job pages show who worked on the job lately, from the timesheets ("Worked on by Chong today, Ben 3 days ago."), and the audit job page shows the Manager and the person in charge with the assisting staff. Secretarial sees neither. On the Portfolio monitor, a Sdn Bhd with the Audit service and no open audit job shows "Job not opened" in the Audit column instead of "Tax only", so a Partner reviewing a Manager's plan sees the gap. It adds no alert and does not change the row's colour.
+
+**CP204 follow-up (2026-12-18).** A CP204 follow-up list, reached from the Tax jobs page (and as a tab for those who see the Jobs tabs), shows every CP204 estimate still running with its three revision reminders (6th, 9th and 11th month): Overdue, Ask the client (the window is open), Not yet, or the answer (Revised, No change), each with the date to ask by. The most urgent company is first. Staff follow up their own companies; Audit Administrative, the Admin roles and Master Admin see every company; Secretarial sees none. The answer is recorded on the tax job, as before.
+
+**Opening several jobs together (2026-12-18).** On Open jobs, the Manager ticks jobs in the list (Tick all listed helps), chooses the person in charge for all (or keeps each company's own) and the assisting staff to add to every company (those a company already has stay), and, for audit jobs, the counts. Preview lists the ticked jobs with a person in charge on each row that can be changed; Open then makes one job per company, so each keeps its own job, timesheet and bill. A job that already exists is skipped and changes nothing; a company that is not the Manager's is refused; at most 100 jobs at a time. The result lists what was opened, skipped, and companies still with no person in charge. Under "Opened by you today", a job can be undone on the day it was opened, by whoever opened it or the company's Manager, only while nothing is recorded on it (time, notes, documents, stage moves); the person put in charge stays, and the undo is in the audit log. The year-end month filter narrows the list; a company "group" filter is not built because the app has no company groups.
+
+**Open jobs made simpler (2026-12-18).** Open jobs has one way to open a job, in three steps on one screen. Step 1: tick the jobs in the list (Tick all and Untick all help); each row shows the company, the job, one status (for example "Overdue · 321 days", "Open now · 5 days" or "Plan ahead") and the person in charge. Step 2 appears once something is ticked: choose the person in charge for all of them (or keep each company's own; a ticked row can be changed on its own in the list), add assisting staff to every company, and tick the counts the audit jobs need. Step 3: Open. There is no separate Preview and no "Open" link on each row. The undo list is folded under "Opened by you today". The form for extra tax forms and other services stays folded at the bottom, and the company page's "Open jobs" link still opens it for that company. The Master Admin sees the list to read only.
+
+**Logo wordmark (2026-12-18).** The wordmark is in capitals again, with GHEE larger and SPACE a little smaller: on the login page (two lines, SPACE in gold), in the sidebar and in the small tag at the top right of every page. Everywhere else the name is written "Ghee Space".
+
+**Sidebar shows the logo only (2026-12-18).** The sidebar panel shows the firm's logo mark alone, a little larger. The name is written under it only if the logo file cannot be found. The small GHEE SPACE tag at the top right and the login page wordmark are unchanged.
+
+**Top-right tag removed (2026-12-18).** The small GHEE SPACE tag at the top right of every page is gone; the logo in the sidebar is the only mark. The login page wordmark is unchanged.
+
+**Away tag only when away (2026-12-18).** The status tag at the top right now shows only while the person is marked away (gold "Away", with the period on hover). "Available" is no longer shown.

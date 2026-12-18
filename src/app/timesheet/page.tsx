@@ -65,7 +65,10 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
   const jobSelect = {
     id: true,
     year: true,
-    client: { select: { name: true, needsStockCount: true, needsCashCount: true, needsPpeSighting: true } },
+    needsStockCount: true,
+    needsCashCount: true,
+    needsPpeSighting: true,
+    client: { select: { name: true } },
   } as const;
   const jobOrder = [{ client: { name: "asc" } }, { year: "desc" }] as const;
   const canCover = isOwn && canCoverFirmJobs(viewer.role);
@@ -148,7 +151,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
     value: job.id,
     label: `${job.client.name} · FY ${job.year}`,
     group: "Audit Jobs",
-    counts: COUNTS.filter((count) => job.client[count.flag]).map((count) => count.category as string),
+    counts: COUNTS.filter((count) => job[count.flag]).map((count) => count.category as string),
   });
   const taxOption = (job: (typeof taxJobs)[number]) => ({
     value: `tax:${job.id}`,
