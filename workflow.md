@@ -451,7 +451,7 @@ Enterprise tax jobs end like an audit (built). An Enterprise client's Form B has
 computation, Manager Review (no Partner Review), Client sign, Submitted to LHDN, Printing and billing, and Client sign and
 despatch. After it is submitted to LHDN the client's own staff send it for printing and billing; Audit Admin presses "Printing done" and
 Admin presses "Bill raised", each with a date and in either order; when both are done the person in charge records the despatch date, which completes the job. The
-despatch warning stays for tax jobs only: one "Despatch not confirmed" notice to the person in charge after 15 days (changed from a month, 2026-12-18; the Master Admin can change the days in Settings, and a figure already saved in Settings stays as saved), never repeated. Other
+there is no despatch notice any more: a finished job carries a quiet "Despatch not done" remark until the despatch is recorded (see Despatch for every job). Other
 tax jobs, including every other form for an Enterprise client, still go from Filed to Done.
 
 Pre-audit sign-off, with room to hand over (built). By default the Partner (or a signing partner) signs off the pre-audit,
