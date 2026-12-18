@@ -10,7 +10,7 @@ const refresh = () => revalidatePath("/", "layout");
 
 export async function createClosureAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  const result = await createClosureCase(actor, createClosureFormValues(formData));
+  const result = await createClosureCase(actor, createClosureFormValues(formData), { confirmOutstanding: formData.get("confirmOutstanding") === "on" });
   if (result.ok) refresh();
   return result;
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { confirmOutstandingError, notifyOutstandingBill, outstandingBill } from "@/lib/clients/outstanding";
 import { isAuditable } from "@/lib/jobs/service";
 import { Prisma } from "@/generated/prisma/client";
 import { Role } from "@/generated/prisma/enums";
@@ -232,7 +233,7 @@ export async function createClient(actor: Actor, input: unknown): Promise<Result
   }
 }
 
-export async function updateClient(actor: Actor, id: string, input: unknown): Promise<Result> {
+export async function updateClient(actor: Actor, id: string, input: unknown, options: { confirmOutstanding?: boolean } = {}): Promise<Result> {
   const parsed = clientSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const data = parsed.data;
@@ -285,6 +286,11 @@ export async function updateClient(actor: Actor, id: string, input: unknown): Pr
         return { ok: false, fieldErrors: { paymentStatus: ["Only Admin can change the payment status."] } };
       }
 
+      // Going to another auditor with a bill outstanding: the person saving confirms, and the Manager is told.
+      const closing = data.status === "INACTIVE" && current.status !== "INACTIVE";
+      const owed = closing ? await outstandingBill(tx, id, paymentStatus) : null;
+      if (owed && !options.confirmOutstanding) return { ok: false, fieldErrors: confirmOutstandingError(owed) };
+
       const before = {
         ...current,
         signingPartnerIds: current.signingPartners.map((row) => row.partnerId),
@@ -328,6 +334,7 @@ export async function updateClient(actor: Actor, id: string, input: unknown): Pr
         ...assignedStaffIds.filter((staffId) => !before.assignedStaffIds.includes(staffId)),
       ];
       await notifyAssignedTeam(tx, actor.id, { id, name: data.name, managerId: data.managerId ?? null }, added);
+      if (owed) await notifyOutstandingBill(tx, actor.id, { id, name: data.name, managerId: data.managerId ?? null }, "Change of auditor", owed);
       return { ok: true, message: "Changes saved." };
     });
   } catch (error) {

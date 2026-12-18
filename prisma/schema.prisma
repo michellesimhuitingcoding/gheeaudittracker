@@ -784,6 +784,7 @@ enum NotificationKind {
   REMARK_ADDED
   NOTE_ADDED
   TIME_TO_BILL
+  OUTSTANDING_BILL
 }
 
 model Notification {

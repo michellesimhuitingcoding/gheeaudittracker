@@ -12,7 +12,7 @@ export const TAB_LABELS: Record<NotificationTab, string> = {
 
 export const KINDS_BY_TAB: Record<NotificationTab, NotificationKind[]> = {
   ACTION_REQUIRED: ["YOUR_TURN", "NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER", "NO_UPDATE_STAFF", "DESPATCH_CHECK", "DOCS_RECEIVED", "MANAGER_REVIEW", "PARTNER_REVIEW", "DEADLINE_WEEK", "DEADLINE_DAY", "DEADLINE_OVERDUE", "PARTNER_QUERY", "QUERY_ANSWERED", "XBRL_WAITING", "EXTENSION_REQUESTED", "REMARK_REQUESTED", "TIME_TO_BILL"],
-  FYI: ["STAGE_CHANGED", "JOB_ASSIGNED", "AWAY_CONFLICT", "EXTENSION_DECIDED", "REMARK_ADDED", "NOTE_ADDED"],
+  FYI: ["STAGE_CHANGED", "JOB_ASSIGNED", "AWAY_CONFLICT", "EXTENSION_DECIDED", "REMARK_ADDED", "NOTE_ADDED", "OUTSTANDING_BILL"],
 };
 
 // The heading of a popup.
@@ -40,6 +40,7 @@ export const KIND_TITLES: Record<NotificationKind, string> = {
   REMARK_ADDED: "Remark added",
   NOTE_ADDED: "New note",
   TIME_TO_BILL: "Time to bill",
+  OUTSTANDING_BILL: "Outstanding bill",
 };
 
 export const DEADLINE_KINDS: NotificationKind[] = ["DEADLINE_WEEK", "DEADLINE_DAY", "DEADLINE_OVERDUE"];
@@ -84,7 +85,7 @@ type NotificationTarget = { kind: NotificationKind; clientId: string; jobId?: st
 // Where a notification is acted on: the page, and the card on it.
 export function notificationHref({ kind, clientId, jobId, taxJobId }: NotificationTarget): string {
   // Bills are settled on Budget & billing, whichever job raised the alert.
-  if (kind === "TIME_TO_BILL") return `/billing?client=${clientId}`;
+  if (kind === "TIME_TO_BILL" || kind === "OUTSTANDING_BILL") return `/billing?client=${clientId}`;
   if (taxJobId) {
     const card: Partial<Record<NotificationKind, string>> = { NOTE_ADDED: "notes" };
     return `/tax-jobs/${taxJobId}#${DEADLINE_KINDS.includes(kind) ? "due-date" : (card[kind] ?? "action")}`;
