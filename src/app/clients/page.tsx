@@ -201,7 +201,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       },
     };
     return secretarial
-      ? { ...row, backlog: [], tax: null, audit: null, manager: null, partner: null, senior: null, assigned: [], payment: null }
+      ? { ...row, backlog: [], tax: null, audit: null, manager: null, partner: null, senior: null, assigned: [] }
       : row;
   });
 
@@ -311,7 +311,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       {rows.length === 0 ? (
         <p className="text-sm text-navy/80">No clients match.</p>
       ) : (
-        <ClientTable rows={rows} showPayment={!secretarial} limited={secretarial} />
+        <ClientTable rows={rows} showPayment limited={secretarial} />
       )}
     </div>
   );
