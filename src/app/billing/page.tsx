@@ -6,6 +6,7 @@ import { PageShell } from "@/components/page-shell";
 import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
+import { monthEndFor } from "@/lib/timesheet/month-end";
 import { UNBILLED_FLAG_DAYS, daysWaitingFor } from "@/lib/timesheet/billing";
 import { canViewBilling, seesEveryBill } from "@/lib/timesheet/lock";
 import { BillingTab } from "./billing-tab";
@@ -36,6 +37,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
     },
   });
   const client = companies.find((company) => company.id === chosen);
+  const monthEnd = admin ? [] : await monthEndFor(viewer.id);
   const today = new Date();
   // The oldest unbilled bill decides how long a company has been waiting.
   const oldestDays = (company: (typeof companies)[number]) =>
@@ -70,6 +72,26 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
         </>
       ) : (
         <div className="flex flex-col gap-2 text-sm text-navy">
+          {!admin && (
+            <div className="mb-4 flex flex-col gap-2">
+              <h2 className="font-semibold">Month end: hours used on open audit jobs</h2>
+              {monthEnd.length === 0 && <p className="text-navy/70">No open audit jobs on your companies.</p>}
+              <ul className="flex flex-col gap-1">
+                {monthEnd.map((row) => (
+                  <li key={row.jobId}>
+                    <Link href={`/billing?client=${row.clientId}`} className="underline">
+                      {row.client}
+                    </Link>{" "}
+                    {row.year}: {row.hours} of {row.budgetHours ?? "no budget"} hours
+                    {row.status === "over" && <span className="ml-2 font-semibold text-red-700">Over budget</span>}
+                    {row.status === "near" && <span className="ml-2 font-semibold text-amber-700">Near budget</span>}
+                    {row.status === "no-budget" && <span className="ml-2 text-navy/70">Set a budget</span>}
+                    {row.unratedHours > 0 && <span className="ml-2 text-red-700">{row.unratedHours} h with no hourly rate</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <h2 className="font-semibold">Waiting for Admin to bill</h2>
           {viewer.role === "MASTER_ADMIN" && <p className="text-navy/70">View only.</p>}
           {waiting.length === 0 && <p className="text-navy/70">Nothing is waiting.</p>}

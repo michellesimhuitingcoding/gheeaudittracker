@@ -25,6 +25,7 @@ import {
   secretarialSeesJob,
 } from "@/lib/clients/permissions";
 import { SsmCard } from "./client-batch";
+import { PaymentHistory } from "./payment-history";
 import { auditFirmOptions } from "@/lib/audit-firms/service";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { requireStaff } from "@/lib/current-staff";
@@ -247,6 +248,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
           <Detail label="Status" value={CLIENT_STATUS_LABELS[client.status]} />
           <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
+          <PaymentHistory clientId={client.id} />
           <Detail label="Dormant" value={client.dormant ? "Yes" : "No"} />
           <Detail label="Audit by" value={client.auditFirm?.name} />
           <Detail
