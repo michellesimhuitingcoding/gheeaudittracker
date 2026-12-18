@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { stillOurClient } from "@/lib/clients/working";
 import { openTaxJobWhere } from "@/lib/tax/forms";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -55,7 +56,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const now = new Date();
   const today = todayInMyt(now);
   const clients = await db.client.findMany({
-    where: { AND: [visible, { status: "ACTIVE" }] },
+    where: { AND: [visible, { status: "ACTIVE" }, stillOurClient] },
     select: {
       id: true,
       name: true,

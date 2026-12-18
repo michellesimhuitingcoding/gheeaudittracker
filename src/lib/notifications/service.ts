@@ -1,3 +1,4 @@
+import { stillOurClient } from "@/lib/clients/working";
 import type { Prisma } from "@/generated/prisma/client";
 import type { AuditStage, NotificationKind, Role } from "@/generated/prisma/enums";
 import { daysSince, lastActivity } from "@/lib/checkin/activity";
@@ -169,7 +170,7 @@ export async function raiseNoUpdateAlerts(now = new Date(), settings?: Settings)
       },
     },
     // A complete audit is not chased.
-    where: { OR: [{ stage: null }, { stage: { not: "DESPATCH" } }], client: { removedAt: null } },
+    where: { OR: [{ stage: null }, { stage: { not: "DESPATCH" } }], client: stillOurClient },
   });
 
   let raised = 0;
@@ -286,7 +287,7 @@ export async function notifyAwayStarted(
   period: string,
 ) {
   const clients = await tx.client.findMany({
-    where: { managerId: { not: null }, OR: [{ seniorId: person.id }, { assignedStaff: { some: { staffId: person.id } } }] },
+    where: { ...stillOurClient, managerId: { not: null }, OR: [{ seniorId: person.id }, { assignedStaff: { some: { staffId: person.id } } }] },
     select: { id: true, name: true, managerId: true },
   });
   await tx.notification.createMany({

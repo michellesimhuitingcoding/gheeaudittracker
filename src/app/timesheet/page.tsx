@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { stillOurClient } from "@/lib/clients/working";
 import { openTaxJobWhere } from "@/lib/tax/forms";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -79,13 +80,13 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
     // Work and Overtime are limited to the jobs you are assigned to.
     isOwn
       ? db.auditJob.findMany({
-          where: { client: { ...assignedClientWhere(viewer.id), removedAt: null }, timesheetLock: "OPEN" },
+          where: { client: { ...assignedClientWhere(viewer.id), ...stillOurClient }, timesheetLock: "OPEN" },
           orderBy: [...jobOrder],
           select: jobSelect,
         })
       : [],
     canCover
-      ? db.auditJob.findMany({ where: { timesheetLock: "OPEN", client: { removedAt: null } }, orderBy: [...jobOrder], select: jobSelect })
+      ? db.auditJob.findMany({ where: { timesheetLock: "OPEN", client: stillOurClient }, orderBy: [...jobOrder], select: jobSelect })
       : [],
     // Your own past notes, to learn the phrases you use most.
     isOwn
@@ -133,13 +134,13 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
       : [],
     isOwn
       ? db.taxJob.findMany({
-          where: { client: { ...assignedClientWhere(viewer.id), removedAt: null }, ...openTaxJobWhere, timesheetLock: "OPEN" },
+          where: { client: { ...assignedClientWhere(viewer.id), ...stillOurClient }, ...openTaxJobWhere, timesheetLock: "OPEN" },
           orderBy: [{ client: { name: "asc" } }, { periodEnd: "desc" }],
           select: taxSelect,
         })
       : [],
     canCover
-      ? db.taxJob.findMany({ where: { ...openTaxJobWhere, timesheetLock: "OPEN", client: { removedAt: null } }, orderBy: [{ client: { name: "asc" } }, { periodEnd: "desc" }], select: taxSelect })
+      ? db.taxJob.findMany({ where: { ...openTaxJobWhere, timesheetLock: "OPEN", client: stillOurClient }, orderBy: [{ client: { name: "asc" } }, { periodEnd: "desc" }], select: taxSelect })
       : [],
   ]);
   // One job box holds both kinds of job: audit jobs by id, tax jobs as "tax:<id>".

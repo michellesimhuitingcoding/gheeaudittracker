@@ -1,3 +1,4 @@
+import { stillOurClient } from "@/lib/clients/working";
 import type { AuditStage, Role } from "@/generated/prisma/enums";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { type Deadline, DUE_SOON_DAYS, isOverBudget, splitDeadlines } from "@/lib/dashboard/summary";
@@ -31,7 +32,7 @@ export async function managerDashboard(viewer: { id: string; role: Role }, now =
 
   const [budgeted, clients, preAudit] = await Promise.all([
     db.auditJob.findMany({
-      where: { client: clientFilter, OR: [{ budgetHours: { not: null } }, { budgetCost: { not: null } }] },
+      where: { client: { AND: [clientFilter, stillOurClient] }, OR: [{ budgetHours: { not: null } }, { budgetCost: { not: null } }] },
       select: {
         id: true,
         year: true,
@@ -45,12 +46,12 @@ export async function managerDashboard(viewer: { id: string; role: Role }, now =
       },
     }),
     db.client.findMany({
-      where: { AND: [clientFilter, { status: "ACTIVE", entityType: { in: ["SDN_BHD", "PLT"] } }] },
+      where: { AND: [clientFilter, stillOurClient, { status: "ACTIVE", entityType: { in: ["SDN_BHD", "PLT"] } }] },
       select: { id: true, name: true, entityType: true, fyeDay: true, fyeMonth: true },
     }),
     db.auditJob.findMany({
       where: {
-        client: clientFilter,
+        client: { AND: [clientFilter, stillOurClient] },
         preAuditDeadline: { lte: horizon },
         OR: [{ stage: null }, { stage: { in: [...BEFORE_READY] } }],
       },

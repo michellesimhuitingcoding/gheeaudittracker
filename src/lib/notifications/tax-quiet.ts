@@ -1,3 +1,4 @@
+import { stillOurClient } from "@/lib/clients/working";
 import { daysSince, lastActivity } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
 import { todayInMyt } from "@/lib/format";
@@ -15,7 +16,7 @@ export async function raiseTaxQuietAlerts(now = new Date(), settings?: Settings)
   const rules = settings ?? (await getSettings());
   const today = todayInMyt(now);
   const jobs = await db.taxJob.findMany({
-    where: { stage: { in: ["PREPARING", "MANAGER_REVIEW", "PARTNER_REVIEW", "FINALISATION"] }, dueDate: { not: null }, client: { removedAt: null, closureCase: { isNot: { withdrawnAt: null } } } },
+    where: { stage: { in: ["PREPARING", "MANAGER_REVIEW", "PARTNER_REVIEW", "FINALISATION"] }, dueDate: { not: null }, client: stillOurClient },
     select: {
       id: true,
       form: true,

@@ -1,3 +1,4 @@
+import { stillOurClient } from "@/lib/clients/working";
 import type { Role } from "@/generated/prisma/enums";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { db } from "@/lib/db";
@@ -27,7 +28,7 @@ export async function teamOverview(viewer: { id: string; role: Role }, now = new
   if (!clientFilter) throw new ForbiddenError();
 
   const clients = await db.client.findMany({
-    where: clientFilter,
+    where: { AND: [clientFilter, stillOurClient] },
     select: {
       id: true,
       name: true,

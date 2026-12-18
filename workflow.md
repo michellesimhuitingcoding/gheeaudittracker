@@ -588,3 +588,5 @@ clients, a Partner for everyone. Seniors and Juniors never see them. The job cou
 **Old Bill stage.** Jobs that were waiting at the old Bill stage when printing and billing were joined went back to Printing and billing with their print date kept, so only the billing is left. The old Bill stage stays in old history only.
 
 The Master Listing can also be filtered by accounting year end month (under More filters).
+
+A company with Change of auditor, being struck off or wound up, or removed from the listing is left off the Jobs board, tax jobs, Job Allocation Listing, Open jobs, timesheet job lists, Home, the dashboards and job reminders. Its records stay in the Master Listing (and Strike off & winding up for those cases).

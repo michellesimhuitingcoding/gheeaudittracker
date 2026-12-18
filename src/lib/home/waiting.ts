@@ -1,3 +1,4 @@
+import { stillOurClient } from "@/lib/clients/working";
 import type { Role } from "@/generated/prisma/enums";
 import { daysSince } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
@@ -58,7 +59,7 @@ function isMyTurn(
 export async function waitingOnMe(viewer: { id: string; role: Role }, now = new Date()): Promise<WaitingItem[]> {
   const [auditJobs, taxJobs] = await Promise.all([
     db.auditJob.findMany({
-      where: { ...openAuditJobWhere, client: { removedAt: null } },
+      where: { ...openAuditJobWhere, client: stillOurClient },
       select: {
         id: true,
         year: true,
@@ -72,7 +73,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
       },
     }),
     db.taxJob.findMany({
-      where: { ...openTaxJobWhere, client: { removedAt: null } },
+      where: { ...openTaxJobWhere, client: stillOurClient },
       select: {
         id: true,
         form: true,
@@ -122,7 +123,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
         xbrlGeneratedAt: { not: null },
         stage: { in: ["PRINTING", "BILL", "DESPATCH"] },
         OR: [{ reportAcknowledgedAt: null }, { mbrsSubmittedAt: null }],
-        client: { removedAt: null, closureCase: { isNot: { withdrawnAt: null } } },
+        client: stillOurClient,
       },
       select: { id: true, year: true, printedAt: true, reportAcknowledgedAt: true, mbrsSubmittedAt: true, client: { select: { name: true } } },
     });
