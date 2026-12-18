@@ -69,7 +69,7 @@ export function clientAuditView(client: ClientValues, names: Map<string, string>
     partner: name(client.partnerId),
     senior: name(client.seniorId),
     secretarial: name(client.secretarialId),
-    secretarialAssistant: name(client.secretarialAssistantId),
+    secretarialFirm: client.secretarialFirm,
     assignedStaff: client.assignedStaffIds
       .map((id) => name(id) ?? id)
       .sort()
@@ -102,7 +102,7 @@ const AUDIT_VIEW_FIELDS = [
   "partner",
   "senior",
   "secretarial",
-  "secretarialAssistant",
+  "secretarialFirm",
   "assignedStaff",
   "services",
   "dormant",
@@ -127,7 +127,7 @@ async function checkPeople(
     partnerId: string | null;
     seniorId: string | null;
     secretarialId: string | null;
-    secretarialAssistantId: string | null;
+    secretarialFirm: string | null;
     auditFirmId: string | null;
     signingPartnerIds: string[];
     assignedStaffIds: string[];
@@ -140,7 +140,6 @@ async function checkPeople(
       input.partnerId,
       input.seniorId,
       input.secretarialId,
-      input.secretarialAssistantId,
       ...input.signingPartnerIds,
       ...input.assignedStaffIds,
       before?.ownerId,
@@ -148,7 +147,6 @@ async function checkPeople(
       before?.partnerId,
       before?.seniorId,
       before?.secretarialId,
-      before?.secretarialAssistantId,
       ...(before?.signingPartnerIds ?? []),
       ...(before?.assignedStaffIds ?? []),
     ].filter((id): id is string => Boolean(id)),
@@ -183,9 +181,6 @@ async function checkPeople(
   }
   if (input.secretarialId && input.secretarialId !== before?.secretarialId && !isActive(input.secretarialId, ["SECRETARIAL"])) {
     errors.secretarialId = ["The Secretarial must be an active Secretarial."];
-  }
-  if (input.secretarialAssistantId && input.secretarialAssistantId !== before?.secretarialAssistantId && !isActive(input.secretarialAssistantId, ["SECRETARIAL_ASSISTANT"])) {
-    errors.secretarialAssistantId = ["The Secretarial Assistant must be an active Secretarial Assistant."];
   }
   const addedStaff = input.assignedStaffIds.filter((id) => !before?.assignedStaffIds.includes(id));
   if (addedStaff.some((id) => !isActive(id, OPERATIONAL_ROLES))) {

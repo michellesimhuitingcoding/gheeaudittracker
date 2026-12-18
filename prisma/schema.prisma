@@ -66,7 +66,6 @@ model Staff {
   signingPartnerClients ClientSigningPartner[]
   seniorClients         Client[]               @relation("ClientSenior")
   secretarialClients    Client[]               @relation("ClientSecretarial")
-  secretarialAssistantClients Client[]         @relation("ClientSecretarialAssistant")
   seniorAllocations     Client[]               @relation("ClientSeniorAllocatedBy")
   staffAllocations      ClientAssignedStaff[]  @relation("AssignmentAllocatedBy")
   assignedClients       ClientAssignedStaff[]
@@ -228,11 +227,11 @@ model Client {
   seniorId          String?
   senior            Staff?        @relation("ClientSenior", fields: [seniorId], references: [id], onDelete: Restrict)
   // Who put the PIC on this client, and when. Empty for assignments made before this was recorded.
-  // The Secretarial in charge of the company's secretarial work, and the Secretarial Assistant appointed to help on it.
+  // The Secretarial in charge of the company's secretarial work.
   secretarialId     String?
   secretarial       Staff?        @relation("ClientSecretarial", fields: [secretarialId], references: [id], onDelete: Restrict)
-  secretarialAssistantId String?
-  secretarialAssistant   Staff?   @relation("ClientSecretarialAssistant", fields: [secretarialAssistantId], references: [id], onDelete: Restrict)
+  // Which firm does the secretarial work when it is not with us. Recorded by Audit Administrative.
+  secretarialFirm   String?
   seniorAllocatedById String?
   seniorAllocatedBy   Staff?      @relation("ClientSeniorAllocatedBy", fields: [seniorAllocatedById], references: [id], onDelete: SetNull)
   seniorAllocatedAt   DateTime?
@@ -279,7 +278,6 @@ model Client {
   @@index([ownerId])
   @@index([seniorId])
   @@index([secretarialId])
-  @@index([secretarialAssistantId])
   @@index([auditFirmId])
   ssmExtensions    SsmExtension[]
   remarks        ClientRemark[]
@@ -827,6 +825,7 @@ enum NotificationKind {
   TIME_TO_BILL
   OUTSTANDING_BILL
   MBRS_SUBMITTED
+  REPORT_ACKNOWLEDGED
 }
 
 model Notification {

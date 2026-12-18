@@ -12,7 +12,7 @@ export const TAB_LABELS: Record<NotificationTab, string> = {
 
 export const KINDS_BY_TAB: Record<NotificationTab, NotificationKind[]> = {
   ACTION_REQUIRED: ["YOUR_TURN", "NO_UPDATE_MANAGER", "NO_UPDATE_PARTNER", "NO_UPDATE_STAFF", "DESPATCH_CHECK", "DOCS_RECEIVED", "MANAGER_REVIEW", "PARTNER_REVIEW", "DEADLINE_WEEK", "DEADLINE_DAY", "DEADLINE_OVERDUE", "PARTNER_QUERY", "QUERY_ANSWERED", "XBRL_WAITING", "EXTENSION_REQUESTED", "REMARK_REQUESTED", "TIME_TO_BILL"],
-  FYI: ["STAGE_CHANGED", "JOB_ASSIGNED", "AWAY_CONFLICT", "EXTENSION_DECIDED", "REMARK_ADDED", "NOTE_ADDED", "OUTSTANDING_BILL", "MBRS_SUBMITTED"],
+  FYI: ["STAGE_CHANGED", "JOB_ASSIGNED", "AWAY_CONFLICT", "EXTENSION_DECIDED", "REMARK_ADDED", "NOTE_ADDED", "OUTSTANDING_BILL", "MBRS_SUBMITTED", "REPORT_ACKNOWLEDGED"],
 };
 
 // The heading of a popup.
@@ -40,6 +40,7 @@ export const KIND_TITLES: Record<NotificationKind, string> = {
   REMARK_ADDED: "Remark added",
   NOTE_ADDED: "New note",
   MBRS_SUBMITTED: "MBRS submitted",
+  REPORT_ACKNOWLEDGED: "Report acknowledged",
   TIME_TO_BILL: "Time to bill",
   OUTSTANDING_BILL: "Outstanding bill",
 };
@@ -95,6 +96,7 @@ export function notificationHref({ kind, clientId, jobId, taxJobId }: Notificati
     const card: Partial<Record<NotificationKind, string>> = {
       XBRL_WAITING: "secretarial",
       MBRS_SUBMITTED: "secretarial",
+      REPORT_ACKNOWLEDGED: "secretarial",
       PARTNER_QUERY: "queries",
       QUERY_ANSWERED: "queries",
       EXTENSION_REQUESTED: "pre-audit",

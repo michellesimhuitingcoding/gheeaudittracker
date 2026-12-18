@@ -26,11 +26,10 @@ export async function clientPeopleOptions(current?: {
   partnerId: string | null;
   seniorId: string | null;
   secretarialId?: string | null;
-  secretarialAssistantId?: string | null;
   signingPartnerIds: string[];
   assignedStaffIds: string[];
 }) {
-  const [owners, managers, partners, signingPartners, seniors, assignable, secretarials, secretarialAssistants] = await Promise.all([
+  const [owners, managers, partners, signingPartners, seniors, assignable, secretarials] = await Promise.all([
     peopleWithRoles(Object.values(Role), [current?.ownerId]),
     peopleWithRoles(MANAGER_ROLES, [current?.managerId]),
     peopleWithRoles(["PARTNER"], [current?.partnerId]),
@@ -38,9 +37,8 @@ export async function clientPeopleOptions(current?: {
     peopleWithRoles(PIC_ROLES, [current?.seniorId]),
     peopleWithRoles(OPERATIONAL_ROLES, current?.assignedStaffIds ?? []),
     peopleWithRoles(["SECRETARIAL"], [current?.secretarialId]),
-    peopleWithRoles(["SECRETARIAL_ASSISTANT"], [current?.secretarialAssistantId]),
   ]);
-  return { owners, managers, partners, signingPartners, seniors, assignable, secretarials, secretarialAssistants };
+  return { owners, managers, partners, signingPartners, seniors, assignable, secretarials };
 }
 
 export type ClientPeopleOptions = Awaited<ReturnType<typeof clientPeopleOptions>>;

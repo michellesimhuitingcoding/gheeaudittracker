@@ -16,7 +16,7 @@ import type { Role } from "@/generated/prisma/enums";
 export async function SecretarialJobs({ viewer, filter }: { viewer: { id: string; role: Role }; filter: string }) {
   const [jobs, headsUp, secretaries] = await Promise.all([
     db.auditJob.findMany({
-      where: { archivedAt: null, client: stillOurClient, stage: { in: [...SECRETARIAL_JOB_STAGES] } },
+      where: { archivedAt: null, client: { AND: [stillOurClient, { services: { has: "SECRETARIAL" } }] }, stage: { in: [...SECRETARIAL_JOB_STAGES] } },
       select: {
         id: true,
         year: true,
@@ -30,15 +30,13 @@ export async function SecretarialJobs({ viewer, filter }: { viewer: { id: string
           select: {
             name: true,
             secretarialId: true,
-            secretarialAssistantId: true,
             secretarial: { select: { name: true } },
-            secretarialAssistant: { select: { name: true } },
           },
         },
       },
     }),
     db.auditJob.findMany({
-      where: { archivedAt: null, client: stillOurClient, stage: { in: [...SECRETARIAL_HEADS_UP_STAGES] } },
+      where: { archivedAt: null, client: { AND: [stillOurClient, { services: { has: "SECRETARIAL" } }] }, stage: { in: [...SECRETARIAL_HEADS_UP_STAGES] } },
       orderBy: [{ year: "desc" }, { createdAt: "asc" }],
       select: { id: true, year: true, stage: true, client: { select: { name: true } } },
     }),
@@ -139,7 +137,6 @@ export async function SecretarialJobs({ viewer, filter }: { viewer: { id: string
                       </td>
                       <td>
                         {job.client.secretarial?.name ?? <span className="text-navy/80">Not assigned</span>}
-                        {job.client.secretarialAssistant && <span className="block text-xs text-navy/80">Assistant: {job.client.secretarialAssistant.name}</span>}
                       </td>
                       <td>{cell("ACKNOWLEDGE")}</td>
                       <td>{secretarialStepDone("ACKNOWLEDGE", job) ? cell("MBRS") : <span className="text-navy/80">After the report is acknowledged</span>}</td>

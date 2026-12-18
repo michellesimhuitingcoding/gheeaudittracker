@@ -46,10 +46,18 @@ function closeTurns(tx: Tx, jobId: string, now = new Date()) {
   });
 }
 
-// Secretarial have submitted the MBRS: the person in charge and the Manager are told, with the date and who recorded it.
-export async function notifyMbrsSubmitted(tx: Tx, actorId: string, job: Job, people: { seniorId: string | null; managerId: string | null }, text: string) {
-  const ids = [people.seniorId, people.managerId].filter((id): id is string => Boolean(id) && id !== actorId);
-  await notify(tx, job, "MBRS_SUBMITTED", [...new Set(ids)], `${jobName(job)}: ${text}`);
+// Secretarial have recorded a date (the report and XBRL acknowledged, or the MBRS submitted): the client's team is told, with the date and who recorded it.
+// The same goes for the acknowledgement of the report and XBRL. The team is the person in charge, the Manager and the assigned staff.
+export async function notifySecretarialRecorded(
+  tx: Tx,
+  actorId: string,
+  job: Job,
+  kind: "MBRS_SUBMITTED" | "REPORT_ACKNOWLEDGED",
+  people: { seniorId: string | null; managerId: string | null; assignedStaffIds: string[] },
+  text: string,
+) {
+  const ids = [people.seniorId, people.managerId, ...people.assignedStaffIds].filter((id): id is string => Boolean(id) && id !== actorId);
+  await notify(tx, job, kind, [...new Set(ids)], `${jobName(job)}: ${text}`);
 }
 
 // Printing is done but the XBRL is not: the people doing the job and the Manager are told.
@@ -67,12 +75,23 @@ export async function notifySecretarial(
   dates: { reportAcknowledgedAt: Date | null; mbrsSubmittedAt: Date | null },
 ) {
   if (dates.reportAcknowledgedAt && dates.mbrsSubmittedAt) return;
-  // Every Secretarial, and the Secretarial Assistant only when appointed to this company.
-  const client = await tx.client.findUnique({ where: { id: job.clientId }, select: { secretarialAssistantId: true } });
-  const staff = await tx.staff.findMany({
-    where: { active: true, OR: [{ role: "SECRETARIAL" }, ...(client?.secretarialAssistantId ? [{ id: client.secretarialAssistantId }] : [])] },
-    select: { id: true },
+  // When the secretarial work is with another firm, the client's own team records the two dates.
+  const client = await tx.client.findUnique({
+    where: { id: job.clientId },
+    select: { services: true, managerId: true, seniorId: true, assignedStaff: { select: { staffId: true } } },
   });
+  if (client && !client.services.includes("SECRETARIAL")) {
+    const team = [client.seniorId, client.managerId, ...client.assignedStaff.map((row) => row.staffId)].filter((id): id is string => Boolean(id) && id !== actorId);
+    await notify(
+      tx,
+      job,
+      "YOUR_TURN",
+      [...new Set(team)],
+      `${jobName(job)} has been printed — the secretarial work is with another firm, so please record when the report and XBRL were acknowledged and when the MBRS was submitted.`,
+    );
+    return;
+  }
+  const staff = await tx.staff.findMany({ where: { active: true, role: { in: [...SECRETARIAL_ROLES] } }, select: { id: true } });
   await notify(
     tx,
     job,

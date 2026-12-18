@@ -17,6 +17,8 @@ describe("data check report (database)", () => {
     expect(report.noRate.map((row) => row.id)).toContain(mgr.id);
     expect(report.noTin.map((row) => row.id)).toEqual(expect.arrayContaining([one.id, two.id]));
     expect(report.openNoPic.map((row) => row.client.id)).toContain(one.id);
+    // Audit only, with no secretarial firm named: Audit Administrative are asked to record it.
+    expect(report.noSecretarialFirm.map((row) => row.id)).toEqual(expect.arrayContaining([one.id, two.id]));
     expect(report.duplicates.some((group) => group.map((row) => row.id).sort().join() === [one.id, two.id].sort().join())).toBe(true);
 
     await db.client.update({ where: { id: one.id }, data: { seniorId: mgr.id, tin: `TIN-${tag}` } });
@@ -25,5 +27,7 @@ describe("data check report (database)", () => {
     expect(after.noRate.map((row) => row.id)).not.toContain(mgr.id);
     expect(after.openNoPic.map((row) => row.client.id)).not.toContain(one.id);
     expect(after.noTin.map((row) => row.id)).not.toContain(one.id);
+    await db.client.update({ where: { id: one.id }, data: { secretarialFirm: "Other Firm" } });
+    expect((await dataQualityReport()).noSecretarialFirm.map((row) => row.id)).not.toContain(one.id);
   });
 });

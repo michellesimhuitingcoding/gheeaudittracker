@@ -36,8 +36,8 @@ beforeAll(async () => {
   const client = await db.client.create({
     data: {
       name: `Close Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12,
-      ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT"],
-      secretarialId: secretary.id, secretarialAssistantId: secretaryAssistant.id,
+      ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["AUDIT", "SECRETARIAL"],
+      secretarialId: secretary.id,
     },
   });
   clientId = client.id;
@@ -139,8 +139,9 @@ describe("printing, billing, MBRS and completion (database)", () => {
     });
     const job = await db.auditJob.create({ data: { clientId: other.id, year: 2020, stage: "FINALISATION", xbrlGeneratedAt: new Date("2026-12-01"), createdById: manager.id } });
     const told = (recipientId: string) => db.notification.count({ where: { jobId: job.id, recipientId, kind: "MBRS_SUBMITTED" } });
-    // Not appointed to this company, yet she can update it. Her name is recorded against the date.
+    // The Assistant needs no appointment: she can update any company. Her name is recorded against the date.
     expect(await completeSecretarialStep(secretaryAssistant, job.id, "ACKNOWLEDGE", "2026-12-02")).toMatchObject({ ok: true });
+    expect(await db.notification.count({ where: { jobId: job.id, recipientId: senior.id, kind: "REPORT_ACKNOWLEDGED" } })).toBe(1);
     expect(await told(senior.id)).toBe(0);
     expect(await completeSecretarialStep(secretaryAssistant, job.id, "MBRS", "2026-12-03")).toMatchObject({ ok: true });
     expect(await db.auditJob.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({ reportAcknowledgedById: secretaryAssistant.id, mbrsSubmittedById: secretaryAssistant.id });
@@ -151,6 +152,23 @@ describe("printing, billing, MBRS and completion (database)", () => {
     const note = await db.notification.findFirstOrThrow({ where: { jobId: job.id, recipientId: senior.id, kind: "MBRS_SUBMITTED" } });
     expect(note.message).toContain("3 Dec 2026");
     expect(note.message).toContain("Close Secretarial Assistant");
+  });
+
+  it("lets the client's team record the dates when the secretarial work is with another firm", async () => {
+    const other = await db.client.create({
+      data: { name: `Firm Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, secretarialFirm: "Other Secretarial Firm", services: ["AUDIT"] },
+    });
+    const job = await db.auditJob.create({ data: { clientId: other.id, year: 2021, stage: "FINALISATION", xbrlGeneratedAt: new Date("2026-12-01"), createdById: manager.id } });
+    // Our Secretarial have nothing to do with it, and an outsider cannot record either.
+    expect(await completeSecretarialStep(secretary, job.id, "ACKNOWLEDGE", "2026-12-02")).toMatchObject({ ok: false, error: "The secretarial work is with another firm. Only the client's team records these dates." });
+    expect(await completeSecretarialStep(outsider, job.id, "ACKNOWLEDGE", "2026-12-02")).toMatchObject({ ok: false });
+    expect(await completeSecretarialStep(senior, job.id, "ACKNOWLEDGE", "2026-12-02")).toMatchObject({ ok: true });
+    expect(await completeSecretarialStep(manager, job.id, "MBRS", "2026-12-03")).toMatchObject({ ok: true });
+    expect(await db.auditJob.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({ reportAcknowledgedById: senior.id, mbrsSubmittedById: manager.id });
+    // The other side of the team hears about each date; the person who recorded it does not.
+    expect(await db.notification.count({ where: { jobId: job.id, recipientId: manager.id, kind: "REPORT_ACKNOWLEDGED" } })).toBe(1);
+    expect(await db.notification.count({ where: { jobId: job.id, recipientId: senior.id, kind: "MBRS_SUBMITTED" } })).toBe(1);
+    expect(await db.notification.count({ where: { jobId: job.id, recipientId: senior.id, kind: "REPORT_ACKNOWLEDGED" } })).toBe(0);
   });
 
   it("lets Secretarial record from finalisation onwards, once the team has recorded the XBRL, but not before", async () => {
@@ -200,7 +218,7 @@ describe("printing, billing, MBRS and completion (database)", () => {
 
   it("archives a complete audit only after XBRL, MBRS, Form C and MITRS", async () => {
     const co = await db.client.create({
-      data: { name: `Archive Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, services: ["AUDIT", "TAX"] },
+      data: { name: `Archive Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, services: ["AUDIT", "TAX", "SECRETARIAL"] },
     });
     const job = await db.auditJob.create({ data: { clientId: co.id, year: 2025, stage: "DESPATCH", printedAt: new Date("2026-01-05"), createdById: manager.id } });
     const form = await db.taxJob.create({ data: { clientId: co.id, form: "FORM_C", periodEnd: new Date("2025-12-31"), createdById: manager.id } });
