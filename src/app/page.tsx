@@ -11,6 +11,9 @@ import { TimesheetReminder } from "@/app/timesheet-reminder";
 import { WaitingList } from "@/app/waiting-list";
 import { PageShell } from "@/components/page-shell";
 import { requireStaff } from "@/lib/current-staff";
+import { db } from "@/lib/db";
+import { festiveFor } from "@/lib/home/festive";
+import { todayInMyt } from "@/lib/format";
 import { dayPlanFor } from "@/lib/home/plan-service";
 import { isLeadershipRole } from "@/lib/roles";
 
@@ -33,12 +36,17 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 async function Home({ searchParams }: { searchParams: Promise<RawSearch> }) {
   const staff = await requireStaff();
   const raw = await searchParams;
-  const plan = await dayPlanFor(staff);
+  const today = todayInMyt();
+  const [plan, holidays] = await Promise.all([
+    dayPlanFor(staff),
+    db.publicHoliday.findMany({ where: { date: { gte: new Date(`${today}T00:00:00Z`), lte: new Date(Date.parse(`${today}T00:00:00Z`) + 3 * 86_400_000) } } }),
+  ]);
+  const festive = festiveFor(holidays.map((holiday) => ({ date: holiday.date.toISOString().slice(0, 10), name: holiday.name })), today);
   const leader = isLeadershipRole(staff.role);
 
   return (
     <div className="flex flex-col gap-6">
-      <HomeHeader viewer={staff} todo={plan.lines.length} />
+      <HomeHeader viewer={staff} todo={plan.lines.length} festive={festive} />
       <Notices viewer={staff} />
       <MorningBriefing viewer={staff} />
       <TimesheetReminder viewer={staff} />
