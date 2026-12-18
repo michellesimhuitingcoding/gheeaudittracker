@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
 import { DayPlan } from "@/app/day-plan";
+import { HomeHeader } from "@/app/home-header";
 import { HomeAlerts } from "@/app/home-alerts";
 import { HomeDashboard } from "@/app/home-dashboard";
 import { MorningBriefing } from "@/app/morning-briefing";
@@ -19,7 +20,7 @@ type RawSearch = Record<string, string | string[] | undefined>;
 function Fold({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="rounded-lg border border-line bg-white">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-navy">{title}</summary>
+      <summary className="cursor-pointer px-4 py-3.5 text-base font-semibold text-navy hover:bg-alabaster">{title}</summary>
       <div className="flex flex-col gap-4 border-t border-line p-4">{children}</div>
     </details>
   );
@@ -37,6 +38,7 @@ async function Home({ searchParams }: { searchParams: Promise<RawSearch> }) {
 
   return (
     <div className="flex flex-col gap-6">
+      <HomeHeader viewer={staff} todo={plan.lines.length} />
       <Notices viewer={staff} />
       <MorningBriefing viewer={staff} />
       <TimesheetReminder viewer={staff} />

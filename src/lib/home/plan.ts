@@ -2,7 +2,8 @@ import type { Deadline } from "@/lib/dashboard/summary";
 import type { WaitingItem } from "@/lib/home/waiting";
 
 // One line of the day's plan: what to do, why it is on the list, and where to do it.
-export type PlanLine = { key: string; text: string; why: string; href: string; group: PlanGroup };
+// `action` is the label of the button on the line.
+export type PlanLine = { key: string; text: string; why: string; href: string; group: PlanGroup; action: string };
 export type PlanGroup = "overdue" | "openJobs" | "turn" | "soon" | "alerts" | "count";
 
 // Most urgent first. This is also the order the lines are listed in.
@@ -35,7 +36,7 @@ export function buildPlan(input: PlanInput): PlanLine[] {
   const lines: PlanLine[] = [];
   for (const deadline of input.overdue) {
     const late = -daysFrom(deadline.date, input.today);
-    lines.push({ key: `o-${deadline.href}-${deadline.kind}`, group: "overdue", text: deadline.label, why: `Deadline passed ${plural(late, "day")} ago`, href: deadline.href });
+    lines.push({ key: `o-${deadline.href}-${deadline.kind}`, group: "overdue", text: deadline.label, why: `Deadline passed ${plural(late, "day")} ago`, href: deadline.href, action: "Open job" });
   }
   if (input.toOpen > 0) {
     lines.push({
@@ -44,6 +45,7 @@ export function buildPlan(input: PlanInput): PlanLine[] {
       text: `${plural(input.toOpen, "company", "companies")} waiting for you to open a job`,
       why: "Staff cannot be assigned until the job is opened",
       href: "/open-jobs",
+      action: "Open jobs",
     });
   }
   for (const item of input.waiting) {
@@ -53,11 +55,12 @@ export function buildPlan(input: PlanInput): PlanLine[] {
       text: `${item.clientName}: ${item.what}`,
       why: `${item.stage} · waiting ${item.days === 0 ? "since today" : plural(item.days, "day")}`,
       href: item.href,
+      action: "Open job",
     });
   }
   for (const deadline of input.soon) {
     const left = daysFrom(deadline.date, input.today);
-    lines.push({ key: `s-${deadline.href}-${deadline.kind}`, group: "soon", text: deadline.label, why: left <= 0 ? "Due today" : `Due in ${plural(left, "day")}`, href: deadline.href });
+    lines.push({ key: `s-${deadline.href}-${deadline.kind}`, group: "soon", text: deadline.label, why: left <= 0 ? "Due today" : `Due in ${plural(left, "day")}`, href: deadline.href, action: "Open job" });
   }
   if (input.actionAlerts > 0) {
     lines.push({
@@ -66,6 +69,7 @@ export function buildPlan(input: PlanInput): PlanLine[] {
       text: `${plural(input.actionAlerts, "alert")} need${input.actionAlerts === 1 ? "s" : ""} your action`,
       why: "Queries and requests sent to you",
       href: "/notifications",
+      action: "See alerts",
     });
   }
   for (const plan of input.countPlans) {
@@ -75,6 +79,7 @@ export function buildPlan(input: PlanInput): PlanLine[] {
       text: `${plan.client}: plan the ${plan.counts.join(" and ")} count`,
       why: `Year end in ${plural(plan.daysToYearEnd, "day")} and the job is not opened yet. Ask the Manager.`,
       href: `/clients/${plan.clientId}`,
+      action: "See company",
     });
   }
   // Stable: the groups in order, each keeping the order it was built in.
