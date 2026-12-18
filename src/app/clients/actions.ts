@@ -34,7 +34,7 @@ export async function createClientAction(_prev: FormState, formData: FormData): 
 
 export async function updateClientAction(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  return refresh(await updateClient(actor, id, clientFormValues(formData)));
+  return refresh(await updateClient(actor, id, clientFormValues(formData), { confirmOutstanding: formData.get("confirmOutstanding") === "on" }));
 }
 
 export async function addExternalAuditorAction(

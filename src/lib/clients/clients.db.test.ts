@@ -98,6 +98,18 @@ describe("clients (database)", () => {
     ]);
   });
 
+  it("asks for a tick before change of auditor when a bill is outstanding, then tells the Manager", async () => {
+    const { id, input } = await newClient();
+    await db.client.update({ where: { id }, data: { paymentStatus: "UNPAID" } });
+    expect(await updateClient(admin, id, { ...input, status: "INACTIVE" })).toMatchObject({ ok: false, fieldErrors: { confirmOutstanding: [expect.stringContaining("outstanding bill")] } });
+    expect((await db.client.findUniqueOrThrow({ where: { id } })).status).toBe("ACTIVE");
+    expect(await updateClient(admin, id, { ...input, status: "INACTIVE" }, { confirmOutstanding: true })).toMatchObject({ ok: true });
+    expect(await db.notification.count({ where: { clientId: id, kind: "OUTSTANDING_BILL", recipientId: manager.id } })).toBe(1);
+    const paid = await newClient();
+    await db.client.update({ where: { id: paid.id }, data: { paymentStatus: "PAID" } });
+    expect(await updateClient(admin, paid.id, { ...paid.input, status: "INACTIVE" })).toMatchObject({ ok: true });
+  });
+
   it("lets a Junior be recorded as the source", async () => {
     expect(await createClient(intake, clientInput({ ownerId: junior.id }))).toMatchObject({ ok: true });
   });

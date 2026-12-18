@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { stillOurClient } from "@/lib/clients/working";
 import { addPublicHolidayAction, removePublicHolidayAction } from "@/app/rates/actions";
 import { PublicHolidayForm, RemoveHolidayButton } from "@/app/rates/rate-forms";
 import { NoPermission } from "@/components/no-permission";
@@ -69,7 +70,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
       select: { id: true, entityType: true, services: true, fyeDay: true, fyeMonth: true, incorporationDate: true, ssmExtensions: { select: { kind: true, forDate: true, newDue: true } }, closureCase: { where: { withdrawnAt: null }, select: { id: true } } },
     }),
     db.taxJob.findMany({
-      where: { client: { status: "ACTIVE" } },
+      where: { client: { AND: [{ status: "ACTIVE" }, stillOurClient] } },
       select: {
         clientId: true,
         form: true,

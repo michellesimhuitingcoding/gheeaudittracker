@@ -255,6 +255,8 @@ Retention: 7 years (MIA minimum is 6)
 
 **Client side panel (built).** Its top has Open jobs (for the client's Manager) or Edit client (for other editors). It has no Documents received button and no link at the foot of the Client tab.
 
+**Closing a company with a bill outstanding (built).** Setting a company to Change of auditor, or opening a strike off or winding up case, checks for an outstanding bill: payment status not Paid, or a bill sent to Admin and not yet marked billed. If there is one, the person must tick a confirmation box before it goes ahead, and the company's Manager gets an Outstanding bill notice (FYI) linking to Budget & billing.
+
 **Settings (built).** The Master Admin's Settings page sets the days for the first and urgent deadline reminders, whether and how often overdue ones repeat, whether the Partner is copied, the no-update, quiet tax job and despatch warnings (0 switches one off), popups and chime, no reminders on weekends and public holidays, and the daily backup. The starting values are the ones described in this file; the check-in badge colours do not change. Notices that someone must act on (your turn, reviews, Partner queries, XBRL waiting) cannot be switched off. Changes are written to the audit log and apply from the next daily check.
 
 **Backup (built).** On the office computer the app writes a copy of the whole database once a day, keeps the newest 30, and shows them on the Master Admin's Backup page with a "Back up now" button. The page warns when the newest is more than 2 days old. The folder is `backups` in the app unless `BACKUP_DIR` is set. Restoring is done by hand into a new database (OFFICE-SETUP.md); the app never overwrites data.
@@ -588,3 +590,5 @@ clients, a Partner for everyone. Seniors and Juniors never see them. The job cou
 **Old Bill stage.** Jobs that were waiting at the old Bill stage when printing and billing were joined went back to Printing and billing with their print date kept, so only the billing is left. The old Bill stage stays in old history only.
 
 The Master Listing can also be filtered by accounting year end month (under More filters).
+
+A company with Change of auditor, being struck off or wound up, or removed from the listing is left off the Jobs board, tax jobs, Job Allocation Listing, Open jobs, timesheet job lists, Home, the dashboards and job reminders. Its records stay in the Master Listing (and Strike off & winding up for those cases).

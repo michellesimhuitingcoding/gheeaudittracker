@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { confirmOutstandingError, notifyOutstandingBill, outstandingBill } from "@/lib/clients/outstanding";
 import { Prisma } from "@/generated/prisma/client";
 import type { ClosureStage, ClosureType, Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
@@ -22,7 +23,7 @@ function invalid(error: z.ZodError): Result {
 const NOT_ALLOWED = "Only Secretarial, Managers, Audit Administrative and Admin can change strike off and winding up cases.";
 
 // Opens a case for a client. One case per client.
-export async function createClosureCase(actor: Actor, input: unknown): Promise<Result> {
+export async function createClosureCase(actor: Actor, input: unknown, options: { confirmOutstanding?: boolean } = {}): Promise<Result> {
   const parsed = createClosureSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   if (!canManageClosures(actor.role)) return { ok: false, error: NOT_ALLOWED };
@@ -30,10 +31,12 @@ export async function createClosureCase(actor: Actor, input: unknown): Promise<R
 
   try {
     return await db.$transaction(async (tx) => {
-      const client = await tx.client.findUnique({ where: { id: clientId }, select: { name: true, closureCase: { select: { id: true, withdrawnAt: true } } } });
+      const client = await tx.client.findUnique({ where: { id: clientId }, select: { name: true, managerId: true, paymentStatus: true, closureCase: { select: { id: true, withdrawnAt: true } } } });
       if (!client) return { ok: false, error: "Client not found." };
       const old = client.closureCase;
       if (old && !old.withdrawnAt) return { ok: false, error: "This client already has a strike off or winding up case." };
+      const owed = await outstandingBill(tx, clientId, client.paymentStatus);
+      if (owed && !options.confirmOutstanding) return { ok: false, fieldErrors: confirmOutstandingError(owed) };
 
       // A withdrawn case is opened afresh on the same record, so its history stays with it.
       const data = {
@@ -61,6 +64,7 @@ export async function createClosureCase(actor: Actor, input: unknown): Promise<R
         entityId: made.id,
         changes: { client: client.name, type, applicationDate, cessationDate },
       });
+      if (owed) await notifyOutstandingBill(tx, actor.id, { id: clientId, ...client }, CLOSURE_TYPE_LABELS[type], owed);
       return { ok: true, message: `${CLOSURE_TYPE_LABELS[type]} case opened for ${client.name}.` };
     }, serializable);
   } catch (error) {

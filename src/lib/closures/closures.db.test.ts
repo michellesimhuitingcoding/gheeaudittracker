@@ -17,7 +17,7 @@ async function staff(role: Role, name: string): Promise<Person> {
 
 const client = (extra: Record<string, unknown> = {}) =>
   db.client.create({
-    data: { name: `Closing Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: partner.id, services: ["TAX"], ...extra },
+    data: { name: `Closing Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: partner.id, services: ["TAX"], paymentStatus: "PAID", ...extra },
   });
 
 const details = (extra: Record<string, unknown> = {}) => ({
@@ -140,5 +140,15 @@ describe("strike off and winding up cases", () => {
     });
     await raiseRevisionReminders("2097-01-01");
     expect(await db.taxRevisionReminder.count({ where: { taxJobId: job.id } })).toBe(0);
+  });
+
+  it("asks for a tick when a bill is outstanding, then tells the Manager", async () => {
+    const owing = await client({ paymentStatus: "UNPAID", managerId: manager.id });
+    const input = { clientId: owing.id, type: "STRIKE_OFF", applicationDate: "2026-12-01" };
+    expect(await createClosureCase(secretarial, input)).toMatchObject({ ok: false, fieldErrors: { confirmOutstanding: [expect.stringContaining("Unpaid")] } });
+    expect(await db.closureCase.count({ where: { clientId: owing.id } })).toBe(0);
+    expect(await createClosureCase(secretarial, input, { confirmOutstanding: true })).toMatchObject({ ok: true });
+    const notices = await db.notification.findMany({ where: { clientId: owing.id, kind: "OUTSTANDING_BILL" } });
+    expect(notices.map((row) => row.recipientId)).toEqual([manager.id]);
   });
 });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { stillOurClient } from "@/lib/clients/working";
 import { ActivityBadge } from "@/components/activity-badge";
 import { AvailabilityBadge } from "@/components/availability-badge";
 import { formatDateTime } from "@/lib/format";
@@ -105,7 +106,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
       select: { id: true, name: true, role: true, unavailableFrom: true, unavailableTo: true, unavailableReason: true },
     }),
     db.auditJob.findMany({
-      where: { AND: [showFinalised ? {} : openAuditJobWhere, { client: { removedAt: null } }] },
+      where: { AND: [showFinalised ? {} : openAuditJobWhere, { client: stillOurClient }] },
       select: {
         id: true,
         year: true,
@@ -116,7 +117,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
       },
     }),
     db.taxJob.findMany({
-      where: { AND: [showFinalised ? {} : openTaxJobWhere, { client: { removedAt: null } }] },
+      where: { AND: [showFinalised ? {} : openTaxJobWhere, { client: stillOurClient }] },
       select: {
         id: true,
         form: true,

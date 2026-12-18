@@ -65,6 +65,12 @@ export function CreateClosureForm({
         <textarea name="notes" rows={2} className={inputClass} />
         <FieldError state={state} name="notes" />
       </label>
+      {state && !state.ok && state.fieldErrors?.confirmOutstanding && (
+        <label className="flex items-start gap-2 rounded-md border border-gold p-3 text-sm text-navy md:col-span-2">
+          <input type="checkbox" name="confirmOutstanding" className="mt-1" />
+          {state.fieldErrors.confirmOutstanding[0]}
+        </label>
+      )}
       <div className="flex flex-col gap-2 md:col-span-2">
         <button type="submit" disabled={pending} className={`${primaryButtonClass} self-start`}>
           {pending ? "Opening…" : "Open case"}

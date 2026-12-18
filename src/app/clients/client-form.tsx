@@ -330,6 +330,12 @@ export function ClientForm({
             ))}
           </select>
         </label>
+        {state && !state.ok && state.fieldErrors?.confirmOutstanding && (
+          <label className="flex items-start gap-2 rounded-md border border-gold p-3 text-sm text-navy md:col-span-2">
+            <input type="checkbox" name="confirmOutstanding" className="mt-1" />
+            {state.fieldErrors.confirmOutstanding[0]}
+          </label>
+        )}
         <label className={labelClass}>
           Payment status
           {canEditPayment ? (

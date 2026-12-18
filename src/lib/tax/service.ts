@@ -31,6 +31,7 @@ import { canRecordDocuments } from "@/lib/jobs/documents";
 import { closeTaxClosingTurns, notifyTaxDocsReceived, notifyTaxJobCreated, notifyTaxStageChange, type TaxJobRef } from "@/lib/notifications/tax";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, closingStepDone } from "@/lib/jobs/stages";
 import { formatDate } from "@/lib/deadlines";
+import { stillOurClient } from "@/lib/clients/working";
 import { canAnswerRevision, canCreateTaxJob, canOpenFormEJobs } from "@/lib/tax/permissions";
 import {
   createTaxJobSchema,
@@ -575,7 +576,7 @@ export async function openRevisionReminders(viewer: { id: string; role: Role }, 
       status: "OPEN",
       opensOn: { lte: asDate(today) },
       calculatedDueOn: { gte: asDate(addDays(today, -31)) },
-      taxJob: { periodEnd: { gte: asDate(today) }, client: { AND: [filter, { closureCase: { isNot: { withdrawnAt: null } } }] } },
+      taxJob: { periodEnd: { gte: asDate(today) }, client: { AND: [filter, stillOurClient] } },
     },
     orderBy: { dueOn: "asc" },
     select: {

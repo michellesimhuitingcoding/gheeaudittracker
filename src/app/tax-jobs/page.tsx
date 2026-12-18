@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { stillOurClient } from "@/lib/clients/working";
 import { isTaxJobFinished } from "@/lib/tax/forms";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -37,7 +38,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
 
   // Staff see their own clients' tax jobs and Managers those they manage or sourced.
   const all = await db.taxJob.findMany({
-    where: { client: { AND: [clientListFilter(viewer) ?? { id: "none" }, { removedAt: null }] } },
+    where: { client: { AND: [clientListFilter(viewer) ?? { id: "none" }, stillOurClient] } },
     include: {
       client: { select: { id: true, name: true, entityType: true, closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } }, manager: { select: { name: true } }, senior: { select: { name: true } } } },
     },

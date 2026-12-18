@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { stillOurClient } from "@/lib/clients/working";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { canCheckIn, daysSince } from "@/lib/checkin/activity";
@@ -107,7 +108,7 @@ export async function raiseTaxDespatchChecks(now = new Date(), settings?: Settin
   const { despatchDays } = settings ?? (await getSettings());
   if (!despatchDays) return 0;
   const jobs = await db.taxJob.findMany({
-    where: { stage: "DESPATCH", despatchedAt: null, client: { removedAt: null, closureCase: { isNot: { withdrawnAt: null } } } },
+    where: { stage: "DESPATCH", despatchedAt: null, client: stillOurClient },
     select: {
       id: true,
       form: true,

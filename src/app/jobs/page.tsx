@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { stillOurClient } from "@/lib/clients/working";
 import { BoardColumns, type BoardColumnData } from "@/app/jobs/board-columns";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
@@ -52,7 +53,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
   const [rows, managers, seniors] = await Promise.all([
     db.auditJob.findMany({
       // Archived audits are off the board; they stay on the client's page.
-      where: { archivedAt: null, client: { removedAt: null } },
+      where: { archivedAt: null, client: stillOurClient },
       select: {
         id: true,
         year: true,
