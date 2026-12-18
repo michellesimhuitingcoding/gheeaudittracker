@@ -32,7 +32,7 @@ function Detail({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
       <dt className="text-xs text-navy/80">{label}</dt>
-      <dd className="text-sm text-navy">{value || "—"}</dd>
+      <dd className="rounded-md bg-readonly px-2.5 py-1.5 text-sm text-navy">{value || "—"}</dd>
     </div>
   );
 }

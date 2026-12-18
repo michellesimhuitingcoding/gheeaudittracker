@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
-import { DataTable } from "@/components/ui";
+import { DataTable, ViewOnly } from "@/components/ui";
 import type { Role } from "@/generated/prisma/enums";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -41,8 +41,8 @@ async function Rates() {
         <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/80">Hourly rates</h2>
         <p className="text-sm text-navy/80">
           Manual estimates used for timecost (hours × hourly rate).
-          {!canEditRates && " View only."}
         </p>
+        {!canEditRates && <ViewOnly>View only. Only Audit Administrative and Master Admin change the rates.</ViewOnly>}
         <DataTable className="max-w-3xl">
           <thead>
             <tr>

@@ -8,7 +8,7 @@ import { notFound } from "next/navigation";
 import { Fragment, Suspense } from "react";
 import { ActivityBadge } from "@/components/activity-badge";
 import { PageShell } from "@/components/page-shell";
-import { Card, DataTable, StatusPill } from "@/components/ui";
+import { Card, DataTable, StatusPill, ViewOnly } from "@/components/ui";
 import { lastActivity } from "@/lib/checkin/activity";
 import {
   CLIENT_STATUS_LABELS,
@@ -63,7 +63,7 @@ function Detail({ label, value }: { label: string; value: string | null | undefi
   return (
     <div className="flex flex-col">
       <dt className="text-xs text-navy/80">{label}</dt>
-      <dd className="text-navy">{value || "—"}</dd>
+      <dd className="rounded-md bg-readonly px-2.5 py-1.5 text-navy">{value || "—"}</dd>
     </div>
   );
 }
@@ -125,7 +125,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
             <Detail label="Contact email" value={client.contactEmail} />
             <Detail label="Address" value={client.address} />
           </dl>
-          <p className="text-sm text-navy/80">View only.</p>
+          <ViewOnly>View only. You can read these details but not change them.</ViewOnly>
         </Card>
         {client.auditJobs.some((job) => secretarialSeesJob(job.stage)) && (
           <Card title="Audit jobs for Secretarial">

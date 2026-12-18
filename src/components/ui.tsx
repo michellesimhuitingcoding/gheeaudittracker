@@ -48,6 +48,16 @@ export function Card({ title, children, className = "" }: { title?: ReactNode; c
   );
 }
 
+// Shown where the person can read but not key in. Grey, with a lock, so it never looks like a box you can type in.
+export function ViewOnly({ children }: { children?: ReactNode }) {
+  return (
+    <p role="note" className="flex items-center gap-2 rounded-md bg-readonly px-3 py-2 text-sm font-medium text-navy">
+      <span aria-hidden="true">🔒</span>
+      <span>{children ?? "View only. You cannot change anything here."}</span>
+    </p>
+  );
+}
+
 // A form group: a card whose fields sit in a two-column grid (one on phones).
 export function FormSection({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -58,7 +68,7 @@ export function FormSection({ title, children }: { title: string; children: Reac
 }
 
 export const inputClass =
-  "w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-navy disabled:bg-alabaster";
+  "w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-navy disabled:bg-readonly disabled:text-navy/80";
 export const labelClass = "flex min-w-0 flex-col gap-1.5 text-sm font-medium text-navy";
 export const primaryButtonClass =
   "rounded-md bg-cobalt px-5 py-2 text-sm font-semibold text-white hover:bg-navy disabled:opacity-50";

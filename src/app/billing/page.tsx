@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
-import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
+import { ViewOnly, inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { monthEndFor } from "@/lib/timesheet/month-end";
@@ -96,7 +96,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
             </div>
           )}
           <h2 className="font-semibold">Waiting for Admin to bill</h2>
-          {viewer.role === "MASTER_ADMIN" && <p className="text-navy/80">View only.</p>}
+          {viewer.role === "MASTER_ADMIN" && <ViewOnly>View only. Master Admin reads Budget &amp; billing but does not change it.</ViewOnly>}
           {waiting.length === 0 && <p className="text-navy/80">Nothing is waiting.</p>}
           <ul className="flex flex-col gap-1">
             {waiting.map((company) => (

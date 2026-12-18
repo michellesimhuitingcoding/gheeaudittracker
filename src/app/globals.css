@@ -7,6 +7,8 @@
   --color-gold: #b59428;
   --color-alabaster: #f4f6fa;
   --color-line: #dce2f0;
+  /* Information you can only read (locked boxes and read-only values), so it looks different from a box you can key in. */
+  --color-readonly: #e4e8f1;
   /* Darker gold for text on a gold tint (readable contrast). */
   --color-gold-ink: #8a6d14;
   --font-sans: var(--font-geist-sans);
@@ -30,7 +32,17 @@ body {
   input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
   select,
   textarea {
-    border-color: var(--color-line);
+    border-color: #c3cce2;
+  }
+  /* A locked box is grey and flat; a box you can key in is white with a clear border. */
+  input:disabled:not([type="checkbox"]):not([type="radio"]),
+  select:disabled,
+  textarea:disabled,
+  input[readonly] {
+    background-color: var(--color-readonly);
+    border-color: transparent;
+    color: rgb(19 35 90 / 0.8);
+    cursor: not-allowed;
   }
   input:not([type="checkbox"]):not([type="radio"]):focus,
   select:focus,

@@ -4,7 +4,7 @@ import { openTaxJobWhere } from "@/lib/tax/forms";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
-import { Card, DataTable } from "@/components/ui";
+import { Card, DataTable, ViewOnly } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { COUNTS } from "@/lib/counts/kinds";
@@ -195,7 +195,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
         <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           View
         </button>
-        {!isOwn && <span className="pb-2 text-navy/80">View only. Only {subject.name} can change these entries.</span>}
+        {!isOwn && <ViewOnly>View only. Only {subject.name} can change these entries.</ViewOnly>}
       </form>
 
       <div className="flex flex-wrap items-center gap-3 text-sm">

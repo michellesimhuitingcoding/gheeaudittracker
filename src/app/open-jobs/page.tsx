@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
-import { Card, DataTable, StatusPill, inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
+import { Card, DataTable, StatusPill, ViewOnly, inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import type { Role, TaxForm } from "@/generated/prisma/enums";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { COUNTS } from "@/lib/counts/kinds";
@@ -233,7 +233,7 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
             ) : (
               <>
                 <ReadOnlyList rows={rows} />
-                <p className="text-sm text-navy/80">View only.</p>
+                <ViewOnly>View only. Only the company&apos;s Manager opens jobs.</ViewOnly>
               </>
             )}
           </Card>

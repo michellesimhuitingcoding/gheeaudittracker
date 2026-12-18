@@ -54,10 +54,10 @@ describe("closure permissions", () => {
       expect(canViewClosures(role)).toBe(true);
     }
     for (const role of ["JUNIOR_1", "SENIOR_1"] as const) expect(canViewClosures(role)).toBe(false);
-    for (const role of ["SECRETARIAL", "SECRETARIAL_ASSISTANT", "MANAGER", "SENIOR_MANAGER", "ADMIN", "AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_ASSISTANT"] as const) {
+    for (const role of ["SECRETARIAL", "SECRETARIAL_ASSISTANT", "MANAGER", "SENIOR_MANAGER", "ADMIN", "AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_ASSISTANT", "MASTER_ADMIN"] as const) {
       expect(canManageClosures(role)).toBe(true);
     }
-    for (const role of ["PARTNER", "MASTER_ADMIN", "SENIOR_1"] as const) expect(canManageClosures(role)).toBe(false);
+    for (const role of ["PARTNER", "SENIOR_1"] as const) expect(canManageClosures(role)).toBe(false);
   });
   it("shows the menu link only to roles that may view", () => {
     expect(navItemsFor({ id: "a", role: "SECRETARIAL" }).some((item) => item.key === "closures")).toBe(true);
