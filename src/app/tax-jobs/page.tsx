@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { picLine } from "@/lib/clients/pic-line";
 import { stillOurClient } from "@/lib/clients/working";
 import { isTaxJobFinished } from "@/lib/tax/forms";
 import Link from "next/link";
@@ -43,7 +44,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
   const all = await db.taxJob.findMany({
     where: { client: { AND: [clientListFilter(viewer) ?? { id: "none" }, stillOurClient] } },
     include: {
-      client: { select: { id: true, name: true, entityType: true, closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } }, manager: { select: { name: true } }, senior: { select: { name: true } } } },
+      client: { select: { id: true, name: true, entityType: true, closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } }, manager: { select: { name: true } }, senior: { select: { name: true } }, assignedStaff: { select: { staff: { select: { name: true } } } } } },
     },
   });
   const open = all.filter((job) => showDone || !isTaxJobFinished(job));
@@ -111,7 +112,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
                 <td className="whitespace-nowrap">{job.mitrsUploadedAt ? formatDate(job.mitrsUploadedAt) : "—"}</td>
                 <td className="whitespace-nowrap">{job.taxPaidOn ? formatDate(job.taxPaidOn) : "—"}</td>
                 <td>{job.client.manager?.name ?? "—"}</td>
-                <td>{job.client.senior?.name ?? "—"}</td>
+                <td>{picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name))}</td>
               </tr>
             );
           })}

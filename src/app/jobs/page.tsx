@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { picLine } from "@/lib/clients/pic-line";
 import { stillOurClient } from "@/lib/clients/working";
 import { BoardColumns, type BoardColumnData } from "@/app/jobs/board-columns";
 import { NoPermission } from "@/components/no-permission";
@@ -75,7 +76,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
             seniorId: true,
             manager: { select: { name: true } },
             senior: { select: { name: true } },
-            assignedStaff: { select: { staffId: true } },
+            assignedStaff: { select: { staffId: true, staff: { select: { name: true } } } },
           },
         },
         checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true, staff: { select: { name: true } } } },
@@ -135,7 +136,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
       name: job.client.name,
       closure: job.client.closureCase,
       year: job.year,
-      people: `${job.client.senior?.name ?? "No PIC"} / ${job.client.manager?.name ?? "No Manager"}`,
+      people: `${picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name), "No PIC")} / ${job.client.manager?.name ?? "No Manager"}`,
       days: job.daysInStage,
       tone: daysInStageTone(job.daysInStage),
       updated: job.updated,
