@@ -21,7 +21,7 @@ export async function companiesToOpenFor(viewer: { id: string; role: Role }) {
       services: true,
       fyeDay: true,
       fyeMonth: true,
-      auditJobs: { select: { year: true } },
+      auditJobs: { select: { year: true, needsStockCount: true, needsCashCount: true, needsPpeSighting: true } },
       taxJobs: { select: { form: true, periodEnd: true } },
     },
   });

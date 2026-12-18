@@ -12,7 +12,7 @@ import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
 import { canCreateAuditJob, isAuditable } from "@/lib/jobs/service";
 import { stageLabel } from "@/lib/jobs/stages";
-import type { ToOpen } from "@/lib/jobs/to-open";
+import { WAITING_RED_DAYS, needsCountPlan, type ToOpen } from "@/lib/jobs/to-open";
 import { canOpenJobs, canUseOpenJobs, toOpenFor } from "@/lib/jobs/to-open-service";
 import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, mainFormFor, taxStageName } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
@@ -21,61 +21,107 @@ import { OpenJobsForm } from "./open-jobs-form";
 
 export const metadata: Metadata = { title: "Open jobs" };
 
-type Search = Promise<{ client?: string | string[]; year?: string | string[] }>;
+type Search = Promise<{ client?: string | string[]; year?: string | string[]; month?: string | string[]; overdue?: string | string[] }>;
 
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 const day = (date: string) => formatDate(new Date(`${date}T00:00:00Z`));
 
 const STATUS = { overdue: ["alert", "Overdue"], now: ["gold", "Open now"], plan: ["muted", "Plan ahead"] } as const;
 
-// The companies not yet opened, a year end at a time.
-function ToOpenList({ rows, canOpen }: { rows: ToOpen[]; canOpen: boolean }) {
-  if (rows.length === 0) return <p className="text-sm text-navy/70">Nothing is waiting to be opened.</p>;
-  const groups = new Map<string, ToOpen[]>();
-  for (const row of rows) groups.set(row.yearEnd, [...(groups.get(row.yearEnd) ?? []), row]);
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// The filters keep each other and the chosen company.
+const link = (params: { month?: number; overdue?: boolean; client?: string; year?: number }) => {
+  const query = new URLSearchParams();
+  if (params.month) query.set("month", String(params.month));
+  if (params.overdue) query.set("overdue", "1");
+  if (params.client) query.set("client", params.client);
+  if (params.year) query.set("year", String(params.year));
+  const text = query.toString();
+  return text ? `/open-jobs?${text}` : "/open-jobs";
+};
+
+const chipClass = (on: boolean) =>
+  `rounded-full border px-3 py-1 text-xs font-semibold ${on ? "border-navy bg-navy text-gold" : "border-line bg-white text-navy hover:border-cobalt"}`;
+
+// The year-end month and the overdue switch.
+function Filters({ rows, month, overdue, chosen }: { rows: ToOpen[]; month: number | undefined; overdue: boolean; chosen: { client?: string; year?: number } }) {
+  const inMonth = (number: number) => rows.filter((row) => Number(row.yearEnd.slice(5, 7)) === number).length;
   return (
-    <div className="flex flex-col gap-4">
-      {[...groups].map(([yearEnd, group]) => {
-        const companies = new Set(group.map((row) => row.clientId)).size;
-        return (
-          <section key={yearEnd} className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold text-navy">
-              Year end {day(yearEnd)} · {companies} {companies === 1 ? "company" : "companies"}
-            </h3>
-            <DataTable>
-              <thead>
-                <tr>
-                  <th>Company</th>
-                  <th>Job not opened</th>
-                  <th>Must be submitted by</th>
-                  <th>Status</th>
-                  {canOpen && <th />}
-                </tr>
-              </thead>
-              <tbody>
-                {group.map((row) => (
-                  <tr key={`${row.clientId} ${row.label}`}>
-                    <td>{row.client}</td>
-                    <td>{row.label}</td>
-                    <td className="whitespace-nowrap">{row.due ? day(row.due) : "—"}</td>
-                    <td>
-                      <StatusPill tone={STATUS[row.status][0]}>{STATUS[row.status][1]}</StatusPill>
-                    </td>
-                    {canOpen && (
-                      <td>
-                        <Link href={`/open-jobs?client=${row.clientId}&year=${row.year}#open`} className="font-semibold text-cobalt underline">
-                          Open
-                        </Link>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          </section>
-        );
-      })}
-    </div>
+    <nav aria-label="Filter by year end" className="flex flex-wrap items-center gap-2">
+      <Link href={link({ overdue, ...chosen })} className={chipClass(!month)}>
+        All year ends
+      </Link>
+      {MONTHS.map((name, index) =>
+        inMonth(index + 1) > 0 || month === index + 1 ? (
+          <Link key={name} href={link({ month: index + 1, overdue, ...chosen })} className={chipClass(month === index + 1)}>
+            {name} ({inMonth(index + 1)})
+          </Link>
+        ) : null,
+      )}
+      <Link href={link({ month, overdue: !overdue, ...chosen })} className={`${chipClass(overdue)} ml-auto`}>
+        Overdue only
+      </Link>
+    </nav>
+  );
+}
+
+// The companies not yet opened: overdue first, then open now, then plan ahead.
+function ToOpenList({ rows, canOpen, keep }: { rows: ToOpen[]; canOpen: boolean; keep: { month?: number; overdue: boolean } }) {
+  if (rows.length === 0) return <p className="text-sm text-navy/70">Nothing is waiting to be opened.</p>;
+  return (
+    <DataTable>
+      <thead>
+        <tr>
+          <th>Company</th>
+          <th>Job not opened</th>
+          <th>Waiting</th>
+          <th>Status</th>
+          {canOpen && <th />}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={`${row.clientId} ${row.label}`}>
+            <td className="min-w-44">
+              {row.client}
+              {row.lastCounts.length > 0 && <span className="mt-1 block text-xs text-navy/70">Last year: {row.lastCounts.join(" · ")}</span>}
+              {needsCountPlan(row) && (
+                <span className="mt-1 block text-xs font-semibold text-gold-ink">
+                  Year end in {row.yearEndIn} days. Open the job and assign staff for the count.
+                </span>
+              )}
+            </td>
+            <td className="min-w-40">
+              {row.label}
+              <span className="mt-1 block text-xs text-navy/70">
+                Year end {day(row.yearEnd)}
+                {row.due && ` · submit by ${day(row.due)}`}
+              </span>
+            </td>
+            <td className="whitespace-nowrap">
+              {row.waiting === null ? (
+                "—"
+              ) : row.waiting >= WAITING_RED_DAYS ? (
+                <StatusPill tone="alert">{row.waiting} days</StatusPill>
+              ) : (
+                `${row.waiting} ${row.waiting === 1 ? "day" : "days"}`
+              )}
+            </td>
+            <td>
+              <StatusPill tone={STATUS[row.status][0]}>{STATUS[row.status][1]}</StatusPill>
+            </td>
+            {canOpen && (
+              <td>
+                <Link href={link({ ...keep, client: row.clientId, year: row.year }) + "#open"} className="font-semibold text-cobalt underline">
+                  Open
+                </Link>
+              </td>
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </DataTable>
   );
 }
 
@@ -164,40 +210,57 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
   const viewer = await requireStaff();
   if (!canUseOpenJobs(viewer.role)) return <NoPermission />;
   const search = await searchParams;
-  const { companies, rows } = await toOpenFor(viewer);
+  const { companies, rows: all } = await toOpenFor(viewer);
   const canOpen = canOpenJobs(viewer.role);
   const chosen = one(search.client);
   const asked = Number(one(search.year));
   const year = Number.isInteger(asked) && asked >= 2000 && asked <= 2100 ? asked : new Date().getFullYear();
-  const count = (status: ToOpen["status"]) => rows.filter((row) => row.status === status).length;
+  const askedMonth = Number(one(search.month));
+  const month = Number.isInteger(askedMonth) && askedMonth >= 1 && askedMonth <= 12 ? askedMonth : undefined;
+  const overdue = one(search.overdue) === "1";
+  const rows = all.filter((row) => (!month || Number(row.yearEnd.slice(5, 7)) === month) && (!overdue || row.status === "overdue"));
+  const count = (status: ToOpen["status"]) => all.filter((row) => row.status === status).length;
+  const keep = { month, overdue };
 
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
-      <Card title={`To open · ${count("overdue")} overdue, ${count("now")} to open now, ${count("plan")} to plan ahead`}>
-        <ToOpenList rows={rows} canOpen={canOpen} />
-        {!canOpen && <p className="text-sm text-navy/70">View only.</p>}
-      </Card>
-      {canOpen && (
-        <form className="flex flex-wrap items-end gap-3 text-sm">
-          <label className={labelClass}>
-            Company
-            <select key={chosen} name="client" defaultValue={chosen ?? ""} required className={`${inputClass} !w-80`}>
-              <option value="" disabled>
-                Choose a company
-              </option>
-              {companies.map((company) => (
-                <option key={company.id} value={company.id}>
-                  {company.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="submit" className={primaryButtonClass}>
-            Show
-          </button>
-        </form>
-      )}
-      {canOpen && chosen && <OpenFor viewer={viewer} clientId={chosen} year={year} rows={rows} />}
+    <div className="flex flex-col gap-6">
+      <div className={chosen && canOpen ? "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]" : "max-w-5xl"}>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card title={`To open · ${count("overdue")} overdue, ${count("now")} to open now, ${count("plan")} to plan ahead`}>
+            <Filters rows={all} month={month} overdue={overdue} chosen={{ client: chosen, year: chosen ? year : undefined }} />
+            <ToOpenList rows={rows} canOpen={canOpen} keep={keep} />
+            {!canOpen && <p className="text-sm text-navy/70">View only.</p>}
+          </Card>
+          {canOpen && (
+            <details open={!chosen && all.length === 0} className="text-sm text-navy">
+              <summary className="cursor-pointer font-medium text-cobalt underline">Open a job for a company that is not listed</summary>
+              <form className="mt-2 flex flex-wrap items-end gap-3">
+                <label className={labelClass}>
+                  Company
+                  <select key={chosen} name="client" defaultValue={chosen ?? ""} required className={`${inputClass} !w-80`}>
+                    <option value="" disabled>
+                      Choose a company
+                    </option>
+                    {companies.map((company) => (
+                      <option key={company.id} value={company.id}>
+                        {company.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="submit" className={primaryButtonClass}>
+                  Show
+                </button>
+              </form>
+            </details>
+          )}
+        </div>
+        {canOpen && chosen && (
+          <div className="min-w-0 xl:sticky xl:top-4">
+            <OpenFor viewer={viewer} clientId={chosen} year={year} rows={all} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

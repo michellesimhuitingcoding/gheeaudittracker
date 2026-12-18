@@ -70,8 +70,9 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   const items: NavItem[] = [{ key: "home", label: "Home", href: "/" }];
   if (clientListFilter(staff)) {
     items.push(
-      { key: "clients", label: "Master Listing", href: "/clients" },
+      // A Manager must open a job before anyone can be assigned, so it comes first.
       ...(isManagerRole(staff.role) || staff.role === "MASTER_ADMIN" ? [{ key: "openJobs" as const, label: "Open jobs", href: "/open-jobs" }] : []),
+      { key: "clients", label: "Master Listing", href: "/clients" },
       { key: "jobs", label: "Jobs", href: "/jobs" },
       { key: "calendar", label: "Calendar", href: "/calendar" },
     );
