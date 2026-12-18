@@ -18,7 +18,7 @@ import { canOpenJobs, canUseOpenJobs, toOpenFor } from "@/lib/jobs/to-open-servi
 import { OTHER_SERVICE_IDEAS, TAX_FORM_GROUPS, TAX_FORM_LABELS, TAX_FORM_NAMES, mainFormFor, taxStageName } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
 import { openJobsAction } from "../clients/actions";
-import { GROUP_FORM_ID, GroupOpenForm, type GroupRow } from "./group-form";
+import { OpenList, type OpenRow } from "./group-form";
 import { openGroupAction, undoOpenedAction } from "./group-actions";
 import { OpenJobsForm } from "./open-jobs-form";
 
@@ -48,92 +48,60 @@ const chipClass = (on: boolean) =>
   `rounded-full border px-3 py-1 text-xs font-semibold ${on ? "border-navy bg-navy text-gold" : "border-line bg-white text-navy hover:border-cobalt"}`;
 
 // The year-end month and the overdue switch.
-function Filters({ rows, month, overdue, chosen }: { rows: ToOpen[]; month: number | undefined; overdue: boolean; chosen: { client?: string; year?: number } }) {
+function Filters({ rows, month, overdue }: { rows: ToOpen[]; month: number | undefined; overdue: boolean }) {
   const inMonth = (number: number) => rows.filter((row) => Number(row.yearEnd.slice(5, 7)) === number).length;
   return (
     <nav aria-label="Filter by year end" className="flex flex-wrap items-center gap-2">
-      <Link href={link({ overdue, ...chosen })} className={chipClass(!month)}>
+      <Link href={link({ overdue })} className={chipClass(!month)}>
         All year ends
       </Link>
       {MONTHS.map((name, index) =>
         inMonth(index + 1) > 0 || month === index + 1 ? (
-          <Link key={name} href={link({ month: index + 1, overdue, ...chosen })} className={chipClass(month === index + 1)}>
+          <Link key={name} href={link({ month: index + 1, overdue })} className={chipClass(month === index + 1)}>
             {name} ({inMonth(index + 1)})
           </Link>
         ) : null,
       )}
-      <Link href={link({ month, overdue: !overdue, ...chosen })} className={`${chipClass(overdue)} ml-auto`}>
+      <Link href={link({ month, overdue: !overdue })} className={`${chipClass(overdue)} ml-auto`}>
         Overdue only
       </Link>
     </nav>
   );
 }
 
-// The companies not yet opened: overdue first, then open now, then plan ahead.
-function ToOpenList({ rows, canOpen, keep }: { rows: ToOpen[]; canOpen: boolean; keep: { month?: number; overdue: boolean } }) {
-  const pickKey = (row: ToOpen) => `${row.clientId}|${row.year}|${row.form ?? ""}`;
+// The list for someone who cannot open jobs (the Master Admin reads it).
+function ReadOnlyList({ rows }: { rows: ToOpen[] }) {
   if (rows.length === 0) return <p className="text-sm text-navy/70">Nothing is waiting to be opened.</p>;
   return (
     <DataTable>
       <thead>
         <tr>
-          {canOpen && <th className="w-8" />}
           <th>Company</th>
           <th>Job not opened</th>
-          <th>Waiting</th>
           <th>Status</th>
-          {canOpen && <th />}
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <tr key={`${row.clientId} ${row.label}`}>
-            {canOpen && (
-              <td>
-                <input type="checkbox" name="pick" value={pickKey(row)} form={GROUP_FORM_ID} aria-label={`Tick ${row.client}, ${row.label}`} className="h-4 w-4" />
-              </td>
-            )}
-            <td className="min-w-44">
-              {row.client}
-              {row.lastCounts.length > 0 && <span className="mt-1 block text-xs text-navy/70">Last year: {row.lastCounts.join(" · ")}</span>}
-              {needsCountPlan(row) && (
-                <span className="mt-1 block text-xs font-semibold text-gold-ink">
-                  Year end in {row.yearEndIn} days. Open the job and assign staff for the count.
-                </span>
-              )}
-            </td>
-            <td className="min-w-40">
+            <td>{row.client}</td>
+            <td>
               {row.label}
-              <span className="mt-1 block text-xs text-navy/70">
-                Year end {day(row.yearEnd)}
-                {row.due && ` · submit by ${day(row.due)}`}
-              </span>
-            </td>
-            <td className="whitespace-nowrap">
-              {row.waiting === null ? (
-                "—"
-              ) : row.waiting >= WAITING_RED_DAYS ? (
-                <StatusPill tone="alert">{row.waiting} days</StatusPill>
-              ) : (
-                `${row.waiting} ${row.waiting === 1 ? "day" : "days"}`
-              )}
+              <span className="mt-1 block text-xs text-navy/70">{detailOf(row)}</span>
             </td>
             <td>
-              <StatusPill tone={STATUS[row.status][0]}>{STATUS[row.status][1]}</StatusPill>
+              <StatusPill tone={toneOf(row)}>{statusOf(row)}</StatusPill>
             </td>
-            {canOpen && (
-              <td>
-                <Link href={link({ ...keep, client: row.clientId, year: row.year }) + "#open"} className="font-semibold text-cobalt underline">
-                  Open
-                </Link>
-              </td>
-            )}
           </tr>
         ))}
       </tbody>
     </DataTable>
   );
 }
+
+const detailOf = (row: ToOpen) => `Year end ${day(row.yearEnd)}${row.due ? ` · submit by ${day(row.due)}` : ""}`;
+const statusOf = (row: ToOpen) => (row.waiting === null ? STATUS[row.status][1] : `${STATUS[row.status][1]} · ${row.waiting} ${row.waiting === 1 ? "day" : "days"}`);
+const toneOf = (row: ToOpen): "alert" | "gold" | "muted" => (row.status === "overdue" || (row.waiting ?? 0) >= WAITING_RED_DAYS ? "alert" : STATUS[row.status][0] === "gold" ? "gold" : "muted");
 
 // The form for one company, with the jobs waiting for that year already ticked.
 async function OpenFor({ viewer, clientId, year, rows }: { viewer: { id: string; role: Role }; clientId: string; year: number; rows: ToOpen[] }) {
@@ -230,15 +198,19 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
   const overdue = one(search.overdue) === "1";
   const rows = all.filter((row) => (!month || Number(row.yearEnd.slice(5, 7)) === month) && (!overdue || row.status === "overdue"));
   const count = (status: ToOpen["status"]) => all.filter((row) => row.status === status).length;
-  const keep = { month, overdue };
   const seniorOf = new Map(companies.map((company) => [company.id, company.seniorId ?? ""]));
-  const groupRows: GroupRow[] = rows.map((row) => ({
+  const openRows: OpenRow[] = rows.map((row) => ({
     key: `${row.clientId}|${row.year}|${row.form ?? ""}`,
     clientId: row.clientId,
     client: row.client,
     year: row.year,
     form: row.form,
     label: row.label,
+    detail: detailOf(row),
+    status: statusOf(row),
+    tone: toneOf(row),
+    hint: row.lastCounts.length > 0 ? `Last year: ${row.lastCounts.join(" · ")}` : null,
+    warning: needsCountPlan(row) ? `Year end in ${row.yearEndIn} days. Open the job and assign staff for the count.` : null,
     seniorId: seniorOf.get(row.clientId) ?? "",
   }));
   const people = canOpen ? await clientPeopleOptions() : null;
@@ -246,44 +218,50 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className={chosen && canOpen ? "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]" : "max-w-5xl"}>
+      <div className="flex max-w-6xl flex-col gap-4">
         <div className="flex min-w-0 flex-col gap-4">
           <Card title={`To open · ${count("overdue")} overdue, ${count("now")} to open now, ${count("plan")} to plan ahead`}>
-            <Filters rows={all} month={month} overdue={overdue} chosen={{ client: chosen, year: chosen ? year : undefined }} />
-            <ToOpenList rows={rows} canOpen={canOpen} keep={keep} />
-            {!canOpen && <p className="text-sm text-navy/70">View only.</p>}
+            <Filters rows={all} month={month} overdue={overdue} />
+            {canOpen && people ? (
+              <OpenList
+                action={openGroupAction}
+                rows={openRows}
+                seniors={people.seniors}
+                assignable={people.assignable}
+                counts={COUNTS.map((item) => ({ value: item.kind, label: item.label }))}
+              />
+            ) : (
+              <>
+                <ReadOnlyList rows={rows} />
+                <p className="text-sm text-navy/70">View only.</p>
+              </>
+            )}
           </Card>
-          {people && (
-            <GroupOpenForm
-              action={openGroupAction}
-              rows={groupRows}
-              seniors={people.seniors}
-              assignable={people.assignable}
-              counts={groupRows.some((row) => row.form === null) ? COUNTS.map((count) => ({ value: count.kind, label: count.label })) : []}
-            />
-          )}
           {today.length > 0 && (
-            <Card title="Opened by you today">
-              <p className="text-sm text-navy/75">Changed your mind? A job can be undone today, as long as nothing has been done on it. Who was put in charge stays.</p>
-              <ul className="flex flex-col divide-y divide-line text-sm">
-                {today.map((job) => (
-                  <li key={`${job.kind}-${job.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <span>
-                      <span className="font-medium">{job.client}</span> · {job.label}
-                    </span>
-                    <form action={undoOpenedAction.bind(null, job.kind, job.id)}>
-                      <button type="submit" className={secondaryButtonClass}>
-                        Undo
-                      </button>
-                    </form>
-                  </li>
-                ))}
-              </ul>
-            </Card>
+            <details className="rounded-lg border border-line bg-white text-sm text-navy">
+              <summary className="cursor-pointer px-4 py-3 font-semibold">Opened by you today ({today.length}). Open this to undo one.</summary>
+              <div className="flex flex-col gap-2 border-t border-line p-4">
+                <p className="text-navy/75">A job can be undone today, as long as nothing has been done on it. Who was put in charge stays.</p>
+                <ul className="flex flex-col divide-y divide-line">
+                  {today.map((job) => (
+                    <li key={`${job.kind}-${job.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span>
+                        <span className="font-medium">{job.client}</span> · {job.label}
+                      </span>
+                      <form action={undoOpenedAction.bind(null, job.kind, job.id)}>
+                        <button type="submit" className={secondaryButtonClass}>
+                          Undo
+                        </button>
+                      </form>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </details>
           )}
           {canOpen && (
             <details open={!chosen && all.length === 0} className="text-sm text-navy">
-              <summary className="cursor-pointer font-medium text-cobalt underline">Open a job for a company that is not listed</summary>
+              <summary className="cursor-pointer font-medium text-cobalt underline">Need a job that is not in the list? (extra tax forms, other services)</summary>
               <form className="mt-2 flex flex-wrap items-end gap-3">
                 <label className={labelClass}>
                   Company
@@ -306,7 +284,7 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
           )}
         </div>
         {canOpen && chosen && (
-          <div className="min-w-0 xl:sticky xl:top-4">
+          <div className="min-w-0">
             <OpenFor viewer={viewer} clientId={chosen} year={year} rows={all} />
           </div>
         )}
