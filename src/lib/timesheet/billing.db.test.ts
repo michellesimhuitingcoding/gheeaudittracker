@@ -92,8 +92,24 @@ describe("job page actions (database)", () => {
 
     expect(await markTimeBilled(senior, rows[0].id)).toMatchObject({ ok: false });
     expect(await markTimeBilled(manager, rows[0].id)).toMatchObject({ ok: false });
-    expect(await markTimeBilled(admin, rows[0].id)).toMatchObject({ ok: true });
+    // Admin must give an invoice number for a charged bill.
+    expect(await markTimeBilled(admin, rows[0].id)).toMatchObject({ ok: false });
+    expect(await markTimeBilled(admin, rows[0].id, "bad;drop")).toMatchObject({ ok: false });
+    expect(await markTimeBilled(admin, rows[0].id, "INV-001")).toMatchObject({ ok: true });
     expect(await db.timeBilling.count({ where: { groupId: rows[0].groupId, billedAt: null } })).toBe(0);
+    expect(await db.timeBilling.count({ where: { groupId: rows[0].groupId, invoiceNo: "INV-001" } })).toBe(2);
     expect(await open()).toHaveLength(0);
+  });
+
+  it("needs a reason for no charge, and needs no invoice number when nothing is charged", async () => {
+    const { clientId, year } = await db.auditJob.findUniqueOrThrow({ where: { id: jobId }, select: { clientId: true, year: true } });
+    await db.timeBilling.deleteMany({ where: { jobId } });
+    expect(await sendCompanyBill(manager, clientId, year, { auditNoCharge: true }, now)).toMatchObject({ ok: false });
+    expect(await sendCompanyBill(manager, clientId, year, { auditNoCharge: true, auditReason: "ab" }, now)).toMatchObject({ ok: false });
+    expect(await sendCompanyBill(manager, clientId, year, { auditNoCharge: true, auditReason: "Goodwill" }, now)).toMatchObject({ ok: true });
+    const row = await db.timeBilling.findFirstOrThrow({ where: { jobId, billedAt: null } });
+    expect(Number(row.amount)).toBe(0);
+    expect(row.noChargeReason).toBe("Goodwill");
+    expect(await markTimeBilled(admin, row.id)).toMatchObject({ ok: true });
   });
 });

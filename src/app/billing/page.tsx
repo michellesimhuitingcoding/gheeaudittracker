@@ -6,6 +6,7 @@ import { PageShell } from "@/components/page-shell";
 import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
+import { UNBILLED_FLAG_DAYS, daysWaitingFor } from "@/lib/timesheet/billing";
 import { canViewBilling, seesEveryBill } from "@/lib/timesheet/lock";
 import { BillingTab } from "./billing-tab";
 
@@ -30,11 +31,15 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
       name: true,
       managerId: true,
       partnerId: true,
-      auditJobs: { select: { timeBillings: { where: { billedAt: null }, select: { id: true } } } },
-      taxJobs: { select: { timeBillings: { where: { billedAt: null }, select: { id: true } } } },
+      auditJobs: { select: { timeBillings: { where: { billedAt: null }, select: { id: true, sentAt: true } } } },
+      taxJobs: { select: { timeBillings: { where: { billedAt: null }, select: { id: true, sentAt: true } } } },
     },
   });
   const client = companies.find((company) => company.id === chosen);
+  const today = new Date();
+  // The oldest unbilled bill decides how long a company has been waiting.
+  const oldestDays = (company: (typeof companies)[number]) =>
+    Math.max(0, ...[...company.auditJobs, ...company.taxJobs].flatMap((job) => job.timeBillings.map((bill) => daysWaitingFor(bill.sentAt, today))));
   const waiting = companies.filter((company) => [...company.auditJobs, ...company.taxJobs].some((job) => job.timeBillings.length > 0));
 
   return (
@@ -74,6 +79,9 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
                 <Link href={`/billing?client=${company.id}`} className="underline">
                   {company.name}
                 </Link>
+                <span className={oldestDays(company) >= UNBILLED_FLAG_DAYS ? "ml-2 font-semibold text-red-700" : "ml-2 text-navy/70"}>
+                  {oldestDays(company)} days{oldestDays(company) >= UNBILLED_FLAG_DAYS ? " · over 30 days" : ""}
+                </span>
               </li>
             ))}
           </ul>

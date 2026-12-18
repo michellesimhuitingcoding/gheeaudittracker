@@ -126,6 +126,29 @@ export function TimesheetLockButton({ action, label }: { action: Action; label: 
   );
 }
 
+// Admin records the invoice number when marking a bill raised. A bill that is all no charge needs none.
+export function MarkBilledForm({ action, needsInvoice }: { action: Action; needsInvoice: boolean }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-2">
+      {needsInvoice && (
+        <label className={labelClass}>
+          Invoice no.
+          <input name="invoiceNo" required maxLength={40} className={`${inputClass} !w-44`} />
+          <FieldError state={state} name="invoiceNo" />
+        </label>
+      )}
+      <button type="submit" disabled={pending} className={primaryButtonClass}>
+        {pending ? "Saving…" : needsInvoice ? "Mark billed" : "Record no charge"}
+      </button>
+      <div className="w-full">
+        <FormMessage state={state} />
+      </div>
+    </form>
+  );
+}
+
 export function PreAuditDeadlineForm({ action, current }: { action: Action; current: string | null }) {
   const [state, onSubmit, pending] = useFormAction(action);
 

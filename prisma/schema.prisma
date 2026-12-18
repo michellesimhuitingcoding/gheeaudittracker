@@ -442,6 +442,10 @@ model TimeBilling {
   billedAt   DateTime?
   // Rows sent together as one bill for the company (audit and tax services) share this.
   groupId    String?
+  // Admin enters the invoice number when marking a bill raised. Not needed for a part with no charge.
+  invoiceNo  String?
+  // Set instead of an amount when the Manager decides not to charge for that part.
+  noChargeReason String?
 
   @@index([groupId])
   @@index([jobId, upTo])

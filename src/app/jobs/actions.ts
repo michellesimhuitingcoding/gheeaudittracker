@@ -161,9 +161,9 @@ export async function assignJobTeamAction(jobId: string, _prev: FormState, formD
   return result;
 }
 
-export async function markTimeBilledAction(billingId: string): Promise<FormState> {
+export async function markTimeBilledAction(billingId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  const result = await markTimeBilled(actor, billingId);
+  const result = await markTimeBilled(actor, billingId, formData.get("invoiceNo") ?? undefined);
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }
