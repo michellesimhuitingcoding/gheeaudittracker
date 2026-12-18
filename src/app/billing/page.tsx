@@ -22,7 +22,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
   const billed = { timeBillings: { some: {} } };
   const companies = await db.client.findMany({
     where: admin
-      ? { OR: [{ auditJobs: { some: billed } }, { taxJobs: { some: billed } }] }
+      ? { OR: [{ auditJobs: { some: billed } }, { taxJobs: { some: billed } }, { adminTimeBillings: { some: {} } }] }
       : { removedAt: null, OR: [{ managerId: viewer.id }, { partnerId: viewer.id }] },
     orderBy: { name: "asc" },
     select: {
@@ -30,12 +30,15 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
       name: true,
       managerId: true,
       partnerId: true,
+      status: true,
+      closureCase: { where: { withdrawnAt: null }, select: { id: true } },
+      adminTimeBillings: { where: { billedAt: null }, select: { id: true } },
       auditJobs: { select: { timeBillings: { where: { billedAt: null }, select: { id: true } } } },
       taxJobs: { select: { timeBillings: { where: { billedAt: null }, select: { id: true } } } },
     },
   });
   const client = companies.find((company) => company.id === chosen);
-  const waiting = companies.filter((company) => [...company.auditJobs, ...company.taxJobs].some((job) => job.timeBillings.length > 0));
+  const waiting = companies.filter((company) => company.adminTimeBillings.length > 0 || [...company.auditJobs, ...company.taxJobs].some((job) => job.timeBillings.length > 0));
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -61,7 +64,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
       {client ? (
         <>
           <h2 className="text-xl font-semibold text-navy">{client.name}</h2>
-          <BillingTab key={client.id} viewer={viewer} client={client} />
+          <BillingTab key={client.id} viewer={viewer} client={client} closed={client.status === "INACTIVE" || client.closureCase !== null} />
         </>
       ) : (
         <div className="flex flex-col gap-2 text-sm text-navy">

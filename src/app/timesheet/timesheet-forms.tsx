@@ -120,7 +120,7 @@ export function EntryForm({
             className={`${inputClass} disabled:bg-alabaster disabled:text-navy/50`}
           >
             <option value="">{noJob ? "— No job for this category —" : "— Choose a job —"}</option>
-            {["Audit Jobs", "Tax Jobs"].map((group) => (
+            {["Audit Jobs", "Tax Jobs", "Clearance / admin work"].map((group) => (
               <optgroup key={group} label={group}>
                 {jobs
                   .filter((job) => (job.group ?? "Audit Jobs") === group)

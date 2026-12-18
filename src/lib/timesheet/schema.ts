@@ -28,6 +28,11 @@ export const timesheetEntrySchema = z
       .string()
       .optional()
       .transform((value) => (value ? value : null)),
+    // Admin work for a closed company: logged as Work, with no job (the form sends "client:<id>").
+    clientId: z
+      .string()
+      .optional()
+      .transform((value) => (value ? value : null)),
     // A tax job instead of an audit job (the form sends "tax:<id>" in the job box).
     taxJobId: z
       .string()
@@ -57,11 +62,17 @@ export const timesheetEntrySchema = z
       .transform((value) => (value ? value : null)),
   })
   .superRefine((entry, ctx) => {
-    if (!NO_JOB_CATEGORIES.includes(entry.category) && !entry.jobId && !entry.taxJobId) {
+    if (!NO_JOB_CATEGORIES.includes(entry.category) && !entry.jobId && !entry.taxJobId && !entry.clientId) {
       ctx.addIssue({ code: "custom", path: ["jobId"], message: "Choose a job." });
     }
     if (COUNT_CATEGORIES.includes(entry.category) && entry.taxJobId) {
       ctx.addIssue({ code: "custom", path: ["jobId"], message: "Counts are logged to an audit job." });
+    }
+    if (entry.clientId && (entry.jobId || entry.taxJobId)) {
+      ctx.addIssue({ code: "custom", path: ["jobId"], message: "Choose one job." });
+    }
+    if (entry.clientId && entry.category !== "WORK") {
+      ctx.addIssue({ code: "custom", path: ["category"], message: "Admin work for a company is logged as Work." });
     }
     if (entry.jobId && entry.taxJobId) {
       ctx.addIssue({ code: "custom", path: ["jobId"], message: "Choose one job." });
@@ -71,7 +82,7 @@ export const timesheetEntrySchema = z
     }
   })
   // Training/CPD and Admin & Internal Ops are never charged to a job.
-  .transform((entry) => (NO_JOB_CATEGORIES.includes(entry.category) ? { ...entry, jobId: null, taxJobId: null } : entry));
+  .transform((entry) => (NO_JOB_CATEGORIES.includes(entry.category) ? { ...entry, jobId: null, taxJobId: null, clientId: null } : entry));
 
 export type TimesheetEntryInput = z.infer<typeof timesheetEntrySchema>;
 
@@ -83,11 +94,13 @@ export function timesheetFormValues(formData: FormData) {
   // One job box holds both kinds of job: "tax:<id>" is a tax job.
   const job = text("jobId") ?? "";
   const isTax = job.startsWith("tax:");
+  const isClient = job.startsWith("client:");
   return {
     date: text("date"),
     category: text("category"),
-    jobId: isTax ? "" : job,
+    jobId: isTax || isClient ? "" : job,
     taxJobId: isTax ? job.slice(4) : "",
+    clientId: isClient ? job.slice(7) : "",
     hours: text("hours"),
     note: text("note"),
     aiAssisted: text("aiAssisted"),

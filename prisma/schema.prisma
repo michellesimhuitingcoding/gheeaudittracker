@@ -199,6 +199,8 @@ enum AuditBy {
 
 // WORKFLOW.md §5 client fields.
 model Client {
+  adminTimeEntries TimesheetEntry[]
+  adminTimeBillings TimeBilling[]
   id                String        @id @default(cuid())
   name              String
   entityType        EntityType
@@ -424,6 +426,9 @@ model TimeBilling {
   job        AuditJob? @relation(fields: [jobId], references: [id], onDelete: Restrict)
   taxJobId   String?
   taxJob     TaxJob?   @relation(fields: [taxJobId], references: [id], onDelete: Restrict)
+  // Admin work billed for the company itself.
+  clientId   String?
+  client     Client?   @relation(fields: [clientId], references: [id], onDelete: Restrict)
   upTo       DateTime  @db.Date
   hours      Decimal   @db.Decimal(8, 2)
   // The figure the Manager settled on for Admin to bill.
@@ -438,6 +443,7 @@ model TimeBilling {
   groupId    String?
 
   @@index([groupId])
+  @@index([clientId, upTo])
   @@index([jobId, upTo])
   @@index([taxJobId, upTo])
 }
@@ -716,6 +722,9 @@ model TimesheetEntry {
   job        AuditJob?         @relation(fields: [jobId], references: [id], onDelete: Restrict)
   taxJobId   String?
   taxJob     TaxJob?           @relation(fields: [taxJobId], references: [id], onDelete: Restrict)
+  // Admin work for a company that has changed auditor or is closing: no job is open for it.
+  clientId   String?
+  client     Client?           @relation(fields: [clientId], references: [id], onDelete: Restrict)
   date       DateTime          @db.Date
   hours      Decimal           @db.Decimal(4, 2)
   category   TimesheetCategory
@@ -726,6 +735,7 @@ model TimesheetEntry {
   updatedAt  DateTime          @updatedAt
 
   @@index([staffId, date])
+  @@index([clientId])
   @@index([jobId])
   @@index([taxJobId])
 }

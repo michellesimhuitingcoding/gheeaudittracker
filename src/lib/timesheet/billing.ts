@@ -168,6 +168,74 @@ export async function sendCompanyBill(
   }, serializable);
 }
 
+// The day up to which a company's admin work has been settled or sent, so time up to it is locked.
+export async function adminLockedUpTo(tx: Tx, clientId: string): Promise<Date | null> {
+  const row = await tx.timeBilling.aggregate({ where: { clientId }, _max: { upTo: true } });
+  return row._max.upTo;
+}
+
+// The Manager or Partner settles the company's admin work since the last time: an amount for Admin to
+// bill, or No charge (which settles it at once). Sending again before Admin has billed replaces it.
+export async function sendAdminWorkBill(
+  actor: Actor,
+  clientId: string,
+  input: { amount?: unknown; noCharge?: boolean },
+  now = new Date(),
+): Promise<Result> {
+  const amount = input.noCharge ? 0 : billAmount(input.amount);
+  if (amount === false) return { ok: false, fieldErrors: { amount: ["Enter a valid amount."] } };
+  if (amount === null) return { ok: false, fieldErrors: { amount: ["Enter the amount, or choose No charge."] } };
+
+  return db.$transaction(async (tx) => {
+    const client = await tx.client.findUnique({ where: { id: clientId }, select: { name: true, managerId: true, partnerId: true } });
+    if (!client) return { ok: false, error: "Client not found." };
+    if (!canAdvanceLock(actor, client, "REVIEWED")) {
+      return { ok: false, error: "Only the client's Manager or Partner can settle its admin work." };
+    }
+    const settled = await tx.timeBilling.aggregate({ where: { clientId, billedAt: { not: null } }, _max: { upTo: true } });
+    const sum = await tx.timesheetEntry.aggregate({
+      where: { clientId, category: { in: BILLABLE_CATEGORIES.slice() }, ...(settled._max.upTo ? { date: { gt: settled._max.upTo } } : {}) },
+      _sum: { hours: true },
+    });
+    const hours = Number(sum._sum.hours ?? 0);
+    if (hours === 0) return { ok: false, error: "There is no new admin work to settle." };
+
+    await tx.timeBilling.deleteMany({ where: { clientId, billedAt: null } });
+    const free = amount === 0;
+    await tx.timeBilling.create({
+      data: {
+        clientId,
+        upTo: new Date(`${todayInMyt(now)}T00:00:00Z`),
+        hours: hours.toFixed(2),
+        amount: amount.toFixed(2),
+        sentById: actor.id,
+        sentAt: now,
+        groupId: randomUUID(),
+        ...(free ? { billedById: actor.id, billedAt: now } : {}),
+      },
+    });
+    if (!free) {
+      const admins = await tx.staff.findMany({ where: { active: true, role: { in: [...BILLING_ROLES] } }, select: { id: true } });
+      await tx.notification.createMany({
+        data: admins.map((admin) => ({
+          recipientId: admin.id,
+          clientId,
+          kind: "TIME_TO_BILL" as const,
+          message: `${client.name}, admin work: ${formatRinggit(amount)} is ready to bill.`,
+        })),
+      });
+    }
+    await recordAudit(tx, {
+      action: "TIMESHEET_SENT_TO_BILL",
+      actorId: actor.id,
+      entityType: "Client",
+      entityId: clientId,
+      changes: { adminWork: true, hours: hours.toFixed(2), amount: free ? "No charge" : amount.toFixed(2) },
+    });
+    return { ok: true, message: free ? "Settled as no charge." : `${formatRinggit(amount)} sent to Admin to bill.` };
+  }, serializable);
+}
+
 // Only Admin records that the bill has been raised.
 export async function markTimeBilled(actor: Actor, billingId: string): Promise<Result> {
   return db.$transaction(async (tx) => {
@@ -178,19 +246,19 @@ export async function markTimeBilled(actor: Actor, billingId: string): Promise<R
         taxJob: { select: { clientId: true, client: { select: { managerId: true, partnerId: true } } } },
       },
     });
-    const owner = row?.job ?? row?.taxJob;
-    if (!row || !owner) return { ok: false, error: "Nothing to bill was found." };
+    const ownerId = row?.job?.clientId ?? row?.taxJob?.clientId ?? row?.clientId;
+    if (!row || !ownerId) return { ok: false, error: "Nothing to bill was found." };
     if (!BILLING_ROLES.includes(actor.role)) return { ok: false, error: "Only Admin can mark this billed." };
     if (row.billedAt) return { ok: false, error: "This is already marked billed." };
 
     const parts = row.groupId ? await tx.timeBilling.findMany({ where: { groupId: row.groupId, billedAt: null } }) : [row];
     await tx.timeBilling.updateMany({ where: { id: { in: parts.map((part) => part.id) } }, data: { billedById: actor.id, billedAt: new Date() } });
-    await tx.notification.updateMany({ where: { clientId: owner.clientId, kind: "TIME_TO_BILL", closedAt: null }, data: { closedAt: new Date() } });
+    await tx.notification.updateMany({ where: { clientId: ownerId, kind: "TIME_TO_BILL", closedAt: null }, data: { closedAt: new Date() } });
     await recordAudit(tx, {
       action: "TIMESHEET_TIME_BILLED",
       actorId: actor.id,
       entityType: "Client",
-      entityId: owner.clientId,
+      entityId: ownerId,
       changes: { amount: parts.reduce((sum, part) => sum + Number(part.amount), 0).toFixed(2) },
     });
     return { ok: true, message: "Marked billed." };

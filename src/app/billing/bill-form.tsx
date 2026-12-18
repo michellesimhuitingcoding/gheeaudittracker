@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { FieldError, FormMessage } from "@/components/form-message";
-import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
+import { inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
 import type { FormState } from "@/lib/form-state";
 
@@ -39,6 +39,38 @@ export function CompanyBillForm({ action, parts }: { action: (state: FormState, 
       <button type="submit" disabled={pending} className={primaryButtonClass}>
         {pending ? "Sending…" : "Send to Admin to bill"}
       </button>
+      <FormMessage state={state} />
+    </form>
+  );
+}
+
+// Admin work for a closed company: an amount for Admin to bill, or no charge.
+export function AdminWorkBillForm({
+  action,
+  timeCost,
+  current,
+}: {
+  action: (state: FormState, formData: FormData) => Promise<FormState>;
+  timeCost: string;
+  current: string;
+}) {
+  const [state, onSubmit, pending] = useFormAction(action);
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col items-start gap-3">
+      <label className={labelClass}>
+        Amount to bill (RM)
+        <span className="text-xs font-normal text-navy/60">time cost {timeCost}</span>
+        <input name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" defaultValue={current} className={`${inputClass} !w-48`} />
+        <FieldError state={state} name="amount" />
+      </label>
+      <div className="flex flex-wrap gap-3">
+        <button type="submit" name="decision" value="send" disabled={pending} className={primaryButtonClass}>
+          {pending ? "Sending…" : "Send to Admin to bill"}
+        </button>
+        <button type="submit" name="decision" value="none" disabled={pending} className={secondaryButtonClass}>
+          No charge
+        </button>
+      </div>
       <FormMessage state={state} />
     </form>
   );

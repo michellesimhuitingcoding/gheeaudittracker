@@ -592,3 +592,5 @@ clients, a Partner for everyone. Seniors and Juniors never see them. The job cou
 The Master Listing can also be filtered by accounting year end month (under More filters).
 
 A company with Change of auditor, being struck off or wound up, or removed from the listing is left off the Jobs board, tax jobs, Job Allocation Listing, Open jobs, timesheet job lists, Home, the dashboards and job reminders. Its records stay in the Master Listing (and Strike off & winding up for those cases).
+
+**Admin work on a closed company (built).** For a company that has changed auditor or is being struck off or wound up, staff log time in the Timesheet under "Clearance / admin work" (category Work, the company instead of a job); the person must be assigned to the company, or a Manager, Partner or Admin covering it. The Manager or Partner sees it on Budget & billing, under Admin work, and either sends Admin an amount to bill or marks it No charge. Time up to the day it is settled is locked; later time starts the next round.
