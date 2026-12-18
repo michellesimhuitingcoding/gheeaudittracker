@@ -39,11 +39,11 @@ describe("client permissions", () => {
     }
   });
 
-  it("lets only Admin, Master Admin, Audit Administrative and Partners change a client's Manager or Partner", () => {
-    for (const role of ["ADMIN", "MASTER_ADMIN", "AUDIT_ADMINISTRATIVE", "PARTNER"] as Role[]) {
+  it("lets only Admin, Master Admin, Audit Administrative, its assistant and Partners change a client's Manager or Partner", () => {
+    for (const role of ["ADMIN", "MASTER_ADMIN", "AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_ASSISTANT", "PARTNER"] as Role[]) {
       expect(canChangeClientLeads(as(role))).toBe(true);
     }
-    for (const role of ["MANAGER", "SENIOR_MANAGER", "AUDIT_ADMIN_ASSISTANT", "SENIOR_1"] as Role[]) {
+    for (const role of ["MANAGER", "SENIOR_MANAGER", "SENIOR_1"] as Role[]) {
       expect(canChangeClientLeads(as(role))).toBe(false);
     }
   });

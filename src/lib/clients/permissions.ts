@@ -14,8 +14,8 @@ export const CLIENT_INTAKE_ROLES: readonly Role[] = [
 // Who may add a new client.
 export const CLIENT_CREATE_ROLES: readonly Role[] = ["AUDIT_ADMIN_ASSISTANT", ...AUDIT_ADMINISTRATIVE_ROLES, "MASTER_ADMIN"];
 
-// WORKFLOW.md §4: only these roles move a client to another Manager or Partner.
-export const CHANGE_CLIENT_LEADS_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN", "PARTNER", ...AUDIT_ADMINISTRATIVE_ROLES];
+// WORKFLOW.md §4: only these roles move a client to another Manager or Partner. The Audit Admin Assistant updates client details like Audit Administrative.
+export const CHANGE_CLIENT_LEADS_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN", "PARTNER", "AUDIT_ADMIN_ASSISTANT", ...AUDIT_ADMINISTRATIVE_ROLES];
 
 // WORKFLOW.md §4: Admin sets the owner and handles payments.
 export const CLIENT_OWNER_ROLES: readonly Role[] = ["ADMIN", "MASTER_ADMIN"];
