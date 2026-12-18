@@ -12,12 +12,12 @@ function DeadlineList({ title, deadlines, empty }: { title: string; deadlines: D
   return (
     <Card title={title}>
       {deadlines.length === 0 ? (
-        <p className="text-sm text-navy/70">{empty}</p>
+        <p className="text-sm text-navy/80">{empty}</p>
       ) : (
         <ul className="flex flex-col gap-1.5 text-sm font-medium text-navy">
           {deadlines.map((deadline) => (
             <li key={`${deadline.href}-${deadline.kind}-${deadline.date.toISOString()}`}>
-              <span className="text-navy/70">{formatDate(deadline.date)}</span> ·{" "}
+              <span className="text-navy/80">{formatDate(deadline.date)}</span> ·{" "}
               <Link href={deadline.href} className="underline">
                 {deadline.label}
               </Link>
@@ -55,7 +55,7 @@ export async function HomeDashboard({ raw }: { raw: Record<string, string | stri
       </div>
 
       <section id="over-budget" className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Jobs over budget</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/80">Jobs over budget</h2>
         <DataTable>
           <thead>
             <tr>
@@ -87,7 +87,7 @@ export async function HomeDashboard({ raw }: { raw: Record<string, string | stri
             ))}
             {overBudget.length === 0 && (
               <tr>
-                <td colSpan={5} className="text-navy/70">
+                <td colSpan={5} className="text-navy/80">
                   {firm ? "No jobs are over budget." : "No jobs on your clients are over budget."}
                 </td>
               </tr>

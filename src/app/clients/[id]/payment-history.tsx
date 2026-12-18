@@ -7,7 +7,7 @@ export async function PaymentHistory({ clientId }: { clientId: string }) {
   if (changes.length === 0) return null;
   return (
     <div className="flex flex-col sm:col-span-2">
-      <dt className="text-xs text-navy/60">Payment status history</dt>
+      <dt className="text-xs text-navy/80">Payment status history</dt>
       <dd className="text-sm text-navy">
         <ul className="flex flex-col gap-0.5">
           {changes.map((row) => (

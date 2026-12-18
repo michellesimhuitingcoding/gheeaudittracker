@@ -217,7 +217,7 @@ export function EntryForm({
         )}
         {mine.length > 0 && (
           <span className="flex flex-wrap items-center gap-1.5 font-normal" aria-label="Frequent notes">
-            <span className="text-xs text-navy/70">Frequent:</span>
+            <span className="text-xs text-navy/80">Frequent:</span>
             {mine.map((phrase) => (
               <button key={phrase} type="button" onClick={() => writeNote(phrase, true)} className={frequentClass}>
                 {phrase}

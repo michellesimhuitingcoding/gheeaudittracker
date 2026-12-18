@@ -76,7 +76,7 @@ export function TimesheetCard({
     <div id="timesheet" className="scroll-mt-20">
       <Card title="Timesheet on this job">
         {visible.length === 0 ? (
-          <p className="text-sm text-navy/70">{entries.length === 0 ? "No time logged yet." : "No entries you can read."}</p>
+          <p className="text-sm text-navy/80">{entries.length === 0 ? "No time logged yet." : "No entries you can read."}</p>
         ) : (
           <div className="max-h-80 overflow-auto">
             <DataTable>
@@ -120,7 +120,7 @@ export function TimesheetCard({
               ) : (
                 "Time is not locked."
               )}
-              {lock === "OPEN" && <span className="text-navy/60"> Time for later days can still be logged.</span>}
+              {lock === "OPEN" && <span className="text-navy/80"> Time for later days can still be logged.</span>}
             </p>
             {settles && (
               <div className="flex flex-wrap gap-3">

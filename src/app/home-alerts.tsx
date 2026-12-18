@@ -45,21 +45,21 @@ export async function HomeAlerts({ viewer }: { viewer: { id: string; role: Role 
             >
               <span className="font-semibold">{item.clientName}</span> · {item.message}
             </Link>
-            <span className="whitespace-nowrap text-xs text-navy/60">{formatDateTime(item.createdAt)}</span>
+            <span className="whitespace-nowrap text-xs text-navy/80">{formatDateTime(item.createdAt)}</span>
           </li>
         ))}
-        {items.length === 0 && resets.length === 0 && <li className="p-3 text-navy/70">Nothing needs your attention.</li>}
+        {items.length === 0 && resets.length === 0 && <li className="p-3 text-navy/80">Nothing needs your attention.</li>}
       </ul>
       {updates.length > 0 && (
         <>
-          <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Notes and stage moves</h3>
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/80">Notes and stage moves</h3>
           <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-white text-sm">
             {updates.slice(0, SHOWN).map((item) => (
               <li key={item.id} className="flex items-baseline justify-between gap-4 p-3">
                 <Link href={notificationHref(item)} className="text-navy hover:underline">
                   <span className="font-semibold">{item.clientName}</span> · {item.message}
                 </Link>
-                <span className="whitespace-nowrap text-xs text-navy/60">{formatDateTime(item.createdAt)}</span>
+                <span className="whitespace-nowrap text-xs text-navy/80">{formatDateTime(item.createdAt)}</span>
               </li>
             ))}
           </ul>

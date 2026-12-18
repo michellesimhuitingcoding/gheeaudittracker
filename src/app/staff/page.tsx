@@ -70,7 +70,7 @@ async function StaffList() {
       <StaffDirectory rows={rows.filter((row) => row.role !== "MASTER_ADMIN")} canOpen={canOpen} canSetAway={hasRole(actor.role, SET_AWAY)} />
       {actor.role === "MASTER_ADMIN" && (
         <section className="flex flex-col gap-2 border-t border-line pt-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Master Admin accounts</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/80">Master Admin accounts</h2>
           <StaffTable rows={masterAdmins} canOpen />
         </section>
       )}

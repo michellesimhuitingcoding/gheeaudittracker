@@ -36,7 +36,7 @@ async function Backups() {
           {latest ? `Last backup: ${formatDate(new Date(`${latest.day}T00:00:00Z`))}.` : "No backup has been made yet."}
           {overdue && " Check the backup steps in OFFICE-SETUP.md."}
         </p>
-        <p className="text-sm text-navy/70">
+        <p className="text-sm text-navy/80">
           {dailyBackup ? "The app makes one each day while it is running" : "The daily backup is switched off on the Settings page. The app"} and keeps the newest {KEEP_BACKUPS}, in <span className="break-all">{backupDir()}</span> on the
           office computer. Copy them to another drive now and then: a backup on the same disk is lost with the disk.
         </p>
@@ -81,7 +81,7 @@ async function Backups() {
 export default function BackupPage() {
   return (
     <PageShell title="Backup">
-      <Suspense fallback={<p className="text-sm text-navy/70">Loading…</p>}>
+      <Suspense fallback={<p className="text-sm text-navy/80">Loading…</p>}>
         <Backups />
       </Suspense>
     </PageShell>

@@ -71,7 +71,7 @@ export function OpenJobsForm({
             <div className="mt-2 flex flex-col gap-3 rounded-md border border-line p-3">
               {tax.groups.map((group) => (
                 <fieldset key={group.label} className="flex flex-wrap gap-x-5 gap-y-2">
-                  <legend className="mb-1 text-xs text-navy/60">{group.label}</legend>
+                  <legend className="mb-1 text-xs text-navy/80">{group.label}</legend>
                   {group.options.map((option) => (
                     <label key={option.value} className="flex items-center gap-2">
                       <input type="checkbox" name="forms" value={option.value} onChange={toggle} />

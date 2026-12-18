@@ -11,7 +11,7 @@ export function AvailabilityBadge({ away, period }: Availability) {
   return (
     <span className="inline-flex flex-col items-start gap-1">
       <StatusPill tone="cobalt">Available</StatusPill>
-      {period && <span className="text-xs text-navy/60">Away {period}</span>}
+      {period && <span className="text-xs text-navy/80">Away {period}</span>}
     </span>
   );
 }

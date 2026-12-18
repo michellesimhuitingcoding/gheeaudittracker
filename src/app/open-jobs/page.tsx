@@ -71,7 +71,7 @@ function Filters({ rows, month, overdue }: { rows: ToOpen[]; month: number | und
 
 // The list for someone who cannot open jobs (the Master Admin reads it).
 function ReadOnlyList({ rows }: { rows: ToOpen[] }) {
-  if (rows.length === 0) return <p className="text-sm text-navy/70">Nothing is waiting to be opened.</p>;
+  if (rows.length === 0) return <p className="text-sm text-navy/80">Nothing is waiting to be opened.</p>;
   return (
     <DataTable>
       <thead>
@@ -87,7 +87,7 @@ function ReadOnlyList({ rows }: { rows: ToOpen[] }) {
             <td>{row.client}</td>
             <td>
               {row.label}
-              <span className="mt-1 block text-xs text-navy/70">{detailOf(row)}</span>
+              <span className="mt-1 block text-xs text-navy/80">{detailOf(row)}</span>
             </td>
             <td>
               <StatusPill tone={toneOf(row)}>{statusOf(row)}</StatusPill>
@@ -152,10 +152,10 @@ async function OpenFor({ viewer, clientId, year, rows }: { viewer: { id: string;
             team={{ seniors: people.seniors, assignable: people.assignable, seniorId: client.seniorId, assignedStaffIds }}
           />
         ) : (
-          <p className="text-sm text-navy/70">This company has no audit or tax service.</p>
+          <p className="text-sm text-navy/80">This company has no audit or tax service.</p>
         )}
-        {hasTax && audited && <p className="text-sm text-navy/70">Form C opens by itself once the audit is finalised.</p>}
-        {!hasTax && <p className="text-sm text-navy/70">To open tax jobs, tick the Tax service under Client details.</p>}
+        {hasTax && audited && <p className="text-sm text-navy/80">Form C opens by itself once the audit is finalised.</p>}
+        {!hasTax && <p className="text-sm text-navy/80">To open tax jobs, tick the Tax service under Client details.</p>}
       </Card>
 
       {(client.auditJobs.length > 0 || client.taxJobs.length > 0) && (
@@ -233,7 +233,7 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
             ) : (
               <>
                 <ReadOnlyList rows={rows} />
-                <p className="text-sm text-navy/70">View only.</p>
+                <p className="text-sm text-navy/80">View only.</p>
               </>
             )}
           </Card>
@@ -241,7 +241,7 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
             <details className="rounded-lg border border-line bg-white text-sm text-navy">
               <summary className="cursor-pointer px-4 py-3 font-semibold">Opened by you today ({today.length}). Open this to undo one.</summary>
               <div className="flex flex-col gap-2 border-t border-line p-4">
-                <p className="text-navy/75">A job can be undone today, as long as nothing has been done on it. Who was put in charge stays.</p>
+                <p className="text-navy/80">A job can be undone today, as long as nothing has been done on it. Who was put in charge stays.</p>
                 <ul className="flex flex-col divide-y divide-line">
                   {today.map((job) => (
                     <li key={`${job.kind}-${job.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">

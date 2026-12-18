@@ -33,7 +33,7 @@ export function ChangePasswordForm() {
       <label className={labelClass}>
         New password
         <input name="password" type="password" autoComplete="new-password" required className={inputClass} />
-        <span className="text-xs text-navy/60">At least {MIN_PASSWORD_LENGTH} characters.</span>
+        <span className="text-xs text-navy/80">At least {MIN_PASSWORD_LENGTH} characters.</span>
         <FieldError state={state} name="password" />
       </label>
       <label className={labelClass}>

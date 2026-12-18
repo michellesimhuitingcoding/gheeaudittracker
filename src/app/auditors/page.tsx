@@ -23,7 +23,7 @@ async function Auditors() {
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-sm text-navy/70">
+      <p className="text-sm text-navy/80">
         Firms listed here are the choices for a client&apos;s &ldquo;Audit by&rdquo;. A hidden firm is no longer offered,
         but clients already using it keep it.
       </p>

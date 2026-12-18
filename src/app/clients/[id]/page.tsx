@@ -59,7 +59,7 @@ const dateOnly = (date: Date | null) => (date ? date.toISOString().slice(0, 10) 
 function Detail({ label, value }: { label: string; value: string | null | undefined }) {
   return (
     <div className="flex flex-col">
-      <dt className="text-xs text-navy/60">{label}</dt>
+      <dt className="text-xs text-navy/80">{label}</dt>
       <dd className="text-navy">{value || "—"}</dd>
     </div>
   );
@@ -104,7 +104,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       <div className="flex max-w-5xl flex-col gap-6">
         <div className="flex flex-col gap-1">
           <h2 className="text-xl font-semibold text-navy">{client.name}</h2>
-          <p className="text-sm text-navy/70">
+          <p className="text-sm text-navy/80">
             {[ENTITY_TYPE_LABELS[client.entityType], client.regNo, `FYE ${formatFye(client.fyeDay, client.fyeMonth)}`].filter(Boolean).join(" · ")}
           </p>
         </div>
@@ -120,7 +120,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
             <Detail label="Contact email" value={client.contactEmail} />
             <Detail label="Address" value={client.address} />
           </dl>
-          <p className="text-sm text-navy/70">View only.</p>
+          <p className="text-sm text-navy/80">View only.</p>
         </Card>
         {client.auditJobs.some((job) => secretarialSeesJob(job.stage)) && (
           <Card title="Audit jobs for Secretarial">
@@ -157,17 +157,17 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <>
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold text-navy">{client.name}</h2>
-        <p className="text-sm text-navy/70">
+        <p className="text-sm text-navy/80">
           {[ENTITY_TYPE_LABELS[client.entityType], client.regNo, `FYE ${formatFye(client.fyeDay, client.fyeMonth)}`, client.dormant && client.status === "ACTIVE" ? "Dormant" : CLIENT_STATUS_LABELS[client.status]]
             .filter(Boolean)
             .join(" · ")}
         </p>
-        <p className="text-sm text-navy/70">
+        <p className="text-sm text-navy/80">
           Manager: {client.manager?.name ?? "—"} · Partner: {client.partner?.name ?? "—"} · Person in charge: {client.senior?.name ?? "—"}
         </p>
       </div>
       {lastChange && (
-        <p className="text-sm text-navy/70">
+        <p className="text-sm text-navy/80">
           Last updated by {lastChange.actor?.name ?? "—"} at {formatDateTime(lastChange.at)}
         </p>
       )}
@@ -194,7 +194,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           { key: "jobs", label: "Jobs", content: <div className="flex flex-col gap-6">
       {!isAuditable(client) && client.auditJobs.length === 0 && !client.services.includes("TAX") && (
 
-        <p className="text-sm text-navy/70">This client has no audit or tax service.</p>
+        <p className="text-sm text-navy/80">This client has no audit or tax service.</p>
 
       )}
 
@@ -278,7 +278,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       <BookkeepingCard client={client} viewer={viewer} />
       <SsmCard client={client} role={viewer.role} />
       <Card title="External auditors">
-        {client.externalAuditors.length === 0 && <p className="text-sm text-navy/70">None recorded.</p>}
+        {client.externalAuditors.length === 0 && <p className="text-sm text-navy/80">None recorded.</p>}
         {client.externalAuditors.map((auditor) =>
           editable ? (
             <ExternalAuditorRow
@@ -305,9 +305,9 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
         <div id="audit-jobs">
         <Card title="Audit jobs">
           {!isAuditable(client) && (
-            <p className="mb-2 text-sm text-navy/70">Audit is turned off for this client. Past audit jobs are kept here for reference.</p>
+            <p className="mb-2 text-sm text-navy/80">Audit is turned off for this client. Past audit jobs are kept here for reference.</p>
           )}
-          {client.auditJobs.length === 0 && <p className="text-sm text-navy/70">No audit jobs yet.</p>}
+          {client.auditJobs.length === 0 && <p className="text-sm text-navy/80">No audit jobs yet.</p>}
           <ul className="flex flex-col divide-y divide-line text-sm">
             {client.auditJobs.map((job) => (
               <li key={job.id} className="flex flex-wrap items-center gap-2 py-2">
@@ -330,7 +330,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       {client.services.includes("TAX") && (
         <div id="tax-jobs" className="scroll-mt-20">
         <Card title="Tax jobs">
-          {client.taxJobs.length === 0 && <p className="text-sm text-navy/70">No tax jobs yet.</p>}
+          {client.taxJobs.length === 0 && <p className="text-sm text-navy/80">No tax jobs yet.</p>}
           {client.taxJobs.length > 0 && (
             <DataTable>
               <thead>

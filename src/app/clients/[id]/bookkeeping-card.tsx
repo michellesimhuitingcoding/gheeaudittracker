@@ -25,15 +25,15 @@ export async function BookkeepingCard({ client, viewer }: { client: Company; vie
             {client.bookkeeperPhone ? ` · ${client.bookkeeperPhone}` : ""}
           </>
         ) : (
-          <span className="text-navy/70">Nobody is named for the bookkeeping.</span>
+          <span className="text-navy/80">Nobody is named for the bookkeeping.</span>
         )}
       </p>
       {edit && <BookkeeperForm action={saveBookkeeperAction.bind(null, client.id)} name={client.bookkeeperName ?? ""} phone={client.bookkeeperPhone ?? ""} />}
       {seeBills && (
         <div className="mt-5 flex flex-col gap-3">
           <h3 className="text-sm font-semibold text-navy">Bills agreed by quotation</h3>
-          <p className="text-xs text-navy/70">Issued by {BOOKKEEPING_BILLER}, outside Ghee Space. Recorded here only; never part of the audit or tax bill.</p>
-          {bills.length === 0 && <p className="text-sm text-navy/70">None recorded.</p>}
+          <p className="text-xs text-navy/80">Issued by {BOOKKEEPING_BILLER}, outside Ghee Space. Recorded here only; never part of the audit or tax bill.</p>
+          {bills.length === 0 && <p className="text-sm text-navy/80">None recorded.</p>}
           {bills.length > 0 && (
             <DataTable>
               <thead>

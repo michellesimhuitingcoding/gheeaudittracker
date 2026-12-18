@@ -60,7 +60,7 @@ async function Cp204() {
           Ask the client in the 6th, 9th and 11th month of the basis period whether to revise the tax estimate. Open the job to record the answer.
         </p>
         {rows.length === 0 ? (
-          <p className="text-sm text-navy/70">No CP204 estimate is running.</p>
+          <p className="text-sm text-navy/80">No CP204 estimate is running.</p>
         ) : (
           <DataTable>
             <thead>
@@ -82,7 +82,7 @@ async function Cp204() {
                   {row.reminders.map((reminder) => (
                     <td key={reminder.month} className="whitespace-nowrap">
                       <StatusPill tone={TONE[reminder.state]}>{reminder.label}</StatusPill>
-                      {reminder.state !== "done" && <span className="mt-1 block text-xs text-navy/70">by {day(reminder.dueOn)}</span>}
+                      {reminder.state !== "done" && <span className="mt-1 block text-xs text-navy/80">by {day(reminder.dueOn)}</span>}
                     </td>
                   ))}
                   <td className="min-w-40 text-sm">{people.get(row.id)}</td>

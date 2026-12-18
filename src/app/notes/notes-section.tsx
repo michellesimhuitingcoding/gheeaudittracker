@@ -27,15 +27,15 @@ export async function NotesSection({
 
   return (
     <Card title="Internal notes" className="max-w-5xl">
-      <p className="text-sm text-navy/70">
+      <p className="text-sm text-navy/80">
         For staff only. Notes cannot be edited or deleted.{!canAdd && " Only the client’s team can add notes."}
       </p>
       {canAdd && <NoteForm action={addInternalNoteAction.bind(null, clientId, jobId ?? null, taxJobId ?? null)} />}
-      {notes.length === 0 && <p className="text-sm text-navy/70">No notes yet.</p>}
+      {notes.length === 0 && <p className="text-sm text-navy/80">No notes yet.</p>}
       <ul className="flex max-h-72 flex-col gap-3 overflow-y-auto">
         {notes.map((note) => (
           <li key={note.id} className="rounded-md border border-line bg-alabaster p-3 text-sm">
-            <p className="text-xs text-navy/60">
+            <p className="text-xs text-navy/80">
               {note.author.name} · {formatDateTime(note.createdAt)}
               {!jobId && note.job && ` · FY ${note.job.year} audit`}
             </p>

@@ -23,7 +23,7 @@ export async function MorningBriefing({ viewer }: { viewer: { id: string; role: 
         )}
       </p>
       <form action={dismissBriefingAction}>
-        <button type="submit" aria-label="Dismiss the morning briefing" className="text-lg leading-none text-navy/60 hover:text-navy">
+        <button type="submit" aria-label="Dismiss the morning briefing" className="text-lg leading-none text-navy/80 hover:text-navy">
           ×
         </button>
       </form>

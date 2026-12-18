@@ -75,7 +75,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
           {!admin && (
             <div className="mb-4 flex flex-col gap-2">
               <h2 className="font-semibold">Month end: hours used on open audit jobs</h2>
-              {monthEnd.length === 0 && <p className="text-navy/70">No open audit jobs on your companies.</p>}
+              {monthEnd.length === 0 && <p className="text-navy/80">No open audit jobs on your companies.</p>}
               <ul className="flex flex-col gap-1">
                 {monthEnd.map((row) => (
                   <li key={row.jobId}>
@@ -85,7 +85,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
                     {row.year}: {row.hours} of {row.budgetHours ?? "no budget"} hours
                     {row.status === "over" && <span className="ml-2 font-semibold text-red-700">Over budget</span>}
                     {row.status === "near" && <span className="ml-2 font-semibold text-amber-700">Near budget</span>}
-                    {row.status === "no-budget" && <span className="ml-2 text-navy/70">Set a budget</span>}
+                    {row.status === "no-budget" && <span className="ml-2 text-navy/80">Set a budget</span>}
                     {row.unratedHours > 0 && <span className="ml-2 text-red-700">{row.unratedHours} h with no hourly rate</span>}
                   </li>
                 ))}
@@ -93,15 +93,15 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
             </div>
           )}
           <h2 className="font-semibold">Waiting for Admin to bill</h2>
-          {viewer.role === "MASTER_ADMIN" && <p className="text-navy/70">View only.</p>}
-          {waiting.length === 0 && <p className="text-navy/70">Nothing is waiting.</p>}
+          {viewer.role === "MASTER_ADMIN" && <p className="text-navy/80">View only.</p>}
+          {waiting.length === 0 && <p className="text-navy/80">Nothing is waiting.</p>}
           <ul className="flex flex-col gap-1">
             {waiting.map((company) => (
               <li key={company.id}>
                 <Link href={`/billing?client=${company.id}`} className="underline">
                   {company.name}
                 </Link>
-                <span className={oldestDays(company) >= UNBILLED_FLAG_DAYS ? "ml-2 font-semibold text-red-700" : "ml-2 text-navy/70"}>
+                <span className={oldestDays(company) >= UNBILLED_FLAG_DAYS ? "ml-2 font-semibold text-red-700" : "ml-2 text-navy/80"}>
                   {oldestDays(company)} days{oldestDays(company) >= UNBILLED_FLAG_DAYS ? " · over 30 days" : ""}
                 </span>
               </li>

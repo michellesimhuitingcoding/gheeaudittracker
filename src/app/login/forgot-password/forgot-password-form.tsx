@@ -10,7 +10,7 @@ export function ForgotPasswordForm() {
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <p className="text-sm text-navy/70">Enter your work email and we&apos;ll ask the Master Admin to reset your password.</p>
+      <p className="text-sm text-navy/80">Enter your work email and we&apos;ll ask the Master Admin to reset your password.</p>
       <label className="flex flex-col gap-1.5 text-sm font-medium text-navy">
         Email
         <input
@@ -30,7 +30,7 @@ export function ForgotPasswordForm() {
       >
         {pending ? "Sending…" : "Ask Master Admin"}
       </button>
-      <Link href="/login" className="text-sm text-navy/70 underline">
+      <Link href="/login" className="text-sm text-navy/80 underline">
         Back to log in
       </Link>
     </form>

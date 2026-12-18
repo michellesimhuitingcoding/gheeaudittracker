@@ -32,7 +32,7 @@ function JobChip({ job, href }: { job: WorkloadJob; href: string }) {
   return (
     <Link href={href} className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-alabaster px-2.5 py-1.5 text-sm hover:border-cobalt">
       <span className="font-medium text-navy">{job.clientName}</span>
-      <span className="text-xs text-navy/70">{job.tax ? job.tax.name : `Audit FY ${job.year}`}</span>
+      <span className="text-xs text-navy/80">{job.tax ? job.tax.name : `Audit FY ${job.year}`}</span>
     </Link>
   );
 }
@@ -182,7 +182,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
         </span>
         <Link
           href={showFinalised ? "/workload" : "/workload?finished=1"}
-          className="text-navy/70 underline"
+          className="text-navy/80 underline"
         >
           {showFinalised ? "Hide finished jobs" : "Show finished jobs"}
         </Link>
@@ -214,7 +214,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
                 return (
                   <li key={person.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-3 text-sm">
                     <span className="w-56 font-medium text-navy">{person.name}</span>
-                    <span className="text-navy/70">
+                    <span className="text-navy/80">
                       {handled.length} {handled.length === 1 ? "open job" : "open jobs"}
                       {stuck > 0 && <span className="font-medium text-gold-ink"> · {stuck} stuck over 14 days</span>}
                     </span>
@@ -226,12 +226,12 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
                 <li key={person.id} className="flex flex-col gap-2 p-3 md:flex-row md:gap-4">
                   <div className="flex shrink-0 flex-col items-start gap-1 md:w-56">
                     <span className="font-medium text-navy">{person.name}</span>
-                    <span className="text-xs text-navy/60">
+                    <span className="text-xs text-navy/80">
                       {ROLE_LABELS[person.role]} · {handled.length} {handled.length === 1 ? "job" : "jobs"}
                     </span>
                     {status && <AvailabilityBadge {...status} />}
                     {figures && (
-                      <dl className="mt-1 flex flex-col gap-0.5 text-xs text-navy/70">
+                      <dl className="mt-1 flex flex-col gap-0.5 text-xs text-navy/80">
                         <div>{figures.hoursThisWeek} h this week</div>
                         <div>
                           Utilisation{" "}
@@ -252,7 +252,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
                     )}
                   </div>
                   {handled.length === 0 ? (
-                    <span className="flex-1 text-sm text-navy/60">No open jobs</span>
+                    <span className="flex-1 text-sm text-navy/80">No open jobs</span>
                   ) : (
                     <JobTable personId={person.id} jobs={handled} hrefOf={chipHref} />
                   )}

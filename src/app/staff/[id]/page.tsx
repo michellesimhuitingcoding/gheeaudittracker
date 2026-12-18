@@ -48,7 +48,7 @@ async function EditStaff({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className="flex max-w-5xl flex-col gap-6">
       {lastChange && (
-        <p className="text-sm text-navy/70">
+        <p className="text-sm text-navy/80">
           Last updated by {lastChange.actor?.name ?? "—"} at {formatDateTime(lastChange.at)}
         </p>
       )}
@@ -80,7 +80,7 @@ async function EditStaff({ params }: { params: Promise<{ id: string }> }) {
                 Asked for a password reset at {formatDateTime(staff.passwordResetRequests[0].createdAt)}.
               </p>
             )}
-            <p className="text-sm text-navy/70">
+            <p className="text-sm text-navy/80">
               Set a password and give it to the staff member. Only the Master Admin can set or change it.
             </p>
             <ResetPasswordForm action={resetPasswordAction.bind(null, staff.id)} />

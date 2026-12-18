@@ -121,7 +121,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
           })}
           {jobs.length === 0 && (
             <tr>
-              <td colSpan={9} className="text-navy/70">
+              <td colSpan={9} className="text-navy/80">
                 No tax jobs here. Open one from a client&rsquo;s page.
               </td>
             </tr>

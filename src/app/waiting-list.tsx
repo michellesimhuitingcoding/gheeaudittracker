@@ -34,7 +34,7 @@ export function WaitingList({ items }: { items: WaitingItem[] }) {
         </tbody>
       </DataTable>
       {items.length > SHOWN && (
-        <p className="text-sm text-navy/70">
+        <p className="text-sm text-navy/80">
           And {items.length - SHOWN} more. See the <Link href="/jobs" className="underline">Jobs</Link> page.
         </p>
       )}
