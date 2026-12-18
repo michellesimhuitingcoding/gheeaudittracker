@@ -11,6 +11,7 @@ import { bulkAssignClients } from "@/lib/clients/bulk";
 import { clientFormValues, externalAuditorFormValues } from "@/lib/clients/schema";
 import {
   addExternalAuditor,
+  changePaymentStatus,
   createClient,
   removeExternalAuditor,
   updateClient,
@@ -35,6 +36,11 @@ export async function createClientAction(_prev: FormState, formData: FormData): 
 export async function updateClientAction(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   return refresh(await updateClient(actor, id, clientFormValues(formData), { confirmOutstanding: formData.get("confirmOutstanding") === "on" }));
+}
+
+export async function changePaymentStatusAction(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  return refresh(await changePaymentStatus(actor, id, formData.get("paymentStatus")));
 }
 
 export async function addExternalAuditorAction(

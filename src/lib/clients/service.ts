@@ -244,6 +244,28 @@ export async function createClient(actor: Actor, input: unknown): Promise<Result
   }
 }
 
+// Admin changes the payment status and nothing else on a client. It is logged like any other change,
+// so the payment history on the company page reads it.
+export async function changePaymentStatus(actor: Actor, id: string, status: unknown): Promise<Result> {
+  if (!canChangePaymentStatus(actor)) return { ok: false, error: "Only Admin or Master Admin can change the payment status." };
+  const next = z.enum(Object.keys(PAYMENT_STATUS_LABELS) as [keyof typeof PAYMENT_STATUS_LABELS, ...(keyof typeof PAYMENT_STATUS_LABELS)[]]).safeParse(status);
+  if (!next.success) return { ok: false, fieldErrors: { paymentStatus: ["Choose the payment status."] } };
+  return db.$transaction(async (tx) => {
+    const current = await tx.client.findUnique({ where: { id }, select: { paymentStatus: true } });
+    if (!current) return { ok: false, error: "Client not found." };
+    if (current.paymentStatus === next.data) return { ok: true, message: "No changes to save." };
+    await tx.client.update({ where: { id }, data: { paymentStatus: next.data } });
+    await recordAudit(tx, {
+      action: "CLIENT_UPDATED",
+      actorId: actor.id,
+      entityType: "Client",
+      entityId: id,
+      changes: { paymentStatus: { from: PAYMENT_STATUS_LABELS[current.paymentStatus], to: PAYMENT_STATUS_LABELS[next.data] } },
+    });
+    return { ok: true, message: "Payment status saved." };
+  });
+}
+
 export async function updateClient(actor: Actor, id: string, input: unknown, options: { confirmOutstanding?: boolean } = {}): Promise<Result> {
   const parsed = clientSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
@@ -264,10 +286,10 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
       }
 
       if (data.ownerId !== current.ownerId && !canChangeOwner(actor)) {
-        return { ok: false, fieldErrors: { ownerId: ["Sourced by is locked after intake. Ask Admin to change it."] } };
+        return { ok: false, fieldErrors: { ownerId: ["Sourced by is locked after intake. Ask Audit Administrative to change it."] } };
       }
       if ((data.managerId !== current.managerId || data.partnerId !== current.partnerId) && !canChangeClientLeads(actor)) {
-        const message = ["Only Admin or a Partner can change the Manager or Partner."];
+        const message = ["Only Audit Administrative, its assistant, a Partner or Master Admin can change the Manager or Partner."];
         return {
           ok: false,
           fieldErrors: {
@@ -294,7 +316,7 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
       }
       const paymentStatus = data.paymentStatus ?? current.paymentStatus;
       if (paymentStatus !== current.paymentStatus && !canChangePaymentStatus(actor)) {
-        return { ok: false, fieldErrors: { paymentStatus: ["Only Admin can change the payment status."] } };
+        return { ok: false, fieldErrors: { paymentStatus: ["Only Admin or Master Admin can change the payment status."] } };
       }
 
       // Going to another auditor with a bill outstanding: the person saving confirms, and the Manager is told.

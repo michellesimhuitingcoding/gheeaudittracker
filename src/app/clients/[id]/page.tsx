@@ -1,5 +1,6 @@
 import { TimesheetLockButton } from "../../jobs/job-forms";
-import { setClientRemovedAction } from "../actions";
+import { changePaymentStatusAction, setClientRemovedAction } from "../actions";
+import { PaymentStatusForm } from "./payment-form";
 import { canRemoveClient } from "@/lib/clients/remove";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -12,6 +13,7 @@ import { lastActivity } from "@/lib/checkin/activity";
 import {
   CLIENT_STATUS_LABELS,
   ENTITY_TYPE_LABELS,
+  PAYMENT_STATUSES,
   PAYMENT_STATUS_LABELS,
   SERVICE_LABELS,
   formatFye,
@@ -237,6 +239,17 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
         />
       ) : (
         <div id="people" className="scroll-mt-20">
+        {canChangePaymentStatus(viewer) && (
+          <div className="mb-4">
+            <Card title="Payment status">
+              <PaymentStatusForm
+                action={changePaymentStatusAction.bind(null, client.id)}
+                current={client.paymentStatus}
+                options={PAYMENT_STATUSES.map((status) => ({ value: status, label: PAYMENT_STATUS_LABELS[status] }))}
+              />
+            </Card>
+          </div>
+        )}
         <Card title="Client details">
           <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <Detail label="Entity type" value={ENTITY_TYPE_LABELS[client.entityType]} />

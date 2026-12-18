@@ -3,7 +3,7 @@ import { MANAGER_ROLES, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
 
 const SECRETARIAL: readonly Role[] = ["SECRETARIAL", "SECRETARIAL_ASSISTANT"];
 // These update a case at any stage, and may withdraw it.
-const FULL: readonly Role[] = [...MANAGER_ROLES, ...AUDIT_ADMINISTRATIVE_ROLES, "ADMIN"];
+const FULL: readonly Role[] = [...MANAGER_ROLES, ...AUDIT_ADMINISTRATIVE_ROLES, "AUDIT_ADMIN_ASSISTANT", "ADMIN"];
 // Secretarial's own part: the resolution, the SSM lodgement, the gazette and the dissolution.
 const SECRETARIAL_STAGES: readonly ClosureStage[] = [
   "RESOLUTION_CESSATION",

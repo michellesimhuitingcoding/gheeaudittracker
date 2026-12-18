@@ -3,7 +3,7 @@ import type { Role } from "@/generated/prisma/enums";
 import { possibleDuplicates } from "./names";
 
 // Who may open the data-quality page. It lists gaps; fixing them stays with each page's own permissions.
-export const VIEW_DATA_QUALITY: readonly Role[] = ["MASTER_ADMIN", "ADMIN", "AUDIT_ADMINISTRATIVE"];
+export const VIEW_DATA_QUALITY: readonly Role[] = ["MASTER_ADMIN", "ADMIN", "AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_ASSISTANT"];
 
 // Staff who keep a timesheet need an hourly rate or their time is costed at nothing.
 const KEEPS_TIMESHEET: readonly Role[] = ["JUNIOR_1", "JUNIOR_2", "ACCOUNT_ASSISTANT", "SENIOR_1", "SENIOR_2", "ASSISTANT_MANAGER", "MANAGER", "SENIOR_MANAGER", "PARTNER"];

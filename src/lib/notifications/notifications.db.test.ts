@@ -158,7 +158,7 @@ describe("new notification kinds (database)", () => {
 
   it("warns the Manager when an away person is assigned, and when an assigned person goes away", async () => {
     const away = await staff("SENIOR_1", "Bell Away Senior");
-    const admin = await staff("ADMIN", "Bell Admin");
+    const admin = await staff("AUDIT_ADMINISTRATIVE", "Bell Admin");
     const day = (offset: number) => new Date(todayDate().getTime() + offset * 86_400_000);
     await db.staff.update({
       where: { id: away.id },

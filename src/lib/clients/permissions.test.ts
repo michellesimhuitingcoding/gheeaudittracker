@@ -39,11 +39,11 @@ describe("client permissions", () => {
     }
   });
 
-  it("lets only Admin, Master Admin, Audit Administrative, its assistant and Partners change a client's Manager or Partner", () => {
-    for (const role of ["ADMIN", "MASTER_ADMIN", "AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_ASSISTANT", "PARTNER"] as Role[]) {
+  it("lets only Master Admin, Audit Administrative, its assistant and Partners change a client's Manager or Partner", () => {
+    for (const role of ["MASTER_ADMIN", "AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_ASSISTANT", "PARTNER"] as Role[]) {
       expect(canChangeClientLeads(as(role))).toBe(true);
     }
-    for (const role of ["MANAGER", "SENIOR_MANAGER", "SENIOR_1"] as Role[]) {
+    for (const role of ["ADMIN", "MANAGER", "SENIOR_MANAGER", "SENIOR_1"] as Role[]) {
       expect(canChangeClientLeads(as(role))).toBe(false);
     }
   });
@@ -103,10 +103,18 @@ describe("client permissions", () => {
     expect(clientListFilter(as("ADMIN"), { mine: true })).toEqual({});
   });
 
-  it("keeps owner and payment status changes to Admin and Master Admin", () => {
-    expect(canChangeOwner(as("ADMIN"))).toBe(true);
-    expect(canChangeOwner(as("AUDIT_ADMINISTRATIVE"))).toBe(false);
-    expect(canChangePaymentStatus(as("MASTER_ADMIN"))).toBe(true);
-    expect(canChangePaymentStatus(as("PARTNER"))).toBe(false);
+  it("lets the people who keep the client data set who sourced it, and keeps payment status to Admin and Master Admin", () => {
+    for (const role of ["AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_ASSISTANT", "MASTER_ADMIN"] as Role[]) expect(canChangeOwner(as(role))).toBe(true);
+    expect(canChangeOwner(as("ADMIN"))).toBe(false);
+    for (const role of ["ADMIN", "MASTER_ADMIN"] as Role[]) expect(canChangePaymentStatus(as(role))).toBe(true);
+    for (const role of ["PARTNER", "AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_ASSISTANT"] as Role[]) expect(canChangePaymentStatus(as(role))).toBe(false);
+  });
+
+  it("lets Admin see every client but change only the payment status", () => {
+    const client = { ownerId: "o", managerId: "m", partnerId: "p" };
+    expect(canEditClient(as("ADMIN"), client)).toBe(false);
+    expect(canCreateClient(as("ADMIN"))).toBe(false);
+    for (const role of ["MASTER_ADMIN", "AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_ASSISTANT"] as Role[]) expect(canEditClient(as(role), client)).toBe(true);
+    expect(clientListFilter(as("ADMIN"))).toEqual({});
   });
 });

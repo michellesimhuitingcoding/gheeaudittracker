@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import {
   addExternalAuditor,
+  changePaymentStatus,
   createClient,
   removeExternalAuditor,
   updateClient,
@@ -13,6 +14,7 @@ import { db } from "@/lib/db";
 
 const tag = () => randomUUID().slice(0, 8);
 let admin: { id: string; role: Role };
+let payer: { id: string; role: Role };
 let intake: { id: string; role: Role };
 let manager: { id: string; role: Role };
 let otherManager: { id: string; role: Role };
@@ -60,7 +62,8 @@ const lastEntry = (entityId: string) =>
   db.auditLog.findFirstOrThrow({ where: { entityId }, orderBy: [{ at: "desc" }, { id: "desc" }] });
 
 beforeAll(async () => {
-  admin = await staff("ADMIN", "Alice Admin");
+  admin = await staff("MASTER_ADMIN", "Alice Admin");
+  payer = await staff("ADMIN", "Pat Payer");
   intake = await staff("AUDIT_ADMIN_ASSISTANT", "Ivy Intake");
   manager = await staff("MANAGER", "Mark Manager");
   otherManager = await staff("MANAGER", "Olive Manager");
@@ -133,25 +136,34 @@ describe("clients (database)", () => {
     expect(await db.auditLog.count()).toBe(before);
   });
 
-  it("locks the owner after intake except for Admin", async () => {
+  it("lets only the people who keep the client data change who sourced it", async () => {
     const { id, input } = await newClient();
-    expect(await updateClient(intake, id, { ...input, ownerId: partner.id })).toMatchObject({
+    expect(await updateClient(manager, id, { ...input, ownerId: partner.id })).toMatchObject({
       ok: false,
-      fieldErrors: { ownerId: ["Sourced by is locked after intake. Ask Admin to change it."] },
+      fieldErrors: { ownerId: ["Sourced by is locked after intake. Ask Audit Administrative to change it."] },
     });
-    expect(await updateClient(admin, id, { ...input, ownerId: partner.id })).toMatchObject({ ok: true });
+    expect(await updateClient(intake, id, { ...input, ownerId: partner.id })).toMatchObject({ ok: true });
     expect((await lastEntry(id)).changes).toEqual({ owner: { from: "Mark Manager", to: "Peter Partner" } });
+    expect(await updateClient(admin, id, { ...input, ownerId: manager.id })).toMatchObject({ ok: true });
   });
 
-  it("lets only Admin change the payment status", async () => {
+  it("lets only Admin and Master Admin change the payment status, and Admin nothing else", async () => {
     const { id, input } = await newClient();
     expect(await updateClient(intake, id, { ...input, paymentStatus: "PAID" })).toMatchObject({
       ok: false,
-      fieldErrors: { paymentStatus: ["Only Admin can change the payment status."] },
+      fieldErrors: { paymentStatus: ["Only Admin or Master Admin can change the payment status."] },
     });
     expect(await createClient(intake, clientInput({ paymentStatus: "PAID" }))).toMatchObject({ ok: false });
     expect(await updateClient(admin, id, { ...input, paymentStatus: "PARTIAL" })).toMatchObject({ ok: true });
     expect((await lastEntry(id)).changes).toEqual({ paymentStatus: { from: "Not invoiced", to: "Partial" } });
+    // Admin changes the payment status on its own, and the change shows in the payment history.
+    expect(await changePaymentStatus(payer, id, "PAID")).toMatchObject({ ok: true, message: "Payment status saved." });
+    expect((await lastEntry(id)).changes).toEqual({ paymentStatus: { from: "Partial", to: "Paid" } });
+    expect(await changePaymentStatus(payer, id, "PAID")).toMatchObject({ ok: true, message: "No changes to save." });
+    expect(await changePaymentStatus(payer, id, "NOPE")).toMatchObject({ ok: false });
+    expect(await changePaymentStatus(intake, id, "UNPAID")).toMatchObject({ ok: false });
+    // Admin cannot edit anything else about the client.
+    expect(await updateClient(payer, id, { ...input, name: "Changed" })).toEqual({ ok: false, error: "You do not have permission to edit this client." });
   });
 
   it("lets the client's own Manager edit, but not another Manager", async () => {
@@ -172,12 +184,12 @@ describe("clients (database)", () => {
     });
   });
 
-  it("lets only Admin or a Partner move a client to another Manager", async () => {
+  it("lets only Audit Administrative, its assistant, a Partner or Master Admin move a client to another Manager", async () => {
     const { id, input } = await newClient();
     const toOther = { ...input, managerId: otherManager.id };
     expect(await updateClient(manager, id, toOther)).toEqual({
       ok: false,
-      fieldErrors: { managerId: ["Only Admin or a Partner can change the Manager or Partner."] },
+      fieldErrors: { managerId: ["Only Audit Administrative, its assistant, a Partner or Master Admin can change the Manager or Partner."] },
     });
     expect(await updateClient(manager, id, { ...input, partnerId: partner2.id })).toMatchObject({
       ok: false,
@@ -292,7 +304,7 @@ describe("bulk assign (database)", () => {
     expect((await db.client.findUniqueOrThrow({ where: { id: mine.id } })).seniorId).toBeNull();
   });
 
-  it("lets only Admin or a Partner move clients to another Manager", async () => {
+  it("lets only Audit Administrative, its assistant, a Partner or Master Admin move clients to another Manager", async () => {
     const a = await newClient();
     expect(await bulkAssignClients(manager, { clientIds: [a.id], managerId: otherManager.id })).toMatchObject({ ok: false });
     expect(await bulkAssignClients(partner, { clientIds: [a.id], managerId: otherManager.id })).toMatchObject({ ok: true });
