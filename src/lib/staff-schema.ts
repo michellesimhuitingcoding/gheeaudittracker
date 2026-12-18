@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Role } from "@/generated/prisma/enums";
 import { normaliseEmail } from "@/lib/authenticate";
 
-export const MIN_PASSWORD_LENGTH = 12;
+export const MIN_PASSWORD_LENGTH = 8;
 
 const required = (label: string) =>
   z.string({ error: `${label} is required.` }).trim().min(1, { error: `${label} is required.` });

@@ -89,6 +89,8 @@ export const AUDIT_ACTIONS = {
   LEAVE_REMOVED: "Removed leave",
   LOGIN_SUCCEEDED: "Logged in",
   LOGIN_FAILED: "Failed login",
+  ACCOUNT_LOCKED: "Account locked after wrong passwords",
+  ACCOUNT_UNLOCKED: "Unlocked an account",
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

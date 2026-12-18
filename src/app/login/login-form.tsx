@@ -22,7 +22,7 @@ export function LoginForm() {
     });
     setPending(false);
     if (!result || result.error) {
-      setError("Email or password is incorrect.");
+      setError(result?.error === "ACCOUNT_LOCKED" ? "This account is locked. Ask the Master Admin to unlock it." : "Email or password is incorrect.");
       return;
     }
     router.replace("/");

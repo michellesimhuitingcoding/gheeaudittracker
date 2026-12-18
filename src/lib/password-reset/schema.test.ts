@@ -25,7 +25,7 @@ describe("changePasswordSchema", () => {
 
   it("rejects a short password", () => {
     const result = changePasswordSchema.safeParse({ ...valid, password: "short", confirm: "short" });
-    expect(result.error?.issues[0]).toMatchObject({ path: ["password"], message: "Password must be at least 12 characters." });
+    expect(result.error?.issues[0]).toMatchObject({ path: ["password"], message: "Password must be at least 8 characters." });
   });
 
   it("rejects passwords that do not match", () => {

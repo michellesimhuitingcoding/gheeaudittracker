@@ -48,6 +48,9 @@ model Staff {
   // must choose their own before using the app.
   mustChangePassword Boolean   @default(false)
   officeExtension    String?
+  // Wrong passwords in a row. At the limit the account is locked, and only the Master Admin unlocks it.
+  failedLogins       Int       @default(0)
+  lockedAt           DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 

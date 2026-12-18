@@ -94,7 +94,7 @@ npx prisma migrate deploy
 $env:MASTER_ADMIN_STAFF_ID = Read-Host "Staff ID"
 $env:MASTER_ADMIN_NAME = Read-Host "Name"
 $env:MASTER_ADMIN_EMAIL = Read-Host "Email"
-$env:MASTER_ADMIN_PASSWORD = Read-Host "Password (12 characters or more)"
+$env:MASTER_ADMIN_PASSWORD = Read-Host "Password (8 characters or more)"
 npm run create-master-admin
 ```
 
