@@ -32,6 +32,8 @@ type RecordingClient = { services: readonly string[]; managerId: string | null; 
 // Secretarial record the dates when the secretarial work is with us. When it is with another firm, the client's own team
 // (the Manager, the person in charge and the assigned staff) records them.
 export function canRecordSecretarialFor(actor: Actor, client: RecordingClient): boolean {
+  // Master Admin can record these for any company when the people who normally do cannot.
+  if (actor.role === "MASTER_ADMIN") return true;
   if (client.services.includes("SECRETARIAL")) return canRecordSecretarial(actor.role);
   return client.managerId === actor.id || client.seniorId === actor.id || (isOperationalRole(actor.role) && client.assignedStaffIds.includes(actor.id));
 }

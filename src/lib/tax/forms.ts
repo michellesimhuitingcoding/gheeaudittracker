@@ -295,6 +295,8 @@ export function checkTaxMove(
   }
 
   const rule = MOVES_FROM[current];
+  // Master Admin can move a job along its working stages when the staff cannot. Review and sign-off stages stay with the reviewer.
+  if (viewer.role === "MASTER_ADMIN" && rule.roles === OPERATIONAL_ROLES) return { ok: true, to };
   const reason = `Only ${rule.label} can move this job on from ${(formC ? FORM_C_LABELS[current] : undefined) ?? TAX_STAGE_LABELS[current]}.`;
   if (!rule.roles.includes(viewer.role)) return { ok: false, reason };
   if ((current === "MANAGER_REVIEW" || current === "FINALISATION") && people.managerId !== viewer.id) return { ok: false, reason };

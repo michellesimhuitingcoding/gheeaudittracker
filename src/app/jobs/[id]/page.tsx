@@ -36,6 +36,7 @@ import {
   STAGE_LABELS,
   checkStageMove,
   closingStepDone,
+  canDoClosingStep,
   closingStepsFor,
   needsReviewNote,
   secretarialStepDone,
@@ -219,7 +220,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
                     {text.title}:{" "}
                     {on ? <span className="font-normal">{text.done} on {formatDate(on)}</span> : <span className="font-normal text-navy/80">not done yet</span>}
                   </span>
-                  {!closingStepDone(step, job) && canWork && closingStepsFor(viewer.role, job).includes(step) && (
+                  {!closingStepDone(step, job) && canWork && (closingStepsFor(viewer.role, job).includes(step) || canDoClosingStep(viewer.role, step)) && (
                     <AdminStepButton
                       action={completeAdminStepAction.bind(null, job.id, step)}
                       label={text.button}

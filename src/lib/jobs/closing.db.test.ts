@@ -5,13 +5,14 @@ import { db } from "@/lib/db";
 import { recordDespatch } from "@/lib/jobs/despatch";
 import { archiveAudit, canRecordXbrl, recordMitrs, recordXbrl } from "@/lib/jobs/completion";
 import { completeSecretarialStep } from "@/lib/jobs/secretarial";
+import { checkStageMove } from "@/lib/jobs/stages";
 import { completeAdminStep, moveAuditStage } from "@/lib/jobs/service";
 import { raiseNoUpdateAlerts } from "@/lib/notifications/service";
 
 type Person = { id: string; role: Role };
 const tag = () => randomUUID().slice(0, 8);
 const DAY = 86_400_000;
-let manager: Person, partner: Person, senior: Person, admin: Person, outsider: Person, billing: Person, secretary: Person, secretaryAssistant: Person;
+let manager: Person, partner: Person, senior: Person, admin: Person, outsider: Person, billing: Person, secretary: Person, secretaryAssistant: Person, masterAdmin: Person;
 let clientId: string, jobId: string;
 
 async function staff(role: Role, name: string): Promise<Person> {
@@ -33,6 +34,7 @@ beforeAll(async () => {
   outsider = await staff("SENIOR_1", "Close Outsider");
   secretary = await staff("SECRETARIAL", "Close Secretarial");
   secretaryAssistant = await staff("SECRETARIAL_ASSISTANT", "Close Secretarial Assistant");
+  masterAdmin = await staff("MASTER_ADMIN", "Close Master Admin");
   const client = await db.client.create({
     data: {
       name: `Close Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12,
@@ -169,6 +171,23 @@ describe("printing, billing, MBRS and completion (database)", () => {
     expect(await db.notification.count({ where: { jobId: job.id, recipientId: manager.id, kind: "REPORT_ACKNOWLEDGED" } })).toBe(1);
     expect(await db.notification.count({ where: { jobId: job.id, recipientId: senior.id, kind: "MBRS_SUBMITTED" } })).toBe(1);
     expect(await db.notification.count({ where: { jobId: job.id, recipientId: senior.id, kind: "REPORT_ACKNOWLEDGED" } })).toBe(0);
+  });
+
+  it("lets the Master Admin fix a stuck job: closing steps, XBRL and the secretarial dates, but not a review sign-off", async () => {
+    const co = await db.client.create({
+      data: { name: `Fix Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, services: ["AUDIT", "SECRETARIAL"] },
+    });
+    const job = await db.auditJob.create({ data: { clientId: co.id, year: 2017, stage: "PRINTING", createdById: manager.id } });
+    expect(await completeAdminStep(masterAdmin, job.id, "PRINTING", "2026-12-01")).toMatchObject({ ok: true });
+    expect(await completeAdminStep(masterAdmin, job.id, "BILL", "2026-12-02")).toMatchObject({ ok: true });
+    expect(await recordXbrl(masterAdmin, job.id, "2026-12-03")).toMatchObject({ ok: true });
+    expect(await completeSecretarialStep(masterAdmin, job.id, "ACKNOWLEDGE", "2026-12-04")).toMatchObject({ ok: true });
+    expect(await completeSecretarialStep(masterAdmin, job.id, "MBRS", "2026-12-05")).toMatchObject({ ok: true });
+    // Each is logged against the Master Admin, so the audit log shows who fixed it.
+    expect(await db.auditJob.findUniqueOrThrow({ where: { id: job.id } })).toMatchObject({ xbrlGeneratedById: masterAdmin.id, mbrsSubmittedById: masterAdmin.id });
+    // A review sign-off still belongs to the reviewer.
+    expect(checkStageMove({ id: masterAdmin.id, role: "MASTER_ADMIN" }, "PARTNER_REVIEW", { managerId: manager.id, partnerId: partner.id, signingPartnerIds: [] })).toMatchObject({ ok: false });
+    expect(checkStageMove({ id: masterAdmin.id, role: "MASTER_ADMIN" }, "IN_PROGRESS", { managerId: manager.id, partnerId: partner.id, signingPartnerIds: [] })).toMatchObject({ ok: true });
   });
 
   it("lets Secretarial record from finalisation onwards, once the team has recorded the XBRL, but not before", async () => {

@@ -40,6 +40,6 @@ export const canChangeDueDate = (role: Role): boolean => role === "MASTER_ADMIN"
 
 // Who may correct a submission date: the client's Manager and Audit Admin.
 export function canSetSubmittedDate(viewer: { id: string; role: Role }, client: { managerId: string | null }): boolean {
-  if (viewer.role === "AUDIT_ADMIN_ASSISTANT" || AUDIT_ADMINISTRATIVE_ROLES.includes(viewer.role)) return true;
+  if (viewer.role === "MASTER_ADMIN" || viewer.role === "AUDIT_ADMIN_ASSISTANT" || AUDIT_ADMINISTRATIVE_ROLES.includes(viewer.role)) return true;
   return isManagerRole(viewer.role) && client.managerId === viewer.id;
 }
