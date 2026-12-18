@@ -63,8 +63,8 @@ export const secretarialStepDone = (step: SecretarialStep, job: SecretarialDates
   step === "ACKNOWLEDGE" ? job.reportAcknowledgedAt !== null : job.mbrsSubmittedAt !== null;
 export const pendingSecretarialSteps = (job: SecretarialDates): SecretarialStep[] =>
   SECRETARIAL_STEPS.filter((step) => !secretarialStepDone(step, job));
-// Secretarial can record these once the report has passed its final review.
-export const SECRETARIAL_STAGES: readonly AuditStage[] = ["PRINTING", "BILL", "DESPATCH"];
+// Secretarial can record these as soon as the audit reaches Final review and finalisation.
+export const SECRETARIAL_STAGES: readonly AuditStage[] = ["FINAL_REVIEW", "FINALISATION", "PRINTING", "BILL", "DESPATCH"];
 
 // An audit job is complete once printing and billing are done. Anything earlier is open work.
 export const openAuditJobWhere: Prisma.AuditJobWhereInput = {

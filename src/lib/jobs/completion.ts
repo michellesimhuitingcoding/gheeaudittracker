@@ -9,7 +9,7 @@ import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
 import type { FormState } from "@/lib/form-state";
 import { todayInMyt } from "@/lib/format";
-import { SECRETARIAL_STAGES } from "@/lib/jobs/stages";
+import { SECRETARIAL_ROLES, SECRETARIAL_STAGES } from "@/lib/jobs/stages";
 import { notifySecretarial } from "@/lib/notifications/service";
 import { notifyTaxStageChange } from "@/lib/notifications/tax";
 import { isOperationalRole } from "@/lib/roles";
@@ -35,7 +35,9 @@ const dateSchema = z
 const doesTheJob = (actor: Actor, team: Team) =>
   team.seniorId === actor.id || (isOperationalRole(actor.role) && team.assignedStaff.some((row) => row.staffId === actor.id));
 
-export const canRecordXbrl = (actor: Actor, team: Team): boolean => team.managerId === actor.id || doesTheJob(actor, team);
+// The client's team, and Secretarial too: they receive the XBRL with the report, so they can record the date it arrived.
+export const canRecordXbrl = (actor: Actor, team: Team): boolean =>
+  team.managerId === actor.id || doesTheJob(actor, team) || SECRETARIAL_ROLES.includes(actor.role);
 export const canRecordMitrs = doesTheJob;
 export const canArchive = (role: Role): boolean => DOCS_RECEIVED_ROLES.includes(role);
 // MITRS follows the filing of Form C.
@@ -49,7 +51,7 @@ export async function recordXbrl(actor: Actor, jobId: string, date: unknown): Pr
   return db.$transaction(async (tx) => {
     const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: { client: { select: { name: true, ...teamSelect } } } });
     if (!job) return { ok: false, error: "Audit job not found." };
-    if (!canRecordXbrl(actor, job.client)) return { ok: false, error: "Only the client's team records the XBRL." };
+    if (!canRecordXbrl(actor, job.client)) return { ok: false, error: "Only the client's team or Secretarial record the XBRL." };
     if (!job.stage || !SECRETARIAL_STAGES.includes(job.stage)) return { ok: false, error: "The report has not passed its final review yet." };
     if (job.xbrlGeneratedAt) return { ok: false, error: "The XBRL is already recorded." };
     await tx.auditJob.update({ where: { id: jobId }, data: { xbrlGeneratedAt: on, xbrlGeneratedById: actor.id } });

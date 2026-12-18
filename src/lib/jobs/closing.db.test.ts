@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { recordDespatch } from "@/lib/jobs/despatch";
-import { archiveAudit, recordMitrs, recordXbrl } from "@/lib/jobs/completion";
+import { archiveAudit, canRecordXbrl, recordMitrs, recordXbrl } from "@/lib/jobs/completion";
 import { completeSecretarialStep } from "@/lib/jobs/secretarial";
 import { completeAdminStep, moveAuditStage } from "@/lib/jobs/service";
 import { raiseNoUpdateAlerts } from "@/lib/notifications/service";
@@ -82,7 +82,7 @@ describe("printing, billing, MBRS and completion (database)", () => {
     expect(await open(secretary.id)).toBe(0);
     expect(await db.notification.count({ where: { jobId, recipientId: senior.id, kind: "XBRL_WAITING", closedAt: null } })).toBe(1);
     expect(await completeSecretarialStep(secretary, jobId, "MBRS", printed)).toMatchObject({ ok: false, error: "The XBRL has not been generated yet." });
-    for (const other of [outsider, secretary, billing]) expect(await recordXbrl(other, jobId, printed)).toMatchObject({ ok: false });
+    for (const other of [outsider, billing]) expect(await recordXbrl(other, jobId, printed)).toMatchObject({ ok: false });
     expect(await recordXbrl(senior, jobId, printed)).toMatchObject({ ok: true });
     expect(await recordXbrl(manager, jobId, printed)).toMatchObject({ ok: false, error: "The XBRL is already recorded." });
     expect(await db.notification.count({ where: { jobId, kind: "XBRL_WAITING", closedAt: null } })).toBe(0);
@@ -132,12 +132,18 @@ describe("printing, billing, MBRS and completion (database)", () => {
     expect(job.stage).toBe("DESPATCH");
   });
 
-  it("does not let Secretarial record before the final review is done", async () => {
-    const early = await db.auditJob.create({ data: { clientId, year: 2019, stage: "FINAL_REVIEW", createdById: manager.id } });
-    expect(await completeSecretarialStep(secretary, early.id, "MBRS", "2026-12-01")).toMatchObject({ ok: false, error: "The report has not passed its final review yet." });
-    const printing = await db.auditJob.create({ data: { clientId, year: 2018, stage: "PRINTING", xbrlGeneratedAt: new Date("2026-12-01"), createdById: manager.id } });
-    expect(await completeSecretarialStep(secretary, printing.id, "MBRS", "2026-12-01")).toMatchObject({ ok: true });
-    expect((await db.auditJob.findUniqueOrThrow({ where: { id: printing.id } })).stage).toBe("PRINTING");
+  it("lets Secretarial record from finalisation onwards, the XBRL too, but not before", async () => {
+    const early = await db.auditJob.create({ data: { clientId, year: 2019, stage: "CLEAR_REVIEW", createdById: manager.id } });
+    expect(await completeSecretarialStep(secretary, early.id, "MBRS", "2026-12-01")).toMatchObject({ ok: false, error: "You do not have permission to update this job." });
+    expect(await recordXbrl(secretary, early.id, "2026-12-01")).toMatchObject({ ok: false, error: "The report has not passed its final review yet." });
+    // At finalisation Secretarial record the XBRL date themselves, then the acknowledgement and the MBRS.
+    const finalising = await db.auditJob.create({ data: { clientId, year: 2018, stage: "FINALISATION", createdById: manager.id } });
+    expect(await completeSecretarialStep(secretary, finalising.id, "ACKNOWLEDGE", "2026-12-01")).toMatchObject({ ok: false, error: "The XBRL has not been generated yet." });
+    expect(await recordXbrl(secretaryAssistant, finalising.id, "2026-12-01")).toMatchObject({ ok: true });
+    expect(await completeSecretarialStep(secretary, finalising.id, "ACKNOWLEDGE", "2026-12-02")).toMatchObject({ ok: true });
+    expect(await completeSecretarialStep(secretary, finalising.id, "MBRS", "2026-12-03")).toMatchObject({ ok: true });
+    expect((await db.auditJob.findUniqueOrThrow({ where: { id: finalising.id } })).stage).toBe("FINALISATION");
+    expect(canRecordXbrl(senior, { managerId: manager.id, seniorId: senior.id, assignedStaff: [] })).toBe(true);
   });
 
   it("lets the person in charge note the despatch date, once, but only on a complete audit", async () => {

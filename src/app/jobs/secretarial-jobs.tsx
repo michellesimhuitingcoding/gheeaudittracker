@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AdminStepButton } from "@/app/jobs/job-forms";
-import { completeSecretarialStepAction } from "@/app/jobs/actions";
+import { completeSecretarialStepAction, recordXbrlAction } from "@/app/jobs/actions";
 import { SECRETARIAL_HEADS_UP_STAGES, SECRETARIAL_JOB_STAGES } from "@/lib/clients/permissions";
 import { stillOurClient } from "@/lib/clients/working";
 import { db } from "@/lib/db";
@@ -67,8 +67,14 @@ export async function SecretarialJobs({ viewer }: { viewer: { id: string; role: 
                   const cell = (step: "ACKNOWLEDGE" | "MBRS") => {
                     const on = step === "ACKNOWLEDGE" ? job.reportAcknowledgedAt : job.mbrsSubmittedAt;
                     if (on) return <span>{formatDate(on)}</span>;
+                    // The XBRL arrives with the report. If nobody has recorded it, Secretarial record the date here.
+                    if (!job.xbrlGeneratedAt && canRecord && job.stage !== null && SECRETARIAL_STAGES.includes(job.stage)) {
+                      return (
+                        <AdminStepButton action={recordXbrlAction.bind(null, job.id)} label="Save date" dateLabel="Date report and XBRL received" today={today} />
+                      );
+                    }
                     if (!ready || !canRecord) {
-                      return <span className="text-navy/80">{job.xbrlGeneratedAt ? "Waiting for printing" : "Waiting for the report and XBRL"}</span>;
+                      return <span className="text-navy/80">{job.xbrlGeneratedAt ? "Waiting" : "Waiting for the report and XBRL"}</span>;
                     }
                     const text = SECRETARIAL_STEP_LABELS[step];
                     return (
