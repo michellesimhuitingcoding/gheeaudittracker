@@ -257,12 +257,12 @@ export function NoDespatchForm({ action }: { action: Action }) {
   return (
     <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-3">
       <label className={labelClass}>
-        No need to despatch: why?
+        Nothing to despatch: why?
         <input name="note" maxLength={200} defaultValue="Client collects the documents" className={inputClass} />
         <FieldError state={state} name="note" />
       </label>
       <button type="submit" disabled={pending} className="self-start rounded-md border border-line bg-white px-5 py-2 text-sm font-semibold text-navy hover:border-cobalt disabled:opacity-50">
-        {pending ? "Saving…" : "No need to despatch"}
+        {pending ? "Saving…" : "Nothing to despatch"}
       </button>
       <FormMessage state={state} />
     </form>
@@ -276,7 +276,15 @@ export function DespatchForm({ action, today }: { action: Action; today: string 
   return (
     <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-3">
       <label className={labelClass}>
-        Date everything was sent back to the client
+        How
+        <select name="method" defaultValue="BY_COMPANY" className={inputClass}>
+          <option value="BY_COMPANY">Despatched by the company</option>
+          <option value="CLIENT_COLLECTED">Collected by the client</option>
+        </select>
+        <FieldError state={state} name="method" />
+      </label>
+      <label className={labelClass}>
+        Date everything went back to the client
         <input name="date" type="date" required defaultValue={today} max={today} className={`${inputClass} !w-48`} />
         <FieldError state={state} name="date" />
       </label>

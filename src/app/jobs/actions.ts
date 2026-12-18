@@ -142,7 +142,8 @@ export async function completeSecretarialStepAction(
 export async function recordDespatchAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   const date = formData.get("date");
-  const result = await recordDespatch(actor, jobId, { date: typeof date === "string" ? date : undefined });
+  const method = formData.get("method");
+  const result = await recordDespatch(actor, jobId, { date: typeof date === "string" ? date : undefined, method: typeof method === "string" ? method : undefined });
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

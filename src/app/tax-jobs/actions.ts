@@ -109,7 +109,8 @@ export async function completeTaxAdminStepAction(
 export async function recordTaxDespatchAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   const date = formData.get("date");
-  const result = await recordTaxDespatch(actor, jobId, { date: typeof date === "string" ? date : undefined });
+  const method = formData.get("method");
+  const result = await recordTaxDespatch(actor, jobId, { date: typeof date === "string" ? date : undefined, method: typeof method === "string" ? method : undefined });
   if (result.ok) refresh();
   return result;
 }

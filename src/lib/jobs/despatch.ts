@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { stillOurClient } from "@/lib/clients/working";
-import type { Role } from "@/generated/prisma/enums";
+import { DespatchMethod, type Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { canCheckIn, daysSince } from "@/lib/checkin/activity";
 import { canViewClient } from "@/lib/clients/permissions";
@@ -37,7 +37,13 @@ const noDespatchSchema = z.object({
 // People on the client's team who work on jobs: Junior, Senior, Manager roles and Partners.
 export const canRecordDespatch = (role: Role): boolean => canCheckIn(role);
 
+export const DESPATCH_METHOD_LABELS: Record<DespatchMethod, string> = {
+  BY_COMPANY: "Despatched by the company",
+  CLIENT_COLLECTED: "Collected by the client",
+};
+
 const despatchSchema = z.object({
+  method: z.enum(DespatchMethod, { error: "Choose how it was despatched." }).default("BY_COMPANY"),
   date: z
     .string({ error: "Choose the date everything was sent back." })
     .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Choose the date everything was sent back." })
@@ -48,7 +54,7 @@ export async function recordDespatch(actor: Actor, jobId: string, input: unknown
   if (!canRecordDespatch(actor.role)) return { ok: false, error: "Your role does not record despatch." };
   const parsed = despatchSchema.safeParse(input);
   if (!parsed.success) return { ok: false, fieldErrors: z.flattenError(parsed.error).fieldErrors };
-  const { date } = parsed.data;
+  const { date, method } = parsed.data;
 
   return db.$transaction(async (tx) => {
     const job = await tx.auditJob.findUnique({
@@ -65,7 +71,7 @@ export async function recordDespatch(actor: Actor, jobId: string, input: unknown
 
     await tx.auditJob.update({
       where: { id: jobId },
-      data: { despatchedAt: new Date(`${date}T00:00:00Z`), despatchedById: actor.id },
+      data: { despatchedAt: new Date(`${date}T00:00:00Z`), despatchedById: actor.id, despatchMethod: method },
     });
     await tx.notification.updateMany({
       where: { jobId, kind: { in: ["YOUR_TURN", "DESPATCH_CHECK"] }, closedAt: null },
@@ -76,9 +82,9 @@ export async function recordDespatch(actor: Actor, jobId: string, input: unknown
       actorId: actor.id,
       entityType: "AuditJob",
       entityId: jobId,
-      changes: { despatchedOn: date },
+      changes: { despatch: DESPATCH_METHOD_LABELS[method], despatchedOn: date },
     });
-    return { ok: true, message: "Despatch date recorded." };
+    return { ok: true, message: "Despatch recorded." };
   });
 }
 
@@ -88,7 +94,7 @@ export async function recordTaxDespatch(actor: Actor, taxJobId: string, input: u
   if (!canRecordDespatch(actor.role)) return { ok: false, error: "Your role does not record despatch." };
   const parsed = despatchSchema.safeParse(input);
   if (!parsed.success) return { ok: false, fieldErrors: z.flattenError(parsed.error).fieldErrors };
-  const { date } = parsed.data;
+  const { date, method } = parsed.data;
 
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({
@@ -104,7 +110,7 @@ export async function recordTaxDespatch(actor: Actor, taxJobId: string, input: u
     if (job.stage !== "DESPATCH" && job.stage !== "DONE") return { ok: false, error: "This tax job is not finished yet." };
     if (job.despatchedAt || job.noDespatch) return { ok: false, error: "The despatch is already dealt with." };
 
-    await tx.taxJob.update({ where: { id: taxJobId }, data: { despatchedAt: new Date(`${date}T00:00:00Z`), despatchedById: actor.id } });
+    await tx.taxJob.update({ where: { id: taxJobId }, data: { despatchedAt: new Date(`${date}T00:00:00Z`), despatchedById: actor.id, despatchMethod: method } });
     await tx.notification.updateMany({
       where: { taxJobId, kind: { in: ["YOUR_TURN", "DESPATCH_CHECK"] }, closedAt: null },
       data: { closedAt: new Date() },
@@ -114,7 +120,7 @@ export async function recordTaxDespatch(actor: Actor, taxJobId: string, input: u
       actorId: actor.id,
       entityType: "TaxJob",
       entityId: taxJobId,
-      changes: { despatchedOn: date },
+      changes: { despatch: DESPATCH_METHOD_LABELS[method], despatchedOn: date },
     });
     return { ok: true, message: "Despatch recorded. This tax job is complete." };
   });
@@ -221,7 +227,7 @@ export async function raiseDespatchChecks(now = new Date(), settings?: Settings)
           jobId: job.auditJobId,
           taxJobId: job.taxJobId,
           kind: "DESPATCH_CHECK",
-          message: `The ${job.label} for ${job.client.name} was finished ${days} days ago. Has everything been sent back to the client? Record the date, or say there is no need to despatch (for example the client collects the documents).`,
+          message: `The ${job.label} for ${job.client.name} was finished ${days} days ago. Has everything been sent back to the client? Record the date it was despatched or the client collected it, or say there is nothing to despatch.`,
         },
       });
       raised++;

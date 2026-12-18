@@ -231,12 +231,12 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
         <Card title={job.stage === "DESPATCH" ? "Client sign and despatch" : "Despatch"}>
           {job.despatchedAt ? (
             <p className="text-sm text-navy">
-              Despatched on {formatDate(job.despatchedAt)}
+              {job.despatchMethod === "CLIENT_COLLECTED" ? "Collected by the client" : "Despatched by the company"} on {formatDate(job.despatchedAt)}
               {job.despatchedBy && <span className="text-navy/80"> · recorded by {job.despatchedBy.name}</span>}. This tax job is complete.
             </p>
           ) : job.noDespatch ? (
             <p className="text-sm text-navy">
-              No need to despatch: {job.noDespatchNote ?? "client collects the documents"}.
+              Nothing to despatch: {job.noDespatchNote ?? "nothing is handed over"}.
               {job.stage === "DESPATCH" && " This tax job is complete."}
             </p>
           ) : (
@@ -244,7 +244,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
               <p className="text-sm text-navy">
                 Waiting for the team to confirm everything was sent back to the client (despatch)
                 {" "}
-                ({daysSince(job.stageChanges[0]?.at ?? job.createdAt)} {daysSince(job.stageChanges[0]?.at ?? job.createdAt) === 1 ? "day" : "days"} so far). Record the date, or say there is no need to despatch. The team is reminded after 15 days.
+                ({daysSince(job.stageChanges[0]?.at ?? job.createdAt)} {daysSince(job.stageChanges[0]?.at ?? job.createdAt) === 1 ? "day" : "days"} so far). Record whether the company despatched it or the client collected it, with the date, or say nothing is handed over. The team is reminded after 15 days.
               </p>
               {canWork && canRecordDespatch(viewer.role) && (
                 <div className="flex flex-col gap-4">

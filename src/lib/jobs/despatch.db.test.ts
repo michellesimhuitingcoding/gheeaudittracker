@@ -101,14 +101,22 @@ describe("despatch reminder for every job (database)", () => {
     expect(await recordNoDespatch(outsider, audit.id, {})).toMatchObject({ ok: false });
     expect(await recordNoDespatch(junior, audit.id, { note: "x".repeat(201) })).toMatchObject({ ok: false });
     expect(await recordNoDespatch(junior, audit.id, {})).toMatchObject({ ok: true });
-    expect(await db.auditJob.findUniqueOrThrow({ where: { id: audit.id } })).toMatchObject({ noDespatch: true, noDespatchNote: "Client collects the documents" });
+    expect(await db.auditJob.findUniqueOrThrow({ where: { id: audit.id } })).toMatchObject({ noDespatch: true, noDespatchNote: "Client collects the documents", despatchMethod: null });
     expect(await recordNoDespatch(junior, audit.id, {})).toMatchObject({ ok: false, error: "The despatch is already dealt with." });
     expect(await recordDespatch(senior, audit.id, { date: "2026-12-01" })).toMatchObject({ ok: false });
 
     // A tax job finished at Done takes the date afterwards; one finished at Despatch is complete with "no need".
     const done = await taxDone(co.id, "DONE");
-    expect(await recordTaxDespatch(senior, done.id, { date: "2026-12-10" })).toMatchObject({ ok: true });
-    expect(await db.taxJob.findUniqueOrThrow({ where: { id: done.id } })).toMatchObject({ stage: "DONE", despatchedById: senior.id });
+    expect(await recordTaxDespatch(senior, done.id, { date: "2026-12-10", method: "SOMEHOW" })).toMatchObject({ ok: false, fieldErrors: { method: expect.any(Array) } });
+    expect(await recordTaxDespatch(senior, done.id, { date: "2026-12-10", method: "CLIENT_COLLECTED" })).toMatchObject({ ok: true });
+    expect(await db.taxJob.findUniqueOrThrow({ where: { id: done.id } })).toMatchObject({ stage: "DONE", despatchedById: senior.id, despatchMethod: "CLIENT_COLLECTED" });
+    const logged = await db.auditLog.findFirstOrThrow({ where: { entityId: done.id, action: "TAX_JOB_DESPATCHED" } });
+    expect(logged.changes).toMatchObject({ despatch: "Collected by the client", despatchedOn: "2026-12-10" });
+
+    // Without a method it counts as despatched by the company.
+    const second = await taxDone(co.id, "DONE", finished, "2024-12-31");
+    expect(await recordTaxDespatch(senior, second.id, { date: "2026-12-10" })).toMatchObject({ ok: true });
+    expect(await db.taxJob.findUniqueOrThrow({ where: { id: second.id } })).toMatchObject({ despatchMethod: "BY_COMPANY" });
 
     const closing = await taxDone(co.id, "DESPATCH", finished, "2025-12-31");
     expect(await db.taxJob.count({ where: { id: closing.id, stage: "DESPATCH", noDespatch: false, despatchedAt: null } })).toBe(1);
