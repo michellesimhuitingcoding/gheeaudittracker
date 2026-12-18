@@ -107,7 +107,7 @@ export function ClientForm({
               ["Address", values.address],
             ].map(([label, value]) => (
               <div key={label} className="flex flex-col">
-                <dt className="text-xs text-navy/60">{label}</dt>
+                <dt className="text-xs text-navy/80">{label}</dt>
                 <dd className="text-navy">{value || "—"}</dd>
               </div>
             ))}
@@ -115,7 +115,7 @@ export function ClientForm({
           {(["name", "entityType", "regNo", "tin", "fyeDay", "fyeMonth", "incorporationDate", "contactName", "contactPhone", "contactEmail", "address"] as const).map((field) => (
             <input key={field} type="hidden" name={field} value={values[field] ?? ""} />
           ))}
-          <p className="text-xs text-navy/60 md:col-span-2">Only Audit Administrative, its assistant and Master Admin change these.</p>
+          <p className="text-xs text-navy/80 md:col-span-2">Only Audit Administrative, its assistant and Master Admin change these.</p>
         </FormSection>
       ) : (
         <FormSection title="Identity">
@@ -221,7 +221,7 @@ export function ClientForm({
                 ["Sourced by", nameOf(values?.ownerId, people.owners)],
               ].map(([label, name]) => (
                 <div key={label} className="flex flex-col">
-                  <dt className="text-xs text-navy/60">{label}</dt>
+                  <dt className="text-xs text-navy/80">{label}</dt>
                   <dd className="text-navy">{name}</dd>
                 </div>
               ))}
@@ -251,7 +251,7 @@ export function ClientForm({
             ))}
           </select>
           {ownerLocked && values && <input type="hidden" name="ownerId" value={values.ownerId} />}
-          {ownerLocked && <span className="text-xs text-navy/60">Locked after intake. Ask Admin to change it.</span>}
+          {ownerLocked && <span className="text-xs text-navy/80">Locked after intake. Ask Admin to change it.</span>}
           <FieldError state={state} name="ownerId" />
         </label>
         <label className={labelClass}>
@@ -265,7 +265,7 @@ export function ClientForm({
             ))}
           </select>
           {leadsLocked && <input type="hidden" name="managerId" value={values?.managerId ?? ""} />}
-          {leadsLocked && <span className="text-xs text-navy/60">Ask Admin or a Partner to change it.</span>}
+          {leadsLocked && <span className="text-xs text-navy/80">Ask Admin or a Partner to change it.</span>}
           <FieldError state={state} name="managerId" />
         </label>
         <label className={labelClass}>
@@ -349,7 +349,7 @@ export function ClientForm({
           ) : (
             <span className="py-2 font-normal text-navy">
               {PAYMENT_STATUS_LABELS[values?.paymentStatus ?? "NOT_INVOICED"]}
-              <span className="block text-xs text-navy/60">Set by Admin.</span>
+              <span className="block text-xs text-navy/80">Set by Admin.</span>
             </span>
           )}
           <FieldError state={state} name="paymentStatus" />
@@ -389,7 +389,7 @@ export function ClientForm({
                 {person.name}
               </label>
             ))}
-            {people.signingPartners.length === 0 && <span className="text-navy/60">No Partners yet.</span>}
+            {people.signingPartners.length === 0 && <span className="text-navy/80">No Partners yet.</span>}
           </div>
           <FieldError state={state} name="signingPartnerIds" />
         </div>

@@ -23,7 +23,7 @@ export function CompanyBillForm({ action, parts }: { action: (state: FormState, 
           <div key={part.name} className="flex flex-col gap-2">
             <label className={labelClass}>
               {part.label} (RM)
-              <span className="text-xs font-normal text-navy/60">{part.detail}</span>
+              <span className="text-xs font-normal text-navy/80">{part.detail}</span>
               <input
                 name={part.name}
                 type="number"

@@ -133,7 +133,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
         <Link href={`/calendar?month=${monthParam(shiftMonth(month, 1))}`} className="text-sm underline">
           Next →
         </Link>
-        <Link href="/calendar" className="text-sm text-navy/70 underline">
+        <Link href="/calendar" className="text-sm text-navy/80 underline">
           Today
         </Link>
         <div className="ml-auto flex flex-wrap gap-2 text-xs">
@@ -184,7 +184,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
 
       <div className="grid grid-cols-7 border-l border-t border-line bg-white text-sm">
         {WEEKDAYS.map((day) => (
-          <div key={day} className="border-b border-r border-line bg-alabaster p-2 text-xs font-medium text-navy/70">
+          <div key={day} className="border-b border-r border-line bg-alabaster p-2 text-xs font-medium text-navy/80">
             {day}
           </div>
         ))}
@@ -196,7 +196,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
             return (
               <div
                 key={key}
-                className={`flex min-h-28 flex-col gap-1 border-b border-r border-line p-1.5 ${inMonth ? "" : "bg-alabaster text-navy/50"}`}
+                className={`flex min-h-28 flex-col gap-1 border-b border-r border-line p-1.5 ${inMonth ? "" : "bg-alabaster text-navy/80"}`}
               >
                 <span
                   className={`self-end text-xs ${key === todayKey ? "rounded-full bg-cobalt px-1.5 text-white" : ""}`}
@@ -215,7 +215,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
       </div>
 
       <section aria-label="Due this month" className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/70">Due in {MONTH_NAMES.format(from)}</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/80">Due in {MONTH_NAMES.format(from)}</h2>
         <DataTable>
           <thead>
             <tr>
@@ -234,7 +234,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
             ))}
             {listed.length === 0 && (
               <tr>
-                <td colSpan={3} className="text-navy/70">
+                <td colSpan={3} className="text-navy/80">
                   Nothing due this month.
                 </td>
               </tr>

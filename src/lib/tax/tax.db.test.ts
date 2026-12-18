@@ -439,6 +439,27 @@ describe("Enterprise closing steps (database)", () => {
   });
 });
 
+describe("despatch reminder after 15 days (database)", () => {
+  it("waits for 15 days, not before", async () => {
+    const ent = await client("ENTERPRISE");
+    const make = async (daysAgo: number) => {
+      const job = await db.taxJob.create({
+        data: { clientId: ent.id, form: "FORM_B", periodEnd: new Date(`${2000 + daysAgo}-12-31`), stage: "DESPATCH", createdById: manager.id, createdAt: new Date(Date.now() - 40 * 86_400_000) },
+      });
+      await db.taxStageChange.create({
+        data: { jobId: job.id, fromStage: "BILL", toStage: "DESPATCH", byId: admin.id, at: new Date(Date.now() - daysAgo * 86_400_000), progressNote: "Bill raised.", hours: 0, nextAction: "Despatch" },
+      });
+      return job.id;
+    };
+    const recent = await make(10);
+    const older = await make(16);
+    await raiseTaxDespatchChecks();
+    const count = (taxJobId: string) => db.notification.count({ where: { taxJobId, kind: "DESPATCH_CHECK" } });
+    expect(await count(recent)).toBe(0);
+    expect(await count(older)).toBe(1);
+  });
+});
+
 describe("submitting a tax form (database)", () => {
   it("records the date and puts the hours on the timesheet", async () => {
     const sdn = await client("SDN_BHD");

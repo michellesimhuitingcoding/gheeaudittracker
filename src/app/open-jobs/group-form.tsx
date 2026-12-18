@@ -65,7 +65,7 @@ export function OpenList({
     });
   }
 
-  if (rows.length === 0) return state ? <FormMessage state={state} /> : <p className="text-sm text-navy/70">Nothing is waiting to be opened.</p>;
+  if (rows.length === 0) return state ? <FormMessage state={state} /> : <p className="text-sm text-navy/80">Nothing is waiting to be opened.</p>;
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 text-sm text-navy">
@@ -101,12 +101,12 @@ export function OpenList({
                 </td>
                 <td className="min-w-40">
                   {row.client}
-                  {row.hint && <span className="mt-1 block text-xs text-navy/70">{row.hint}</span>}
+                  {row.hint && <span className="mt-1 block text-xs text-navy/80">{row.hint}</span>}
                   {row.warning && <span className="mt-1 block text-xs font-semibold text-gold-ink">{row.warning}</span>}
                 </td>
                 <td className="min-w-36">
                   {row.label}
-                  <span className="mt-1 block text-xs text-navy/70">{row.detail}</span>
+                  <span className="mt-1 block text-xs text-navy/80">{row.detail}</span>
                 </td>
                 <td className="whitespace-nowrap">
                   <StatusPill tone={row.tone}>{row.status}</StatusPill>
@@ -122,7 +122,7 @@ export function OpenList({
                       ))}
                     </select>
                   ) : (
-                    <span className={row.seniorId ? "" : "text-navy/60"}>{nameOf(row.seniorId) || "Not assigned"}</span>
+                    <span className={row.seniorId ? "" : "text-navy/80"}>{nameOf(row.seniorId) || "Not assigned"}</span>
                   )}
                 </td>
               </tr>
@@ -134,7 +134,7 @@ export function OpenList({
       {chosen.length > 0 && (
         <div className="flex flex-col gap-4 rounded-lg border-2 border-gold bg-gold/10 p-4">
           <p className="font-semibold">
-            Step 2. Who handles these {chosen.length} {chosen.length === 1 ? "job" : "jobs"}? <span className="font-normal text-navy/75">(You can change one row in the list above.)</span>
+            Step 2. Who handles these {chosen.length} {chosen.length === 1 ? "job" : "jobs"}? <span className="font-normal text-navy/80">(You can change one row in the list above.)</span>
           </p>
           <label className={labelClass}>
             Person in charge for all of them
@@ -173,7 +173,7 @@ export function OpenList({
             <button type="submit" disabled={pending} className={primaryButtonClass}>
               {pending ? "Opening…" : `Step 3. Open ${chosen.length} ${chosen.length === 1 ? "job" : "jobs"}`}
             </button>
-            <span className="text-navy/75">Each company keeps its own job, timesheet and bill. A job that already exists is skipped.</span>
+            <span className="text-navy/80">Each company keeps its own job, timesheet and bill. A job that already exists is skipped.</span>
           </div>
         </div>
       )}

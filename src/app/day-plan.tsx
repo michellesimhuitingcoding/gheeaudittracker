@@ -10,7 +10,7 @@ function Line({ line, number }: { line: PlanLine; number: number }) {
       </span>
       <div className="min-w-0 flex-1 basis-60">
         <p className="text-base font-semibold text-navy">{line.text}</p>
-        <p className="text-sm text-navy/75">{line.why}</p>
+        <p className="text-sm text-navy/80">{line.why}</p>
       </div>
       <Link href={line.href} className="rounded-lg bg-navy px-5 py-2.5 text-sm font-semibold text-gold hover:bg-cobalt hover:text-white">
         {line.action}

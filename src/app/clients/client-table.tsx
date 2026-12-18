@@ -68,7 +68,7 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
                 onClick={(event) => {
                   if (!(event.target as HTMLElement).closest("a, input, button")) router.push(row.drawerHref);
                 }}
-                className={`cursor-pointer ${row.closure ? "!bg-line text-navy/60" : row.dormant ? "!bg-navy/15" : ""}`}
+                className={`cursor-pointer ${row.closure ? "!bg-line text-navy/80" : row.dormant ? "!bg-navy/15" : ""}`}
                 id={row.startsLetter ? `letter-${row.startsLetter === "#" ? "other" : row.startsLetter}` : undefined}>
                 <td>
                   <Link href={row.drawerHref} className="font-medium underline">
@@ -86,11 +86,11 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
                   <>
                 <td>
                   {!row.auditApplies ? (
-                    <span className="text-xs text-navy/60">Tax only</span>
+                    <span className="text-xs text-navy/80">Tax only</span>
                   ) : row.audit ? (
                     <div className="flex flex-col items-start gap-1">
                       <StatusPill tone={row.audit.tone}>{row.audit.label}</StatusPill>
-                      {row.audit.updated && <span className="text-xs text-navy/60">{row.audit.updated}</span>}
+                      {row.audit.updated && <span className="text-xs text-navy/80">{row.audit.updated}</span>}
                     </div>
                   ) : (
                     "—"
@@ -101,9 +101,9 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
                     <div className="flex flex-col items-start gap-1">
                       <span>
                         {row.tax.name}
-                        {row.tax.more > 0 && <span className="text-xs text-navy/60"> +{row.tax.more} more</span>}
+                        {row.tax.more > 0 && <span className="text-xs text-navy/80"> +{row.tax.more} more</span>}
                       </span>
-                      <span className="text-xs text-navy/60">{row.tax.stage}</span>
+                      <span className="text-xs text-navy/80">{row.tax.stage}</span>
                       <StatusPill tone={row.tax.tone}>{row.tax.text}</StatusPill>
                     </div>
                   ) : (
@@ -112,12 +112,12 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
                 </td>
                 <td>
                   <div>{row.manager ?? "No Manager yet"}</div>
-                  <div className="text-xs text-navy/60">{row.partner ?? "—"}</div>
+                  <div className="text-xs text-navy/80">{row.partner ?? "—"}</div>
                 </td>
                 <td className="whitespace-nowrap">
                   <div>{row.senior ?? "—"}</div>
                   {row.assigned.map((name) => (
-                    <div key={name} className="text-xs text-navy/60">
+                    <div key={name} className="text-xs text-navy/80">
                       {name}
                     </div>
                   ))}

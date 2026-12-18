@@ -19,14 +19,14 @@ type Year = Awaited<ReturnType<typeof companyBudget>>[number];
 function OverUnder({ actual }: { actual: Year["lines"][number]["actual"] }) {
   const byCost = actual.costVariance !== null;
   const value = byCost ? actual.costVariance : actual.hoursVariance;
-  if (value === null) return <span className="text-navy/60">No budget</span>;
+  if (value === null) return <span className="text-navy/80">No budget</span>;
   const text = byCost ? formatRinggit(Math.abs(value)) : `${Math.abs(value)} h`;
   if (value > 0) return <StatusPill tone="alert">Over {text}</StatusPill>;
   return <StatusPill tone="cobalt">{value < 0 ? `Under ${text}` : "On budget"}</StatusPill>;
 }
 
 function ProfitLoss({ billed, cost }: { billed: number | null; cost: number }) {
-  if (billed === null) return <span className="text-navy/60">—</span>;
+  if (billed === null) return <span className="text-navy/80">—</span>;
   const profit = Math.round((billed - cost) * 100) / 100;
   return <StatusPill tone={profit < 0 ? "alert" : "cobalt"}>{profit < 0 ? "Loss" : "Profit"} {formatRinggit(Math.abs(profit))}</StatusPill>;
 }
@@ -75,14 +75,14 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
                 <tr key={line.kind}>
                   <td>
                     {line.label}
-                    {line.detail && <span className="block text-xs text-navy/60">{line.detail}</span>}
+                    {line.detail && <span className="block text-xs text-navy/80">{line.detail}</span>}
                   </td>
                   <td>
                     {line.actual.budgetHours === null ? "—" : `${line.actual.budgetHours} h`}
-                    {line.actual.budgetCost !== null && <span className="block text-xs text-navy/60">{formatRinggit(line.actual.budgetCost)}</span>}
+                    {line.actual.budgetCost !== null && <span className="block text-xs text-navy/80">{formatRinggit(line.actual.budgetCost)}</span>}
                   </td>
                   <td>
-                    {line.actual.hours} h<span className="block text-xs text-navy/60">{formatRinggit(line.actual.cost)}</span>
+                    {line.actual.hours} h<span className="block text-xs text-navy/80">{formatRinggit(line.actual.cost)}</span>
                     {line.actual.unratedHours > 0 && <span className="block text-xs text-gold-ink">{line.actual.unratedHours} h have no hourly rate</span>}
                   </td>
                   <td>
@@ -90,7 +90,7 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
                   </td>
                   <td>
                     {line.billed === null ? "Not billed yet" : formatRinggit(line.billed)}
-                    {line.waiting && <span className="block text-xs text-navy/60">With Admin</span>}
+                    {line.waiting && <span className="block text-xs text-navy/80">With Admin</span>}
                   </td>
                   <td>
                     <ProfitLoss billed={line.billed} cost={line.actual.cost} />
@@ -122,7 +122,7 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
                 Who logged the actual hours: {line.label}
               </summary>
               {line.entries.length === 0 ? (
-                <p className="mt-2 text-sm text-navy/70">No time logged yet.</p>
+                <p className="mt-2 text-sm text-navy/80">No time logged yet.</p>
               ) : (
                 <div className="mt-2 max-h-80 overflow-auto">
                   <DataTable>
@@ -162,7 +162,7 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
               <li key={bill.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
                 <span>
                   <span className="font-semibold">{bill.amount > 0 ? formatRinggit(bill.amount) : "No charge"}</span>
-                  <span className="text-navy/60"> · sent by {bill.sentBy} on {formatDate(bill.sentOn)}</span>
+                  <span className="text-navy/80"> · sent by {bill.sentBy} on {formatDate(bill.sentOn)}</span>
                   <span className="block">
                     {bill.billedAt ? (
                       <>
@@ -176,12 +176,12 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
                         {daysWaitingFor(bill.sentAt, now) >= UNBILLED_FLAG_DAYS ? (
                           <StatusPill tone="alert">Unbilled {daysWaitingFor(bill.sentAt, now)} days</StatusPill>
                         ) : (
-                          <span className="text-navy/60">· {daysWaitingFor(bill.sentAt, now)} days</span>
+                          <span className="text-navy/80">· {daysWaitingFor(bill.sentAt, now)} days</span>
                         )}
                       </>
                     )}
                   </span>
-                  {bill.free.length > 0 && <span className="block text-xs text-navy/70">No charge: {bill.free.join("; ")}</span>}
+                  {bill.free.length > 0 && <span className="block text-xs text-navy/80">No charge: {bill.free.join("; ")}</span>}
                 </span>
                 {!bill.billedAt && BILLING_ROLES.includes(viewer.role) && <MarkBilledForm action={markTimeBilledAction.bind(null, bill.id)} needsInvoice={bill.charged} />}
               </li>
@@ -200,7 +200,7 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
             }))}
           />
         ) : (
-          bills.size === 0 && <p className="text-sm text-navy/70">Nothing to bill yet.</p>
+          bills.size === 0 && <p className="text-sm text-navy/80">Nothing to bill yet.</p>
         )}
       </Card>
     </div>
@@ -209,7 +209,7 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
 
 export async function BillingTab({ viewer, client }: { viewer: Viewer; client: { id: string; managerId: string | null; partnerId: string | null } }) {
   const [latest, ...earlier] = await companyBudget(client.id);
-  if (!latest) return <p className="text-sm text-navy/70">No jobs have been opened yet.</p>;
+  if (!latest) return <p className="text-sm text-navy/80">No jobs have been opened yet.</p>;
   return (
     <div className="flex flex-col gap-6">
       <YearFigures year={latest} viewer={viewer} client={client} />

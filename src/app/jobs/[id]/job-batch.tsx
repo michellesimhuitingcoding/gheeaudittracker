@@ -53,7 +53,7 @@ export async function CountsCard({ job, viewer }: { job: Job; viewer: Viewer }) 
             <li key={count.kind} className="flex flex-col gap-2">
               <p className="text-sm text-navy">
                 <strong>{count.label}</strong>: {row ? `done on ${formatDate(row.countedOn)} by ${row.doneBy.name}` : "not done yet"}
-                <span className="text-navy/60"> · {logged} h logged</span>
+                <span className="text-navy/80"> · {logged} h logged</span>
               </p>
               {canRecord && job[count.flag] && (
                 <CountDoneForm
@@ -103,10 +103,10 @@ export async function ExtensionRequests({ job, viewer }: { job: Job; viewer: Vie
             decides ? (
               <ExtensionDecisionForm action={decideExtensionAction.bind(null, row.id)} />
             ) : (
-              <p className="text-navy/60">Waiting for the Partner.</p>
+              <p className="text-navy/80">Waiting for the Partner.</p>
             )
           ) : (
-            <p className="text-navy/60">
+            <p className="text-navy/80">
               {row.approved ? "Approved" : "Refused"} by {row.decidedBy?.name}
               {row.decisionNote ? `: ${row.decisionNote}` : ""}
             </p>

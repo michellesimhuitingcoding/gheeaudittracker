@@ -14,7 +14,7 @@ const PILL_CLASSES: Record<Tone, string> = {
   // Overdue, urgent.
   alert: "border-navy bg-navy text-gold",
   // Inactive, not started.
-  muted: "border-line bg-alabaster text-navy/70",
+  muted: "border-line bg-alabaster text-navy/80",
 };
 
 // `wrap` lets a long label run onto a second line instead of overflowing.

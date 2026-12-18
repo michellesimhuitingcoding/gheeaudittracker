@@ -14,7 +14,7 @@ export function ActivityBadge({ lastActivity, now = new Date() }: { lastActivity
   const alert = activityAlert(days);
   const text = days === 0 ? "Active today" : `${days} day${days === 1 ? "" : "s"} since update`;
 
-  if (!badge) return <span className="text-xs text-navy/70">{text}</span>;
+  if (!badge) return <span className="text-xs text-navy/80">{text}</span>;
   return (
     <StatusPill tone={activityTone(badge)}>
       {text}

@@ -148,7 +148,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-navy/70">Open a job to move its stage.</p>
+      <p className="text-sm text-navy/80">Open a job to move its stage.</p>
 
       {views.length > 1 && (
         <nav aria-label="Queue" className="flex flex-wrap items-center gap-1 text-sm">
@@ -200,7 +200,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
         <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           Apply
         </button>
-        <Link href={boardHref(view)} className="py-2 text-navy/70 underline">
+        <Link href={boardHref(view)} className="py-2 text-navy/80 underline">
           Clear
         </Link>
       </form>

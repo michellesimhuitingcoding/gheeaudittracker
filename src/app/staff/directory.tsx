@@ -129,7 +129,7 @@ export function StaffDirectory({ rows, canOpen, canSetAway }: { rows: StaffRow[]
         />
       </div>
 
-      {groups.length === 0 && <p className="text-sm text-navy/70">No staff match.</p>}
+      {groups.length === 0 && <p className="text-sm text-navy/80">No staff match.</p>}
       {groups.map((group) => {
         const open = !closed.has(group.key);
         return (
@@ -145,7 +145,7 @@ export function StaffDirectory({ rows, canOpen, canSetAway }: { rows: StaffRow[]
                   {open ? "▾" : "▸"}
                 </span>
                 {group.label}
-                <span className="font-normal text-navy/60">({group.members.length})</span>
+                <span className="font-normal text-navy/80">({group.members.length})</span>
               </button>
             </h2>
             {open && <StaffTable rows={group.members} canOpen={canOpen} onSetAway={canSetAway ? setTarget : undefined} />}

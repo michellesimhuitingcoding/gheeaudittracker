@@ -11,7 +11,7 @@ export const NUMBER_SETTINGS = {
   noUpdatePartnerDays: { label: "Audit with no update: tell the Partner after (days)", initial: 21, max: 365 },
   quietDays: { label: "Quiet tax job: warn the person in charge after (days)", initial: 14, max: 60 },
   quietManagerExtraDays: { label: "Quiet tax job: then tell the Manager after (days more)", initial: 7, max: 60 },
-  despatchDays: { label: "Tax report not despatched: warn after (days)", initial: 30, max: 365 },
+  despatchDays: { label: "Tax report not despatched: warn after (days)", initial: 15, max: 365 },
   openJobsMonthsAhead: { label: "List a company under Open jobs this many months before its year end", initial: 6, max: 12, min: 1 },
   otSubmissionDay: { label: "Overtime submission deadline, day of each month", initial: 6, max: 28 },
   ssmAnnualReturnDays: { label: "Annual return: days after the incorporation anniversary", initial: 30, max: 90, min: 1 },

@@ -16,7 +16,7 @@ function Section({ title, hint, count, children }: { title: string; hint: string
       <h2 className="font-semibold text-navy">
         {title} <span className={count === 0 ? "text-green-700" : "text-red-700"}>({count})</span>
       </h2>
-      <p className="mb-2 text-sm text-navy/70">{hint}</p>
+      <p className="mb-2 text-sm text-navy/80">{hint}</p>
       {count === 0 ? <p className="text-sm text-green-700">All good.</p> : <ul className="flex flex-col gap-1 text-sm text-navy">{children}</ul>}
     </section>
   );

@@ -32,7 +32,7 @@ export function PageShell({
             <span className="h-6 w-1 shrink-0 rounded bg-gold" aria-hidden />
             <div className="flex min-w-0 flex-1 items-baseline gap-2">
               {parent && (
-                <nav aria-label="Breadcrumb" className="flex shrink-0 items-baseline gap-2 text-sm text-navy/70">
+                <nav aria-label="Breadcrumb" className="flex shrink-0 items-baseline gap-2 text-sm text-navy/80">
                   <Link href={parent.href} className="hover:text-cobalt hover:underline">
                     {parent.label}
                   </Link>

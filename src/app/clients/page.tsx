@@ -283,13 +283,13 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           Apply
         </button>
-        <Link href="/clients" className="py-2 text-navy/70 underline">
+        <Link href="/clients" className="py-2 text-navy/80 underline">
           Clear
         </Link>
       </form>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-navy/70">
+        <p className="text-sm text-navy/80">
           {rows.length} {rows.length === 1 ? "client" : "clients"}
         </p>
         <nav aria-label="Filter by first letter" className="flex flex-wrap gap-0.5 text-xs font-semibold">
@@ -307,7 +307,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       </div>
 
       {rows.length === 0 ? (
-        <p className="text-sm text-navy/70">No clients match.</p>
+        <p className="text-sm text-navy/80">No clients match.</p>
       ) : (
         <ClientTable rows={rows} showPayment={!secretarial} limited={secretarial} />
       )}

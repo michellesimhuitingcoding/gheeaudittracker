@@ -195,7 +195,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
                 <div className="flex flex-col items-start gap-1">
                   <StatusPill tone={FLAG_TONE[row.flag]}>{FLAG_LABELS[row.flag]}</StatusPill>
                   {row.reasons.map((reason) => (
-                    <span key={reason} className="text-xs text-navy/70">
+                    <span key={reason} className="text-xs text-navy/80">
                       {reason}
                     </span>
                   ))}
@@ -209,18 +209,18 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
               </td>
               <td className="align-top">
                 <div>{picLine(row.client.senior?.name, row.client.assignedStaff.map((entry) => entry.staff.name), "No PIC")}</div>
-                <div className="text-xs text-navy/60">{row.client.manager?.name ?? "No Manager"}</div>
+                <div className="text-xs text-navy/80">{row.client.manager?.name ?? "No Manager"}</div>
               </td>
               <td className="align-top">
                 {row.audit ? (
                   <div className="flex flex-col items-start gap-1">
                     <span>{stageLabel(row.audit.stage)}</span>
-                    <span className="text-xs text-navy/60">{row.audit.daysInStage}d in stage</span>
+                    <span className="text-xs text-navy/80">{row.audit.daysInStage}d in stage</span>
                   </div>
                 ) : isAuditable(row.client) ? (
                   <StatusPill tone="gold">Job not opened</StatusPill>
                 ) : (
-                  <span className="text-xs text-navy/60">Tax only</span>
+                  <span className="text-xs text-navy/80">Tax only</span>
                 )}
               </td>
               <td className="align-top">
@@ -228,7 +228,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
                   <div className="flex flex-col items-start gap-1">
                     <span>
                       {row.next.name}
-                      {row.next.more > 0 && <span className="text-xs text-navy/60"> +{row.next.more} more</span>}
+                      {row.next.more > 0 && <span className="text-xs text-navy/80"> +{row.next.more} more</span>}
                     </span>
                     <StatusPill tone={row.next.tone}>
                       {row.next.due ? `${formatDate(row.next.due)} · ` : ""}
@@ -252,14 +252,14 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
           ))}
           {rows.length === 0 && (
             <tr>
-              <td colSpan={6} className="text-center text-navy/60">
+              <td colSpan={6} className="text-center text-navy/80">
                 No clients here.
               </td>
             </tr>
           )}
         </tbody>
       </DataTable>
-      <p className="text-xs text-navy/60">
+      <p className="text-xs text-navy/80">
         Needs attention: tax overdue or due within 14 days, an audit stuck over 14 days, or a pre-audit deadline that has passed.
         Watch: tax due within 30 days, a tax job with no activity for 14 days when it is due within 60 days, or an audit with no update for 8 to 14 days. Filed tax jobs are not chased.
       </p>

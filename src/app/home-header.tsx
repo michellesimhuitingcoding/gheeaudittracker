@@ -19,7 +19,7 @@ export function HomeHeader({ viewer, todo, festive, now = new Date() }: { viewer
         <h2 className="text-2xl font-bold text-navy">
           {greeting(hourInMyt(now))}, {viewer.name.split(" ")[0]}
         </h2>
-        <p className="text-base text-navy/75">
+        <p className="text-base text-navy/80">
           {dateLabel(now)} · {dayLine(todo)}
         </p>
         {festive && (

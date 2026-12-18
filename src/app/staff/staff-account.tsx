@@ -91,7 +91,7 @@ export function LastDayForm({ action, lastDay }: { action: Action; lastDay: stri
         />
         <FieldError state={state} name="lastDay" />
       </label>
-      <p className="text-xs text-navy/60">They are deactivated automatically the day after. Their history is kept.</p>
+      <p className="text-xs text-navy/80">They are deactivated automatically the day after. Their history is kept.</p>
       <button
         type="submit"
         disabled={pending}

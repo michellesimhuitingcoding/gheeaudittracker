@@ -56,7 +56,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
   const people = everyone.filter((person) => canViewTimesheetOf(viewer, person));
   const requested = first(search.staff);
   const subject = people.find((person) => person.id === requested) ?? (canLog ? viewer : people[0]);
-  if (!subject) return <p className="text-navy/70">There are no timesheets for you to view.</p>;
+  if (!subject) return <p className="text-navy/80">There are no timesheets for you to view.</p>;
   const isOwn = subject.id === viewer.id;
   const allowed = isOwn ? timesheetCategories(viewer.role) : [];
 
@@ -195,7 +195,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
         <button type="submit" className="rounded-md bg-cobalt px-5 py-2 font-semibold text-white hover:bg-navy">
           View
         </button>
-        {!isOwn && <span className="pb-2 text-navy/70">View only. Only {subject.name} can change these entries.</span>}
+        {!isOwn && <span className="pb-2 text-navy/80">View only. Only {subject.name} can change these entries.</span>}
       </form>
 
       <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -249,7 +249,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
           </Link>
         )}
         {utilisation && (
-          <span className="text-navy/70">
+          <span className="text-navy/80">
             Utilisation this month: {utilisation.percent === null ? "—" : `${utilisation.percent}%`} (
             {utilisation.billableHours} billable of {utilisation.availableHours} available hours)
           </span>
@@ -311,11 +311,11 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
                 {isOwn && (
                   <td>
                     {entry.job && entry.job.timesheetLock !== "OPEN" ? (
-                      <span className="text-sm text-navy/60">Locked ({LOCK_LABELS[entry.job.timesheetLock]})</span>
+                      <span className="text-sm text-navy/80">Locked ({LOCK_LABELS[entry.job.timesheetLock]})</span>
                     ) : (entry.job ?? entry.taxJob)?.timeLockedTo && entry.date <= (entry.job ?? entry.taxJob)!.timeLockedTo! ? (
-                      <span className="text-sm text-navy/60">Locked by the Manager</span>
+                      <span className="text-sm text-navy/80">Locked by the Manager</span>
                     ) : entry.taxJob && entry.taxJob.timesheetLock !== "OPEN" ? (
-                      <span className="text-sm text-navy/60">Locked ({LOCK_LABELS[entry.taxJob.timesheetLock]})</span>
+                      <span className="text-sm text-navy/80">Locked ({LOCK_LABELS[entry.taxJob.timesheetLock]})</span>
                     ) : (
                       <div className="flex flex-col gap-2">
                         <details>
@@ -349,7 +349,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             ))}
             {entries.length === 0 && (
               <tr>
-                <td colSpan={isOwn ? 5 : 4} className="text-navy/70">
+                <td colSpan={isOwn ? 5 : 4} className="text-navy/80">
                   No time logged on this day.
                 </td>
               </tr>
@@ -450,7 +450,7 @@ function WeekGrid({
           ))}
           {ordered.length === 0 && (
             <tr>
-              <td colSpan={days.length + 2} className="text-navy/70">
+              <td colSpan={days.length + 2} className="text-navy/80">
                 No time logged this week.
               </td>
             </tr>

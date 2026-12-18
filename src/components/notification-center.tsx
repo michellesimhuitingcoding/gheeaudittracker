@@ -2,50 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { playChime, showDesktopPopup } from "@/components/popup-tools";
 
 type Popup = { id: string; kind: string; title: string; message: string; href: string; createdAt: string };
 type Counts = { action: number; fyi: number };
 
 const POLL_MS = 8000;
 const MAX_TOASTS = 4;
-
-// Two short tones, high then lower. Browsers allow sound only after the page
-// has been clicked or typed in, so until then the popup is silent.
-function playChime(context: AudioContext) {
-  const start = context.currentTime;
-  for (const [frequency, offset] of [
-    [880, 0],
-    [660, 0.18],
-  ]) {
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
-    gain.gain.setValueAtTime(0.0001, start + offset);
-    gain.gain.exponentialRampToValueAtTime(0.2, start + offset + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + 0.3);
-    oscillator.connect(gain).connect(context.destination);
-    oscillator.start(start + offset);
-    oscillator.stop(start + offset + 0.32);
-  }
-}
-
-// A Windows pop-up, for when the app is behind another window or minimised. It stays until the person
-// clicks or closes it; clicking brings the app forward and opens the record.
-function showDesktopPopup(item: Popup) {
-  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-  if (!document.hidden && document.hasFocus()) return;
-  try {
-    const popup = new Notification(`Ghee Space: ${item.title}`, { body: item.message, tag: item.id, requireInteraction: true });
-    popup.onclick = () => {
-      window.focus();
-      popup.close();
-      window.location.assign(item.href);
-    };
-  } catch {
-    // Some phones allow these only from a background worker; the in-app popup still shows.
-  }
-}
 
 // The bell with a live count, plus a popup (bottom right) for each new notification:
 // a white card with a gold bar, a navy heading, a cobalt button and a close ×.

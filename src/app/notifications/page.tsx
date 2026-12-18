@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
+import { PopupTest } from "@/components/popup-test";
 import { requireStaff } from "@/lib/current-staff";
 import { formatDateTime } from "@/lib/format";
 import { type NotificationTab, TAB_LABELS, notificationHref } from "@/lib/notifications/rules";
@@ -38,7 +39,7 @@ async function Notifications({ searchParams }: { searchParams: Promise<{ tab?: s
             className={
               value === tab
                 ? "-mb-px border-b-2 border-cobalt px-3 py-2 font-medium text-navy"
-                : "px-3 py-2 text-navy/70"
+                : "px-3 py-2 text-navy/80"
             }
           >
             {TAB_LABELS[value]}
@@ -46,6 +47,8 @@ async function Notifications({ searchParams }: { searchParams: Promise<{ tab?: s
           </Link>
         ))}
       </nav>
+
+      <PopupTest />
 
       {showResetRequests && (
         <section className="flex flex-col gap-2">
@@ -58,7 +61,7 @@ async function Notifications({ searchParams }: { searchParams: Promise<{ tab?: s
                     {request.staff.name} ({request.staff.email}) forgot their password — reset it
                   </Link>
                 </span>
-                <span className="whitespace-nowrap text-xs text-navy/60">{formatDateTime(request.createdAt)}</span>
+                <span className="whitespace-nowrap text-xs text-navy/80">{formatDateTime(request.createdAt)}</span>
               </li>
             ))}
           </ul>
@@ -66,7 +69,7 @@ async function Notifications({ searchParams }: { searchParams: Promise<{ tab?: s
       )}
 
       {groups.length === 0 && !showResetRequests && (
-        <p className="text-sm text-navy/70">
+        <p className="text-sm text-navy/80">
           {tab === "ACTION_REQUIRED" ? "Nothing needs your attention." : "You're all caught up."}
         </p>
       )}
@@ -90,7 +93,7 @@ async function Notifications({ searchParams }: { searchParams: Promise<{ tab?: s
             </h2>
             {tab === "FYI" && (
               <form action={markClientReadAction.bind(null, group.clientId)}>
-                <button type="submit" className="text-xs text-navy/70 underline">
+                <button type="submit" className="text-xs text-navy/80 underline">
                   Mark read
                 </button>
               </form>
@@ -104,7 +107,7 @@ async function Notifications({ searchParams }: { searchParams: Promise<{ tab?: s
                     {item.message}
                   </Link>
                 </span>
-                <span className="whitespace-nowrap text-xs text-navy/60">{formatDateTime(item.createdAt)}</span>
+                <span className="whitespace-nowrap text-xs text-navy/80">{formatDateTime(item.createdAt)}</span>
               </li>
             ))}
           </ul>
