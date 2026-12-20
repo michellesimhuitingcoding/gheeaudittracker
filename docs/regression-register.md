@@ -21,4 +21,6 @@ Result key: PASS (automated test run), CODE (changed and type-checked, not click
 
 Full run on this branch: tsc clean, ESLint clean, 353 unit tests, 180 database tests (44 files), production build OK, fresh migrations apply and match the schema (no drift).
 
+| JM | Joint Managers: model, service, central permissions | `managers.ts`, `manager-of.ts`, `ClientJointManager` | `managers.db.test.ts` (7 tests) | PASS (service); NOT BUILT (screens, remaining call sites) |
+
 Not yet done (later phases): joint Managers, Pre-Audit form, fees and sales baseline, advance plan, announcements scheduling, OT check, Away request, control-register refresh against the 206 baseline rows, real-server pilot and 50-user tests.

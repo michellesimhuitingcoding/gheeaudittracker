@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { canViewClient } from "@/lib/clients/permissions";
@@ -31,12 +32,13 @@ export async function addInternalNote(
       where: { id: target.clientId },
       include: {
         signingPartners: { select: { partnerId: true } },
+        jointManagers: JOINT_NOW,
         assignedStaff: { select: { staffId: true, staff: { select: { role: true } } } },
       },
     });
     if (!client) return { ok: false, error: "Client not found." };
     const assignedStaffIds = client.assignedStaff.map((row) => row.staffId);
-    if (!canViewClient(actor, { ...client, assignedStaffIds })) {
+    if (!canViewClient(actor, { ...withJoint(client), assignedStaffIds })) {
       return { ok: false, error: "You do not have permission to add notes to this client." };
     }
     if (jobId) {

@@ -48,7 +48,8 @@ describe("client permissions", () => {
     }
   });
 
-  it("lets Juniors and Seniors work only on their own clients", () => {
+  it("lets Juniors and Seniors work only on their own clients", () => {
+
     expect(canViewClient(as("AUDIT_ADMINISTRATIVE", "other"), client)).toBe(true);
     for (const role of ["JUNIOR_2", "SENIOR_1"] as Role[]) {
       expect(canViewClient(as(role, "other"), client)).toBe(false);
@@ -60,7 +61,12 @@ describe("client permissions", () => {
     expect(canViewClient(as("MANAGER", "mgr"), client)).toBe(true);
     expect(canViewClient(as("MANAGER", "owner"), client)).toBe(true);
     expect(canViewClient(as("MANAGER", "other"), client)).toBe(false);
-    expect(clientListFilter(as("MANAGER", "mgr"))).toEqual({ OR: [{ managerId: "mgr" }, { ownerId: "mgr" }] });
+    // A Manager lists the companies they are primary or joint Manager of, or sourced.
+    expect(clientListFilter(as("MANAGER", "mgr"))).toEqual({
+      OR: [{ OR: [{ managerId: "mgr" }, { jointManagers: { some: { staffId: "mgr", endsOn: null } } }] }, { ownerId: "mgr" }],
+    });
+    expect(canViewClient(as("MANAGER", "jnt"), { ...client, jointManagerIds: ["jnt"] })).toBe(true);
+    expect(canViewClient(as("MANAGER", "jnt"), client)).toBe(false);
   });
 
   it("lets Partners and intake roles see all clients", () => {

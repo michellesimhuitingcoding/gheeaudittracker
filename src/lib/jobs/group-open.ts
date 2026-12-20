@@ -1,6 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import type { Role, TaxForm } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
+import { JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { todayInMyt } from "@/lib/format";
@@ -24,7 +25,7 @@ export async function openGroup(actor: Actor, input: { items: GroupItem[]; assig
 
   const clients = await db.client.findMany({
     where: { id: { in: [...new Set(items.map((item) => item.clientId))] } },
-    select: { id: true, name: true, managerId: true, seniorId: true, assignedStaff: { select: { staffId: true } } },
+    select: { id: true, name: true, managerId: true, jointManagers: JOINT_NOW, seniorId: true, assignedStaff: { select: { staffId: true } } },
   });
   const byId = new Map(clients.map((client) => [client.id, client]));
 
@@ -38,7 +39,7 @@ export async function openGroup(actor: Actor, input: { items: GroupItem[]; assig
       failed.push("A company was not found.");
       continue;
     }
-    if (!canCreateAuditJob(actor, client)) {
+    if (!canCreateAuditJob(actor, withJoint(client))) {
       failed.push(`${client.name}: only the client's Manager can open its jobs.`);
       continue;
     }

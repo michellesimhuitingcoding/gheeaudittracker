@@ -1,4 +1,5 @@
 import type { Role } from "@/generated/prisma/enums";
+import { managedBy } from "@/lib/clients/manager-of";
 import { db } from "@/lib/db";
 import { todayInMyt } from "@/lib/format";
 import { jobsToOpen } from "@/lib/jobs/to-open";
@@ -13,7 +14,7 @@ export const canUseOpenJobs = (role: Role): boolean => canOpenJobs(role) || role
 // The Manager's companies (every company, for the Master Admin) that still have work: not removed, not changed auditor, not closing.
 export async function companiesToOpenFor(viewer: { id: string; role: Role }) {
   return db.client.findMany({
-    where: { ...(viewer.role === "MASTER_ADMIN" ? {} : { managerId: viewer.id }), removedAt: null, status: "ACTIVE", closureCase: { isNot: { withdrawnAt: null } } },
+    where: { ...(viewer.role === "MASTER_ADMIN" ? {} : managedBy(viewer.id)), removedAt: null, status: "ACTIVE", closureCase: { isNot: { withdrawnAt: null } } },
     orderBy: { name: "asc" },
     select: {
       id: true,

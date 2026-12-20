@@ -5,6 +5,7 @@ import { recordAudit } from "@/lib/audit";
 import { formatDate } from "@/lib/deadlines";
 import { todayInMyt } from "@/lib/format";
 import { canViewClient } from "@/lib/clients/permissions";
+import { isManagerOf, JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
 import { newJobBlocked } from "@/lib/clients/working";
 import { isManagerRole } from "@/lib/roles";
 import { db } from "@/lib/db";
@@ -45,8 +46,8 @@ function jobPeople(client: {
 }
 
 // Only the client's own Manager opens jobs, whether or not documents have arrived.
-export function canCreateAuditJob(viewer: Actor, client: { managerId: string | null }): boolean {
-  return isManagerRole(viewer.role) && client.managerId === viewer.id;
+export function canCreateAuditJob(viewer: Actor, client: { managerId: string | null; jointManagerIds?: string[] }): boolean {
+  return isManagerRole(viewer.role) && isManagerOf(viewer.id, client);
 }
 
 export function isAuditable(client: { entityType: string; services: string[] }): boolean {
@@ -73,10 +74,11 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
           seniorId: true,
           signingPartners: { select: { partnerId: true } },
           assignedStaff: { select: { staffId: true, staff: { select: { role: true } } } },
+          jointManagers: JOINT_NOW,
         },
       });
       if (!client) return { ok: false, error: "Client not found." };
-      if (!canCreateAuditJob(actor, client)) {
+      if (!canCreateAuditJob(actor, withJoint(client))) {
         return { ok: false, error: "Only the client's Manager can open an audit job." };
       }
       if (!isAuditable(client)) {
@@ -141,8 +143,8 @@ const stepDateSchema = z
 // in the history and the audit log.
 const rescueReasonSchema = z.string().trim().min(3, { error: "Say why you are doing this for someone else (at least 3 characters)." }).max(200, { error: "Keep the reason under 200 characters." });
 
-type ClosingJob = Prisma.AuditJobGetPayload<{ include: { client: { include: { signingPartners: true; assignedStaff: { include: { staff: { select: { role: true } } } } } } } }>;
-const closingJobInclude = { client: { include: { signingPartners: true, assignedStaff: { include: { staff: { select: { role: true } } } } } } } as const;
+type ClosingJob = Prisma.AuditJobGetPayload<{ include: { client: { include: { signingPartners: true; jointManagers: typeof JOINT_NOW; assignedStaff: { include: { staff: { select: { role: true } } } } } } } }>;
+const closingJobInclude = { client: { include: { signingPartners: true, jointManagers: JOINT_NOW, assignedStaff: { include: { staff: { select: { role: true } } } } } } } as const;
 
 // Records one closing step on the job (the step's date, the stage history, the move to complete when both are
 // done and the notices). Shared by the step buttons and by Admin recording a bill, so the job is marked the same way.
@@ -222,7 +224,7 @@ export async function completeAdminStep(actor: Actor, jobId: string, step: unkno
       const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: closingJobInclude });
       if (!job) return { ok: false, error: "Audit job not found." };
       const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
-      if (!canViewClient(actor, { ...job.client, assignedStaffIds })) {
+      if (!canViewClient(actor, { ...withJoint(job.client), assignedStaffIds })) {
         return { ok: false, error: "You do not have permission to update this job." };
       }
       if (job.stage !== "PRINTING") return { ok: false, error: "This job is not at printing and billing." };
@@ -255,21 +257,21 @@ async function applyStageMove(actor: Actor, jobId: string, change: StageChange):
       const job = await tx.auditJob.findUnique({
         where: { id: jobId },
         include: {
-          client: { include: { signingPartners: true, assignedStaff: { include: { staff: { select: { role: true } } } } } },
+          client: { include: { signingPartners: true, jointManagers: JOINT_NOW, assignedStaff: { include: { staff: { select: { role: true } } } } } },
         },
       });
       if (!job) return { ok: false, error: "Audit job not found." };
 
       const signingPartnerIds = job.client.signingPartners.map((row) => row.partnerId);
       const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
-      if (!canViewClient(actor, { ...job.client, assignedStaffIds })) {
+      if (!canViewClient(actor, { ...withJoint(job.client), assignedStaffIds })) {
         return { ok: false, error: "You do not have permission to update this job." };
       }
       if (change.fromStage !== job.stage) {
         return { ok: false, error: "Someone else has moved this job. Refresh to see the latest stage." };
       }
       const check = checkStageMove(actor, job.stage, {
-        ...job.client,
+        ...withJoint(job.client),
         signingPartnerIds,
         assignedStaffIds,
         preAuditDelegated: job.preAuditDelegatedAt !== null,

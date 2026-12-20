@@ -1,6 +1,7 @@
 import type { Role } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import type { AuditStage } from "@/generated/prisma/enums";
+import { isManagerOf, managedBy } from "@/lib/clients/manager-of";
 import { isManagerRole, isOperationalRole, isSecretarialRole, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
 
 // Audit Administrative and its assistant keep the client data. Master Admin can change everything.
@@ -45,7 +46,7 @@ export const SECRETARIAL_HEADS_UP_STAGES: readonly AuditStage[] = ["PARTNER_REVI
 export const seesCompanyWork = (viewer: Viewer): boolean => !isSecretarialRole(viewer.role);
 
 type Viewer = { id: string; role: Role };
-type ClientPeople = { ownerId: string; managerId: string | null; partnerId: string | null };
+type ClientPeople = { ownerId: string; managerId: string | null; partnerId: string | null; jointManagerIds?: string[] };
 type ClientTeam = ClientPeople & { seniorId: string | null; assignedStaffIds: string[] };
 
 const isOnTeam = (viewer: Viewer, client: ClientTeam) =>
@@ -59,7 +60,7 @@ export function canCreateClient(viewer: Viewer): boolean {
 // Partners (any client) and Managers (clients they manage or sourced).
 export function canEditClient(viewer: Viewer, client: ClientPeople): boolean {
   if (CLIENT_INTAKE_ROLES.includes(viewer.role) || viewer.role === "PARTNER") return true;
-  return isManagerRole(viewer.role) && (client.managerId === viewer.id || client.ownerId === viewer.id);
+  return isManagerRole(viewer.role) && (isManagerOf(viewer.id, client) || client.ownerId === viewer.id);
 }
 
 export function canChangeClientLeads(viewer: Viewer): boolean {
@@ -70,7 +71,7 @@ export function canChangeClientLeads(viewer: Viewer): boolean {
 // working on a client: its jobs, notes and time.
 export function canViewClient(viewer: Viewer, client: ClientTeam): boolean {
   if (SEE_ALL_CLIENTS.includes(viewer.role)) return true;
-  if (isManagerRole(viewer.role)) return client.managerId === viewer.id || client.ownerId === viewer.id;
+  if (isManagerRole(viewer.role)) return isManagerOf(viewer.id, client) || client.ownerId === viewer.id;
   if (isOperationalRole(viewer.role)) return isOnTeam(viewer, client);
   return false;
 }
@@ -96,7 +97,7 @@ export function clientListFilter(viewer: Viewer, options: { mine?: boolean } = {
   }
   if (SEE_ALL_CLIENTS.includes(viewer.role)) return {};
   if (isSecretarialRole(viewer.role)) return secretarialClientWhere;
-  if (isManagerRole(viewer.role)) return { OR: [{ managerId: viewer.id }, { ownerId: viewer.id }] };
+  if (isManagerRole(viewer.role)) return { OR: [managedBy(viewer.id), { ownerId: viewer.id }] };
   if (isOperationalRole(viewer.role)) {
     return { OR: [{ seniorId: viewer.id }, { assignedStaff: { some: { staffId: viewer.id } } }] };
   }

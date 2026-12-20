@@ -1,4 +1,5 @@
 import type { Role, TimesheetCategory } from "@/generated/prisma/enums";
+import { isManagerOf, managedBy } from "@/lib/clients/manager-of";
 import { COUNT_CATEGORIES } from "@/lib/counts/kinds";
 import { MANAGER_ROLES, OPERATIONAL_ROLES, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
 
@@ -51,6 +52,7 @@ export const canCoverFirmJobs = (role: Role): boolean => COVER_ROLES.includes(ro
 type ClientTeam = {
   partnerId: string | null;
   managerId: string | null;
+  jointManagerIds?: string[];
   seniorId: string | null;
   assignedStaffIds: string[];
   signingPartnerIds?: string[];
@@ -61,7 +63,7 @@ type ClientTeam = {
 export function isAssignedToClient(staffId: string, client: ClientTeam): boolean {
   return (
     client.partnerId === staffId ||
-    client.managerId === staffId ||
+    isManagerOf(staffId, client) ||
     client.seniorId === staffId ||
     client.assignedStaffIds.includes(staffId) ||
     Boolean(client.signingPartnerIds?.includes(staffId))
@@ -73,7 +75,7 @@ export function assignedClientWhere(staffId: string) {
   return {
     OR: [
       { partnerId: staffId },
-      { managerId: staffId },
+      managedBy(staffId),
       { seniorId: staffId },
       { assignedStaff: { some: { staffId } } },
       { signingPartners: { some: { partnerId: staffId } } },

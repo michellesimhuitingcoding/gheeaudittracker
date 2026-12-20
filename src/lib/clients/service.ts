@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { endJointTermIfNowPrimary } from "@/lib/clients/managers";
 import { confirmOutstandingError, notifyOutstandingBill, outstandingBill } from "@/lib/clients/outstanding";
 import { isAuditable } from "@/lib/jobs/service";
 import { Prisma } from "@/generated/prisma/client";
@@ -361,6 +362,7 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
             : {}),
         },
       });
+      if (data.managerId && data.managerId !== current.managerId) await endJointTermIfNowPrimary(tx, id, data.managerId, actor.id);
       await recordAudit(tx, { action: "CLIENT_UPDATED", actorId: actor.id, entityType: "Client", entityId: id, changes });
       const added = [
         ...(data.seniorId && data.seniorId !== current.seniorId ? [data.seniorId] : []),

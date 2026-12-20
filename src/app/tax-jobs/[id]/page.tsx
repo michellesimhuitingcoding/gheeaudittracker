@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
 import Link from "next/link";
 import { recordMitrsAction } from "../../jobs/actions";
 import { MITRS_STAGES, canRecordMitrs } from "@/lib/jobs/completion";
@@ -82,6 +83,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       client: {
         include: {
           signingPartners: true,
+          jointManagers: JOINT_NOW,
           assignedStaff: { include: { staff: { select: { name: true } } } },
           manager: { select: { name: true } },
           senior: { select: { name: true } },
@@ -105,7 +107,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
 
   const team = teamOf(job.client);
   // Everyone can read a tax job. Only the client's team moves it or adds notes.
-  const canWork = canViewClient(viewer, { ...job.client, assignedStaffIds: team.assignedStaffIds });
+  const canWork = canViewClient(viewer, { ...withJoint(job.client), assignedStaffIds: team.assignedStaffIds });
   const skip = skipsPartnerReview(job.form, job.client.entityType);
   const closing = hasClosingSteps(job.form, job.client.entityType);
   const formC = job.form === "FORM_C";

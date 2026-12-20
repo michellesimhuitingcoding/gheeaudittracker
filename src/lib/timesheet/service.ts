@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
+import { JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
 import type { Role } from "@/generated/prisma/enums";
 import { diffFields, recordAudit } from "@/lib/audit";
 import { recordWork } from "@/lib/checkin/auto";
@@ -54,12 +55,12 @@ async function loggableJob(
 ): Promise<{ name: string } | { error: string }> {
   const job = await tx.auditJob.findUnique({
     where: { id: jobId },
-    include: { client: { include: { assignedStaff: true, signingPartners: true } } },
+    include: { client: { include: { assignedStaff: true, signingPartners: true, jointManagers: JOINT_NOW } } },
   });
   if (!job) return { error: "Job not found." };
   if (isNew && job.client.removedAt) return { error: REMOVED };
   const assigned = isAssignedToClient(actor.id, {
-    ...job.client,
+    ...withJoint(job.client),
     assignedStaffIds: job.client.assignedStaff.map((row) => row.staffId),
     signingPartnerIds: job.client.signingPartners.map((row) => row.partnerId),
   });
@@ -85,12 +86,12 @@ async function loggableTaxJob(
 ): Promise<{ name: string } | { error: string }> {
   const job = await tx.taxJob.findUnique({
     where: { id: taxJobId },
-    include: { client: { include: { assignedStaff: true, signingPartners: true } } },
+    include: { client: { include: { assignedStaff: true, signingPartners: true, jointManagers: JOINT_NOW } } },
   });
   if (!job) return { error: "Job not found." };
   if (isNew && job.client.removedAt) return { error: REMOVED };
   const assigned = isAssignedToClient(actor.id, {
-    ...job.client,
+    ...withJoint(job.client),
     assignedStaffIds: job.client.assignedStaff.map((row) => row.staffId),
     signingPartnerIds: job.client.signingPartners.map((row) => row.partnerId),
   });

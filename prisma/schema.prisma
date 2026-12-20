@@ -69,6 +69,9 @@ model Staff {
   seniorAllocations     Client[]               @relation("ClientSeniorAllocatedBy")
   staffAllocations      ClientAssignedStaff[]  @relation("AssignmentAllocatedBy")
   assignedClients       ClientAssignedStaff[]
+  jointManagerOf        ClientJointManager[]   @relation("JointManagerStaff")
+  jointManagersAdded    ClientJointManager[]   @relation("JointManagerAddedBy")
+  jointManagersEnded    ClientJointManager[]   @relation("JointManagerEndedBy")
   createdAuditJobs      AuditJob[]
   createdTaxJobs        TaxJob[]               @relation("TaxJobCreatedBy")
   editedTaxDueDates     TaxJob[]               @relation("TaxDueDateEditedBy")
@@ -265,6 +268,7 @@ model Client {
 
   signingPartners  ClientSigningPartner[]
   assignedStaff    ClientAssignedStaff[]
+  jointManagers    ClientJointManager[]
   externalAuditors ExternalAuditor[]
   auditJobs        AuditJob[]
   taxJobs          TaxJob[]
@@ -320,6 +324,30 @@ model ClientAssignedStaff {
 
   @@id([clientId, staffId])
   @@index([staffId])
+}
+
+// A joint Manager works the company alongside its primary Manager (Client.managerId). A term has a start date and,
+// once it ends, an end date, so the history of who was a joint Manager when is kept. The primary Manager's own
+// history is in the audit log, which cannot be edited.
+model ClientJointManager {
+  id          String    @id @default(cuid())
+  clientId    String
+  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  staffId     String
+  staff       Staff     @relation("JointManagerStaff", fields: [staffId], references: [id], onDelete: Restrict)
+  startsOn    DateTime  @db.Date
+  endsOn      DateTime? @db.Date
+  reason      String
+  addedById   String
+  addedBy     Staff     @relation("JointManagerAddedBy", fields: [addedById], references: [id], onDelete: Restrict)
+  addedAt     DateTime  @default(now())
+  endedById   String?
+  endedBy     Staff?    @relation("JointManagerEndedBy", fields: [endedById], references: [id], onDelete: Restrict)
+  endReason   String?
+
+  @@index([clientId, staffId])
+  @@index([staffId, endsOn])
+  @@index([clientId, endsOn])
 }
 
 // Outside audit firms — recorded only, they never log in.

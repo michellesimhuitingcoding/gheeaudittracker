@@ -1,10 +1,12 @@
 import type { Role } from "@/generated/prisma/enums";
+import { isManagerOf } from "@/lib/clients/manager-of";
 import { MANAGER_ROLES, OPERATIONAL_ROLES, isManagerRole, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
 
 type Viewer = { id: string; role: Role };
 type ClientTeam = {
   ownerId: string;
   managerId: string | null;
+  jointManagerIds?: string[];
   partnerId: string | null;
   seniorId: string | null;
   assignedStaffIds: string[];
@@ -13,7 +15,7 @@ type ClientTeam = {
 
 // Only the client's own Manager opens a tax job. (Form C after an audit and Form E still open by themselves.)
 export const canCreateTaxJob = (viewer: Viewer, client: ClientTeam): boolean =>
-  isManagerRole(viewer.role) && client.managerId === viewer.id;
+  isManagerRole(viewer.role) && isManagerOf(viewer.id, client);
 
 // Who may archive a finished audit. (Recording documents received has its own wider rule in lib/jobs/documents.)
 export const DOCS_RECEIVED_ROLES: readonly Role[] = ["ADMIN", "AUDIT_ADMIN_ASSISTANT", ...AUDIT_ADMINISTRATIVE_ROLES];
@@ -39,7 +41,7 @@ export const SUBMITTED_STAGES: readonly string[] = ["FILED", "PRINTING", "BILL",
 export const canChangeDueDate = (role: Role): boolean => role === "MASTER_ADMIN";
 
 // Who may correct a submission date: the client's Manager and Audit Admin.
-export function canSetSubmittedDate(viewer: { id: string; role: Role }, client: { managerId: string | null }): boolean {
+export function canSetSubmittedDate(viewer: { id: string; role: Role }, client: { managerId: string | null; jointManagerIds?: string[] }): boolean {
   if (viewer.role === "MASTER_ADMIN" || viewer.role === "AUDIT_ADMIN_ASSISTANT" || AUDIT_ADMINISTRATIVE_ROLES.includes(viewer.role)) return true;
-  return isManagerRole(viewer.role) && client.managerId === viewer.id;
+  return isManagerRole(viewer.role) && isManagerOf(viewer.id, client);
 }

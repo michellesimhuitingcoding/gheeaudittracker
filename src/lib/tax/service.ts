@@ -32,6 +32,7 @@ import { closeTaxClosingTurns, notifyTaxDocsReceived, notifyTaxJobCreated, notif
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, canDoClosingStep, closingStepDone, isClosingRescue } from "@/lib/jobs/stages";
 import { settleBillingGroup } from "@/lib/timesheet/billing";
 import { formatDate } from "@/lib/deadlines";
+import { JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
 import { newJobBlocked, stillOurClient } from "@/lib/clients/working";
 import { canAnswerRevision, canCreateTaxJob, canOpenFormEJobs } from "@/lib/tax/permissions";
 import {
@@ -74,6 +75,7 @@ const teamSelect = {
   seniorId: true,
   signingPartners: { select: { partnerId: true } },
   assignedStaff: { select: { staffId: true } },
+  jointManagers: JOINT_NOW,
 } satisfies Prisma.ClientSelect;
 
 type TeamClient = Prisma.ClientGetPayload<{ select: typeof teamSelect }>;
@@ -82,6 +84,7 @@ export function teamOf(client: TeamClient) {
   return {
     ownerId: client.ownerId,
     managerId: client.managerId,
+    jointManagerIds: client.jointManagers.map((row) => row.staffId),
     partnerId: client.partnerId,
     seniorId: client.seniorId,
     assignedStaffIds: client.assignedStaff.map((row) => row.staffId),
@@ -465,7 +468,7 @@ export async function setTaxExtras(actor: Actor, jobId: string, input: unknown):
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
     if (!job) return { ok: false, error: "Tax job not found." };
     if (job.form !== "FORM_BE") return { ok: false, error: "EA and rental statements apply to Form BE only." };
-    if (!canViewClient(actor, { ...job.client, assignedStaffIds: teamOf(job.client).assignedStaffIds })) {
+    if (!canViewClient(actor, { ...withJoint(job.client), assignedStaffIds: teamOf(job.client).assignedStaffIds })) {
       return { ok: false, error: "Only the client's team can update this job." };
     }
     const rentalStatementDone = next.hasRentalIncome && next.rentalStatementDone;
@@ -765,10 +768,10 @@ export async function setSubmittedDate(actor: Actor, jobId: string, date: unknow
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({
       where: { id: jobId },
-      select: { stage: true, submittedOn: true, client: { select: { managerId: true } } },
+      select: { stage: true, submittedOn: true, client: { select: { managerId: true, jointManagers: JOINT_NOW } } },
     });
     if (!job) return { ok: false, error: "Tax job not found." };
-    if (!canSetSubmittedDate(actor, job.client)) return { ok: false, error: "Only the client's Manager or Audit Admin can change the submission date." };
+    if (!canSetSubmittedDate(actor, withJoint(job.client))) return { ok: false, error: "Only the client's Manager or Audit Admin can change the submission date." };
     if (!SUBMITTED_STAGES.includes(job.stage)) return { ok: false, error: "This form has not been submitted yet." };
     await tx.taxJob.update({ where: { id: jobId }, data: { submittedOn: asDate(parsed), submittedById: actor.id } });
     await recordAudit(tx, {

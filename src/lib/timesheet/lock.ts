@@ -1,4 +1,5 @@
 import type { Role, TimesheetLock } from "@/generated/prisma/enums";
+import { isManagerOf } from "@/lib/clients/manager-of";
 import { isManagerRole } from "@/lib/roles";
 
 // WORKFLOW.md §10 timesheet lock: Open → Reviewed → Billed, one way only.
@@ -9,12 +10,12 @@ export const LOCK_LABELS: Record<TimesheetLock, string> = {
 };
 
 type Viewer = { id: string; role: Role };
-type ClientPeople = { managerId: string | null; partnerId: string | null };
+type ClientPeople = { managerId: string | null; jointManagerIds?: string[]; partnerId: string | null };
 
 function isClientManagerOrPartner(viewer: Viewer, client: ClientPeople): boolean {
   return (
     (isManagerRole(viewer.role) || viewer.role === "PARTNER") &&
-    (client.managerId === viewer.id || client.partnerId === viewer.id)
+    (isManagerOf(viewer.id, client) || client.partnerId === viewer.id)
   );
 }
 

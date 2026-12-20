@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { endJointTermIfNowPrimary } from "@/lib/clients/managers";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { canChangeClientLeads, canEditClient } from "@/lib/clients/permissions";
@@ -78,6 +79,7 @@ export async function bulkAssignClients(actor: Actor, input: unknown): Promise<R
           ? {}
           : { seniorAllocatedById: data.seniorId ? actor.id : null, seniorAllocatedAt: data.seniorId ? new Date() : null };
       await tx.client.update({ where: { id: client.id }, data: { ...data, ...allocation } });
+      if (data.managerId) await endJointTermIfNowPrimary(tx, client.id, data.managerId, actor.id);
       if (data.seniorId) await tx.clientAssignedStaff.deleteMany({ where: { clientId: client.id, staffId: data.seniorId } });
       await recordAudit(tx, {
         action: "CLIENT_UPDATED",

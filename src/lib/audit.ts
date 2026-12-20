@@ -15,6 +15,8 @@ export const AUDIT_ACTIONS = {
   STAFF_LAST_DAY_CLEARED: "Cleared last day",
   CLIENT_CREATED: "Added client",
   CLIENT_UPDATED: "Changed client details",
+  JOINT_MANAGER_ADDED: "Added a joint Manager",
+  JOINT_MANAGER_ENDED: "Ended a joint Manager",
   EXTERNAL_AUDITOR_ADDED: "Added external auditor",
   EXTERNAL_AUDITOR_UPDATED: "Changed external auditor",
   EXTERNAL_AUDITOR_REMOVED: "Removed external auditor",

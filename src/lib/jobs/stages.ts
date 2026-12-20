@@ -1,3 +1,4 @@
+import { isManagerOf } from "@/lib/clients/manager-of";
 import type { Prisma } from "@/generated/prisma/client";
 import { AuditStage, type Role } from "@/generated/prisma/enums";
 import { MANAGER_ROLES, OPERATIONAL_ROLES, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
@@ -118,6 +119,8 @@ export function needsReviewNote(current: AuditStage | null): boolean {
 type Viewer = { id: string; role: Role };
 type JobPeople = {
   managerId: string | null;
+  // Joint Managers of the company, where the caller has loaded them. They count as the client's Manager.
+  jointManagerIds?: string[];
   partnerId: string | null;
   signingPartnerIds: string[];
   // The Partner has handed this job's pre-audit approval to the Manager.
@@ -156,13 +159,13 @@ export function checkStageMove(viewer: Viewer, current: AuditStage | null, peopl
   }
   // The Manager may sign off the pre-audit only when the Partner has handed that job over.
   if (current === "PRE_AUDIT" && MANAGER_ROLES.includes(viewer.role)) {
-    if (people.managerId !== viewer.id) return { ok: false, reason };
+    if (!isManagerOf(viewer.id, people)) return { ok: false, reason };
     if (!people.preAuditDelegated) {
       return { ok: false, reason: "The Partner signs off the pre-audit. The Partner can hand it to the Manager for this job." };
     }
   }
   if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW") {
-    if (people.managerId !== viewer.id) return { ok: false, reason };
+    if (!isManagerOf(viewer.id, people)) return { ok: false, reason };
   }
   // The pre-audit is approved by the Partner or, when the Partner prefers not to look, the client's Manager.
   if (current === "PARTNER_REVIEW" || (current === "PRE_AUDIT" && viewer.role === "PARTNER")) {

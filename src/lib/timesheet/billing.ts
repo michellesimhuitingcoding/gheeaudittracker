@@ -11,6 +11,7 @@ import { TAX_FORM_LABELS } from "@/lib/tax/forms";
 import { formatRinggit } from "@/lib/timecost/timecost";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import { canAdvanceLock } from "@/lib/timesheet/lock";
+import { JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
 import { settleAuditJobBilled } from "@/lib/jobs/service";
 import { settleTaxJobBilled } from "@/lib/tax/service";
 
@@ -31,7 +32,7 @@ async function findJob(tx: Tx, target: BillingTarget) {
     clientId: true,
     timesheetLock: true,
     timeLockedTo: true,
-    client: { select: { managerId: true, partnerId: true } },
+    client: { select: { managerId: true, partnerId: true, jointManagers: JOINT_NOW } },
   } as const;
   if ("jobId" in target) {
     const job = await tx.auditJob.findUnique({ where: { id: target.jobId }, select: { ...select, year: true } });
@@ -52,7 +53,7 @@ export async function setTimeLock(actor: Actor, target: BillingTarget, locked: b
   return db.$transaction(async (tx) => {
     const job = await findJob(tx, target);
     if (!job) return { ok: false, error: "Job not found." };
-    if (!canAdvanceLock(actor, job.client, "REVIEWED")) {
+    if (!canAdvanceLock(actor, withJoint(job.client), "REVIEWED")) {
       return { ok: false, error: "Only the client's Manager or Partner can lock or unlock the time." };
     }
     // A job closed under the old whole-job lock is opened again by Unlock.
@@ -128,6 +129,7 @@ export async function sendCompanyBill(
       select: {
         name: true,
         managerId: true,
+        jointManagers: JOINT_NOW,
         partnerId: true,
         auditJobs: { where: { year }, select: { id: true } },
         taxJobs: {
@@ -138,7 +140,7 @@ export async function sendCompanyBill(
       },
     });
     if (!client) return { ok: false, error: "Client not found." };
-    if (!canAdvanceLock(actor, client, "REVIEWED")) {
+    if (!canAdvanceLock(actor, withJoint(client), "REVIEWED")) {
       return { ok: false, error: "Only the client's Manager or Partner can send the bill to Admin." };
     }
     const auditJob = client.auditJobs[0];
@@ -229,9 +231,9 @@ export async function sendAdminWorkBill(
   if (amount === null) return { ok: false, fieldErrors: { amount: ["Enter the amount, or choose No charge."] } };
 
   return db.$transaction(async (tx) => {
-    const client = await tx.client.findUnique({ where: { id: clientId }, select: { name: true, managerId: true, partnerId: true } });
+    const client = await tx.client.findUnique({ where: { id: clientId }, select: { name: true, managerId: true, partnerId: true, jointManagers: JOINT_NOW } });
     if (!client) return { ok: false, error: "Client not found." };
-    if (!canAdvanceLock(actor, client, "REVIEWED")) {
+    if (!canAdvanceLock(actor, withJoint(client), "REVIEWED")) {
       return { ok: false, error: "Only the client's Manager or Partner can settle its admin work." };
     }
     const existing = await tx.timeBilling.findMany({ where: { clientId, billedAt: null } });
