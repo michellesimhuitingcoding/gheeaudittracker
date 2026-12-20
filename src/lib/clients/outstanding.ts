@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { managersToTell } from "@/lib/clients/managers";
 import type { PaymentStatus } from "@/generated/prisma/enums";
 import { PAYMENT_STATUS_LABELS } from "@/lib/clients/options";
 
@@ -23,14 +24,15 @@ export async function notifyOutstandingBill(
   closing: string,
   reason: string,
 ) {
-  if (!client.managerId || client.managerId === actorId) return;
-  await tx.notification.create({
-    data: {
-      recipientId: client.managerId,
+  const told = (await managersToTell(tx, client)).filter((id) => id !== actorId);
+  if (told.length === 0) return;
+  await tx.notification.createMany({
+    data: told.map((recipientId) => ({
+      recipientId,
       clientId: client.id,
-      kind: "OUTSTANDING_BILL",
+      kind: "OUTSTANDING_BILL" as const,
       message: `${client.name} is being set to ${closing}, and ${reason}.`,
-    },
+    })),
   });
 }
 

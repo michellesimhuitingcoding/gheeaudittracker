@@ -1,4 +1,5 @@
 import type { CountKind, Role } from "@/generated/prisma/enums";
+import { JOINT_NOW, isManagerOf } from "@/lib/clients/manager-of";
 import { recordAudit } from "@/lib/audit";
 import { COUNTS } from "@/lib/counts/kinds";
 import { db } from "@/lib/db";
@@ -12,15 +13,15 @@ type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
 
 // The client's Manager or person in charge may set which counts a job needs.
-export const canSetJobCounts = (actor: Actor, client: { managerId: string | null; seniorId: string | null }): boolean =>
-  (isManagerRole(actor.role) && client.managerId === actor.id) || client.seniorId === actor.id;
+export const canSetJobCounts = (actor: Actor, client: { managerId: string | null; jointManagers?: { staffId: string }[]; seniorId: string | null }): boolean =>
+  (isManagerRole(actor.role) && isManagerOf(actor.id, client)) || client.seniorId === actor.id;
 
 const REFUSED = "Only the client's Manager or person in charge can change the counts.";
 
 // Which counts one audit job needs. The change goes in the audit log.
 export async function setJobCounts(actor: Actor, jobId: string, chosen: readonly string[]): Promise<Result> {
   return db.$transaction(async (tx) => {
-    const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: { client: { select: { managerId: true, seniorId: true } } } });
+    const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: { client: { select: { managerId: true, jointManagers: JOINT_NOW, seniorId: true } } } });
     if (!job) return { ok: false, error: "Audit job not found." };
     if (!canSetJobCounts(actor, job.client)) return { ok: false, error: REFUSED };
     const next = countFlags(chosen);

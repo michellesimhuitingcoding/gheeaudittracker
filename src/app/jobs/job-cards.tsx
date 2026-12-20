@@ -61,7 +61,7 @@ export function TimesheetCard({
   lockedTo,
 }: {
   viewer: { id: string; role: Role };
-  client: { managerId: string | null; partnerId: string | null };
+  client: { managerId: string | null; jointManagers?: { staffId: string }[]; partnerId: string | null };
   entries: Entry[];
   lock: TimesheetLock;
   target: BillingTarget;

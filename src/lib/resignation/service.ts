@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { endJointTermsOfLeaver } from "@/lib/clients/managers";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { isoDate, todayDate } from "@/lib/deadlines";
@@ -59,6 +60,7 @@ export async function deactivateLeavers(now = new Date()): Promise<number> {
         if (ruleError) return false;
 
         await tx.staff.update({ where: { id }, data: { active: false } });
+        await endJointTermsOfLeaver(tx, id, null);
         await recordAudit(tx, {
           action: "STAFF_DEACTIVATED",
           entityType: "Staff",

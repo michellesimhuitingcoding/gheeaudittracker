@@ -123,6 +123,7 @@ export function assess(audit: AuditItem | null, tax: readonly TaxItem[], today: 
 
 type People = {
   managerId: string | null;
+  jointManagerIds?: string[];
   partnerId: string | null;
   seniorId: string | null;
   signingPartnerIds: string[];
@@ -131,6 +132,7 @@ type People = {
 
 export type Waiting = "Staff" | "Manager" | "Partner" | "Client" | "Admin" | "Audit Admin" | "Audit Admin and Admin";
 
+const managersOf = (people: People): string[] => [people.managerId, ...(people.jointManagerIds ?? [])].filter((id): id is string => Boolean(id));
 const staffOf = (people: People) => (people.seniorId ? [people.seniorId] : people.assignedStaffIds);
 
 // Which of printing and billing are still to do at Printing and billing (both, if not known).
@@ -145,9 +147,9 @@ export function auditWaiting(stage: AuditStage | null, people: People, delegated
   if (stage === "PRINTING") return closingWaiting(closing);
   const worker = stageWorker(stage);
   if (stage === "PRE_AUDIT" && delegated) {
-    return { who: "Manager", ids: people.managerId ? [people.managerId] : [] };
+    return { who: "Manager", ids: managersOf(people) };
   }
-  if (worker === "MANAGER") return { who: "Manager", ids: people.managerId ? [people.managerId] : [] };
+  if (worker === "MANAGER") return { who: "Manager", ids: managersOf(people) };
   if (worker === "PARTNER") {
     return { who: "Partner", ids: [people.partnerId, ...people.signingPartnerIds].filter((id): id is string => Boolean(id)) };
   }
@@ -156,7 +158,7 @@ export function auditWaiting(stage: AuditStage | null, people: People, delegated
 }
 
 export function taxWaiting(stage: TaxStage, people: People, closing?: ClosingDone): { who: Waiting; ids: string[] } {
-  if (stage === "MANAGER_REVIEW" || stage === "FINALISATION") return { who: "Manager", ids: people.managerId ? [people.managerId] : [] };
+  if (stage === "MANAGER_REVIEW" || stage === "FINALISATION") return { who: "Manager", ids: managersOf(people) };
   if (stage === "PARTNER_REVIEW") {
     return { who: "Partner", ids: [people.partnerId, ...people.signingPartnerIds].filter((id): id is string => Boolean(id)) };
   }

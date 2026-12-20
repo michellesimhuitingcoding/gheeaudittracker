@@ -1,4 +1,5 @@
 import { stillOurClient } from "@/lib/clients/working";
+import { JOINT_NOW, managerIdsOf } from "@/lib/clients/manager-of";
 import { daysSince, lastActivity } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
 import { todayInMyt } from "@/lib/format";
@@ -26,7 +27,7 @@ export async function raiseTaxQuietAlerts(now = new Date(), settings?: Settings)
       createdAt: true,
       clientId: true,
       client: {
-        select: { name: true, managerId: true, seniorId: true, assignedStaff: { select: { staffId: true } } },
+        select: { name: true, managerId: true, jointManagers: JOINT_NOW, seniorId: true, assignedStaff: { select: { staffId: true } } },
       },
       checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
       stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
@@ -48,7 +49,7 @@ export async function raiseTaxQuietAlerts(now = new Date(), settings?: Settings)
 
     if (!sinceActivity.some((row) => row.kind === "NO_UPDATE_STAFF")) {
       const staff = job.client.seniorId ? [job.client.seniorId] : job.client.assignedStaff.map((row) => row.staffId);
-      const recipients = staff.length > 0 ? staff : job.client.managerId ? [job.client.managerId] : [];
+      const recipients = staff.length > 0 ? staff : managerIdsOf(job.client);
       for (const recipientId of recipients) {
         await db.notification.create({ data: { ...base, recipientId, kind: "NO_UPDATE_STAFF" } });
         raised++;
@@ -58,12 +59,12 @@ export async function raiseTaxQuietAlerts(now = new Date(), settings?: Settings)
     const first = sinceActivity.find((row) => row.kind === "NO_UPDATE_STAFF")!;
     const sinceFirst = daysSince(first.createdAt, now);
     if (
-      job.client.managerId &&
+      managerIdsOf(job.client).length > 0 &&
       rules.quietManagerExtraDays > 0 &&
       sinceFirst >= rules.quietManagerExtraDays &&
       !sinceActivity.some((row) => row.kind === "NO_UPDATE_MANAGER")
     ) {
-      await db.notification.create({ data: { ...base, recipientId: job.client.managerId, kind: "NO_UPDATE_MANAGER" } });
+      for (const recipientId of managerIdsOf(job.client)) await db.notification.create({ data: { ...base, recipientId, kind: "NO_UPDATE_MANAGER" } });
       raised++;
     }
   }

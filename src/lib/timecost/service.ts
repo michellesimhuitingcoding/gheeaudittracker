@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JOINT_NOW } from "@/lib/clients/manager-of";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
@@ -60,7 +61,7 @@ export async function setJobBudget(actor: Actor, jobId: string, input: unknown):
   return db.$transaction(async (tx) => {
     const job = await tx.auditJob.findUnique({
       where: { id: jobId },
-      select: { budgetHours: true, budgetCost: true, client: { select: { managerId: true, partnerId: true } } },
+      select: { budgetHours: true, budgetCost: true, client: { select: { managerId: true, jointManagers: JOINT_NOW, partnerId: true } } },
     });
     if (!job) return { ok: false, error: "Audit job not found." };
     if (!canSetJobBudget(actor, job.client)) {
@@ -95,7 +96,7 @@ export async function setTaxJobBudget(actor: Actor, taxJobId: string, input: unk
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({
       where: { id: taxJobId },
-      select: { budgetHours: true, budgetCost: true, client: { select: { managerId: true, partnerId: true } } },
+      select: { budgetHours: true, budgetCost: true, client: { select: { managerId: true, jointManagers: JOINT_NOW, partnerId: true } } },
     });
     if (!job) return { ok: false, error: "Tax job not found." };
     if (!canSetJobBudget(actor, job.client)) {

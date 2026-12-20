@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JOINT_NOW } from "@/lib/clients/manager-of";
 import { endJointTermIfNowPrimary } from "@/lib/clients/managers";
 import { confirmOutstandingError, notifyOutstandingBill, outstandingBill } from "@/lib/clients/outstanding";
 import { isAuditable } from "@/lib/jobs/service";
@@ -276,7 +277,7 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
     return await db.$transaction(async (tx) => {
       const current = await tx.client.findUnique({
         where: { id },
-        include: { signingPartners: true, assignedStaff: true },
+        include: { signingPartners: true, assignedStaff: true, jointManagers: JOINT_NOW },
       });
       if (!current) return { ok: false, error: "Client not found." };
       if (!canEditClient(actor, current)) return { ok: false, error: "You do not have permission to edit this client." };
@@ -391,7 +392,7 @@ function auditorView(auditor: ExternalAuditorInput) {
 async function editableClient(tx: Tx, actor: Actor, clientId: string): Promise<Result | null> {
   const client = await tx.client.findUnique({
     where: { id: clientId },
-    select: { ownerId: true, managerId: true, partnerId: true },
+    select: { ownerId: true, managerId: true, jointManagers: JOINT_NOW, partnerId: true },
   });
   if (!client) return { ok: false, error: "Client not found." };
   if (!canEditClient(actor, client)) return { ok: false, error: "You do not have permission to edit this client." };

@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { isManagerOf } from "@/lib/clients/manager-of";
 import type { EntityType, Role, TaxForm, TaxStage } from "@/generated/prisma/enums";
 import { BILLING_ROLES, PRINTING_ROLES } from "@/lib/jobs/stages";
 import { MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
@@ -262,6 +263,8 @@ const MOVES_FROM: Record<TaxStage, { roles: readonly Role[]; label: string }> = 
 type Viewer = { id: string; role: Role };
 type People = {
   managerId: string | null;
+  jointManagerIds?: string[];
+  jointManagers?: { staffId: string }[];
   partnerId: string | null;
   seniorId: string | null;
   signingPartnerIds: string[];
@@ -299,7 +302,7 @@ export function checkTaxMove(
   if (viewer.role === "MASTER_ADMIN" && rule.roles === OPERATIONAL_ROLES) return { ok: true, to };
   const reason = `Only ${rule.label} can move this job on from ${(formC ? FORM_C_LABELS[current] : undefined) ?? TAX_STAGE_LABELS[current]}.`;
   if (!rule.roles.includes(viewer.role)) return { ok: false, reason };
-  if ((current === "MANAGER_REVIEW" || current === "FINALISATION") && people.managerId !== viewer.id) return { ok: false, reason };
+  if ((current === "MANAGER_REVIEW" || current === "FINALISATION") && !isManagerOf(viewer.id, people)) return { ok: false, reason };
   if (current === "PARTNER_REVIEW" && people.partnerId !== viewer.id && !people.signingPartnerIds.includes(viewer.id)) {
     return { ok: false, reason };
   }

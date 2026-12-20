@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JOINT_NOW, isManagerOf } from "@/lib/clients/manager-of";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
@@ -10,6 +11,7 @@ type Result = Exclude<FormState, null>;
 
 type Team = {
   managerId: string | null;
+  jointManagers?: { staffId: string }[];
   partnerId: string | null;
   seniorId: string | null;
   signingPartners: { partnerId: string }[];
@@ -18,7 +20,7 @@ type Team = {
 
 // The client's Manager and Partners ask.
 export const canAskRemark = (actor: Actor, client: Team): boolean =>
-  (isManagerRole(actor.role) && client.managerId === actor.id) ||
+  (isManagerRole(actor.role) && isManagerOf(actor.id, client)) ||
   (actor.role === "PARTNER" && (client.partnerId === actor.id || client.signingPartners.some((row) => row.partnerId === actor.id)));
 
 // The person in charge and assisting staff answer.
@@ -28,6 +30,7 @@ export const canWriteRemark = (actor: Actor, client: Team): boolean =>
 const select = {
   name: true,
   managerId: true,
+  jointManagers: JOINT_NOW,
   partnerId: true,
   seniorId: true,
   signingPartners: { select: { partnerId: true } },

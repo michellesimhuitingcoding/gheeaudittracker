@@ -31,7 +31,7 @@ function ProfitLoss({ billed, cost }: { billed: number | null; cost: number }) {
   return <StatusPill tone={profit < 0 ? "alert" : "cobalt"}>{profit < 0 ? "Loss" : "Profit"} {formatRinggit(Math.abs(profit))}</StatusPill>;
 }
 
-function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; client: { id: string; managerId: string | null; partnerId: string | null } }) {
+function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; client: { id: string; managerId: string | null; jointManagers?: { staffId: string }[]; partnerId: string | null } }) {
   // The Manager and Partner see budget and profit; Admin sees only what there is to bill.
   const settles = canAdvanceLock(viewer, client, "REVIEWED");
   // Each bill once, however many parts it has.
@@ -209,7 +209,7 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
 
 // A bill for admin work on a company that has changed auditor or is closing (a clearance letter, say). No job is
 // open for it and no hours are logged, so the Manager or Partner just sets the amount, or no charge with a reason.
-async function AdminWorkSection({ viewer, client, closed }: { viewer: Viewer; client: { id: string; managerId: string | null; partnerId: string | null }; closed: boolean }) {
+async function AdminWorkSection({ viewer, client, closed }: { viewer: Viewer; client: { id: string; managerId: string | null; jointManagers?: { staffId: string }[]; partnerId: string | null }; closed: boolean }) {
   const { bills, waiting } = await adminBills(client.id);
   if (!closed && bills.length === 0) return null;
   const settles = canAdvanceLock(viewer, client, "REVIEWED");
@@ -258,7 +258,7 @@ async function AdminWorkSection({ viewer, client, closed }: { viewer: Viewer; cl
   );
 }
 
-export async function BillingTab({ viewer, client, closed }: { viewer: Viewer; client: { id: string; managerId: string | null; partnerId: string | null }; closed: boolean }) {
+export async function BillingTab({ viewer, client, closed }: { viewer: Viewer; client: { id: string; managerId: string | null; jointManagers?: { staffId: string }[]; partnerId: string | null }; closed: boolean }) {
   const [latest, ...earlier] = await companyBudget(client.id);
   return (
     <div className="flex flex-col gap-6">

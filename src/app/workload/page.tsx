@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { JOINT_NOW } from "@/lib/clients/manager-of";
 import Link from "next/link";
 import { Suspense } from "react";
 import { stillOurClient } from "@/lib/clients/working";
@@ -94,6 +95,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
     name: true,
     ownerId: true,
     managerId: true,
+    jointManagers: JOINT_NOW,
     partnerId: true,
     seniorId: true,
     manager: { select: { name: true } },
@@ -136,6 +138,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
     clientName: client.name,
     ownerId: client.ownerId,
     managerId: client.managerId,
+    jointManagerIds: client.jointManagers.map((entry) => entry.staffId),
     partnerId: client.partnerId,
     seniorId: client.seniorId,
     assignedStaffIds: client.assignedStaff.map((entry) => entry.staffId),

@@ -1,4 +1,5 @@
 import { stillOurClient } from "@/lib/clients/working";
+import { JOINT_NOW } from "@/lib/clients/manager-of";
 import type { Role } from "@/generated/prisma/enums";
 import { daysSince } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
@@ -18,6 +19,7 @@ export type WaitingItem = {
 const teamSelect = {
   name: true,
   managerId: true,
+  jointManagers: JOINT_NOW,
   partnerId: true,
   seniorId: true,
   entityType: true,
@@ -27,6 +29,7 @@ const teamSelect = {
 
 type Team = {
   managerId: string | null;
+  jointManagers?: { staffId: string }[];
   partnerId: string | null;
   seniorId: string | null;
   signingPartners: { partnerId: string }[];
@@ -35,6 +38,7 @@ type Team = {
 
 const peopleOf = (client: Team) => ({
   managerId: client.managerId,
+  jointManagerIds: client.jointManagers?.map((row) => row.staffId) ?? [],
   partnerId: client.partnerId,
   seniorId: client.seniorId,
   signingPartnerIds: client.signingPartners.map((row) => row.partnerId),

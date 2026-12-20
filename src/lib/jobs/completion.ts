@@ -1,4 +1,5 @@
 import { logTimeWithMove } from "@/lib/timesheet/service";
+import { JOINT_NOW, isManagerOf } from "@/lib/clients/manager-of";
 import { TAX_FORM_LABELS, needsMitrs } from "@/lib/tax/forms";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
@@ -21,10 +22,10 @@ import { periodEndFor } from "@/lib/tax/forms";
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
-type Team = { managerId: string | null; seniorId: string | null; assignedStaff: { staffId: string }[] };
+type Team = { managerId: string | null; jointManagers?: { staffId: string }[]; seniorId: string | null; assignedStaff: { staffId: string }[] };
 
 const serializable = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
-const teamSelect = { managerId: true, seniorId: true, assignedStaff: { select: { staffId: true } } } as const;
+const teamSelect = { managerId: true, jointManagers: JOINT_NOW, seniorId: true, assignedStaff: { select: { staffId: true } } } as const;
 
 const dateSchema = z
   .string({ error: "Choose the date." })
@@ -37,7 +38,7 @@ const doesTheJob = (actor: Actor, team: Team) =>
 
 // Only the client's team records the XBRL, on the date they generated it. Secretarial acknowledge it afterwards.
 // Master Admin can record these when the client's team cannot (a stuck job, a bug).
-export const canRecordXbrl = (actor: Actor, team: Team): boolean => actor.role === "MASTER_ADMIN" || team.managerId === actor.id || doesTheJob(actor, team);
+export const canRecordXbrl = (actor: Actor, team: Team): boolean => actor.role === "MASTER_ADMIN" || isManagerOf(actor.id, team) || doesTheJob(actor, team);
 export const canRecordMitrs = (actor: Actor, team: Team): boolean => actor.role === "MASTER_ADMIN" || doesTheJob(actor, team);
 export const canArchive = (role: Role): boolean => DOCS_RECEIVED_ROLES.includes(role) || role === "MASTER_ADMIN";
 // MITRS follows the filing of Form C.
@@ -86,7 +87,7 @@ export async function recordMitrs(actor: Actor, taxJobId: string, date: unknown,
       });
       await recordWork(tx, actor, { taxJobId });
       // Closes any open turn notice; a move to Done tells nobody.
-      const people = { managerId: job.client.managerId, partnerId: null, seniorId: job.client.seniorId, signingPartnerIds: [], assignedStaffIds: [] };
+      const people = { managerId: job.client.managerId, jointManagerIds: job.client.jointManagers.map((row) => row.staffId), partnerId: null, seniorId: job.client.seniorId, signingPartnerIds: [], assignedStaffIds: [] };
       await notifyTaxStageChange(tx, actor.id, { id: taxJobId, clientId: job.clientId, name: TAX_FORM_LABELS[job.form] }, people, "DONE");
     }
     await recordAudit(tx, { action: "TAX_MITRS_UPLOADED", actorId: actor.id, entityType: "TaxJob", entityId: taxJobId, changes: { submittedOn: parsed.data } });

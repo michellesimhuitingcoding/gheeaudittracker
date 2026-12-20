@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JOINT_NOW, isManagerOf, managerIdsOf } from "@/lib/clients/manager-of";
 import { Prisma } from "@/generated/prisma/client";
 import type { AuditStage, Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
@@ -10,7 +11,7 @@ import { isManagerRole, isOperationalRole } from "@/lib/roles";
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
-type Team = { managerId: string | null; seniorId: string | null; assignedStaff: { staffId: string }[] };
+type Team = { managerId: string | null; jointManagers?: { staffId: string }[]; seniorId: string | null; assignedStaff: { staffId: string }[] };
 
 const serializable = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
 // The pre-audit is still to be done at these stages (null: documents not received yet).
@@ -18,11 +19,11 @@ export const extensionOpen = (stage: AuditStage | null) => stage === null || sta
 
 // The person in charge, the staff assigned and the client's Manager may ask for more time.
 export function canRequestExtension(actor: Actor, team: Team): boolean {
-  if (isManagerRole(actor.role)) return team.managerId === actor.id;
+  if (isManagerRole(actor.role)) return isManagerOf(actor.id, team);
   return isOperationalRole(actor.role) && (team.seniorId === actor.id || team.assignedStaff.some((row) => row.staffId === actor.id));
 }
 
-const jobWithPeople = { client: { include: { signingPartners: true, assignedStaff: true } } } as const;
+const jobWithPeople = { client: { include: { signingPartners: true, assignedStaff: true, jointManagers: JOINT_NOW } } } as const;
 
 const requestSchema = preAuditDeadlineSchema.extend({
   reason: z.string({ error: "Enter a reason." }).trim().min(1, { error: "Enter a reason." }).max(300, { error: "Reason is too long." }),
@@ -92,7 +93,7 @@ export async function decideExtension(actor: Actor, requestId: string, approve: 
       });
     }
     await tx.notification.updateMany({ where: { jobId: job.id, kind: "EXTENSION_REQUESTED", closedAt: null }, data: { closedAt: now } });
-    const told = [request.requestedById, job.client.managerId].filter((id): id is string => Boolean(id) && id !== actor.id);
+    const told = [request.requestedById, ...managerIdsOf(job.client)].filter((id): id is string => Boolean(id) && id !== actor.id);
     await tx.notification.createMany({
       data: [...new Set(told)].map((recipientId) => ({
         recipientId,

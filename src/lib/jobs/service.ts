@@ -5,7 +5,7 @@ import { recordAudit } from "@/lib/audit";
 import { formatDate } from "@/lib/deadlines";
 import { todayInMyt } from "@/lib/format";
 import { canViewClient } from "@/lib/clients/permissions";
-import { isManagerOf, JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
+import { isManagerOf, JOINT_NOW, withJoint, type ClientManagers } from "@/lib/clients/manager-of";
 import { newJobBlocked } from "@/lib/clients/working";
 import { isManagerRole } from "@/lib/roles";
 import { db } from "@/lib/db";
@@ -31,6 +31,7 @@ function invalid(error: z.ZodError): Result {
 
 function jobPeople(client: {
   managerId: string | null;
+  jointManagers?: { staffId: string }[];
   partnerId: string | null;
   seniorId: string | null;
   signingPartners: { partnerId: string }[];
@@ -38,6 +39,7 @@ function jobPeople(client: {
 }): JobPeople {
   return {
     managerId: client.managerId,
+    jointManagerIds: client.jointManagers?.map((row) => row.staffId) ?? [],
     partnerId: client.partnerId,
     seniorId: client.seniorId,
     signingPartnerIds: client.signingPartners.map((row) => row.partnerId),
@@ -46,7 +48,7 @@ function jobPeople(client: {
 }
 
 // Only the client's own Manager opens jobs, whether or not documents have arrived.
-export function canCreateAuditJob(viewer: Actor, client: { managerId: string | null; jointManagerIds?: string[] }): boolean {
+export function canCreateAuditJob(viewer: Actor, client: ClientManagers): boolean {
   return isManagerRole(viewer.role) && isManagerOf(viewer.id, client);
 }
 
@@ -107,6 +109,7 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
         where: { id: clientId },
         select: {
           managerId: true,
+          jointManagers: JOINT_NOW,
           partnerId: true,
           seniorId: true,
           signingPartners: { select: { partnerId: true } },

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { JOINT_NOW, managedBy } from "@/lib/clients/manager-of";
 import Link from "next/link";
 import { Suspense } from "react";
 import { NoPermission } from "@/components/no-permission";
@@ -25,12 +26,13 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
   const companies = await db.client.findMany({
     where: admin
       ? { OR: [{ auditJobs: { some: billed } }, { taxJobs: { some: billed } }, { adminTimeBillings: { some: {} } }] }
-      : { removedAt: null, OR: [{ managerId: viewer.id }, { partnerId: viewer.id }] },
+      : { removedAt: null, OR: [managedBy(viewer.id), { partnerId: viewer.id }] },
     orderBy: { name: "asc" },
     select: {
       id: true,
       name: true,
       managerId: true,
+      jointManagers: JOINT_NOW,
       partnerId: true,
       status: true,
       closureCase: { where: { withdrawnAt: null }, select: { id: true } },

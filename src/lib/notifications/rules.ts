@@ -128,6 +128,8 @@ export function popupFor(row: PopupRow) {
 
 export type JobPeople = {
   managerId: string | null;
+  // Joint Managers, told alongside the primary Manager.
+  jointManagerIds?: string[];
   partnerId: string | null;
   seniorId: string | null;
   signingPartnerIds: string[];
@@ -139,7 +141,7 @@ export type JobPeople = {
 export function turnRecipients(stage: AuditStage | null, people: JobPeople): string[] {
   const worker = stageWorker(stage);
   let ids: (string | null)[] = [];
-  if (worker === "MANAGER") ids = [people.managerId];
+  if (worker === "MANAGER") ids = [people.managerId, ...(people.jointManagerIds ?? [])];
   if (worker === "PARTNER") ids = [people.partnerId, ...people.signingPartnerIds];
   if (worker === "STAFF") {
     ids = people.seniorId

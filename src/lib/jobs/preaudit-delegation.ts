@@ -1,4 +1,5 @@
 import type { Role } from "@/generated/prisma/enums";
+import { JOINT_NOW, managerIdsOf } from "@/lib/clients/manager-of";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
@@ -13,7 +14,7 @@ export async function delegatePreAudit(actor: Actor, jobId: string): Promise<Res
   return db.$transaction(async (tx) => {
     const job = await tx.auditJob.findUnique({
       where: { id: jobId },
-      include: { client: { include: { signingPartners: true } } },
+      include: { client: { include: { signingPartners: true, jointManagers: JOINT_NOW } } },
     });
     if (!job) return { ok: false, error: "Audit job not found." };
     const people = { partnerId: job.client.partnerId, signingPartnerIds: job.client.signingPartners.map((row) => row.partnerId) };
@@ -25,14 +26,15 @@ export async function delegatePreAudit(actor: Actor, jobId: string): Promise<Res
     if (!job.client.managerId) return { ok: false, error: "This client has no Manager yet." };
 
     await tx.auditJob.update({ where: { id: jobId }, data: { preAuditDelegatedAt: new Date(), preAuditDelegatedById: actor.id } });
-    await tx.notification.create({
-      data: {
-        recipientId: job.client.managerId,
+    // Both Managers are told; either may approve.
+    await tx.notification.createMany({
+      data: managerIdsOf(job.client).map((recipientId) => ({
+        recipientId,
         clientId: job.clientId,
         jobId,
-        kind: "YOUR_TURN",
+        kind: "YOUR_TURN" as const,
         message: `FY ${job.year} pre-audit: the Partner has asked you to approve it.`,
-      },
+      })),
     });
     await recordAudit(tx, {
       action: "PRE_AUDIT_DELEGATED",

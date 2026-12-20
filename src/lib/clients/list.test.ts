@@ -75,7 +75,7 @@ describe("clientListWhere", () => {
     const where = clientListWhere({}, { ...active, service: "AUDIT", payment: "UNPAID", managerId: "m1", partnerId: "p1" });
     expect(where.AND).toContainEqual({ services: { has: "AUDIT" } });
     expect(where.AND).toContainEqual({ paymentStatus: "UNPAID" });
-    expect(where.AND).toContainEqual({ managerId: "m1" });
+    expect(where.AND).toContainEqual({ OR: [{ managerId: "m1" }, { jointManagers: { some: { staffId: "m1", endsOn: null } } }] });
     expect(where.AND).toContainEqual({ partnerId: "p1" });
   });
 });

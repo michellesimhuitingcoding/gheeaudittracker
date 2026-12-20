@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JOINT_NOW, isManagerOf, withJoint } from "@/lib/clients/manager-of";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
@@ -27,7 +28,7 @@ const dateSchema = z
 
 export const canRecordSecretarial = (role: Role): boolean => SECRETARIAL_ROLES.includes(role);
 
-type RecordingClient = { services: readonly string[]; managerId: string | null; seniorId: string | null; assignedStaffIds: readonly string[] };
+type RecordingClient = { services: readonly string[]; managerId: string | null; jointManagers?: { staffId: string }[]; seniorId: string | null; assignedStaffIds: readonly string[] };
 
 // Secretarial record the dates when the secretarial work is with us. When it is with another firm, the client's own team
 // (the Manager, the person in charge and the assigned staff) records them.
@@ -35,7 +36,7 @@ export function canRecordSecretarialFor(actor: Actor, client: RecordingClient): 
   // Master Admin can record these for any company when the people who normally do cannot.
   if (actor.role === "MASTER_ADMIN") return true;
   if (client.services.includes("SECRETARIAL")) return canRecordSecretarial(actor.role);
-  return client.managerId === actor.id || client.seniorId === actor.id || (isOperationalRole(actor.role) && client.assignedStaffIds.includes(actor.id));
+  return isManagerOf(actor.id, client) || client.seniorId === actor.id || (isOperationalRole(actor.role) && client.assignedStaffIds.includes(actor.id));
 }
 
 // Secretarial records that the audit report reached them, and the day the MBRS was submitted (normally
@@ -53,7 +54,7 @@ export async function completeSecretarialStep(actor: Actor, jobId: string, step:
     async (tx) => {
       const job = await tx.auditJob.findUnique({
         where: { id: jobId },
-        include: { client: { select: { name: true, seniorId: true, managerId: true, services: true, assignedStaff: { select: { staffId: true } } } } },
+        include: { client: { select: { name: true, seniorId: true, managerId: true, jointManagers: JOINT_NOW, services: true, assignedStaff: { select: { staffId: true } } } } },
       });
       if (!job) return { ok: false, error: "Audit job not found." };
       const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
@@ -95,7 +96,7 @@ export async function completeSecretarialStep(actor: Actor, jobId: string, step:
         actor.id,
         { id: jobId, year: job.year, clientId: job.clientId, clientName: job.client.name },
         which === "MBRS" ? "MBRS_SUBMITTED" : "REPORT_ACKNOWLEDGED",
-        { ...job.client, assignedStaffIds },
+        { ...withJoint(job.client), assignedStaffIds },
         which === "MBRS"
           ? `the MBRS was submitted on ${formatDate(on)} (recorded by ${who.name}).`
           : `the report and XBRL were acknowledged on ${formatDate(on)} (recorded by ${who.name}).`,

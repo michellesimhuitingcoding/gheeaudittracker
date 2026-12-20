@@ -1,4 +1,5 @@
 import type { Role } from "@/generated/prisma/enums";
+import { isManagerOf } from "@/lib/clients/manager-of";
 import { ADMIN_ROLES, isManagerRole, MANAGER_ROLES, AUDIT_ADMINISTRATIVE_ROLES } from "@/lib/roles";
 
 // WORKFLOW.md §4 hourly rate visibility.
@@ -19,10 +20,10 @@ export const MANAGE_PUBLIC_HOLIDAYS: readonly Role[] = [...ADMIN_ROLES, ...MANAG
 // WORKFLOW.md §10: the client's Manager or Partner sets the job budget.
 export function canSetJobBudget(
   viewer: { id: string; role: Role },
-  client: { managerId: string | null; partnerId: string | null },
+  client: { managerId: string | null; jointManagers?: { staffId: string }[]; partnerId: string | null },
 ): boolean {
   return (
     (isManagerRole(viewer.role) || viewer.role === "PARTNER") &&
-    (client.managerId === viewer.id || client.partnerId === viewer.id)
+    (isManagerOf(viewer.id, client) || client.partnerId === viewer.id)
   );
 }

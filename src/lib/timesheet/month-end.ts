@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { managedBy } from "@/lib/clients/manager-of";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 
 export type MonthEndRow = {
@@ -26,7 +27,7 @@ const ORDER: Record<MonthEndRow["status"], number> = { over: 0, "no-budget": 1, 
 // Open audit jobs of the viewer's companies, worst first.
 export async function monthEndFor(viewerId: string): Promise<MonthEndRow[]> {
   const jobs = await db.auditJob.findMany({
-    where: { archivedAt: null, stage: { not: null }, client: { removedAt: null, OR: [{ managerId: viewerId }, { partnerId: viewerId }] } },
+    where: { archivedAt: null, stage: { not: null }, client: { removedAt: null, OR: [managedBy(viewerId), { partnerId: viewerId }] } },
     select: {
       id: true,
       year: true,

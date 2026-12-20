@@ -96,6 +96,7 @@ export async function ClientDrawer({
     include: {
       owner: { select: { name: true } },
       manager: { select: { name: true } },
+      jointManagers: { where: { endsOn: null }, include: { staff: { select: { name: true } } }, orderBy: { startsOn: "asc" } },
       partner: { select: { name: true } },
       senior: { select: { name: true } },
       secretarial: { select: { name: true } },

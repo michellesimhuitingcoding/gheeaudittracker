@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { JOINT_NOW } from "@/lib/clients/manager-of";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -84,6 +85,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       client: {
         include: {
           signingPartners: true,
+          jointManagers: JOINT_NOW,
           senior: { select: { name: true } },
           manager: { select: { name: true } },
           assignedStaff: { include: { staff: { select: { name: true } } } },
@@ -321,7 +323,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         ) : (
           <p className="text-sm text-navy/80">Not set yet.</p>
         )}
-        {canSetPreAuditDeadline(viewer, { managerId: job.client.managerId, partnerId: job.client.partnerId, signingPartnerIds }) && (
+        {canSetPreAuditDeadline(viewer, { managerId: job.client.managerId, jointManagers: job.client.jointManagers, partnerId: job.client.partnerId, signingPartnerIds }) && (
           <PreAuditDeadlineForm
             action={confirmPreAuditDeadlineAction.bind(null, job.id)}
             current={job.preAuditDeadline ? isoDate(job.preAuditDeadline) : null}

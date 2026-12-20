@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { endJointTermsOfLeaver } from "@/lib/clients/managers";
 import { Prisma } from "@/generated/prisma/client";
 import { diffFields, recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
@@ -111,6 +112,7 @@ export async function setStaffActive(actorId: string, id: string, active: boolea
     if (before.active === active) return { ok: true, message: "No change." };
 
     await tx.staff.update({ where: { id }, data: { active } });
+    if (!active) await endJointTermsOfLeaver(tx, id, actorId);
     await recordAudit(tx, {
       action: active ? "STAFF_REACTIVATED" : "STAFF_DEACTIVATED",
       actorId,

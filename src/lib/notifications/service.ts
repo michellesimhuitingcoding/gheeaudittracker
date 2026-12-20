@@ -1,4 +1,6 @@
 import { stillOurClient } from "@/lib/clients/working";
+import { JOINT_NOW, isManagerOf, managerIdsOf } from "@/lib/clients/manager-of";
+import { managersToTell } from "@/lib/clients/managers";
 import type { Prisma } from "@/generated/prisma/client";
 import type { AuditStage, NotificationKind, Role } from "@/generated/prisma/enums";
 import { daysSince, lastActivity } from "@/lib/checkin/activity";
@@ -53,16 +55,16 @@ export async function notifySecretarialRecorded(
   actorId: string,
   job: Job,
   kind: "MBRS_SUBMITTED" | "REPORT_ACKNOWLEDGED",
-  people: { seniorId: string | null; managerId: string | null; assignedStaffIds: string[] },
+  people: { seniorId: string | null; managerId: string | null; jointManagerIds?: string[]; assignedStaffIds: string[] },
   text: string,
 ) {
-  const ids = [people.seniorId, people.managerId, ...people.assignedStaffIds].filter((id): id is string => Boolean(id) && id !== actorId);
+  const ids = [people.seniorId, people.managerId, ...(people.jointManagerIds ?? []), ...people.assignedStaffIds].filter((id): id is string => Boolean(id) && id !== actorId);
   await notify(tx, job, kind, [...new Set(ids)], `${jobName(job)}: ${text}`);
 }
 
 // Printing is done but the XBRL is not: the people doing the job and the Manager are told.
 export async function notifyXbrlWaiting(tx: Tx, job: Job, people: JobPeople) {
-  const ids = [...turnRecipients("IN_PROGRESS", people), ...(people.managerId ? [people.managerId] : [])];
+  const ids = [...turnRecipients("IN_PROGRESS", people), ...(people.managerId ? [people.managerId] : []), ...(people.jointManagerIds ?? [])];
   await notify(tx, job, "XBRL_WAITING", [...new Set(ids)], `${jobName(job)} has been printed — generate the XBRL so Secretarial can submit the MBRS.`);
 }
 
@@ -78,10 +80,10 @@ export async function notifySecretarial(
   // When the secretarial work is with another firm, the client's own team records the two dates.
   const client = await tx.client.findUnique({
     where: { id: job.clientId },
-    select: { services: true, managerId: true, seniorId: true, assignedStaff: { select: { staffId: true } } },
+    select: { services: true, managerId: true, jointManagers: JOINT_NOW, seniorId: true, assignedStaff: { select: { staffId: true } } },
   });
   if (client && !client.services.includes("SECRETARIAL")) {
-    const team = [client.seniorId, client.managerId, ...client.assignedStaff.map((row) => row.staffId)].filter((id): id is string => Boolean(id) && id !== actorId);
+    const team = [client.seniorId, ...managerIdsOf(client), ...client.assignedStaff.map((row) => row.staffId)].filter((id): id is string => Boolean(id) && id !== actorId);
     await notify(
       tx,
       job,
@@ -118,7 +120,7 @@ export function closeNoUpdateAlerts(tx: Tx, jobId: string) {
 // The client's Manager and the staff on the job.
 function jobTeam(people: JobPeople): string[] {
   const staff = people.assignedStaff.filter((row) => isOperationalRole(row.role)).map((row) => row.staffId);
-  return [...new Set([people.managerId, people.seniorId, ...staff].filter((id): id is string => Boolean(id)))];
+  return [...new Set([people.managerId, ...(people.jointManagerIds ?? []), people.seniorId, ...staff].filter((id): id is string => Boolean(id)))];
 }
 
 export async function notifyNote(tx: Tx, actorId: string, job: Job, people: JobPeople, author: string, body: string) {
@@ -165,13 +167,14 @@ export async function notifyStageChange(
   if (to !== "PRINTING" && to !== "DESPATCH") await notify(tx, job, turnKind(to), turn, `${jobName(job)} is at ${stageLabel(to)} — your turn.`);
 
   // The Manager approved the pre-audit in the Partner's place: the Partner hears it, as information only.
-  if (from === "PRE_AUDIT" && people.managerId === actorId) {
+  if (from === "PRE_AUDIT" && isManagerOf(actorId, people)) {
     await notify(tx, job, "STAGE_CHANGED", [people.partnerId, ...people.signingPartnerIds].filter((id): id is string => Boolean(id)), `${jobName(job)} pre-audit was approved by the Manager.`);
   }
 
-  const manager = people.managerId && people.managerId !== actorId && !turn.includes(people.managerId) ? [people.managerId] : [];
+  const managers = [people.managerId, ...(people.jointManagerIds ?? [])].filter((id): id is string => Boolean(id));
+  const manager = managers.filter((id) => id !== actorId && !turn.includes(id));
   // The staff on the job hear of the move too, unless they have already been told it is their turn.
-  const others = jobTeam(people).filter((id) => id !== actorId && id !== people.managerId && !turn.includes(id) && !team.includes(id));
+  const others = jobTeam(people).filter((id) => id !== actorId && !managers.includes(id) && !turn.includes(id) && !team.includes(id));
   await notify(tx, job, "STAGE_CHANGED", others, `${jobName(job)} moved from ${stageLabel(from)} to ${stageLabel(to)}.`);
   // Documents in with nobody assigned yet is the Manager's cue to assign staff.
   const unassigned = !people.seniorId && people.assignedStaff.length === 0;
@@ -191,7 +194,7 @@ export async function raiseNoUpdateAlerts(now = new Date(), settings?: Settings)
       id: true,
       year: true,
       createdAt: true,
-      client: { select: { id: true, name: true, managerId: true, partnerId: true } },
+      client: { select: { id: true, name: true, managerId: true, jointManagers: JOINT_NOW, partnerId: true } },
       checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
       stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
       notifications: {
@@ -210,13 +213,14 @@ export async function raiseNoUpdateAlerts(now = new Date(), settings?: Settings)
     const open = new Set(row.notifications.map((n) => n.kind));
     const job = { id: row.id, year: row.year, clientId: row.client.id, clientName: row.client.name };
     const message = `${jobName(job)} has had no update for ${days} days.`;
-    const levels: [NotificationKind, number, string | null][] = [
-      ["NO_UPDATE_MANAGER", rules.noUpdateManagerDays, row.client.managerId],
-      ["NO_UPDATE_PARTNER", rules.noUpdatePartnerDays, row.client.partnerId],
+    // Both Managers hear of a quiet job; the Partner too.
+    const levels: [NotificationKind, number, string[]][] = [
+      ["NO_UPDATE_MANAGER", rules.noUpdateManagerDays, managerIdsOf(row.client)],
+      ["NO_UPDATE_PARTNER", rules.noUpdatePartnerDays, row.client.partnerId ? [row.client.partnerId] : []],
     ];
-    for (const [kind, threshold, recipientId] of levels) {
-      if (!threshold || days < threshold || !recipientId || open.has(kind)) continue;
-      await db.notification.create({ data: { recipientId, clientId: job.clientId, jobId: job.id, kind, message } });
+    for (const [kind, threshold, recipientIds] of levels) {
+      if (!threshold || days < threshold || recipientIds.length === 0 || open.has(kind)) continue;
+      for (const recipientId of recipientIds) await db.notification.create({ data: { recipientId, clientId: job.clientId, jobId: job.id, kind, message } });
       raised++;
     }
   }
@@ -291,14 +295,15 @@ export async function notifyAssignedTeam(tx: Tx, actorId: string, client: Client
       })),
   });
 
-  if (client.managerId && client.managerId !== actorId) {
+  const managersTold = (await managersToTell(tx, client)).filter((id) => id !== actorId);
+  if (managersTold.length > 0) {
     const conflicts = people.flatMap((person) => {
       const { period } = availability(person, now);
       return period ? [`${person.name} is away (${period}) but is assigned to this client.`] : [];
     });
     if (conflicts.length > 0) {
       await tx.notification.createMany({
-        data: conflicts.map((message) => ({ recipientId: client.managerId!, clientId: client.id, kind: "AWAY_CONFLICT" as const, message })),
+        data: managersTold.flatMap((recipientId) => conflicts.map((message) => ({ recipientId, clientId: client.id, kind: "AWAY_CONFLICT" as const, message }))),
       });
     }
   }
@@ -318,13 +323,13 @@ export async function notifyAwayStarted(
 ) {
   const clients = await tx.client.findMany({
     where: { ...stillOurClient, managerId: { not: null }, OR: [{ seniorId: person.id }, { assignedStaff: { some: { staffId: person.id } } }] },
-    select: { id: true, name: true, managerId: true },
+    select: { id: true, name: true, managerId: true, jointManagers: JOINT_NOW },
   });
   await tx.notification.createMany({
     data: clients
-      .filter((client) => client.managerId && client.managerId !== actorId)
-      .map((client) => ({
-        recipientId: client.managerId!,
+      .flatMap((client) => managerIdsOf(client).filter((id) => id !== actorId).map((id) => ({ client, id })))
+      .map(({ client, id }) => ({
+        recipientId: id,
         clientId: client.id,
         kind: "AWAY_CONFLICT" as const,
         message: `${person.name} is away (${period}) but is assigned to this client.`,

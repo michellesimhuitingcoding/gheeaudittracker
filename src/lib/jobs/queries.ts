@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JOINT_NOW, managerIdsOf } from "@/lib/clients/manager-of";
 import { Prisma } from "@/generated/prisma/client";
 import type { AuditStage, NotificationKind, Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
@@ -28,6 +29,7 @@ const jobSelect = {
       name: true,
       ownerId: true,
       managerId: true,
+      jointManagers: JOINT_NOW,
       partnerId: true,
       seniorId: true,
       signingPartners: { select: { partnerId: true } },
@@ -41,6 +43,7 @@ type Job = Prisma.AuditJobGetPayload<{ select: typeof jobSelect }>;
 type Client = {
   ownerId: string;
   managerId: string | null;
+  jointManagers?: { staffId: string }[];
   partnerId: string | null;
   seniorId: string | null;
   signingPartners: { partnerId: string }[];
@@ -91,7 +94,7 @@ export async function raiseQuery(actor: Actor, jobId: string, input: unknown): P
     const staff = job.client.seniorId
       ? [job.client.seniorId]
       : job.client.assignedStaff.filter((row) => isOperationalRole(row.staff.role)).map((row) => row.staffId);
-    await tell(tx, job, "PARTNER_QUERY", [...staff, job.client.managerId], actor.id, `${job.client.name}: the Partner has a query on the FY ${job.year} audit.`);
+    await tell(tx, job, "PARTNER_QUERY", [...staff, ...managerIdsOf(job.client)], actor.id, `${job.client.name}: the Partner has a query on the FY ${job.year} audit.`);
     return { ok: true, message: "Query raised. The team has been told." };
   }, serializable);
 }

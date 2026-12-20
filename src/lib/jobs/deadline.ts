@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JOINT_NOW, isManagerOf } from "@/lib/clients/manager-of";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
@@ -21,9 +22,9 @@ export function canConfirmPreAuditDeadline(
 // The deadline itself may also be set by the client's Manager; extensions and sign-off stay with the Partner.
 export function canSetPreAuditDeadline(
   viewer: Actor,
-  people: { managerId: string | null; partnerId: string | null; signingPartnerIds: string[] },
+  people: { managerId: string | null; jointManagers?: { staffId: string }[]; partnerId: string | null; signingPartnerIds: string[] },
 ): boolean {
-  return canConfirmPreAuditDeadline(viewer, people) || (isManagerRole(viewer.role) && people.managerId === viewer.id);
+  return canConfirmPreAuditDeadline(viewer, people) || (isManagerRole(viewer.role) && isManagerOf(viewer.id, people));
 }
 
 export const preAuditDeadlineSchema = z.object({
@@ -49,11 +50,11 @@ export async function confirmPreAuditDeadline(actor: Actor, jobId: string, input
     async (tx) => {
       const job = await tx.auditJob.findUnique({
         where: { id: jobId },
-        include: { client: { include: { signingPartners: true } } },
+        include: { client: { include: { signingPartners: true, jointManagers: JOINT_NOW } } },
       });
       if (!job) return { ok: false, error: "Audit job not found." };
       const signingPartnerIds = job.client.signingPartners.map((row) => row.partnerId);
-      if (!canSetPreAuditDeadline(actor, { managerId: job.client.managerId, partnerId: job.client.partnerId, signingPartnerIds })) {
+      if (!canSetPreAuditDeadline(actor, { managerId: job.client.managerId, jointManagers: job.client.jointManagers, partnerId: job.client.partnerId, signingPartnerIds })) {
         return { ok: false, error: "Only the client's Manager, Partner or a signing partner can set the pre-audit deadline." };
       }
 

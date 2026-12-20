@@ -51,6 +51,7 @@ export async function addInternalNote(
         { id: jobId, year: job.year, clientId: client.id, clientName: client.name },
         {
           managerId: client.managerId,
+          jointManagerIds: withJoint(client).jointManagerIds,
           partnerId: client.partnerId,
           seniorId: client.seniorId,
           signingPartnerIds: client.signingPartners.map((row) => row.partnerId),
@@ -70,7 +71,7 @@ export async function addInternalNote(
         tx,
         actor.id,
         { id: taxJobId, clientId: client.id, name: `${form} (year end ${formatDate(job.periodEnd)})` },
-        { ...client, assignedStaffIds, signingPartnerIds: client.signingPartners.map((row) => row.partnerId) },
+        { ...withJoint(client), assignedStaffIds, signingPartnerIds: client.signingPartners.map((row) => row.partnerId) },
         author.name,
         body,
       );

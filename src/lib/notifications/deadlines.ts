@@ -1,4 +1,5 @@
 import { stillOurClient } from "@/lib/clients/working";
+import { JOINT_NOW, managerIdsOf } from "@/lib/clients/manager-of";
 import type { NotificationKind } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
@@ -14,6 +15,7 @@ const iso = (date: Date) => date.toISOString().slice(0, 10);
 const clientSelect = {
   name: true,
   managerId: true,
+  jointManagers: JOINT_NOW,
   partnerId: true,
   seniorId: true,
   assignedStaff: { select: { staffId: true, staff: { select: { role: true } } } },
@@ -22,7 +24,7 @@ const clientSelect = {
 type Pending = {
   target: { jobId: string } | { taxJobId: string };
   clientId: string;
-  client: { name: string; managerId: string | null; partnerId: string | null; seniorId: string | null; assignedStaff: { staffId: string; staff: { role: Parameters<typeof isOperationalRole>[0] } }[] };
+  client: { name: string; managerId: string | null; jointManagers?: { staffId: string }[]; partnerId: string | null; seniorId: string | null; assignedStaff: { staffId: string; staff: { role: Parameters<typeof isOperationalRole>[0] } }[] };
   what: string;
   due: Date;
   sent: { kind: NotificationKind; message: string; createdAt: Date }[];
@@ -34,8 +36,9 @@ function recipients(client: Pending["client"], level: NotificationKind, copyPart
   const staff = client.seniorId
     ? [client.seniorId]
     : client.assignedStaff.filter((row) => isOperationalRole(row.staff.role)).map((row) => row.staffId);
-  const withManager = client.managerId && (level !== "DEADLINE_WEEK" || staff.length === 0);
-  const ids = withManager ? [...staff, client.managerId!] : staff;
+  const managers = managerIdsOf(client);
+  const withManager = managers.length > 0 && (level !== "DEADLINE_WEEK" || staff.length === 0);
+  const ids = withManager ? [...staff, ...managers] : staff;
   if (copyPartner && level === "DEADLINE_OVERDUE" && client.partnerId) ids.push(client.partnerId);
   return [...new Set(ids)];
 }

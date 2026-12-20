@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { managedBy } from "@/lib/clients/manager-of";
 import { EntityType, PaymentStatus, Service } from "@/generated/prisma/enums";
 
 // The Manager filter's value for companies that have none.
@@ -110,7 +111,8 @@ export function clientListWhere(
   const state = STATE_WHERE[search.state];
   if (state) and.push(state);
   if (search.payment) and.push({ paymentStatus: search.payment });
-  if (search.managerId) and.push({ managerId: search.managerId === NO_MANAGER ? null : search.managerId });
+  // A Manager filter matches the primary Manager or a joint Manager.
+  if (search.managerId) and.push(search.managerId === NO_MANAGER ? { managerId: null } : managedBy(search.managerId));
   if (search.partnerId) and.push({ partnerId: search.partnerId });
   if (search.ownerId) and.push({ ownerId: search.ownerId });
   if (search.fyeMonth) and.push({ fyeMonth: Number(search.fyeMonth) });

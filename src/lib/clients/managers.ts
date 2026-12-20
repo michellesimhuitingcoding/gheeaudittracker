@@ -93,3 +93,25 @@ export async function endJointTermIfNowPrimary(tx: Tx, clientId: string, newPrim
     data: { endsOn: new Date(`${todayInMyt()}T00:00:00Z`), endedById: actorId, endReason: "Became the primary Manager" },
   });
 }
+
+// The primary Manager and the current joint Managers of a company: everyone who is told about its work.
+export async function managersToTell(tx: Pick<Tx, "clientJointManager">, client: { id: string; managerId: string | null }): Promise<string[]> {
+  const joint = await currentJointManagerIds(tx, client.id);
+  return [client.managerId, ...joint].filter((id, index, all): id is string => Boolean(id) && all.indexOf(id) === index);
+}
+
+// A Manager who leaves (deactivated, or last day passed) stops being a joint Manager of every company. The terms are
+// kept, with the end date and reason, so the history shows who was a joint Manager and when.
+export async function endJointTermsOfLeaver(tx: Tx, staffId: string, actorId: string | null): Promise<number> {
+  const terms = await tx.clientJointManager.findMany({ where: { staffId, endsOn: null }, select: { id: true, clientId: true } });
+  if (terms.length === 0) return 0;
+  const endsOn = new Date(`${todayInMyt()}T00:00:00Z`);
+  await tx.clientJointManager.updateMany({
+    where: { id: { in: terms.map((term) => term.id) } },
+    data: { endsOn, endedById: actorId, endReason: "Left the firm or was deactivated" },
+  });
+  for (const term of terms) {
+    await recordAudit(tx, { action: "JOINT_MANAGER_ENDED", actorId: actorId ?? undefined, entityType: "Client", entityId: term.clientId, changes: { reason: "Left the firm or was deactivated" } });
+  }
+  return terms.length;
+}

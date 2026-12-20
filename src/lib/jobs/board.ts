@@ -1,4 +1,5 @@
 import type { AuditStage, Role } from "@/generated/prisma/enums";
+import { isManagerOf } from "@/lib/clients/manager-of";
 import { STAGES } from "@/lib/jobs/stages";
 import { isManagerRole, isOperationalRole } from "@/lib/roles";
 import type { Tone } from "@/lib/status-tones";
@@ -56,7 +57,7 @@ export type BoardJob = {
   stage: AuditStage | null;
   year: number;
   daysInStage: number;
-  client: { managerId: string | null };
+  client: { managerId: string | null; jointManagers?: { staffId: string }[] };
 };
 
 // Which jobs a view shows (whose clients) is decided by the page's query, not here.
@@ -64,7 +65,8 @@ export type BoardJob = {
 export type BoardFilters = { managerId?: string; year?: number };
 
 export function matchesBoardFilters(job: BoardJob, filters: BoardFilters): boolean {
-  if (filters.managerId && job.client.managerId !== filters.managerId) return false;
+  // The manager filter matches the primary or a joint Manager.
+  if (filters.managerId && !isManagerOf(filters.managerId, job.client)) return false;
   if (filters.year && job.year !== filters.year) return false;
   return true;
 }

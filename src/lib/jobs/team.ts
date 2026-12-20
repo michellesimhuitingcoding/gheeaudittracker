@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { JOINT_NOW, managerIdsOf } from "@/lib/clients/manager-of";
 import type { Role } from "@/generated/prisma/enums";
 import { saveTeam, teamProblem, teamSchema } from "@/lib/clients/team";
 import { db } from "@/lib/db";
@@ -13,16 +14,17 @@ type Result = Exclude<FormState, null>;
 export const canAddAssistingStaff = (actor: Actor, client: { seniorId: string | null }): boolean => client.seniorId === actor.id;
 
 // The client's Manager is told, as an FYI, who the person in charge brought in.
-async function tellManager(tx: Prisma.TransactionClient, actorId: string, client: { id: string; name: string; managerId: string | null }, addedIds: string[]) {
-  if (!client.managerId || client.managerId === actorId || addedIds.length === 0) return;
+async function tellManager(tx: Prisma.TransactionClient, actorId: string, client: { id: string; name: string; managerId: string | null; jointManagers?: { staffId: string }[] }, addedIds: string[]) {
+  const told = managerIdsOf(client).filter((id) => id !== actorId);
+  if (told.length === 0 || addedIds.length === 0) return;
   const names = (await tx.staff.findMany({ where: { id: { in: addedIds } }, select: { name: true } })).map((row) => row.name).sort();
   const actor = await tx.staff.findUnique({ where: { id: actorId }, select: { name: true } });
-  await tx.notification.create({
-    data: { recipientId: client.managerId, clientId: client.id, kind: "JOB_ASSIGNED", message: `${actor?.name ?? "The person in charge"} added ${names.join(", ")} to ${client.name}` },
+  await tx.notification.createMany({
+    data: told.map((recipientId) => ({ recipientId, clientId: client.id, kind: "JOB_ASSIGNED" as const, message: `${actor?.name ?? "The person in charge"} added ${names.join(", ")} to ${client.name}` })),
   });
 }
 
-const withTeam = { include: { client: { include: { assignedStaff: { select: { staffId: true } } } } } } as const;
+const withTeam = { include: { client: { include: { assignedStaff: { select: { staffId: true } }, jointManagers: JOINT_NOW } } } } as const;
 
 // The client's Manager changes who handles the work from an audit or tax job page. It is saved on the client.
 export async function assignJobTeam(actor: Actor, target: { jobId: string } | { taxJobId: string }, input: unknown): Promise<Result> {

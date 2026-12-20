@@ -1,7 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import type { Role, TaxForm } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
-import { JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
+import { JOINT_NOW, isManagerOf, withJoint } from "@/lib/clients/manager-of";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { todayInMyt } from "@/lib/format";
@@ -127,10 +127,10 @@ export async function undoOpenedJob(actor: Actor, kind: "audit" | "tax", jobId: 
     return await db.$transaction(async (tx) => {
       const job =
         kind === "audit"
-          ? await tx.auditJob.findUnique({ where: { id: jobId }, select: { createdById: true, createdAt: true, year: true, client: { select: { name: true, managerId: true } } } })
-          : await tx.taxJob.findUnique({ where: { id: jobId }, select: { createdById: true, createdAt: true, form: true, client: { select: { name: true, managerId: true } } } });
+          ? await tx.auditJob.findUnique({ where: { id: jobId }, select: { createdById: true, createdAt: true, year: true, client: { select: { name: true, managerId: true, jointManagers: JOINT_NOW } } } })
+          : await tx.taxJob.findUnique({ where: { id: jobId }, select: { createdById: true, createdAt: true, form: true, client: { select: { name: true, managerId: true, jointManagers: JOINT_NOW } } } });
       if (!job) return { ok: false, error: "Job not found." };
-      if (job.createdById !== actor.id && job.client.managerId !== actor.id) return { ok: false, error: "Only the person who opened the job, or its Manager, can undo it." };
+      if (job.createdById !== actor.id && !isManagerOf(actor.id, job.client)) return { ok: false, error: "Only the person who opened the job, or its Manager, can undo it." };
       if (job.createdAt < since) return { ok: false, error: "A job can be undone only on the day it was opened." };
       const touched = await workOnJob(tx, kind, jobId);
       if (touched) return { ok: false, error: `This job cannot be undone because ${touched}.` };

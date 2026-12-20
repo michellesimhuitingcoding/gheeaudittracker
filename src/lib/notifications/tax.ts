@@ -11,11 +11,15 @@ export type TaxJobRef = { id: string; clientId: string; name: string };
 
 export type TaxPeople = {
   managerId: string | null;
+  jointManagerIds?: string[];
   partnerId: string | null;
   seniorId: string | null;
   signingPartnerIds: string[];
   assignedStaffIds: string[];
 };
+
+// The primary Manager and the joint Managers are told together.
+const managers = (people: TaxPeople): (string | null)[] => [people.managerId, ...(people.jointManagerIds ?? [])];
 
 const others = (ids: (string | null)[], actorId: string): string[] => [
   ...new Set(ids.filter((id): id is string => Boolean(id) && id !== actorId)),
@@ -45,11 +49,11 @@ export async function notifyTaxJobCreated(tx: Tx, actorId: string, job: TaxJobRe
 // Admin has the client's documents: the supervising Manager is told.
 export async function notifyTaxNote(tx: Tx, actorId: string, job: TaxJobRef, people: TaxPeople, author: string, body: string) {
   const text = body.length > 120 ? `${body.slice(0, 117)}…` : body;
-  await notifyTax(tx, job, "NOTE_ADDED", others([people.managerId, people.seniorId, ...people.assignedStaffIds], actorId), `${job.name} note from ${author}: ${text}`);
+  await notifyTax(tx, job, "NOTE_ADDED", others([...managers(people), people.seniorId, ...people.assignedStaffIds], actorId), `${job.name} note from ${author}: ${text}`);
 }
 
 export async function notifyTaxDocsReceived(tx: Tx, actorId: string, job: TaxJobRef, people: TaxPeople) {
-  await notifyTax(tx, job, "DOCS_RECEIVED", others([people.managerId], actorId), `Documents received for ${job.name}.`);
+  await notifyTax(tx, job, "DOCS_RECEIVED", others(managers(people), actorId), `Documents received for ${job.name}.`);
 }
 
 // One closing step is done: that role's open turn notices on the job are closed, the other role's stay open.
@@ -74,15 +78,15 @@ export async function notifyTaxStageChange(
   const staffIds = [people.seniorId, ...people.assignedStaffIds];
   const acting =
     to === "MANAGER_REVIEW" || to === "FINALISATION"
-      ? [people.managerId]
+      ? managers(people)
       : to === "PARTNER_REVIEW"
         ? [people.partnerId, ...people.signingPartnerIds]
         : to === "CLIENT_OK" && stage.formC
           ? staffIds
           : [];
-  await notifyTax(tx, job, "STAGE_CHANGED", others([people.managerId, ...staffIds], actorId).filter((id) => !acting.includes(id)), `${job.name} moved to ${stage.name}.`);
+  await notifyTax(tx, job, "STAGE_CHANGED", others([...managers(people), ...staffIds], actorId).filter((id) => !acting.includes(id)), `${job.name} moved to ${stage.name}.`);
   if (to === "FINALISATION") {
-    await notifyTax(tx, job, "YOUR_TURN", others([people.managerId], actorId), `${job.name} is at Finalisation - your turn.`);
+    await notifyTax(tx, job, "YOUR_TURN", others(managers(people), actorId), `${job.name} is at Finalisation - your turn.`);
   }
   if (to === "CLIENT_OK" && stage.formC) {
     await notifyTax(tx, job, "YOUR_TURN", others(staffIds, actorId), `${job.name} is ready for the client's signature - your turn.`);
@@ -103,7 +107,7 @@ export async function notifyTaxStageChange(
     await notifyTax(tx, job, "YOUR_TURN", others(staff, actorId), `${job.name} is at ${TAX_STAGE_LABELS[to]} - please record the despatch.`);
   }
   if (to === "MANAGER_REVIEW") {
-    await notifyTax(tx, job, "MANAGER_REVIEW", others([people.managerId], actorId), `${job.name} is at Manager Review - your turn.`);
+    await notifyTax(tx, job, "MANAGER_REVIEW", others(managers(people), actorId), `${job.name} is at Manager Review - your turn.`);
   }
   if (to === "PARTNER_REVIEW") {
     await notifyTax(

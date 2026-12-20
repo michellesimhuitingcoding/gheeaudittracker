@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JOINT_NOW, isManagerOf } from "@/lib/clients/manager-of";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
@@ -10,17 +11,17 @@ import { ADMIN_ROLES, isManagerRole, isOperationalRole } from "@/lib/roles";
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
 
-type Team = { managerId: string | null; seniorId: string | null; assignedStaff: { staffId: string }[] };
+type Team = { managerId: string | null; jointManagers?: { staffId: string }[]; seniorId: string | null; assignedStaff: { staffId: string }[] };
 
 // The Admin roles, the client's Manager, and the people doing the job: the client's person in charge
 // and the Juniors and Seniors assigned to it.
 export const canRecordDocuments = (actor: Actor, client: Team): boolean =>
   ADMIN_ROLES.includes(actor.role) ||
-  (isManagerRole(actor.role) && client.managerId === actor.id) ||
+  (isManagerRole(actor.role) && isManagerOf(actor.id, client)) ||
   client.seniorId === actor.id ||
   (isOperationalRole(actor.role) && client.assignedStaff.some((row) => row.staffId === actor.id));
 
-const clientSelect = { select: { managerId: true, seniorId: true, assignedStaff: { select: { staffId: true } } } } as const;
+const clientSelect = { select: { managerId: true, jointManagers: JOINT_NOW, seniorId: true, assignedStaff: { select: { staffId: true } } } } as const;
 const REFUSED = "Only the client's Manager, person in charge, assigned staff and Admin roles record documents received.";
 
 const schema = z.object({

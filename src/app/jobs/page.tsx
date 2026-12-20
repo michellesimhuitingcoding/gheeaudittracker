@@ -1,4 +1,5 @@
 import { despatchPending } from "@/lib/jobs/despatch-flag";
+import { JOINT_NOW, isManagerOf } from "@/lib/clients/manager-of";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -78,6 +79,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
             closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } },
             ownerId: true,
             managerId: true,
+            jointManagers: JOINT_NOW,
             partnerId: true,
             seniorId: true,
             manager: { select: { name: true } },
@@ -109,7 +111,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
       ...row,
       // The jobs on the viewer's own clients; "All Firm Jobs" is every job.
       mine: canViewClient(viewer, { ...row.client, assignedStaffIds }),
-      managedByViewer: row.client.managerId === viewer.id,
+      managedByViewer: isManagerOf(viewer.id, row.client),
       sourcedByViewer: row.client.ownerId === viewer.id,
       lastActivity: lastActivity([row.createdAt, checkIn?.createdAt, change?.at]) ?? row.createdAt,
       daysInStage: daysSince(stageSince, now),
@@ -118,7 +120,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
         stage: row.stage,
         year: row.year,
         daysInStage: daysSince(stageSince, now),
-        client: { managerId: row.client.managerId },
+        client: { managerId: row.client.managerId, jointManagers: row.client.jointManagers },
       },
     };
   });

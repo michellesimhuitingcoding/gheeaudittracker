@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JOINT_NOW } from "@/lib/clients/manager-of";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
@@ -11,7 +12,7 @@ import { setTaxDocsReceived } from "@/lib/tax/service";
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
 
-const clientSelect = { select: { managerId: true, seniorId: true, assignedStaff: { select: { staffId: true } } } } as const;
+const clientSelect = { select: { managerId: true, jointManagers: JOINT_NOW, seniorId: true, assignedStaff: { select: { staffId: true } } } } as const;
 const REFUSED = "Only the client's Manager, person in charge, assigned staff and Admin roles record documents received.";
 
 const schema = z.object({

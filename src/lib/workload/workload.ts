@@ -1,4 +1,5 @@
 import type { AuditStage, Role } from "@/generated/prisma/enums";
+import { isManagerOf } from "@/lib/clients/manager-of";
 import { STUCK_AFTER_DAYS } from "@/lib/jobs/board";
 import { MANAGER_ROLES, OPERATIONAL_ROLES } from "@/lib/roles";
 import { GROUPS } from "@/lib/staff-directory/directory";
@@ -32,6 +33,8 @@ export type WorkloadJob = {
   daysInStage: number;
   ownerId: string;
   managerId: string | null;
+  // Joint Managers handle the company too. Each sees it in their own list; firm totals count it once.
+  jointManagerIds?: string[];
   partnerId: string | null;
   seniorId: string | null;
   assignedStaffIds: string[];
@@ -47,7 +50,7 @@ export type WorkloadJob = {
 export function jobsHandledBy<T extends WorkloadJob>(person: WorkloadStaff, jobs: readonly T[]): T[] {
   const handles = (job: T) => {
     if (person.role === "PARTNER") return job.partnerId === person.id;
-    if (MANAGER_ROLES.includes(person.role)) return job.managerId === person.id;
+    if (MANAGER_ROLES.includes(person.role)) return isManagerOf(person.id, job);
     return job.seniorId === person.id || job.assignedStaffIds.includes(person.id);
   };
   return jobs.filter(handles).sort(byStalest);

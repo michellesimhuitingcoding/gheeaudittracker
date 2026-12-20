@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JOINT_NOW, isManagerOf } from "@/lib/clients/manager-of";
 import { BookkeepingCategory, type Role } from "@/generated/prisma/enums";
 import { diffFields, recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
@@ -8,7 +9,7 @@ import { MANAGER_ROLES } from "@/lib/roles";
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
-type Company = { managerId: string | null; partnerId: string | null };
+type Company = { managerId: string | null; jointManagers?: { staffId: string }[]; partnerId: string | null };
 
 // Bookkeeping bills are issued outside Ghee Space, under this company. Ghee Space only records them.
 export const BOOKKEEPING_BILLER = "B.C. Sim & Rakan Rakan Sdn Bhd";
@@ -18,7 +19,7 @@ const OFFICE_EDITORS: readonly Role[] = ["AUDIT_ADMINISTRATIVE", "AUDIT_ADMIN_AS
 // Admin staff may update any company; a Manager (of any grade) only their own.
 export function canEditBookkeeping(actor: Actor, company: Company): boolean {
   if (OFFICE_EDITORS.includes(actor.role)) return true;
-  return MANAGER_ROLES.includes(actor.role) && company.managerId === actor.id;
+  return MANAGER_ROLES.includes(actor.role) && isManagerOf(actor.id, company);
 }
 
 // The name and phone are for everyone. The amounts are for those who edit, the company's Partner and the Master Admin (read only).
@@ -39,7 +40,7 @@ const bookkeeperSchema = z
   });
 
 async function companyFor(clientId: string) {
-  return db.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, managerId: true, partnerId: true, bookkeeperName: true, bookkeeperPhone: true } });
+  return db.client.findUnique({ where: { id: clientId }, select: { id: true, name: true, managerId: true, jointManagers: JOINT_NOW, partnerId: true, bookkeeperName: true, bookkeeperPhone: true } });
 }
 
 // Names who handles the company's bookkeeping. Leave both empty when nobody does.
@@ -96,7 +97,7 @@ export async function addBookkeepingBill(actor: Actor, clientId: string, input: 
 }
 
 export async function updateBookkeepingBill(actor: Actor, billId: string, input: unknown): Promise<Result> {
-  const bill = await db.bookkeepingBill.findUnique({ where: { id: billId }, include: { client: { select: { name: true, managerId: true, partnerId: true } } } });
+  const bill = await db.bookkeepingBill.findUnique({ where: { id: billId }, include: { client: { select: { name: true, managerId: true, jointManagers: JOINT_NOW, partnerId: true } } } });
   if (!bill) return { ok: false, error: "Bill not found." };
   if (!canEditBookkeeping(actor, bill.client)) return { ok: false, error: "You cannot change this bookkeeping bill." };
   const parsed = billSchema.safeParse(input);
@@ -116,7 +117,7 @@ export async function updateBookkeepingBill(actor: Actor, billId: string, input:
 }
 
 export async function removeBookkeepingBill(actor: Actor, billId: string): Promise<Result> {
-  const bill = await db.bookkeepingBill.findUnique({ where: { id: billId }, include: { client: { select: { name: true, managerId: true, partnerId: true } } } });
+  const bill = await db.bookkeepingBill.findUnique({ where: { id: billId }, include: { client: { select: { name: true, managerId: true, jointManagers: JOINT_NOW, partnerId: true } } } });
   if (!bill) return { ok: false, error: "Bill not found." };
   if (!canEditBookkeeping(actor, bill.client)) return { ok: false, error: "You cannot remove this bookkeeping bill." };
   return db.$transaction(async (tx) => {

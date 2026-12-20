@@ -9,7 +9,7 @@ export const VIEW_DATA_QUALITY: readonly Role[] = ["MASTER_ADMIN", "ADMIN", "AUD
 const KEEPS_TIMESHEET: readonly Role[] = ["JUNIOR_1", "JUNIOR_2", "ACCOUNT_ASSISTANT", "SENIOR_1", "SENIOR_2", "ASSISTANT_MANAGER", "MANAGER", "SENIOR_MANAGER", "PARTNER"];
 
 export async function dataQualityReport() {
-  const [noRate, noTin, openNoPic, unbilledNoInvoice, clients, noSecretarialFirm] = await Promise.all([
+  const [noRate, noTin, openNoPic, unbilledNoInvoice, clients, noSecretarialFirm, noActiveManager] = await Promise.all([
     db.staff.findMany({ where: { active: true, hourlyRate: null, role: { in: [...KEEPS_TIMESHEET] } }, orderBy: { name: "asc" }, select: { id: true, name: true, role: true } }),
     db.client.findMany({ where: { status: "ACTIVE", tin: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.auditJob.findMany({
@@ -30,6 +30,12 @@ export async function dataQualityReport() {
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
+    // A company whose primary Manager has left (or was never set). A joint Manager can be made the primary on the company page.
+    db.client.findMany({
+      where: { status: "ACTIVE", removedAt: null, OR: [{ managerId: null }, { manager: { is: { active: false } } }] },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, manager: { select: { name: true } }, jointManagers: { where: { endsOn: null }, select: { staffId: true } } },
+    }),
   ]);
-  return { noRate, noTin, openNoPic, unbilledNoInvoice, noSecretarialFirm, duplicates: possibleDuplicates(clients) };
+  return { noRate, noTin, openNoPic, unbilledNoInvoice, noSecretarialFirm, noActiveManager, duplicates: possibleDuplicates(clients) };
 }

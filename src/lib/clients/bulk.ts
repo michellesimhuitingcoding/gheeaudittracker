@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { JOINT_NOW } from "@/lib/clients/manager-of";
 import { endJointTermIfNowPrimary } from "@/lib/clients/managers";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
@@ -40,7 +41,7 @@ export async function bulkAssignClients(actor: Actor, input: unknown): Promise<R
   return db.$transaction(async (tx) => {
     const clients = await tx.client.findMany({
       where: { id: { in: ids } },
-      select: { id: true, name: true, ownerId: true, managerId: true, partnerId: true, seniorId: true },
+      select: { id: true, name: true, ownerId: true, managerId: true, jointManagers: JOINT_NOW, partnerId: true, seniorId: true },
     });
     if (clients.length !== ids.length) return { ok: false, error: "A chosen client no longer exists." };
     const blocked = clients.find((client) => !canEditClient(actor, client));

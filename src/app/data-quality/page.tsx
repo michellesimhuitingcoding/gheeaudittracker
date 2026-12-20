@@ -72,6 +72,18 @@ async function Report() {
           <li key={row.id}>{link(row.id, row.name)}</li>
         ))}
       </Section>
+      <Section
+        title="Companies with no active primary Manager"
+        hint="The primary Manager has left or was never set. Change the Manager on the company page; a joint Manager can be made the primary."
+        count={report.noActiveManager.length}
+      >
+        {report.noActiveManager.map((row) => (
+          <li key={row.id}>
+            {link(row.id, row.name)}
+            <span className="text-navy/80"> · {row.manager ? `${row.manager.name} (left)` : "no Manager"}{row.jointManagers.length > 0 ? " · has a joint Manager" : ""}</span>
+          </li>
+        ))}
+      </Section>
       <Section title="Possible duplicate company names" hint="Names that match once case, punctuation and 'Sdn Bhd' are ignored. Check before merging by hand." count={report.duplicates.length}>
         {report.duplicates.map((group) => (
           <li key={group[0].id} className="flex flex-wrap gap-x-3">
