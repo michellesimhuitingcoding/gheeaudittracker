@@ -74,6 +74,13 @@ export function EntryForm({
   // A job you cover but are not assigned to is only in the firm's list, so that list starts ticked.
   const covering = Boolean(initialJobId && !ownJobs.some((job) => job.value === initialJobId) && firmJobs?.some((job) => job.value === initialJobId));
   const [includeAll, setIncludeAll] = useState(Boolean(defaults?.includeAllFirm) || covering);
+  // Each new entry has its own token, so a double click or retry saves once while two real entries both save.
+  const [token, setToken] = useState(() => crypto.randomUUID());
+  const [seen, setSeen] = useState(state);
+  if (state !== seen) {
+    setSeen(state);
+    if (state?.ok && !defaults) setToken(crypto.randomUUID());
+  }
   useEffect(() => {
     if (state?.ok && !defaults) ref.current?.reset();
   }, [state, defaults]);
@@ -108,6 +115,7 @@ export function EntryForm({
   return (
     <form ref={ref} onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-4">
       <input type="hidden" name="date" value={date} />
+      {!defaults && <input type="hidden" name="submissionId" value={token} />}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr_1fr]">
         <div className={labelClass}>
           <label htmlFor={jobFieldId}>Job</label>

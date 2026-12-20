@@ -227,11 +227,17 @@ export function AdminStepButton({
   label,
   dateLabel,
   today,
+  rescue,
+  askInvoice,
 }: {
   action: Action;
   label: string;
   dateLabel: string;
   today: string;
+  // A Master Admin stepping in for the person who normally does this step must say why.
+  rescue?: boolean;
+  // A bill is waiting for this job, so the invoice number is recorded here too.
+  askInvoice?: boolean;
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
 
@@ -242,6 +248,25 @@ export function AdminStepButton({
         <input name="date" type="date" required defaultValue={today} max={today} className={`${inputClass} !w-48`} />
         <FieldError state={state} name="date" />
       </label>
+      {rescue && (
+        <>
+          <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy">
+            You are doing this for the person who normally does it. The reason is kept in the job history and the audit log.
+          </p>
+          <label className={labelClass}>
+            Reason
+            <input name="reason" required minLength={3} maxLength={200} className={inputClass} />
+            <FieldError state={state} name="reason" />
+          </label>
+          {askInvoice && (
+            <label className={labelClass}>
+              Invoice number (leave blank only if the bill is no charge)
+              <input name="invoiceNo" maxLength={40} className={`${inputClass} !w-48`} />
+              <FieldError state={state} name="invoiceNo" />
+            </label>
+          )}
+        </>
+      )}
       <button type="submit" disabled={pending} className={`${primaryButtonClass} self-start`}>
         {pending ? "Saving…" : label}
       </button>

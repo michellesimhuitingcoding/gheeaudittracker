@@ -40,6 +40,13 @@ export const timesheetEntrySchema = z
       .refine((hours) => Math.abs(hours * 100 - Math.round(hours * 100)) < 1e-6, {
         error: "Use at most 2 decimal places.",
       }),
+    // One per new entry form. The same form sent twice (double click, retry) saves one entry.
+    submissionId: z
+      .string()
+      .trim()
+      .max(64)
+      .optional()
+      .transform((value) => value || undefined),
     // Ticked when a Manager, Partner or Admin covers a file they are not assigned to.
     includeAllFirm: z
       .union([z.boolean(), z.string()])
@@ -92,5 +99,6 @@ export function timesheetFormValues(formData: FormData) {
     note: text("note"),
     aiAssisted: text("aiAssisted"),
     includeAllFirm: text("includeAllFirm"),
+    submissionId: text("submissionId"),
   };
 }

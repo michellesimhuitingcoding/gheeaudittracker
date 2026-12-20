@@ -761,9 +761,12 @@ model TimesheetEntry {
   note       String?
   // True when AI tools helped with this time.
   aiAssisted Boolean           @default(false)
+  // One per new-entry form, so the same form sent twice saves once.
+  submissionToken String?
   createdAt  DateTime          @default(now())
   updatedAt  DateTime          @updatedAt
 
+  @@unique([staffId, submissionToken])
   @@index([staffId, date])
   @@index([jobId])
   @@index([taxJobId])

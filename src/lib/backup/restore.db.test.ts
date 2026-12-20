@@ -24,7 +24,9 @@ const person = (label: string) => {
   return db.staff.create({ data: { staffId: `RS-${id}`, name: `${label} ${id}`, email: `rs-${id}@example.com`, role: "JUNIOR_1", passwordHash: "x" } });
 };
 
-describe("restoring a backup (database)", () => {
+// Each test runs real pg_dump and pg_restore several times (measured about 1 to 1.5 seconds each on a 4 MB database),
+// so one test legitimately takes about 5 seconds. The app's own 10 minute limit on these tools is not affected.
+describe("restoring a backup (database)", { timeout: 60_000 }, () => {
   it("tests a backup in a spare database without touching the live data, and refuses a bad file name", async () => {
     const before = await person("Before");
     const name = await createBackup(new Date("2026-12-18T01:00:00Z"));

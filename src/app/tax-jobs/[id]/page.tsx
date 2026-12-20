@@ -27,7 +27,7 @@ import { AdminStepButton, DespatchForm, NoDespatchForm, MitrsForm, StageMoveForm
 import { daysSince } from "@/lib/checkin/activity";
 import { DespatchFlag } from "@/components/despatch-flag";
 import { despatchPending } from "@/lib/jobs/despatch-flag";
-import { CLOSING_STEPS, CLOSING_STEP_LABELS, canDoClosingStep, closingStepsFor } from "@/lib/jobs/stages";
+import { CLOSING_STEPS, CLOSING_STEP_LABELS, canDoClosingStep, closingStepsFor, isClosingRescue } from "@/lib/jobs/stages";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
 import type { TaxStage } from "@/generated/prisma/enums";
 import { TeamCard, TimesheetCard } from "../../jobs/job-cards";
@@ -99,6 +99,9 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
   });
   if (!job) notFound();
   if (isSecretarialRole(viewer.role)) return <NoPermission />;
+
+  // A bill the Manager sent to Admin for this job and Admin has not recorded yet.
+  const billWaiting = (await db.timeBilling.count({ where: { taxJobId: job.id, billedAt: null } })) > 0;
 
   const team = teamOf(job.client);
   // Everyone can read a tax job. Only the client's team moves it or adds notes.
@@ -285,6 +288,8 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
                       label={text.button}
                       dateLabel={text.dateLabel}
                       today={todayInMyt()}
+                      rescue={isClosingRescue(viewer.role, step)}
+                      askInvoice={step === "BILL" && billWaiting}
                     />
                   )}
                 </li>

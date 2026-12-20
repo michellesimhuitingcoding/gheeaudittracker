@@ -114,7 +114,7 @@ export function OpenList({
                 <td className="min-w-40">
                   {on ? (
                     <select aria-label={`Person in charge for ${row.client}`} value={picFor(row)} onChange={(event) => setOwn({ ...own, [row.key]: event.target.value })} className={inputClass}>
-                      <option value="">Not assigned</option>
+                      <option value="">Keep current person in charge</option>
                       {seniors.map((person) => (
                         <option key={person.id} value={person.id}>
                           {person.name}

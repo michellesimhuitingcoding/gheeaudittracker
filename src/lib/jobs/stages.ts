@@ -42,6 +42,9 @@ export const CLOSING_STEP_LABELS: Record<ClosingStep, { title: string; button: s
 // Master Admin can do a closing step when the person who normally does it cannot (a stuck job, a bug).
 export const canDoClosingStep = (role: Role, step: ClosingStep): boolean => CLOSING_STEP_ROLES[step].includes(role) || role === "MASTER_ADMIN";
 
+// A Master Admin doing a closing step for the person who normally does it is a rescue, and needs a reason.
+export const isClosingRescue = (role: Role, step: ClosingStep): boolean => role === "MASTER_ADMIN" && !CLOSING_STEP_ROLES[step].includes(role);
+
 type ClosingDates = { printedAt: Date | null; billedAt: Date | null };
 export const closingStepDone = (step: ClosingStep, job: ClosingDates): boolean =>
   step === "PRINTING" ? job.printedAt !== null : job.billedAt !== null;

@@ -101,7 +101,7 @@ export async function completeTaxAdminStepAction(
 ): Promise<FormState> {
   const actor = await requireStaff();
   const date = formData.get("date");
-  const result = await completeTaxAdminStep(actor, jobId, fromStage, typeof date === "string" ? date : undefined);
+  const result = await completeTaxAdminStep(actor, jobId, fromStage, typeof date === "string" ? date : undefined, { reason: formData.get("reason"), invoiceNo: formData.get("invoiceNo") });
   if (result.ok) refresh();
   return result;
 }

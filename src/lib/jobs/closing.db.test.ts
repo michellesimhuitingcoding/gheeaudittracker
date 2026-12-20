@@ -178,8 +178,13 @@ describe("printing, billing, MBRS and completion (database)", () => {
       data: { name: `Fix Co ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: manager.id, managerId: manager.id, seniorId: senior.id, services: ["AUDIT", "SECRETARIAL"] },
     });
     const job = await db.auditJob.create({ data: { clientId: co.id, year: 2017, stage: "PRINTING", createdById: manager.id } });
-    expect(await completeAdminStep(masterAdmin, job.id, "PRINTING", "2026-12-01")).toMatchObject({ ok: true });
-    expect(await completeAdminStep(masterAdmin, job.id, "BILL", "2026-12-02")).toMatchObject({ ok: true });
+    // Stepping in for the person responsible needs a reason, which is kept in the history and the audit log.
+    expect(await completeAdminStep(masterAdmin, job.id, "PRINTING", "2026-12-01")).toMatchObject({ ok: false, fieldErrors: { reason: expect.any(Array) } });
+    expect(await completeAdminStep(masterAdmin, job.id, "PRINTING", "2026-12-01", { reason: "Audit Admin is on leave" })).toMatchObject({ ok: true });
+    expect(await completeAdminStep(masterAdmin, job.id, "BILL", "2026-12-02", { reason: "Admin is on leave" })).toMatchObject({ ok: true });
+    const history = await db.auditStageChange.findMany({ where: { jobId: job.id } });
+    expect(history.some((row) => row.progressNote.includes("Audit Admin is on leave"))).toBe(true);
+    expect(await db.auditLog.count({ where: { entityId: job.id, actorId: masterAdmin.id, action: "AUDIT_STAGE_CHANGED" } })).toBeGreaterThanOrEqual(2);
     expect(await recordXbrl(masterAdmin, job.id, "2026-12-03")).toMatchObject({ ok: true });
     expect(await completeSecretarialStep(masterAdmin, job.id, "ACKNOWLEDGE", "2026-12-04")).toMatchObject({ ok: true });
     expect(await completeSecretarialStep(masterAdmin, job.id, "MBRS", "2026-12-05")).toMatchObject({ ok: true });
@@ -244,6 +249,8 @@ describe("printing, billing, MBRS and completion (database)", () => {
     expect(await archiveAudit(senior, job.id)).toMatchObject({ ok: false });
     expect(await archiveAudit(admin, job.id)).toMatchObject({ ok: false, error: "Still waiting for the XBRL, the MBRS submission, the Form C filing, the MITRS submission." });
     await recordXbrl(senior, job.id, "2026-01-06");
+    expect(await completeSecretarialStep(secretary, job.id, "MBRS", "2026-01-07")).toMatchObject({ ok: false, error: expect.stringContaining("acknowledged first") });
+    await completeSecretarialStep(secretary, job.id, "ACKNOWLEDGE", "2026-01-06");
     await completeSecretarialStep(secretary, job.id, "MBRS", "2026-01-07");
     expect(await recordMitrs(senior, form.id, "2026-02-01")).toMatchObject({ ok: false, error: "File the Form C first." });
     await db.taxJob.update({ where: { id: form.id }, data: { stage: "FILED" } });

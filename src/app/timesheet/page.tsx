@@ -56,7 +56,21 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
   const people = everyone.filter((person) => canViewTimesheetOf(viewer, person));
   const requested = first(search.staff);
   const subject = people.find((person) => person.id === requested) ?? (canLog ? viewer : people[0]);
-  if (!subject) return <p className="text-navy/80">There are no timesheets for you to view.</p>;
+  if (!subject) {
+    // A role with no timesheet (Secretarial, for example) is told so, with a way back, instead of an empty page.
+    return (
+      <PageShell title="Timesheet">
+        <Card title="Your role does not keep a timesheet">
+          <p className="text-sm text-navy">
+            There are no timesheets for you to view or fill in. Your work is recorded on the jobs and companies you handle.
+          </p>
+          <Link href="/" className="mt-3 inline-block text-sm font-medium text-cobalt underline">
+            Back to Home
+          </Link>
+        </Card>
+      </PageShell>
+    );
+  }
   const isOwn = subject.id === viewer.id;
   const allowed = isOwn ? timesheetCategories(viewer.role) : [];
 

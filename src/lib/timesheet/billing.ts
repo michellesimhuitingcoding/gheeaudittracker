@@ -11,6 +11,8 @@ import { TAX_FORM_LABELS } from "@/lib/tax/forms";
 import { formatRinggit } from "@/lib/timecost/timecost";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 import { canAdvanceLock } from "@/lib/timesheet/lock";
+import { settleAuditJobBilled } from "@/lib/jobs/service";
+import { settleTaxJobBilled } from "@/lib/tax/service";
 
 type Actor = { id: string; role: Role };
 type Result = Exclude<FormState, null>;
@@ -148,11 +150,19 @@ export async function sendCompanyBill(
       ...client.auditJobs.map((job) => ({ jobId: job.id })),
       ...client.taxJobs.map((job) => ({ taxJobId: job.id })),
     ];
-    // A bill Admin has not raised yet is replaced.
-    await tx.timeBilling.deleteMany({ where: { billedAt: null, OR: ofYear } });
+    // Only the part being sent again is replaced, and only while Admin has not raised it. A part left blank keeps
+    // what is already waiting, so a tax-only bill never wipes a pending audit bill (or the other way round).
+    const replacing = [
+      ...(audit !== null ? client.auditJobs.map((job) => ({ jobId: job.id })) : []),
+      ...(tax !== null ? client.taxJobs.map((job) => ({ taxJobId: job.id })) : []),
+    ];
+    if (replacing.length > 0) await tx.timeBilling.deleteMany({ where: { billedAt: null, OR: replacing } });
+    const kept = await tx.timeBilling.findMany({ where: { billedAt: null, OR: ofYear } });
 
     const today = new Date(`${todayInMyt(now)}T00:00:00Z`);
-    const groupId = randomUUID();
+    // What is kept and what is sent now go to Admin as one bill for the year.
+    const groupId = kept.find((row) => row.groupId)?.groupId ?? randomUUID();
+    if (kept.length > 0) await tx.timeBilling.updateMany({ where: { id: { in: kept.map((row) => row.id) } }, data: { groupId } });
     const hoursOf = async (where: Prisma.TimesheetEntryWhereInput) => {
       const sum = await tx.timesheetEntry.aggregate({ where: { ...where, category: { in: [...BILLABLE_CATEGORIES] } }, _sum: { hours: true } });
       return Number(sum._sum.hours ?? 0).toFixed(2);
@@ -168,7 +178,8 @@ export async function sendCompanyBill(
       await tx.timeBilling.create({ data: { ...base, taxJobId: taxJob!.id, amount: tax.toFixed(2), hours, noChargeReason: taxFree ? taxFree.reason : null } });
     }
 
-    const total = (audit ?? 0) + (tax ?? 0);
+    const total = (audit ?? 0) + (tax ?? 0) + kept.reduce((sum, row) => sum + Number(row.amount), 0);
+    const keptNote = kept.length > 0 ? ` (with the ${kept.some((row) => row.jobId) ? "audit" : "tax"} bill already waiting)` : "";
     await tx.notification.updateMany({ where: { clientId, kind: "TIME_TO_BILL", closedAt: null }, data: { closedAt: now } });
     const admins = await tx.staff.findMany({ where: { active: true, role: { in: [...BILLING_ROLES] } }, select: { id: true } });
     await tx.notification.createMany({
@@ -178,7 +189,7 @@ export async function sendCompanyBill(
         kind: "TIME_TO_BILL" as const,
         message:
           total > 0
-            ? `${client.name}, ${year}: ${formatRinggit(total)} is ready to bill${auditFree || taxFree ? " (part of it is no charge)" : ""}.`
+            ? `${client.name}, ${year}: ${formatRinggit(total)} is ready to bill${keptNote}${auditFree || taxFree ? " (part of it is no charge)" : ""}.`
             : `${client.name}, ${year}: no charge. Please record it.`,
       })),
     });
@@ -192,6 +203,7 @@ export async function sendCompanyBill(
         amount: total.toFixed(2),
         audit: auditFree ? `No charge: ${auditFree.reason}` : (audit?.toFixed(2) ?? null),
         tax: taxFree ? `No charge: ${taxFree.reason}` : (tax?.toFixed(2) ?? null),
+        keptWaiting: kept.length > 0 ? kept.map((row) => `${row.jobId ? "audit" : "tax"} ${Number(row.amount).toFixed(2)}`) : null,
       },
     });
     return { ok: true, message: total > 0 ? `${formatRinggit(total)} sent to Admin to bill.` : "Sent to Admin to record as no charge." };
@@ -258,40 +270,57 @@ export async function sendAdminWorkBill(
   }, serializable);
 }
 
+// Records the invoice for a bill (and every part of it sent together) and marks the audit and tax jobs it covers as
+// billed on the same day, in one transaction, so the Billing page and the jobs never disagree. Used by Admin on the
+// Billing page, and by a Master Admin stepping in from the job (who must give a reason).
+export async function settleBillingGroup(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  row: Prisma.TimeBillingGetPayload<Record<string, never>>,
+  invoiceInput?: unknown,
+  rescueReason?: string,
+): Promise<Result> {
+  if (row.billedAt) return { ok: false, error: "This is already marked billed." };
+  const owner = await tx.timeBilling.findUnique({ where: { id: row.id }, include: { job: { select: { clientId: true } }, taxJob: { select: { clientId: true } } } });
+  // A bill belongs to a job, or straight to a company (admin work after it has changed auditor or is closing).
+  const ownerId = owner?.job?.clientId ?? owner?.taxJob?.clientId ?? owner?.clientId;
+  if (!owner || !ownerId) return { ok: false, error: "Nothing to bill was found." };
+
+  const parts = row.groupId ? await tx.timeBilling.findMany({ where: { groupId: row.groupId, billedAt: null } }) : [row];
+  const charged = parts.some((part) => !part.noChargeReason && Number(part.amount) > 0);
+  const invoiceNo = typeof invoiceInput === "string" ? invoiceInput.trim() : "";
+  if (charged && !invoiceNo) return { ok: false, fieldErrors: { invoiceNo: ["Enter the invoice number."] } };
+  if (invoiceNo && !INVOICE_PATTERN.test(invoiceNo)) return { ok: false, fieldErrors: { invoiceNo: ["Use up to 40 letters, numbers, spaces, - / . or #."] } };
+
+  const now = new Date();
+  const on = new Date(`${todayInMyt(now)}T00:00:00Z`);
+  const claimed = await tx.timeBilling.updateMany({
+    where: { id: { in: parts.map((part) => part.id) }, billedAt: null },
+    data: { billedById: actor.id, billedAt: now, invoiceNo: invoiceNo || null },
+  });
+  // Someone else recorded it a moment ago: do nothing twice.
+  if (claimed.count !== parts.length) throw new Error("This bill was recorded by someone else. Refresh and check.");
+  for (const part of parts) {
+    if (part.jobId) await settleAuditJobBilled(tx, actor, part.jobId, on, rescueReason);
+    if (part.taxJobId) await settleTaxJobBilled(tx, actor, part.taxJobId, on, rescueReason);
+  }
+  await tx.notification.updateMany({ where: { clientId: ownerId, kind: "TIME_TO_BILL", closedAt: null }, data: { closedAt: now } });
+  await recordAudit(tx, {
+    action: "TIMESHEET_TIME_BILLED",
+    actorId: actor.id,
+    entityType: "Client",
+    entityId: ownerId,
+    changes: { amount: parts.reduce((sum, part) => sum + Number(part.amount), 0).toFixed(2), invoiceNo: invoiceNo || null, ...(rescueReason ? { masterAdminRescue: rescueReason } : {}) },
+  });
+  return { ok: true, message: charged ? `Marked billed. Invoice ${invoiceNo}.` : "Recorded as no charge." };
+}
+
 // Only Admin records that the bill has been raised, with its invoice number. A bill that is all no charge needs none.
 export async function markTimeBilled(actor: Actor, billingId: string, invoiceInput?: unknown): Promise<Result> {
   return db.$transaction(async (tx) => {
-    const row = await tx.timeBilling.findUnique({
-      where: { id: billingId },
-      include: {
-        job: { select: { clientId: true } },
-        taxJob: { select: { clientId: true } },
-      },
-    });
-    // A bill belongs to a job, or straight to a company (admin work after it has changed auditor or is closing).
-    const ownerId = row?.job?.clientId ?? row?.taxJob?.clientId ?? row?.clientId;
-    if (!row || !ownerId) return { ok: false, error: "Nothing to bill was found." };
+    const row = await tx.timeBilling.findUnique({ where: { id: billingId } });
+    if (!row) return { ok: false, error: "Nothing to bill was found." };
     if (!BILLING_ROLES.includes(actor.role)) return { ok: false, error: "Only Admin can mark this billed." };
-    if (row.billedAt) return { ok: false, error: "This is already marked billed." };
-
-    const parts = row.groupId ? await tx.timeBilling.findMany({ where: { groupId: row.groupId, billedAt: null } }) : [row];
-    const charged = parts.some((part) => !part.noChargeReason && Number(part.amount) > 0);
-    const invoiceNo = typeof invoiceInput === "string" ? invoiceInput.trim() : "";
-    if (charged && !invoiceNo) return { ok: false, fieldErrors: { invoiceNo: ["Enter the invoice number."] } };
-    if (invoiceNo && !INVOICE_PATTERN.test(invoiceNo)) return { ok: false, fieldErrors: { invoiceNo: ["Use up to 40 letters, numbers, spaces, - / . or #."] } };
-
-    await tx.timeBilling.updateMany({
-      where: { id: { in: parts.map((part) => part.id) } },
-      data: { billedById: actor.id, billedAt: new Date(), invoiceNo: invoiceNo || null },
-    });
-    await tx.notification.updateMany({ where: { clientId: ownerId, kind: "TIME_TO_BILL", closedAt: null }, data: { closedAt: new Date() } });
-    await recordAudit(tx, {
-      action: "TIMESHEET_TIME_BILLED",
-      actorId: actor.id,
-      entityType: "Client",
-      entityId: ownerId,
-      changes: { amount: parts.reduce((sum, part) => sum + Number(part.amount), 0).toFixed(2), invoiceNo: invoiceNo || null },
-    });
-    return { ok: true, message: charged ? `Marked billed. Invoice ${invoiceNo}.` : "Recorded as no charge." };
+    return settleBillingGroup(tx, actor, row, invoiceInput);
   }, serializable);
 }

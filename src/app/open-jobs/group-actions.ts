@@ -27,8 +27,9 @@ export async function openGroupAction(_prev: FormState, formData: FormData): Pro
   return result;
 }
 
-export async function undoOpenedAction(kind: "audit" | "tax", jobId: string): Promise<void> {
+export async function undoOpenedAction(kind: "audit" | "tax", jobId: string): Promise<FormState> {
   const actor = await requireStaff();
-  await undoOpenedJob(actor, kind, jobId);
-  revalidatePath("/", "layout");
+  const result = await undoOpenedJob(actor, kind, jobId);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
 }

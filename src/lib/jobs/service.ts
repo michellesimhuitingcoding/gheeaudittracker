@@ -5,6 +5,7 @@ import { recordAudit } from "@/lib/audit";
 import { formatDate } from "@/lib/deadlines";
 import { todayInMyt } from "@/lib/format";
 import { canViewClient } from "@/lib/clients/permissions";
+import { newJobBlocked } from "@/lib/clients/working";
 import { isManagerRole } from "@/lib/roles";
 import { db } from "@/lib/db";
 import { COUNTS } from "@/lib/counts/kinds";
@@ -12,10 +13,11 @@ import { countFlags } from "@/lib/counts/service";
 import { saveTeam, teamProblem, teamSchema } from "@/lib/clients/team";
 import type { FormState } from "@/lib/form-state";
 import { createJobSchema, stageChangeSchema } from "@/lib/jobs/schema";
-import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, canDoClosingStep, checkStageMove, closingStepDone, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
+import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, canDoClosingStep, isClosingRescue, checkStageMove, closingStepDone, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
 import type { JobPeople } from "@/lib/notifications/rules";
 import { recordWork } from "@/lib/checkin/auto";
 import { openFormCForAudit } from "@/lib/tax/service";
+import { settleBillingGroup } from "@/lib/timesheet/billing";
 import { logTimeWithMove } from "@/lib/timesheet/service";
 import { closeClosingTurns, notifyJobCreated, notifySecretarial, notifyXbrlWaiting, notifyStageChange } from "@/lib/notifications/service";
 
@@ -62,6 +64,8 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
         where: { id: clientId },
         select: {
           name: true,
+          removedAt: true,
+          status: true,
           entityType: true,
           services: true,
           managerId: true,
@@ -78,6 +82,8 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
       if (!isAuditable(client)) {
         return { ok: false, error: "Audit jobs are only for Sdn Bhd clients with the Audit service." };
       }
+      const blocked = newJobBlocked(client);
+      if (blocked) return { ok: false, error: blocked };
       const team = teamSchema.safeParse((input as { team?: unknown }).team);
       if (team.success) {
         const problem = await teamProblem(tx, team.data, client);
@@ -131,20 +137,89 @@ const stepDateSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Choose the date." })
   .refine((value) => value <= todayInMyt(), { error: "The date cannot be in the future." });
 
+// A Master Admin who steps in for the person who normally does a closing step must say why. The reason is kept
+// in the history and the audit log.
+const rescueReasonSchema = z.string().trim().min(3, { error: "Say why you are doing this for someone else (at least 3 characters)." }).max(200, { error: "Keep the reason under 200 characters." });
+
+type ClosingJob = Prisma.AuditJobGetPayload<{ include: { client: { include: { signingPartners: true; assignedStaff: { include: { staff: { select: { role: true } } } } } } } }>;
+const closingJobInclude = { client: { include: { signingPartners: true, assignedStaff: { include: { staff: { select: { role: true } } } } } } } as const;
+
+// Records one closing step on the job (the step's date, the stage history, the move to complete when both are
+// done and the notices). Shared by the step buttons and by Admin recording a bill, so the job is marked the same way.
+async function recordClosingStep(tx: Prisma.TransactionClient, actor: Actor, job: ClosingJob, which: ClosingStep, on: Date, rescueReason?: string): Promise<Result> {
+  const jobId = job.id;
+  const label = CLOSING_STEP_LABELS[which];
+  const dates = { printedAt: which === "PRINTING" ? on : job.printedAt, billedAt: which === "BILL" ? on : job.billedAt };
+  const finished = dates.printedAt !== null && dates.billedAt !== null;
+  const to = finished ? "DESPATCH" : "PRINTING";
+  const progressNote = `${STEP_NOTES[which]} on ${formatDate(on)}.${rescueReason ? ` Done by Master Admin for the person responsible: ${rescueReason}` : ""}`;
+  const nextAction = finished ? "The audit is complete." : which === "PRINTING" ? "Raise the bill." : "Print the report.";
+  await tx.auditStageChange.create({
+    data: { jobId, fromStage: "PRINTING", toStage: to, byId: actor.id, progressNote, hours: 0, nextAction },
+  });
+  await tx.auditJob.update({
+    where: { id: jobId },
+    data: { ...(which === "PRINTING" ? { printedAt: on } : { billedAt: on }), ...(finished ? { stage: "DESPATCH" } : {}) },
+  });
+  await recordAudit(tx, {
+    action: "AUDIT_STAGE_CHANGED",
+    actorId: actor.id,
+    entityType: "AuditJob",
+    entityId: jobId,
+    changes: { stage: { from: stageLabel("PRINTING"), to: stageLabel(to) }, hours: 0, progressNote, nextAction, ...(rescueReason ? { masterAdminRescue: rescueReason } : {}) },
+  });
+  await recordWork(tx, actor, { auditJobId: jobId });
+  const ref = { id: jobId, year: job.year, clientId: job.clientId, clientName: job.client.name };
+  const openedFormC = finished && (await openFormCForAudit(tx, actor.id, job.clientId, job.year));
+  if (finished) {
+    await notifyStageChange(tx, actor.id, ref, jobPeople(job.client), "PRINTING", "DESPATCH");
+  } else {
+    await closeClosingTurns(tx, jobId, CLOSING_STEP_ROLES[which]);
+  }
+  // The report is printed: Secretarial takes it on to the MBRS once the XBRL is generated. Until then the
+  // team is told the XBRL is waiting.
+  if (which === "PRINTING") {
+    if (job.xbrlGeneratedAt) await notifySecretarial(tx, actor.id, ref, job);
+    else await notifyXbrlWaiting(tx, ref, jobPeople(job.client));
+  }
+  return { ok: true, message: finished ? `Printing and billing are done. This audit is complete.${openedFormC ? " The Form C job has been opened." : ""}` : `${label.done} recorded. Waiting for the ${which === "PRINTING" ? "billing" : "printing"}.` };
+}
+
+// Admin has recorded the invoice for this audit's bill: the job is marked billed on the same day, so the Billing
+// page and the job never disagree. At Printing and billing it counts as the bill step; earlier or later it only
+// keeps the date.
+export async function settleAuditJobBilled(tx: Prisma.TransactionClient, actor: Actor, jobId: string, on: Date, rescueReason?: string): Promise<void> {
+  const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: closingJobInclude });
+  if (!job || job.billedAt) return;
+  if (job.stage === "PRINTING") {
+    await recordClosingStep(tx, actor, job, "BILL", on, rescueReason);
+    return;
+  }
+  await tx.auditJob.update({ where: { id: jobId }, data: { billedAt: on } });
+  await recordAudit(tx, {
+    action: "AUDIT_STAGE_CHANGED",
+    actorId: actor.id,
+    entityType: "AuditJob",
+    entityId: jobId,
+    changes: { billedAt: formatDate(on), note: "Marked billed when Admin recorded the invoice.", ...(rescueReason ? { masterAdminRescue: rescueReason } : {}) },
+  });
+}
+
 // `date` is the day the printing was done or the bill was raised (YYYY-MM-DD), kept on the job.
-export async function completeAdminStep(actor: Actor, jobId: string, step: unknown, date: unknown): Promise<Result> {
+// `extra` is only for a Master Admin stepping in: the reason, and the invoice number when a bill is waiting.
+export async function completeAdminStep(actor: Actor, jobId: string, step: unknown, date: unknown, extra: { reason?: unknown; invoiceNo?: unknown } = {}): Promise<Result> {
   const which = CLOSING_STEPS.find((candidate) => candidate === step);
   if (!which) return { ok: false, error: "This is not a printing or billing step." };
   const parsedDate = stepDateSchema.safeParse(date);
   if (!parsedDate.success) return { ok: false, fieldErrors: { date: [parsedDate.error.issues[0].message] } };
   const on = new Date(`${parsedDate.data}T00:00:00Z`);
+  const rescue = isClosingRescue(actor.role, which);
+  const reason = rescueReasonSchema.safeParse(extra.reason);
+  if (rescue && !reason.success) return { ok: false, fieldErrors: { reason: [reason.error.issues[0].message] } };
 
   return db.$transaction(
     async (tx) => {
-      const job = await tx.auditJob.findUnique({
-        where: { id: jobId },
-        include: { client: { include: { signingPartners: true, assignedStaff: { include: { staff: { select: { role: true } } } } } } },
-      });
+      const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: closingJobInclude });
       if (!job) return { ok: false, error: "Audit job not found." };
       const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
       if (!canViewClient(actor, { ...job.client, assignedStaffIds })) {
@@ -157,44 +232,16 @@ export async function completeAdminStep(actor: Actor, jobId: string, step: unkno
       }
       if (closingStepDone(which, job)) return { ok: false, error: `The ${label.title.toLowerCase()} is already recorded.` };
 
-      const dates = { printedAt: which === "PRINTING" ? on : job.printedAt, billedAt: which === "BILL" ? on : job.billedAt };
-      const finished = dates.printedAt !== null && dates.billedAt !== null;
-      const to = finished ? "DESPATCH" : "PRINTING";
-      const progressNote = `${STEP_NOTES[which]} on ${formatDate(on)}.`;
-      const nextAction = finished
-        ? "The audit is complete."
-        : which === "PRINTING"
-          ? "Raise the bill."
-          : "Print the report.";
-      await tx.auditStageChange.create({
-        data: { jobId, fromStage: "PRINTING", toStage: to, byId: actor.id, progressNote, hours: 0, nextAction },
-      });
-      await tx.auditJob.update({
-        where: { id: jobId },
-        data: { ...(which === "PRINTING" ? { printedAt: on } : { billedAt: on }), ...(finished ? { stage: "DESPATCH" } : {}) },
-      });
-      await recordAudit(tx, {
-        action: "AUDIT_STAGE_CHANGED",
-        actorId: actor.id,
-        entityType: "AuditJob",
-        entityId: jobId,
-        changes: { stage: { from: stageLabel("PRINTING"), to: stageLabel(to) }, hours: 0, progressNote, nextAction },
-      });
-      await recordWork(tx, actor, { auditJobId: jobId });
-      const ref = { id: jobId, year: job.year, clientId: job.clientId, clientName: job.client.name };
-      const openedFormC = finished && (await openFormCForAudit(tx, actor.id, job.clientId, job.year));
-      if (finished) {
-        await notifyStageChange(tx, actor.id, ref, jobPeople(job.client), "PRINTING", "DESPATCH");
-      } else {
-        await closeClosingTurns(tx, jobId, CLOSING_STEP_ROLES[which]);
+      // A bill the Manager has sent to Admin is one record with the job's billed date. Admin records it on the
+      // Billing page with its invoice number. A Master Admin stepping in settles it here, the same way.
+      if (which === "BILL") {
+        const waiting = await tx.timeBilling.findFirst({ where: { jobId, billedAt: null } });
+        if (waiting) {
+          if (!rescue) return { ok: false, error: "A bill is waiting for this job on the Billing page. Record it there with its invoice number, and the job is marked billed." };
+          return settleBillingGroup(tx, actor, waiting, extra.invoiceNo, reason.success ? reason.data : undefined);
+        }
       }
-      // The report is printed: Secretarial takes it on to the MBRS once the XBRL is generated. Until then the
-      // team is told the XBRL is waiting.
-      if (which === "PRINTING") {
-        if (job.xbrlGeneratedAt) await notifySecretarial(tx, actor.id, ref, job);
-        else await notifyXbrlWaiting(tx, ref, jobPeople(job.client));
-      }
-      return { ok: true, message: finished ? `Printing and billing are done. This audit is complete.${openedFormC ? " The Form C job has been opened." : ""}` : `${label.done} recorded. Waiting for the ${which === "PRINTING" ? "billing" : "printing"}.` };
+      return recordClosingStep(tx, actor, job, which, on, rescue && reason.success ? reason.data : undefined);
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );

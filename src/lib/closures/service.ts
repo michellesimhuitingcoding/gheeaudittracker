@@ -187,7 +187,7 @@ export async function moveClosureStage(actor: Actor, caseId: string, input: unkn
 
 // Takes a client out of strike off or winding up before the company is gone.
 export async function withdrawClosure(actor: Actor, caseId: string, reason: unknown): Promise<Result> {
-  if (!canWithdrawClosure(actor.role)) return { ok: false, error: "Only Managers, Audit Administrative and Admin can withdraw a case." };
+  if (!canWithdrawClosure(actor.role)) return { ok: false, error: "Only Managers, Audit Administrative staff, Audit Admin Assistants, Admin and Master Admin can withdraw a case." };
   const why = typeof reason === "string" ? reason.trim().slice(0, 500) : "";
   if (!why) return { ok: false, fieldErrors: { reason: ["Say why the case is withdrawn."] } };
 

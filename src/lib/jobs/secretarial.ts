@@ -71,6 +71,8 @@ export async function completeSecretarialStep(actor: Actor, jobId: string, step:
       }
       if (!job.xbrlGeneratedAt) return { ok: false, error: "The XBRL has not been generated yet." };
       if (secretarialStepDone(which, job)) return { ok: false, error: `${label.title} is already recorded.` };
+      // The report and XBRL are acknowledged before the MBRS goes in.
+      if (which === "MBRS" && !job.reportAcknowledgedAt) return { ok: false, error: "Record that the report and XBRL were acknowledged first, then the MBRS." };
 
       await tx.auditJob.update({
         where: { id: jobId },

@@ -29,9 +29,10 @@ import { recordWork } from "@/lib/checkin/auto";
 import { saveTeam, teamProblem, teamSchema } from "@/lib/clients/team";
 import { canRecordDocuments } from "@/lib/jobs/documents";
 import { closeTaxClosingTurns, notifyTaxDocsReceived, notifyTaxJobCreated, notifyTaxStageChange, type TaxJobRef } from "@/lib/notifications/tax";
-import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, canDoClosingStep, closingStepDone } from "@/lib/jobs/stages";
+import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, canDoClosingStep, closingStepDone, isClosingRescue } from "@/lib/jobs/stages";
+import { settleBillingGroup } from "@/lib/timesheet/billing";
 import { formatDate } from "@/lib/deadlines";
-import { stillOurClient } from "@/lib/clients/working";
+import { newJobBlocked, stillOurClient } from "@/lib/clients/working";
 import { canAnswerRevision, canCreateTaxJob, canOpenFormEJobs } from "@/lib/tax/permissions";
 import {
   createTaxJobSchema,
@@ -61,6 +62,8 @@ const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 const teamSelect = {
   id: true,
   name: true,
+  removedAt: true,
+  status: true,
   entityType: true,
   services: true,
   fyeDay: true,
@@ -178,6 +181,8 @@ export async function createTaxJob(actor: Actor, clientId: string, input: unknow
       if (!client.services.includes("TAX")) {
         return { ok: false, error: "This client does not have the Tax service." };
       }
+      const blocked = newJobBlocked(client);
+      if (blocked) return { ok: false, error: blocked };
       if (form === "FORM_C") {
         const audit = await tx.auditJob.findUnique({ where: { clientId_year: { clientId, year } }, select: { stage: true } });
         if (audit && audit.stage !== "PRINTING" && audit.stage !== "DESPATCH") {
@@ -216,12 +221,72 @@ const stepDateSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Choose the date." })
   .refine((value) => value <= todayInMyt(), { error: "The date cannot be in the future." });
 
-export async function completeTaxAdminStep(actor: Actor, jobId: string, step: unknown, date: unknown): Promise<Result> {
+type TaxClosingJob = Prisma.TaxJobGetPayload<{ include: { client: { select: typeof teamSelect } } }>;
+
+// Records one closing step on the tax job. Shared by the step buttons and by Admin recording a bill, so the
+// job is marked the same way either way.
+async function recordTaxClosingStep(tx: Prisma.TransactionClient, actor: Actor, job: TaxClosingJob, which: ClosingStep, on: Date, rescueReason?: string): Promise<Result> {
+  const jobId = job.id;
+  const label = CLOSING_STEP_LABELS[which];
+  const dates = { printedAt: which === "PRINTING" ? on : job.printedAt, billedAt: which === "BILL" ? on : job.billedAt };
+  const finished = dates.printedAt !== null && dates.billedAt !== null;
+  const to = finished ? "DESPATCH" : "PRINTING";
+  const progressNote = `${which === "PRINTING" ? "Printing done" : "Bill raised"} on ${formatDate(on)}.${rescueReason ? ` Done by Master Admin for the person responsible: ${rescueReason}` : ""}`;
+  const nextAction = finished ? "Client signs and the report is despatched." : which === "PRINTING" ? "Raise the bill." : "Print the report.";
+  await tx.taxStageChange.create({
+    data: { jobId, fromStage: "PRINTING", toStage: to, byId: actor.id, progressNote, hours: 0, nextAction },
+  });
+  await tx.taxJob.update({
+    where: { id: jobId },
+    data: { ...(which === "PRINTING" ? { printedAt: on } : { billedAt: on }), ...(finished ? { stage: "DESPATCH" } : {}) },
+  });
+  await recordWork(tx, actor, { taxJobId: jobId });
+  const ref = { ...taxJobRef(job), name: `${job.client.name}, ${taxJobRef(job).name}` };
+  if (finished) {
+    await notifyTaxStageChange(tx, actor.id, ref, teamOf(job.client), "DESPATCH");
+  } else {
+    await closeTaxClosingTurns(tx, jobId, CLOSING_STEP_ROLES[which]);
+  }
+  await recordAudit(tx, {
+    action: "TAX_STAGE_CHANGED",
+    actorId: actor.id,
+    entityType: "TaxJob",
+    entityId: jobId,
+    changes: { stage: { from: TAX_STAGE_LABELS.PRINTING, to: TAX_STAGE_LABELS[to] }, hours: 0, progressNote, nextAction, ...(rescueReason ? { masterAdminRescue: rescueReason } : {}) },
+  });
+  return { ok: true, message: finished ? "Moved to despatch." : `${label.done} recorded. Waiting for the ${which === "PRINTING" ? "billing" : "printing"}.` };
+}
+
+// Admin has recorded the invoice for this tax job's bill: the job is marked billed the same day. At Printing and
+// billing it counts as the bill step; at any other stage it only keeps the date.
+export async function settleTaxJobBilled(tx: Prisma.TransactionClient, actor: Actor, jobId: string, on: Date, rescueReason?: string): Promise<void> {
+  const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
+  if (!job || job.billedAt) return;
+  if (job.stage === "PRINTING") {
+    await recordTaxClosingStep(tx, actor, job, "BILL", on, rescueReason);
+    return;
+  }
+  await tx.taxJob.update({ where: { id: jobId }, data: { billedAt: on } });
+  await recordAudit(tx, {
+    action: "TAX_STAGE_CHANGED",
+    actorId: actor.id,
+    entityType: "TaxJob",
+    entityId: jobId,
+    changes: { billedAt: formatDate(on), note: "Marked billed when Admin recorded the invoice.", ...(rescueReason ? { masterAdminRescue: rescueReason } : {}) },
+  });
+}
+
+const rescueReasonSchema = z.string().trim().min(3, { error: "Say why you are doing this for someone else (at least 3 characters)." }).max(200, { error: "Keep the reason under 200 characters." });
+
+export async function completeTaxAdminStep(actor: Actor, jobId: string, step: unknown, date: unknown, extra: { reason?: unknown; invoiceNo?: unknown } = {}): Promise<Result> {
   const which = CLOSING_STEPS.find((candidate) => candidate === step);
   if (!which) return { ok: false, error: "This is not a printing or billing step." };
   const parsedDate = stepDateSchema.safeParse(date);
   if (!parsedDate.success) return { ok: false, fieldErrors: { date: [parsedDate.error.issues[0].message] } };
   const on = asDate(parsedDate.data);
+  const rescue = isClosingRescue(actor.role, which);
+  const reason = rescueReasonSchema.safeParse(extra.reason);
+  if (rescue && !reason.success) return { ok: false, fieldErrors: { reason: [reason.error.issues[0].message] } };
 
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
@@ -233,33 +298,14 @@ export async function completeTaxAdminStep(actor: Actor, jobId: string, step: un
     }
     if (closingStepDone(which, job)) return { ok: false, error: `The ${label.title.toLowerCase()} is already recorded.` };
 
-    const dates = { printedAt: which === "PRINTING" ? on : job.printedAt, billedAt: which === "BILL" ? on : job.billedAt };
-    const finished = dates.printedAt !== null && dates.billedAt !== null;
-    const to = finished ? "DESPATCH" : "PRINTING";
-    const progressNote = `${which === "PRINTING" ? "Printing done" : "Bill raised"} on ${formatDate(on)}.`;
-    const nextAction = finished ? "Client signs and the report is despatched." : which === "PRINTING" ? "Raise the bill." : "Print the report.";
-    await tx.taxStageChange.create({
-      data: { jobId, fromStage: "PRINTING", toStage: to, byId: actor.id, progressNote, hours: 0, nextAction },
-    });
-    await tx.taxJob.update({
-      where: { id: jobId },
-      data: { ...(which === "PRINTING" ? { printedAt: on } : { billedAt: on }), ...(finished ? { stage: "DESPATCH" } : {}) },
-    });
-    await recordWork(tx, actor, { taxJobId: jobId });
-    const ref = { ...taxJobRef(job), name: `${job.client.name}, ${taxJobRef(job).name}` };
-    if (finished) {
-      await notifyTaxStageChange(tx, actor.id, ref, teamOf(job.client), "DESPATCH");
-    } else {
-      await closeTaxClosingTurns(tx, jobId, CLOSING_STEP_ROLES[which]);
+    if (which === "BILL") {
+      const waiting = await tx.timeBilling.findFirst({ where: { taxJobId: jobId, billedAt: null } });
+      if (waiting) {
+        if (!rescue) return { ok: false, error: "A bill is waiting for this job on the Billing page. Record it there with its invoice number, and the job is marked billed." };
+        return settleBillingGroup(tx, actor, waiting, extra.invoiceNo, reason.success ? reason.data : undefined);
+      }
     }
-    await recordAudit(tx, {
-      action: "TAX_STAGE_CHANGED",
-      actorId: actor.id,
-      entityType: "TaxJob",
-      entityId: jobId,
-      changes: { stage: { from: TAX_STAGE_LABELS.PRINTING, to: TAX_STAGE_LABELS[to] }, hours: 0, progressNote, nextAction },
-    });
-    return { ok: true, message: finished ? "Moved to despatch." : `${label.done} recorded. Waiting for the ${which === "PRINTING" ? "billing" : "printing"}.` };
+    return recordTaxClosingStep(tx, actor, job, which, on, rescue && reason.success ? reason.data : undefined);
   }, serializable);
 }
 

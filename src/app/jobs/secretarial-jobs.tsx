@@ -115,6 +115,9 @@ export async function SecretarialJobs({ viewer, filter }: { viewer: { id: string
                     if (!ready || !canRecord) {
                       return <span className="text-navy/80">{job.xbrlGeneratedAt ? "Waiting" : "Waiting for the report and XBRL"}</span>;
                     }
+                    if (step === "MBRS" && !job.reportAcknowledgedAt) {
+                      return <span className="text-navy/80">Acknowledge the report first</span>;
+                    }
                     const text = SECRETARIAL_STEP_LABELS[step];
                     return (
                       <AdminStepButton

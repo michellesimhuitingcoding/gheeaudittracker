@@ -676,3 +676,21 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 **A job stuck at a review stage (decided 2026-12-18).** The Master Admin does not sign off a review. If the Manager or Partner cannot act (away, left, or a mistake on the client), the Master Admin changes the Manager or Partner on the company page, and the new person signs off. The change is logged.
 
 **Master Admin reads Open jobs again (built, decided 2026-12-18).** Open jobs is for the three Manager grades, who open jobs. The Master Admin also has it in the menu, read only: a grey View only bar, a Manager column, and an auto-searching Manager filter (All Managers, one Manager, or No Manager yet). The Master Admin cannot open a job: the server refuses it. Nobody else sees the page.
+
+## Phase 0 corrections and the billing link (built on branch, decided 2026-12-21)
+
+**One billing record (built).** When Admin records an invoice on the Billing page, the audit and tax jobs it covers are marked billed on the same day, in the same step. At Printing and billing it counts as the Bill step (the job completes once printing is also done); at any other stage only the billed date is kept. Admin's "Bill raised" button on the job is refused while a bill instruction is waiting for that job ("record it on the Billing page"); with no instruction waiting it works as before. Recording the same bill twice does nothing twice.
+
+**Pending bills are not replaced by accident (built).** Sending a tax-only bill keeps a pending audit bill (and the other way round). Only the part sent again is replaced, and only until Admin records it. What is kept and what is sent go to Admin as one bill for the year.
+
+**Master Admin rescue needs a reason (built).** A Master Admin doing Printing or Bill raised for the person who normally does it must give a reason (3 to 200 characters). It is kept in the job history and the audit log (`masterAdminRescue`). If a bill instruction is waiting, the rescue also needs the invoice number (blank only when the bill is no charge) and settles the instruction and the job together, so the two never disagree. Routine billing stays with Admin. Not yet covered by a reason: the Master Admin stage-move rescue (Documents received, Ready, In progress, Clear review) and the XBRL and secretarial rescues. They are logged against the Master Admin but have no reason field yet.
+
+**Secretarial order (built).** The MBRS can be recorded only after the report and XBRL are acknowledged, on the list and on the job.
+
+**New jobs (built).** No new audit or tax job is opened for a company that has been removed from the listing or has gone to another auditor. A company being struck off or wound up can still be worked on, and jobs already open keep their history. New time cannot be logged to a removed company's job; existing entries can still be corrected.
+
+**Undo (built).** An opened job can be undone only on the day it was opened and only while nothing has been done on it: no stage move, budget, lock, date, time, note, document, query, count, extension or bill. The refusal is shown with the reason; the Undo button is replaced by a note when the job is in use.
+
+**Duplicate submissions (built).** Each new timesheet entry form carries a token (`TimesheetEntry.submissionToken`, unique per person). The same form sent twice, or two copies at the same moment, saves one entry. A new entry has a new token, so two real entries of the same hours are still allowed. Migration `20270206000000_timesheet_submission_token` (additive).
+
+**Smaller fixes (built).** "Keep current person in charge" replaces "Not assigned" on the open-jobs dropdown. A role with no timesheet (Secretarial) opening /timesheet sees a clear message and a link home. The withdraw error names every role that can withdraw. The restore tests have a 60 second limit: each runs pg_dump and pg_restore several times (about 1 to 1.5 seconds each), so one test takes about 5 seconds, exactly the old default limit. The app's own 10 minute limit on those tools is unchanged.

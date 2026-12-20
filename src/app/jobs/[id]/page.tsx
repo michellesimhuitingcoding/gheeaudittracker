@@ -37,6 +37,7 @@ import {
   checkStageMove,
   closingStepDone,
   canDoClosingStep,
+  isClosingRescue,
   closingStepsFor,
   needsReviewNote,
   secretarialStepDone,
@@ -121,6 +122,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
   // Everyone can read a job. Only the client's team can move the stage or add notes.
   const canWork = secretarial || canViewClient(viewer, { ...job.client, assignedStaffIds });
+
+  // A bill the Manager sent to Admin for this job and Admin has not recorded yet.
+  const billWaiting = (await db.timeBilling.count({ where: { jobId: job.id, billedAt: null } })) > 0;
 
   const entries = await db.timesheetEntry.findMany({
     where: { jobId: job.id },
@@ -226,6 +230,8 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
                       label={text.button}
                       dateLabel={text.dateLabel}
                       today={todayInMyt()}
+                      rescue={isClosingRescue(viewer.role, step)}
+                      askInvoice={step === "BILL" && billWaiting}
                     />
                   )}
                 </li>
@@ -452,7 +458,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
                       <span className="font-normal text-navy/80">not done yet</span>
                     )}
                   </span>
-                  {!secretarialStepDone(step, job) && canRecordSecretarialFor(viewer, { ...job.client, assignedStaffIds }) && job.xbrlGeneratedAt && (
+                  {!secretarialStepDone(step, job) && canRecordSecretarialFor(viewer, { ...job.client, assignedStaffIds }) && job.xbrlGeneratedAt && (step === "ACKNOWLEDGE" || job.reportAcknowledgedAt) && (
                     <AdminStepButton
                       action={completeSecretarialStepAction.bind(null, job.id, step)}
                       label={text.button}

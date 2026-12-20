@@ -30,6 +30,8 @@ function invalid(error: z.ZodError): Result {
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
 const LOCKED = "This job's timesheet is locked.";
+// New time is not logged to a company taken off the listing. Entries already made can still be corrected.
+const REMOVED = "This company has been removed from the listing, so no new time can be logged to its jobs.";
 const NOT_ASSIGNED = "You can only log Work or Overtime to jobs you are assigned to.";
 
 // Says so if the day falls in time the Manager has locked on this job.
@@ -48,12 +50,14 @@ async function loggableJob(
   includeAllFirm: boolean,
   date: Date,
   category: TimesheetEntryInput["category"],
+  isNew: boolean,
 ): Promise<{ name: string } | { error: string }> {
   const job = await tx.auditJob.findUnique({
     where: { id: jobId },
     include: { client: { include: { assignedStaff: true, signingPartners: true } } },
   });
   if (!job) return { error: "Job not found." };
+  if (isNew && job.client.removedAt) return { error: REMOVED };
   const assigned = isAssignedToClient(actor.id, {
     ...job.client,
     assignedStaffIds: job.client.assignedStaff.map((row) => row.staffId),
@@ -77,12 +81,14 @@ async function loggableTaxJob(
   taxJobId: string,
   includeAllFirm: boolean,
   date: Date,
+  isNew: boolean,
 ): Promise<{ name: string } | { error: string }> {
   const job = await tx.taxJob.findUnique({
     where: { id: taxJobId },
     include: { client: { include: { assignedStaff: true, signingPartners: true } } },
   });
   if (!job) return { error: "Job not found." };
+  if (isNew && job.client.removedAt) return { error: REMOVED };
   const assigned = isAssignedToClient(actor.id, {
     ...job.client,
     assignedStaffIds: job.client.assignedStaff.map((row) => row.staffId),
@@ -113,12 +119,12 @@ async function checkEntry(
 
   let jobName: string | null = null;
   if (entry.jobId && JOB_CATEGORIES.includes(entry.category)) {
-    const job = await loggableJob(tx, actor, entry.jobId, entry.includeAllFirm, entry.date, entry.category);
+    const job = await loggableJob(tx, actor, entry.jobId, entry.includeAllFirm, entry.date, entry.category, !excludeId);
     if ("error" in job) return { ok: false, fieldErrors: { jobId: [job.error] } };
     jobName = job.name;
   }
   if (entry.taxJobId && JOB_CATEGORIES.includes(entry.category)) {
-    const job = await loggableTaxJob(tx, actor, entry.taxJobId, entry.includeAllFirm, entry.date);
+    const job = await loggableTaxJob(tx, actor, entry.taxJobId, entry.includeAllFirm, entry.date, !excludeId);
     if ("error" in job) return { ok: false, fieldErrors: { jobId: [job.error] } };
     jobName = job.name;
   }
@@ -169,6 +175,7 @@ export async function logTimeWithMove(
     note,
     aiAssisted: false,
     includeAllFirm: false,
+    submissionId: undefined,
   };
   const check = await checkEntry(tx, actor, entry);
   if ("ok" in check) {
@@ -195,11 +202,18 @@ export async function addTimesheetEntry(actor: Actor, input: unknown): Promise<R
   if (!parsed.success) return invalid(parsed.error);
   const entry = parsed.data;
 
-  return db.$transaction(async (tx) => {
+  try {
+  return await db.$transaction(async (tx) => {
+    // The same form sent twice (a double click, a retry) saves one entry. A new entry has a new token, so two
+    // genuine entries of the same hours are still allowed.
+    if (entry.submissionId) {
+      const done = await tx.timesheetEntry.findFirst({ where: { staffId: actor.id, submissionToken: entry.submissionId }, select: { id: true } });
+      if (done) return { ok: true, message: `Logged ${entry.hours} hours.` };
+    }
     const check = await checkEntry(tx, actor, entry);
     if ("ok" in check) return check;
 
-    const created = await tx.timesheetEntry.create({ data: { ...columns(entry), staffId: actor.id } });
+    const created = await tx.timesheetEntry.create({ data: { ...columns(entry), staffId: actor.id, submissionToken: entry.submissionId ?? null } });
     if (JOB_CATEGORIES.includes(entry.category)) {
       if (entry.jobId) await recordWork(tx, actor, { auditJobId: entry.jobId });
       if (entry.taxJobId) await recordWork(tx, actor, { taxJobId: entry.taxJobId });
@@ -220,6 +234,14 @@ export async function addTimesheetEntry(actor: Actor, input: unknown): Promise<R
     });
     return { ok: true, message: `Logged ${entry.hours} hours.` };
   }, serializable);
+  } catch (error) {
+    // Two copies of the same form arrived together: the second finds the first already saved.
+    if (entry.submissionId && error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2002" || error.code === "P2034")) {
+      const saved = await db.timesheetEntry.findFirst({ where: { staffId: actor.id, submissionToken: entry.submissionId }, select: { id: true } });
+      if (saved) return { ok: true, message: `Logged ${entry.hours} hours.` };
+    }
+    throw error;
+  }
 }
 
 export async function updateTimesheetEntry(actor: Actor, entryId: string, input: unknown): Promise<Result> {

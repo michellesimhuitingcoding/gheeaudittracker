@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { FilterForm } from "@/app/clients/filter-form";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
-import { Card, DataTable, StatusPill, ViewOnly, inputClass, labelClass, primaryButtonClass, secondaryButtonClass } from "@/components/ui";
+import { Card, DataTable, StatusPill, ViewOnly, inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import type { Role, TaxForm } from "@/generated/prisma/enums";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { COUNTS } from "@/lib/counts/kinds";
@@ -22,6 +22,7 @@ import { openJobsAction } from "../clients/actions";
 import { OpenList, type OpenRow } from "./group-form";
 import { openGroupAction, undoOpenedAction } from "./group-actions";
 import { OpenJobsForm } from "./open-jobs-form";
+import { UndoButton } from "./undo-button";
 
 export const metadata: Metadata = { title: "Open jobs" };
 
@@ -276,11 +277,11 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
                       <span>
                         <span className="font-medium">{job.client}</span> · {job.label}
                       </span>
-                      <form action={undoOpenedAction.bind(null, job.kind, job.id)}>
-                        <button type="submit" className={secondaryButtonClass}>
-                          Undo
-                        </button>
-                      </form>
+                      {job.undoable ? (
+                        <UndoButton action={undoOpenedAction.bind(null, job.kind, job.id)} />
+                      ) : (
+                        <span className="text-sm text-navy/80">Work has started, so this cannot be undone.</span>
+                      )}
                     </li>
                   ))}
                 </ul>

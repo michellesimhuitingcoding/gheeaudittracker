@@ -74,6 +74,36 @@ export type OpenedToday = { kind: "audit" | "tax"; id: string; client: string; l
 
 const day = (date: Date) => date.toISOString().slice(0, 10);
 
+// What has been done on a job since it was opened. Anything here means the job is real work and cannot be undone:
+// a stage move, budget, locks or dates, or any time, note, document, query, count, extension or bill.
+export async function workOnJob(db: Pick<Prisma.TransactionClient, "auditJob" | "taxJob">, kind: "audit" | "tax", jobId: string): Promise<string | null> {
+  if (kind === "audit") {
+    const job = await db.auditJob.findUnique({
+      where: { id: jobId },
+      include: { _count: { select: { timesheetEntries: true, stageChanges: true, documents: true, queries: true, internalNotes: true, preAuditExtensions: true, counts: true, timeBillings: true, checkIns: true } } },
+    });
+    if (!job) return null;
+    if (job.stage !== null) return "its stage has been moved";
+    if (job.budgetHours !== null || job.budgetCost !== null) return "a budget has been set";
+    if (job.timesheetLock !== "OPEN" || job.timeLockedTo) return "its time has been locked";
+    if (job.preAuditDeadline || job.preAuditDelegatedAt) return "a pre-audit date has been set";
+    if (job.printedAt || job.billedAt || job.despatchedAt || job.noDespatch || job.reportAcknowledgedAt || job.mbrsSubmittedAt || job.xbrlGeneratedAt || job.archivedAt) return "dates have been recorded on it";
+    const used = Object.entries(job._count).find(([, count]) => count > 0);
+    return used ? "work has been recorded on it" : null;
+  }
+  const job = await db.taxJob.findUnique({
+    where: { id: jobId },
+    include: { _count: { select: { timesheetEntries: true, stageChanges: true, documents: true, internalNotes: true, timeBillings: true, checkIns: true } } },
+  });
+  if (!job) return null;
+  if (job.stage !== "DOCS_IN") return "its stage has been moved";
+  if (job.budgetHours !== null || job.budgetCost !== null) return "a budget has been set";
+  if (job.timesheetLock !== "OPEN" || job.timeLockedTo) return "its time has been locked";
+  if (job.dueDateEditedAt || job.docsReceivedAt || job.taxPaidOn || job.submittedOn || job.printedAt || job.billedAt || job.despatchedAt || job.noDespatch || job.mitrsUploadedAt) return "dates have been recorded on it";
+  const used = Object.entries(job._count).find(([, count]) => count > 0);
+  return used ? "work has been recorded on it" : null;
+}
+
 // Jobs opened today by this person, with whether each can still be undone (nothing has been done on it).
 export async function openedToday(actor: Actor, now = new Date()): Promise<OpenedToday[]> {
   const since = new Date(`${todayInMyt(now)}T00:00:00+08:00`);
@@ -82,8 +112,8 @@ export async function openedToday(actor: Actor, now = new Date()): Promise<Opene
     db.taxJob.findMany({ where: { createdById: actor.id, createdAt: { gte: since } }, select: { id: true, form: true, periodEnd: true, client: { select: { name: true } } }, orderBy: { createdAt: "desc" } }),
   ]);
   const rows: OpenedToday[] = [
-    ...audits.map((job) => ({ kind: "audit" as const, id: job.id, client: job.client.name, label: `Audit FY ${job.year}`, undoable: true })),
-    ...taxes.map((job) => ({ kind: "tax" as const, id: job.id, client: job.client.name, label: `${job.form} ${day(job.periodEnd).slice(0, 4)}`, undoable: true })),
+    ...(await Promise.all(audits.map(async (job) => ({ kind: "audit" as const, id: job.id, client: job.client.name, label: `Audit FY ${job.year}`, undoable: (await workOnJob(db, "audit", job.id)) === null })))),
+    ...(await Promise.all(taxes.map(async (job) => ({ kind: "tax" as const, id: job.id, client: job.client.name, label: `${job.form} ${day(job.periodEnd).slice(0, 4)}`, undoable: (await workOnJob(db, "tax", job.id)) === null })))),
   ];
   return rows;
 }
@@ -101,6 +131,8 @@ export async function undoOpenedJob(actor: Actor, kind: "audit" | "tax", jobId: 
       if (!job) return { ok: false, error: "Job not found." };
       if (job.createdById !== actor.id && job.client.managerId !== actor.id) return { ok: false, error: "Only the person who opened the job, or its Manager, can undo it." };
       if (job.createdAt < since) return { ok: false, error: "A job can be undone only on the day it was opened." };
+      const touched = await workOnJob(tx, kind, jobId);
+      if (touched) return { ok: false, error: `This job cannot be undone because ${touched}.` };
       const where = kind === "audit" ? { jobId } : { taxJobId: jobId };
       await tx.notification.deleteMany({ where });
       if (kind === "audit") await tx.auditJob.delete({ where: { id: jobId } });
