@@ -106,7 +106,7 @@ const toSaved = (p: PlanRow): SavedPlan & { clientId: string } => ({
   status: p.status === "DRAFT" ? "DRAFT" : "READY",
 });
 
-async function plansFor(q: Q, clientIds: string[]) {
+export async function plansFor(q: Q, clientIds: string[]) {
   const rows = clientIds.length ? await q.jobPlan.findMany({ where: { clientId: { in: clientIds }, withdrawnAt: null, status: { not: "ACTIVATED" } }, include: { authorisedBy: { select: { name: true } } } }) : [];
   return rows.map(toSaved);
 }

@@ -68,7 +68,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const pageNo = Math.max(1, Math.min(500, Number.parseInt(first(raw.page) ?? "1", 10) || 1));
   const detail = parseDetailFilters({ service: first(raw.service), period: first(raw.period), stage: first(raw.stage), preaudit: first(raw.preaudit), form: first(raw.form), secretarial: first(raw.secretarial) });
   const pic = first(raw.pic)?.slice(0, 40) || undefined;
-  // Company year end by month (1 to 12): every company whose financial year ends in that month, whatever job or period it has open.
+  // Company year end by month (1 to 12): the month the actual financial periods of its open jobs end in (see periodMonths below).
   const fyeRaw = Number.parseInt(first(raw.fye) ?? "", 10);
   const fye = fyeRaw >= 1 && fyeRaw <= 12 ? fyeRaw : 0;
   // Managers and Partners see their own portfolio. Admin and Master Admin have none, so they see all.
@@ -185,7 +185,12 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
     (a, b) => a[1].localeCompare(b[1]),
   );
   const separate = await separateTeamsToday(all.map((row) => row.client.id));
-  const inPic = all.filter((row) => (!pic || row.client.seniorId === pic) && (!fye || row.client.fyeMonth === fye) && matchesDetail(detail, row.facts));
+  // Year-end month = the month the actual financial periods of its open jobs end in (a company that changed year end shows under both months while both periods are open). A company with no open job uses its current year-end month.
+  const periodMonths = (row: (typeof all)[number]): number[] => {
+    const months = [...row.facts.audits.map((a) => a.periodEnd), ...row.facts.taxes.map((t) => t.periodEnd)].filter((d): d is string => Boolean(d)).map((d) => Number(d.slice(5, 7)));
+    return months.length > 0 ? [...new Set(months)] : [row.client.fyeMonth];
+  };
+  const inPic = all.filter((row) => (!pic || row.client.seniorId === pic) && (!fye || periodMonths(row).includes(fye)) && matchesDetail(detail, row.facts));
   const rows = inPic
     .filter((row) => matchesMonitorFilter(filter, row))
     .sort((a, b) => byUrgency({ ...a, name: a.client.name, daysInStage: a.audit?.daysInStage ?? 0 }, { ...b, name: b.client.name, daysInStage: b.audit?.daysInStage ?? 0 }));
@@ -209,7 +214,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const href = (key: string) => `/monitor?filter=${key}${pic ? `&pic=${pic}` : ""}${ownOnly ? "&own=1" : ""}${detailQuery()}`;
   // Options for the period filter come from the jobs listed, so a company with two periods in one year shows both.
   const periodOptions = [...new Set(all.flatMap((row) => [...row.facts.audits.map((a) => a.periodEnd), ...row.facts.taxes.map((t) => t.periodEnd)]).filter((x): x is string => !!x))].sort().reverse();
-  const fyeOptions = [...new Set(all.map((row) => row.client.fyeMonth))].sort((a, b) => a - b);
+  const fyeOptions = [...new Set(all.flatMap((row) => periodMonths(row)))].sort((a, b) => a - b);
   const formOptions = [...new Set(all.flatMap((row) => row.facts.taxes.map((t) => t.form)))].sort();
   const stageOptions = [...new Set(all.flatMap((row) => row.facts.audits.map((a) => a.stage)).filter((x): x is NonNullable<typeof x> => !!x))];
   // Each company counts once, whatever its periods, services, Managers or staff.
