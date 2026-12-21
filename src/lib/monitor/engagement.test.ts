@@ -117,3 +117,18 @@ describe("review findings on obligations", () => {
     expect(key(r, "MITRS")).toMatchObject({ status: "OUTSTANDING", detail: "1 submission to record" });
   });
 });
+
+describe("urgency over every open period", () => {
+  it("raises the flag for an older open period (amber; red past its due date) and keeps after-filing steps apart", async () => {
+    const { withPeriodUrgency } = await import("./monitor");
+    const green = { flag: "green" as const, reasons: [], overdue: false, due30: false, stuck: false, closing: false };
+    expect(withPeriodUrgency(green, [{ label: "Audit FYE 31/12/2024", overdue: false }], []).flag).toBe("amber");
+    const late = withPeriodUrgency(green, [{ label: "Audit FYE 31/12/2024", overdue: true }], []);
+    expect([late.flag, late.overdue]).toEqual(["red", true]);
+    expect(late.reasons[0]).toContain("past its due date");
+    const after = withPeriodUrgency(green, [], ["MITRS outstanding after Form C filing (31/12/2025)"]);
+    expect(after.flag).toBe("amber");
+    expect(after.afterFiling).toEqual(["MITRS outstanding after Form C filing (31/12/2025)"]);
+    expect(after.reasons).toEqual([]);
+  });
+});

@@ -72,4 +72,25 @@ describe("Monitor obligations (database)", () => {
     expect(rows.map((row) => row.yearEnd)).toContain("2026-12-31");
     expect(rows.filter((row) => row.form === "FORM_B").map((row) => row.yearEnd)).not.toContain("2026-06-30");
   });
+
+  it("Urgency: an older open audit is counted even when a newer one exists, and past its due date it is overdue", async () => {
+    const c = await company("SDN_BHD", ["AUDIT", "TAX"]);
+    const p24 = await period(c.id, "2024-12-31", "2024-01-01");
+    const p25 = await period(c.id, "2025-12-31", "2025-01-01");
+    await db.auditJob.create({ data: { clientId: c.id, year: 2024, periodId: p24.id, stage: "IN_PROGRESS", createdById: manager.id } });
+    await db.auditJob.create({ data: { clientId: c.id, year: 2025, periodId: p25.id, stage: "IN_PROGRESS", createdById: manager.id } });
+    const row = (await engagementsFor([c], TODAY)).get(c.id)!;
+    // FY2024 accounts were due 30/07/2025 (6 months plus 30 days): overdue. FY2025 is the latest ended period, not backlog.
+    expect(row.backlog).toEqual([{ label: "Audit FYE 31/12/2024", overdue: true }]);
+  });
+
+  it("After filing: MBRS after a complete audit and MITRS after a filed Form C are listed separately", async () => {
+    const c = await company("SDN_BHD", ["AUDIT", "TAX", "SECRETARIAL"]);
+    const p = await period(c.id, "2025-12-31", "2025-01-01");
+    await db.auditJob.create({ data: { clientId: c.id, year: 2025, periodId: p.id, stage: "DESPATCH", createdById: manager.id } });
+    await db.taxJob.create({ data: { clientId: c.id, form: "FORM_C", periodEnd: d("2025-12-31"), periodId: p.id, stage: "FILED", submittedOn: d("2026-07-20"), createdById: manager.id } });
+    const row = (await engagementsFor([c], TODAY)).get(c.id)!;
+    expect(row.afterFiling).toEqual(["MBRS outstanding after audit completion (FYE 31/12/2025)", "MITRS outstanding after Form C filing (31/12/2025)"]);
+    expect(row.backlog).toEqual([]);
+  });
 });

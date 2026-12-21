@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { TeamOrigin } from "@/generated/prisma/enums";
 import { JOINT_NOW } from "@/lib/clients/manager-of";
 import { recordAudit } from "@/lib/audit";
+import { openTaxJobWhere } from "@/lib/tax/forms";
 
 type Tx = Prisma.TransactionClient;
 
@@ -26,13 +27,26 @@ const same = (a: Team, b: { managerId: string | null; seniorId: string | null; j
   a.managerId === b.managerId && a.seniorId === b.seniorId && a.jointManagerIds.join() === [...b.jointManagerIds].sort().join() && a.assignedStaffIds.join() === [...b.assignedStaffIds].sort().join();
 
 // Records the standing team for the period when it has no record, or when its newest record differs from the standing team.
-export async function snapshotTeam(tx: Tx, clientId: string, periodId: string, origin: TeamOrigin, actorId: string | null): Promise<boolean> {
+// `onlyIfNone`: an automatic opening (a Form C opened from its audit, a job opened with no team chosen) records the team only for
+// a period that has none, so it never silently hands an older period to whoever is on the standing team today.
+export async function snapshotTeam(tx: Tx, clientId: string, periodId: string, origin: TeamOrigin, actorId: string | null, options: { onlyIfNone?: boolean } = {}): Promise<boolean> {
   const latest = await tx.periodTeam.findFirst({ where: { periodId }, orderBy: { recordedAt: "desc" } });
+  if (latest && options.onlyIfNone) return false;
   const team = await standing(tx, clientId);
   if (latest && same(team, latest)) return false;
   await tx.periodTeam.create({ data: { periodId, origin, recordedById: actorId, ...team } });
   return true;
 }
+
+// A period still has unfinished work while an audit job is open (not archived, not complete) or a tax job is open by the same
+// rule the job lists use (openTaxJobWhere): a Form B or Enterprise return at Despatch counts as finished once its despatch is
+// recorded (or marked not needed), not only at Done.
+export const unfinishedPeriodWhere: Prisma.FinancialPeriodWhereInput = {
+  OR: [
+    { auditJobs: { some: { archivedAt: null, OR: [{ stage: null }, { stage: { not: "DESPATCH" } }] } } },
+    { taxJobs: { some: openTaxJobWhere } },
+  ],
+};
 
 // The company's periods that still have unfinished work.
 export async function unfinishedPeriods(tx: Tx, clientId: string, exceptPeriodId?: string | null) {
@@ -40,10 +54,7 @@ export async function unfinishedPeriods(tx: Tx, clientId: string, exceptPeriodId
     where: {
       clientId,
       ...(exceptPeriodId ? { id: { not: exceptPeriodId } } : {}),
-      OR: [
-        { auditJobs: { some: { archivedAt: null, OR: [{ stage: null }, { stage: { not: "DESPATCH" } }] } } },
-        { taxJobs: { some: { stage: { not: "DONE" } } } },
-      ],
+      ...unfinishedPeriodWhere,
     },
     orderBy: { endsOn: "asc" },
     select: { id: true, endsOn: true },

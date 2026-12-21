@@ -58,7 +58,7 @@ export async function completeSecretarialStep(actor: Actor, jobId: string, step:
         include: { client: { select: { name: true, seniorId: true, managerId: true, jointManagers: JOINT_NOW, services: true, assignedStaff: { select: { staffId: true, retainedForPeriodId: true } } } } },
       });
       if (!job) return { ok: false, error: "Audit job not found." };
-      scopeJob(job);
+      await scopeJob(tx, job);
       const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
       if (!canRecordSecretarialFor(actor, { ...job.client, assignedStaffIds })) {
         return {

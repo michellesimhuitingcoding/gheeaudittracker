@@ -1,7 +1,10 @@
 import type { Prisma } from "@/generated/prisma/client";
+import type { Role } from "@/generated/prisma/enums";
+import { isManagerOf, withJoint } from "@/lib/clients/manager-of";
 import { recordAudit } from "@/lib/audit";
+import { isManagerRole } from "@/lib/roles";
 import { db } from "@/lib/db";
-import { snapshotTeam, unfinishedPeriods } from "@/lib/periods/team";
+import { snapshotTeam, unfinishedPeriodWhere, unfinishedPeriods } from "@/lib/periods/team";
 
 type Tx = Prisma.TransactionClient;
 
@@ -10,7 +13,9 @@ type Tx = Prisma.TransactionClient;
 // The company's standing team (its person in charge and assisting staff) is the normal portfolio assignment and is carried
 // forward by itself. When it changes while an older period still has unfinished work, the people that period's newest team
 // record names, and who are not on the standing team any more, keep their access to the company as assisting staff marked
-// with that period (ClientAssignedStaff.retainedForPeriodId). Every permission check, list and notification already reads the
+// with the earliest such period (ClientAssignedStaff.retainedForPeriodId). That row is one per person and gives company-level
+// viewing; the right to act on each job is decided per job from that job's own period team (periods/on-job.ts), so a person
+// with two or more unfinished older periods keeps all of them. Every permission check, list and notification already reads the
 // assisting staff, so they keep working with no change there. The company's team screens show only the standing team.
 //
 // Access ends by itself: when the period has no unfinished work left, when the person is deactivated, or when a deliberate
@@ -46,6 +51,15 @@ export async function syncRetainedAccess(tx: Tx, clientId: string, actorId: stri
   return { kept: missing.length, ended: stale.length };
 }
 
+// Moving older unfinished jobs to the new team is a deliberate decision of the company's own Manager (primary or joint), or of
+// the company's own Partner, who supervises that Manager (an existing right). Anyone else may change the standing team, but the
+// older jobs then stay with the people recorded for them.
+export function mayHandOverOlderJobs(actor: { id: string; role: Role }, client: { managerId: string | null; partnerId?: string | null; jointManagers?: { staffId: string }[] }): boolean {
+  if (isManagerRole(actor.role)) return isManagerOf(actor.id, withJoint(client));
+  return actor.role === "PARTNER" && client.partnerId === actor.id;
+}
+export const HANDOVER_REFUSED = "Only the company's Manager or Partner can move the older unfinished jobs to the new team. Save without that tick, or ask them.";
+
 // A deliberate handover: the new standing team also takes over every older unfinished period, so nobody is kept on.
 export async function handOverOlderPeriods(tx: Tx, clientId: string, actorId: string): Promise<number> {
   const open = await unfinishedPeriods(tx, clientId);
@@ -65,7 +79,7 @@ export async function afterTeamChange(tx: Tx, clientId: string, actorId: string,
 export async function syncAllRetainedAccess(): Promise<number> {
   const withRetained = await db.clientAssignedStaff.findMany({ where: { retainedForPeriodId: { not: null } }, select: { clientId: true }, distinct: ["clientId"] });
   const withOpen = await db.financialPeriod.findMany({
-    where: { teams: { some: {} }, OR: [{ auditJobs: { some: { archivedAt: null, OR: [{ stage: null }, { stage: { not: "DESPATCH" } }] } } }, { taxJobs: { some: { stage: { not: "DONE" } } } }] },
+    where: { teams: { some: {} }, ...unfinishedPeriodWhere },
     select: { clientId: true },
     distinct: ["clientId"],
   });

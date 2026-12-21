@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MANAGER_CHANGE_REASON_ERROR, managerChangeReasonOf, recordManagerChange } from "@/lib/clients/managers";
 import { JOINT_NOW } from "@/lib/clients/manager-of";
+import { HANDOVER_REFUSED, handOverOlderPeriods, mayHandOverOlderJobs, syncRetainedAccess } from "@/lib/periods/access";
 import { endJointTermIfNowPrimary } from "@/lib/clients/managers";
 import { confirmOutstandingError, notifyOutstandingBill, outstandingBill } from "@/lib/clients/outstanding";
 import { isAuditable } from "@/lib/jobs/service";
@@ -287,6 +288,7 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
       });
       if (!current) return { ok: false, error: "Client not found." };
       if (!canEditClient(actor, current)) return { ok: false, error: "You do not have permission to edit this client." };
+      if (options.moveOlderJobs && !mayHandOverOlderJobs(actor, current)) return { ok: false, error: HANDOVER_REFUSED };
       // Only some roles change the identity; anyone else's save keeps what is there.
       if (!canEditIdentity(actor)) {
         const { name, entityType, regNo, tin, fyeDay, fyeMonth, incorporationDate, contactName, contactPhone, contactEmail, address } = current;
@@ -361,7 +363,15 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
         clientAuditView({ ...data, paymentStatus, investmentHolding: data.investmentHolding === undefined ? current.investmentHolding : data.investmentHolding }, names),
         AUDIT_VIEW_FIELDS,
       );
-      if (Object.keys(changes).length === 0) return { ok: true, message: "No changes to save." };
+      if (Object.keys(changes).length === 0) {
+        // Nothing else changed, but the Manager asked to move the older unfinished jobs to the current team: do only that, recorded.
+        if (options.moveOlderJobs) {
+          const moved = await handOverOlderPeriods(tx, id, actor.id);
+          await syncRetainedAccess(tx, id, actor.id);
+          return { ok: true, message: moved > 0 ? `Older unfinished jobs moved to the current team (${moved}).` : "No older unfinished jobs to move." };
+        }
+        return { ok: true, message: "No changes to save." };
+      }
 
       const { signingPartnerIds, assignedStaffIds, ...fields } = data;
       if (managerChanged && managerReason) await recordManagerChange(tx, actor.id, id, current.managerId, data.managerId ?? null, managerReason);

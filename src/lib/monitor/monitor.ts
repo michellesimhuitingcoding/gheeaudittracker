@@ -123,6 +123,22 @@ export function assess(audit: AuditItem | null, tax: readonly TaxItem[], today: 
   };
 }
 
+export type PeriodUrgency = { label: string; overdue: boolean };
+
+// Adds every older open period and every step still owed after filing to a company's urgency, so the flag never rests on the
+// newest job alone. An older period still open is amber; red once its own due date has passed. A step owed after filing
+// (MBRS after the audit, MITRS after Form C or PT) is amber and is also kept apart, so it can be shown on its own line.
+export function withPeriodUrgency(base: Assessment, backlog: readonly PeriodUrgency[], afterFiling: readonly string[]): Assessment & { afterFiling: string[] } {
+  const out = { ...base, reasons: [...base.reasons], afterFiling: [...afterFiling] };
+  for (const period of backlog) {
+    out.flag = worse(out.flag, period.overdue ? "red" : "amber");
+    if (period.overdue) out.overdue = true;
+    out.reasons.push(`${period.label}: older period still open${period.overdue ? ", past its due date" : ""}`);
+  }
+  if (afterFiling.length > 0) out.flag = worse(out.flag, "amber");
+  return out;
+}
+
 type People = {
   managerId: string | null;
   jointManagerIds?: string[];

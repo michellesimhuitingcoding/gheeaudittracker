@@ -816,3 +816,10 @@ A company with Change of auditor, being struck off or wound up, or removed from 
   - A filed Form C is complete; MITRS is then the outstanding step.
   - A period filter follows the chosen service.
 - **Open jobs**: a return counts as opened only for its exact period end, so a second period ending in the same calendar year is listed.
+
+### Multi-period access (21/12/2026)
+
+- A person still named on several older unfinished periods keeps all of them, and gains nothing on a newer period.
+- Rights on an older job end when that job's period is finished. For tax, that means despatch recorded or marked not needed, not only Done. Company viewing ends when the last one finishes.
+- Older jobs move to a new team only when the company's Manager or Partner chooses to, and the move is recorded. Opening a job or a Form C never re-records an older period's team.
+- Monitor urgency counts every older open period (red once past its due date). MBRS and MITRS still owed after filing are shown under "After filing".

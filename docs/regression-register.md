@@ -145,3 +145,17 @@ Each row below was reproduced as a failing test on commit `585c382` and passes a
 Monitor's status is now built by `src/lib/monitor/engagement-service.ts` (was inline in the page) so it can be tested against the database. Behaviour otherwise unchanged.
 Full run: 426 unit, 310 database, ESLint clean, build OK. No schema change. Browser: Monitor for Partner, Manager and Master Admin with service and period filters and page 2, 12 of 12.
 Not changed, by design: viewing. People kept on for an older period may still open the company and read its other jobs; they can no longer act on them. Managers and Partners keep company-level rights.
+
+## Multi-period retained access and Monitor urgency (21/12/2026)
+
+| ID | Finding | Fix | Evidence |
+|---|---|---|---|
+| MP1 | A person kept on for two or more older unfinished periods could act on only one (one assignment row per person and company). | The row is the company-level viewing grant only. The right to act on a job comes from the newest team recorded for that job's own period, while that period is unfinished. Any number of older periods work; unrelated newer periods give nothing. | `multi-period.db.test.ts` (FY2024 + FY2025 Senior A, FY2026 Senior B); failed on `2a1e806` |
+| MP2 | Tax work counted as unfinished until stage Done, so a Form B (or other return with closing steps) at Despatch kept older access open forever. | One shared rule, `unfinishedPeriodWhere`, uses the open-tax-job rule: complete once despatch is recorded or marked not needed. | `multi-period.db.test.ts` (Form B FY2024 despatched, FY2025 no despatch) |
+| MP3 | Opening a Form C automatically (and opening a job with no team chosen) re-recorded the period's team as today's team: a silent handover of the older job. | An automatic opening records a team only for a period that has none. A team chosen by the Manager at opening still applies. | `enforcement.db.test.ts` |
+| MP4 | Anyone who could edit the company could tick "move older jobs". | Only the company's Manager (primary or joint) or the company's own Partner. The move is recorded (period team record HANDOVER plus audit log). A Manager can now make the move on its own, without another change on the company. | `multi-period.db.test.ts`; existing Partner handover tests still pass |
+| MU1 | Monitor urgency used only the newest open audit. | Every open period older than the latest ended period raises the flag: amber; red and overdue once its own due date (after any SSM extension) has passed. | `engagement.test.ts`, `obligations.db.test.ts` |
+| MU2 | MBRS still owed after a complete audit, and MITRS after a filed Form C or PT, were not shown as urgent. | Listed apart on the Monitor row under "After filing", amber. | `engagement.test.ts`, `obligations.db.test.ts` |
+
+Full run: 427 unit, 316 database, ESLint clean, build OK. No schema change. Monitor browser check 12 of 12.
+Kept: company-level viewing for kept-on staff; fee and Away-reason restrictions unchanged.

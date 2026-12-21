@@ -54,7 +54,7 @@ export async function recordDespatch(actor: Actor, jobId: string, input: unknown
       include: { client: { include: { assignedStaff: { select: { staffId: true, retainedForPeriodId: true } }, jointManagers: JOINT_NOW } } },
     });
     if (!job) return { ok: false, error: "Audit job not found." };
-    scopeJob(job);
+    await scopeJob(tx, job);
     const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
     if (!canViewClient(actor, { ...job.client, assignedStaffIds })) {
       return { ok: false, error: "You do not have permission to update this job." };
@@ -95,7 +95,7 @@ export async function recordTaxDespatch(actor: Actor, taxJobId: string, input: u
       include: { client: { include: { assignedStaff: { select: { staffId: true, retainedForPeriodId: true } }, jointManagers: JOINT_NOW } } },
     });
     if (!job) return { ok: false, error: "Tax job not found." };
-    scopeJob(job);
+    await scopeJob(tx, job);
     const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
     if (!canViewClient(actor, { ...job.client, assignedStaffIds })) {
       return { ok: false, error: "You do not have permission to update this job." };
@@ -128,7 +128,7 @@ export async function recordNoDespatch(actor: Actor, jobId: string, input: unkno
   return db.$transaction(async (tx) => {
     const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: { client: { include: { assignedStaff: { select: { staffId: true, retainedForPeriodId: true } }, jointManagers: JOINT_NOW } } } });
     if (!job) return { ok: false, error: "Audit job not found." };
-    scopeJob(job);
+    await scopeJob(tx, job);
     if (!canViewClient(actor, { ...job.client, assignedStaffIds: job.client.assignedStaff.map((row) => row.staffId) })) {
       return { ok: false, error: "You do not have permission to update this job." };
     }
@@ -148,7 +148,7 @@ export async function recordTaxNoDespatch(actor: Actor, taxJobId: string, input:
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: taxJobId }, include: { client: { include: { assignedStaff: { select: { staffId: true, retainedForPeriodId: true } }, jointManagers: JOINT_NOW } } } });
     if (!job) return { ok: false, error: "Tax job not found." };
-    scopeJob(job);
+    await scopeJob(tx, job);
     if (!canViewClient(actor, { ...job.client, assignedStaffIds: job.client.assignedStaff.map((row) => row.staffId) })) {
       return { ok: false, error: "You do not have permission to update this job." };
     }

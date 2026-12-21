@@ -122,7 +122,7 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
         changes: needed.length > 0 ? { year, counts: needed.join(", ") } : { year },
       });
       const older = team.success ? await saveTeam(tx, actor.id, clientId, team.data, client, periodId) : [];
-      await snapshotTeam(tx, clientId, periodId, "OPENED", actor.id);
+      await snapshotTeam(tx, clientId, periodId, "OPENED", actor.id, { onlyIfNone: !team.success });
       const people = await tx.client.findUniqueOrThrow({
         where: { id: clientId },
         select: {
@@ -244,7 +244,7 @@ export async function completeAdminStep(actor: Actor, jobId: string, step: unkno
     async (tx) => {
       const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: closingJobInclude });
       if (!job) return { ok: false, error: "Audit job not found." };
-      scopeJob(job);
+      await scopeJob(tx, job);
       const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
       if (!canViewClient(actor, { ...withJoint(job.client), assignedStaffIds })) {
         return { ok: false, error: "You do not have permission to update this job." };
@@ -283,7 +283,7 @@ async function applyStageMove(actor: Actor, jobId: string, change: StageChange):
         },
       });
       if (!job) return { ok: false, error: "Audit job not found." };
-      scopeJob(job);
+      await scopeJob(tx, job);
 
       const signingPartnerIds = job.client.signingPartners.map((row) => row.partnerId);
       const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);

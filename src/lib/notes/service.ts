@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { rowsOnJob } from "@/lib/periods/on-job";
+import { namedForPeriod, rowsOnJob } from "@/lib/periods/on-job";
 import { JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
@@ -44,7 +44,7 @@ export async function addInternalNote(
       : taxJobId
         ? await tx.taxJob.findUnique({ where: { id: taxJobId }, select: { periodId: true } })
         : null;
-    if (jobId || taxJobId) client.assignedStaff = rowsOnJob(client.assignedStaff, onJob?.periodId ?? null);
+    if (jobId || taxJobId) client.assignedStaff = rowsOnJob(client.assignedStaff, await namedForPeriod(tx, onJob?.periodId));
     const assignedStaffIds = client.assignedStaff.map((row) => row.staffId);
     if (!canViewClient(actor, { ...withJoint(client), assignedStaffIds })) {
       return { ok: false, error: "You do not have permission to add notes to this client." };

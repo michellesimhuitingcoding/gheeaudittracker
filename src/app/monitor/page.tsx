@@ -35,6 +35,7 @@ import {
   MONITOR_FILTERS,
   MONITOR_FILTER_LABELS,
   assess,
+  withPeriodUrgency,
   byUrgency,
   canViewMonitor,
   matchesMonitorFilter,
@@ -159,7 +160,8 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
         quietDays: taxQuietDays({ stage: row.stage, dueDate: iso(row.dueDate) }, todayInMyt(last), today),
       };
     });
-    const result = assess(audit, tax, today);
+    // Urgency covers every open period (older backlog too) and the steps still owed after filing, not only the newest job.
+    const result = withPeriodUrgency(assess(audit, tax, today), engagement.backlog, engagement.afterFiling);
     const next = nextTaxDue(client.taxJobs, today);
     return {
       client,
@@ -370,6 +372,14 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
                       {reason}
                     </span>
                   ))}
+                  {row.afterFiling.length > 0 && (
+                    <span className="mt-1 flex flex-col gap-0.5 rounded border border-gold px-1.5 py-1 text-xs text-gold-ink">
+                      <span className="font-semibold">After filing</span>
+                      {row.afterFiling.map((step) => (
+                        <span key={step}>{step}</span>
+                      ))}
+                    </span>
+                  )}
                 </div>
               </td>
               <td className="align-top">

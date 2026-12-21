@@ -78,6 +78,9 @@ describe("people kept on for an older period act only on that period (database)"
     // Form C opens from the audit, as it does when the audit is final.
     expect(await db.$transaction((tx) => openFormCForAudit(tx, manager.id, clientId, 2025, old.id))).toBe(true);
     expect(await db.$transaction((tx) => openFormCForAudit(tx, manager.id, clientId, 2026, recent.id))).toBe(true);
+    // Opening the FY2025 Form C automatically must not re-record FY2025 under today's team (a silent transfer).
+    const t25 = await db.periodTeam.findFirstOrThrow({ where: { periodId: old.periodId! }, orderBy: { recordedAt: "desc" } });
+    expect(t25.seniorId).toBe(oldPic.id);
     expect(await createTaxJob(manager, clientId, { form: "FORM_E", year: 2026 })).toMatchObject({ ok: true });
     const c25 = await db.taxJob.findFirstOrThrow({ where: { clientId, form: "FORM_C", periodEnd: new Date("2025-12-31T00:00:00Z") } });
     const c26 = await db.taxJob.findFirstOrThrow({ where: { clientId, form: "FORM_C", periodEnd: new Date("2026-12-31T00:00:00Z") } });

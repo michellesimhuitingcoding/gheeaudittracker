@@ -3,6 +3,7 @@ import { freezeOpenPeriods } from "@/lib/periods/team";
 import { z } from "zod";
 import { MANAGER_CHANGE_REASON_ERROR, managerChangeReasonOf, recordManagerChange } from "@/lib/clients/managers";
 import { JOINT_NOW } from "@/lib/clients/manager-of";
+import { HANDOVER_REFUSED, mayHandOverOlderJobs } from "@/lib/periods/access";
 import { endJointTermIfNowPrimary } from "@/lib/clients/managers";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
@@ -53,6 +54,8 @@ export async function bulkAssignClients(actor: Actor, input: unknown): Promise<R
     if (clients.length !== ids.length) return { ok: false, error: "A chosen client no longer exists." };
     const blocked = clients.find((client) => !canEditClient(actor, client));
     if (blocked) return { ok: false, error: `You do not have permission to edit ${blocked.name}.` };
+    const notManager = parsed.data.moveOlderJobs ? clients.find((client) => !mayHandOverOlderJobs(actor, client)) : undefined;
+    if (notManager) return { ok: false, error: `${notManager.name}: ${HANDOVER_REFUSED}` };
 
     const people = [seniorId, managerId, ...clients.flatMap((client) => [client.seniorId, client.managerId])].filter(
       (value): value is string => Boolean(value),

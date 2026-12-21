@@ -60,7 +60,7 @@ async function loggableJob(
     include: { client: { include: { assignedStaff: true, signingPartners: true, jointManagers: JOINT_NOW } } },
   });
   if (!job) return { error: "Job not found." };
-  scopeJob(job);
+  await scopeJob(tx, job);
   if (isNew && job.client.removedAt) return { error: REMOVED };
   const assigned = isAssignedToClient(actor.id, {
     ...withJoint(job.client),
@@ -92,7 +92,7 @@ async function loggableTaxJob(
     include: { client: { include: { assignedStaff: true, signingPartners: true, jointManagers: JOINT_NOW } } },
   });
   if (!job) return { error: "Job not found." };
-  scopeJob(job);
+  await scopeJob(tx, job);
   if (isNew && job.client.removedAt) return { error: REMOVED };
   const assigned = isAssignedToClient(actor.id, {
     ...withJoint(job.client),
