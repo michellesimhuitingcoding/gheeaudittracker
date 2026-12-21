@@ -102,7 +102,7 @@ describe("joint Managers (database)", () => {
   it("ends the joint term when that person becomes the primary Manager", async () => {
     const co = await company();
     await addJointManager(partner, co.id, joint.id, "Shared");
-    expect(await bulkAssignClients(partner, { clientIds: [co.id], managerId: joint.id })).toMatchObject({ ok: true });
+    expect(await bulkAssignClients(partner, { clientIds: [co.id], managerId: joint.id, managerChangeReason: "Handover" })).toMatchObject({ ok: true });
     expect(await currentJointManagerIds(db, co.id)).toEqual([]);
     expect((await db.client.findUniqueOrThrow({ where: { id: co.id } })).managerId).toBe(joint.id);
     expect(await db.clientJointManager.findFirstOrThrow({ where: { clientId: co.id, staffId: joint.id } })).toMatchObject({ endReason: "Became the primary Manager" });

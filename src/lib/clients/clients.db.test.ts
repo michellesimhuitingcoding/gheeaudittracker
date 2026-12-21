@@ -195,8 +195,12 @@ describe("clients (database)", () => {
       ok: false,
       fieldErrors: { partnerId: [expect.any(String)] },
     });
-    expect(await updateClient(partner2, id, toOther)).toMatchObject({ ok: true });
-    expect(await updateClient(admin, id, { ...input, managerId: manager.id })).toMatchObject({ ok: true });
+    // The change needs a reason, which is kept with who made it.
+    expect(await updateClient(partner2, id, toOther)).toMatchObject({ ok: false, fieldErrors: { managerChangeReason: [expect.any(String)] } });
+    expect(await updateClient(partner2, id, toOther, { managerChangeReason: "ab" })).toMatchObject({ ok: false });
+    expect(await updateClient(partner2, id, toOther, { managerChangeReason: "Handover" })).toMatchObject({ ok: true });
+    expect(await db.clientManagerChange.findFirstOrThrow({ where: { clientId: id } })).toMatchObject({ reason: "Handover", changedById: partner2.id, toId: otherManager.id });
+    expect(await updateClient(admin, id, { ...input, managerId: manager.id }, { managerChangeReason: "Handover back" })).toMatchObject({ ok: true });
     // Saving with the Manager unchanged is still fine.
     expect(await updateClient(manager, id, { ...input, contactPhone: "082-333444" })).toMatchObject({ ok: true });
   });
@@ -215,7 +219,7 @@ describe("clients (database)", () => {
     const leaving = await staff("MANAGER", "Leaving Manager");
     const { id, input } = await newClient({ managerId: leaving.id });
     await db.staff.update({ where: { id: leaving.id }, data: { active: false } });
-    expect(await updateClient(intake, id, { ...input, managerId: leaving.id, contactName: "Ah Seng" })).toMatchObject({
+    expect(await updateClient(intake, id, { ...input, managerId: leaving.id, contactName: "Ah Seng" }, { managerChangeReason: "Handover" })).toMatchObject({
       ok: true,
       message: "Changes saved.",
     });
@@ -307,9 +311,9 @@ describe("bulk assign (database)", () => {
   it("lets only Audit Administrative, its assistant, a Partner or Master Admin move clients to another Manager", async () => {
     const a = await newClient();
     expect(await bulkAssignClients(manager, { clientIds: [a.id], managerId: otherManager.id })).toMatchObject({ ok: false });
-    expect(await bulkAssignClients(partner, { clientIds: [a.id], managerId: otherManager.id })).toMatchObject({ ok: true });
+    expect(await bulkAssignClients(partner, { clientIds: [a.id], managerId: otherManager.id, managerChangeReason: "Handover" })).toMatchObject({ ok: true });
     expect((await db.client.findUniqueOrThrow({ where: { id: a.id } })).managerId).toBe(otherManager.id);
-    expect(await bulkAssignClients(admin, { clientIds: [a.id], managerId: manager.id })).toMatchObject({ ok: true });
+    expect(await bulkAssignClients(admin, { clientIds: [a.id], managerId: manager.id, managerChangeReason: "Handover" })).toMatchObject({ ok: true });
   });
 
   it("refuses Juniors as the actor and people with the wrong role as PIC", async () => {

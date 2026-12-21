@@ -19,7 +19,18 @@ export type TermRow = {
   addedBy: string | null;
   endedBy: string | null;
 };
-export type PrimaryRow = { at: string; from: string | null; to: string | null; by: string | null };
+export type TeamAtChange = { personInCharge: string | null; assignedStaff: string[]; partner: string | null; jointManagers: string[] };
+export type PrimaryRow = {
+  at: string;
+  from: string | null;
+  to: string | null;
+  // Reason, who made the change and the team at the time: only for those who may change Managers, and only where it was
+  // recorded. Changes made before reasons were required show no reason (none is made up).
+  by: string | null;
+  reason: string | null;
+  team: TeamAtChange | null;
+  recorded: boolean;
+};
 
 export type ManagerCard = {
   primary: string | null;
@@ -60,19 +71,34 @@ export async function loadManagerCard(viewer: { role: Role }, client: { id: stri
     };
   });
 
-  // The primary Manager's history is in the audit log: every change of Manager was recorded with who made it.
+  // Changes since reasons were required are kept in full. Older changes come from the audit log, which has no reason.
+  const kept = await db.clientManagerChange.findMany({
+    where: { clientId: client.id },
+    orderBy: [{ changedAt: "desc" }, { id: "desc" }],
+    include: { from: { select: { name: true } }, to: { select: { name: true } }, changedBy: { select: { name: true } } },
+  });
+  const primaryChanges: PrimaryRow[] = kept.map((row) => ({
+    at: iso(row.effectiveOn),
+    from: row.from?.name ?? null,
+    to: row.to?.name ?? null,
+    by: canManage ? row.changedBy.name : null,
+    reason: canManage ? row.reason : null,
+    team: canManage ? (row.team as TeamAtChange) : null,
+    recorded: true,
+  }));
   const changes = await db.auditLog.findMany({
     where: { entityType: "Client", entityId: client.id, action: "CLIENT_UPDATED" },
     orderBy: [{ at: "desc" }, { id: "desc" }],
     select: { at: true, changes: true, actor: { select: { name: true } } },
   });
-  const primaryChanges: PrimaryRow[] = [];
   for (const entry of changes) {
     const manager = (entry.changes as Record<string, { from?: string | null; to?: string | null }> | null)?.manager;
-    if (manager && typeof manager === "object" && "to" in manager) {
-      primaryChanges.push({ at: entry.at.toISOString().slice(0, 10), from: manager.from ?? null, to: manager.to ?? null, by: canManage ? (entry.actor?.name ?? null) : null });
-    }
+    if (!manager || typeof manager !== "object" || !("to" in manager)) continue;
+    // The same change is also in the log: skip it when it was saved together with a kept record.
+    if (kept.some((row) => Math.abs(row.changedAt.getTime() - entry.at.getTime()) < 10_000)) continue;
+    primaryChanges.push({ at: iso(entry.at), from: manager.from ?? null, to: manager.to ?? null, by: canManage ? (entry.actor?.name ?? null) : null, reason: null, team: null, recorded: false });
   }
+  primaryChanges.sort((x, y) => y.at.localeCompare(x.at));
 
   const open = terms.filter((term) => term.state !== "ended");
   const taken = new Set([client.managerId, ...open.map((term) => term.staffId)]);

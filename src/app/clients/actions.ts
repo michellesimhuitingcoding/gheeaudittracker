@@ -36,7 +36,7 @@ export async function createClientAction(_prev: FormState, formData: FormData): 
 
 export async function updateClientAction(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  return refresh(await updateClient(actor, id, clientFormValues(formData), { confirmOutstanding: formData.get("confirmOutstanding") === "on" }));
+  return refresh(await updateClient(actor, id, clientFormValues(formData), { confirmOutstanding: formData.get("confirmOutstanding") === "on", managerChangeReason: formData.get("managerChangeReason") }));
 }
 
 export async function changePaymentStatusAction(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -130,6 +130,7 @@ export async function bulkAssignAction(_prev: FormState, formData: FormData): Pr
       clientIds: formData.getAll("clientIds").map(String),
       seniorId: bulkValue(formData.get("seniorId")),
       managerId: bulkValue(formData.get("managerId")),
+      managerChangeReason: formData.get("managerChangeReason"),
     }),
   );
 }

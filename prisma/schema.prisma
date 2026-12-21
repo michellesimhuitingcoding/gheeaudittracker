@@ -72,6 +72,9 @@ model Staff {
   jointManagerOf        ClientJointManager[]   @relation("JointManagerStaff")
   jointManagersAdded    ClientJointManager[]   @relation("JointManagerAddedBy")
   jointManagersEnded    ClientJointManager[]   @relation("JointManagerEndedBy")
+  managerChangesFrom    ClientManagerChange[]  @relation("ManagerChangeFrom")
+  managerChangesTo      ClientManagerChange[]  @relation("ManagerChangeTo")
+  managerChangesMade    ClientManagerChange[]  @relation("ManagerChangeBy")
   createdAuditJobs      AuditJob[]
   createdTaxJobs        TaxJob[]               @relation("TaxJobCreatedBy")
   editedTaxDueDates     TaxJob[]               @relation("TaxDueDateEditedBy")
@@ -269,6 +272,7 @@ model Client {
   signingPartners  ClientSigningPartner[]
   assignedStaff    ClientAssignedStaff[]
   jointManagers    ClientJointManager[]
+  managerChanges   ClientManagerChange[]
   externalAuditors ExternalAuditor[]
   auditJobs        AuditJob[]
   taxJobs          TaxJob[]
@@ -348,6 +352,25 @@ model ClientJointManager {
   @@index([clientId, staffId])
   @@index([staffId, endsOn])
   @@index([clientId, endsOn])
+}
+
+model ClientManagerChange {
+  id          String   @id @default(cuid())
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  fromId      String?
+  from        Staff?   @relation("ManagerChangeFrom", fields: [fromId], references: [id], onDelete: Restrict)
+  toId        String?
+  to          Staff?   @relation("ManagerChangeTo", fields: [toId], references: [id], onDelete: Restrict)
+  effectiveOn DateTime @db.Date
+  reason      String
+  changedById String
+  changedBy   Staff    @relation("ManagerChangeBy", fields: [changedById], references: [id], onDelete: Restrict)
+  changedAt   DateTime @default(now())
+  // Who was on the company's team the moment before the change (names, kept as they were).
+  team        Json
+
+  @@index([clientId, changedAt])
 }
 
 // Outside audit firms — recorded only, they never log in.

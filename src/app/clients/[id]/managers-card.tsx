@@ -169,29 +169,47 @@ export function ManagersCardBody({
               ))}
             </tbody>
           </table>
-          <table className="w-full min-w-[32rem] text-left text-sm">
+          <table className="w-full min-w-[40rem] text-left text-sm">
             <thead>
               <tr className="text-xs text-navy/80">
-                <th className="pr-3">Primary Manager changed</th>
-                <th className="pr-3">From</th>
-                <th className="pr-3">To</th>
-                {card.canManage && <th>By</th>}
+                <th className="pr-3">Primary Manager changed on</th>
+                <th className="pr-3">Previous Manager</th>
+                <th className="pr-3">New Manager</th>
+                {card.canManage && <th className="pr-3">Reason</th>}
+                {card.canManage && <th className="pr-3">Made by</th>}
+                {card.canManage && <th>Team at the time</th>}
               </tr>
             </thead>
             <tbody>
               {card.primaryChanges.length === 0 && (
                 <tr>
-                  <td colSpan={card.canManage ? 4 : 3} className="py-1 text-navy/80">
+                  <td colSpan={card.canManage ? 6 : 3} className="py-1 text-navy/80">
                     No change of primary Manager recorded.
                   </td>
                 </tr>
               )}
               {card.primaryChanges.map((row, index) => (
-                <tr key={index} className="border-t border-line">
+                <tr key={index} className="border-t border-line align-top">
                   <td className="py-1 pr-3 whitespace-nowrap">{show(row.at)}</td>
                   <td className="py-1 pr-3">{row.from ?? "—"}</td>
                   <td className="py-1 pr-3">{row.to ?? "—"}</td>
-                  {card.canManage && <td className="py-1">{row.by ?? "—"}</td>}
+                  {card.canManage && <td className="py-1 pr-3">{row.recorded ? row.reason : <span className="text-navy/80">Not recorded (made before reasons were kept)</span>}</td>}
+                  {card.canManage && <td className="py-1 pr-3">{row.by ?? "—"}</td>}
+                  {card.canManage && (
+                    <td className="py-1 text-xs">
+                      {row.team ? (
+                        <>
+                          PIC: {row.team.personInCharge ?? "—"}
+                          <br />
+                          Assisting: {row.team.assignedStaff.join(", ") || "—"}
+                          <br />
+                          Joint: {row.team.jointManagers.join(", ") || "—"}
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

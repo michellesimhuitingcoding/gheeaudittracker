@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MANAGER_CHANGE_REASON_ERROR, managerChangeReasonOf, recordManagerChange } from "@/lib/clients/managers";
 import { JOINT_NOW } from "@/lib/clients/manager-of";
 import { endJointTermIfNowPrimary } from "@/lib/clients/managers";
 import { confirmOutstandingError, notifyOutstandingBill, outstandingBill } from "@/lib/clients/outstanding";
@@ -268,7 +269,7 @@ export async function changePaymentStatus(actor: Actor, id: string, status: unkn
   });
 }
 
-export async function updateClient(actor: Actor, id: string, input: unknown, options: { confirmOutstanding?: boolean } = {}): Promise<Result> {
+export async function updateClient(actor: Actor, id: string, input: unknown, options: { confirmOutstanding?: boolean; managerChangeReason?: unknown } = {}): Promise<Result> {
   const parsed = clientSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const data = parsed.data;
@@ -316,6 +317,10 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
           };
         }
       }
+      // Changing the primary Manager needs a reason, which is kept with the change.
+      const managerChanged = data.managerId !== current.managerId;
+      const managerReason = managerChanged ? managerChangeReasonOf(options.managerChangeReason) : null;
+      if (managerChanged && !managerReason) return { ok: false, fieldErrors: { managerChangeReason: [MANAGER_CHANGE_REASON_ERROR] } };
       const paymentStatus = data.paymentStatus ?? current.paymentStatus;
       if (paymentStatus !== current.paymentStatus && !canChangePaymentStatus(actor)) {
         return { ok: false, fieldErrors: { paymentStatus: ["Only Admin or Master Admin can change the payment status."] } };
@@ -342,6 +347,7 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
       if (Object.keys(changes).length === 0) return { ok: true, message: "No changes to save." };
 
       const { signingPartnerIds, assignedStaffIds, ...fields } = data;
+      if (managerChanged && managerReason) await recordManagerChange(tx, actor.id, id, current.managerId, data.managerId ?? null, managerReason);
       await tx.client.update({
         where: { id },
         data: {
@@ -364,7 +370,7 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
         },
       });
       if (data.managerId && data.managerId !== current.managerId) await endJointTermIfNowPrimary(tx, id, data.managerId, actor.id);
-      await recordAudit(tx, { action: "CLIENT_UPDATED", actorId: actor.id, entityType: "Client", entityId: id, changes });
+      await recordAudit(tx, { action: "CLIENT_UPDATED", actorId: actor.id, entityType: "Client", entityId: id, changes: { ...changes, ...(managerReason ? { managerChangeReason: managerReason } : {}) } });
       const added = [
         ...(data.seniorId && data.seniorId !== current.seniorId ? [data.seniorId] : []),
         ...assignedStaffIds.filter((staffId) => !before.assignedStaffIds.includes(staffId)),

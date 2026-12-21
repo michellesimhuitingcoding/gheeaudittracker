@@ -99,7 +99,7 @@ describe("joint Manager limits and dates (database)", () => {
     const co = await company();
     await db.clientAssignedStaff.create({ data: { clientId: co.id, staffId: junior.id, allocatedById: partner.id } });
     await addJointManager(partner, co.id, joint.id, "Shared");
-    expect(await bulkAssignClients(partner, { clientIds: [co.id], managerId: joint.id })).toMatchObject({ ok: true });
+    expect(await bulkAssignClients(partner, { clientIds: [co.id], managerId: joint.id, managerChangeReason: "Handover" })).toMatchObject({ ok: true });
     const after = await db.client.findUniqueOrThrow({ where: { id: co.id }, include: { assignedStaff: true } });
     expect(after.managerId).toBe(joint.id);
     expect(after.seniorId).toBe(senior.id);
@@ -151,11 +151,36 @@ describe("joint Manager limits and dates (database)", () => {
     }
   });
 
-  it("shows the history of primary Manager changes from the audit log", async () => {
+  it("needs a reason to change the primary Manager, and keeps who, when, why and the team at the time", async () => {
     const co = await company();
-    await bulkAssignClients(partner, { clientIds: [co.id], managerId: spare.id });
+    await db.clientAssignedStaff.create({ data: { clientId: co.id, staffId: junior.id, allocatedById: partner.id } });
+    await addJointManager(partner, co.id, joint.id, "Cover");
+    expect(await bulkAssignClients(partner, { clientIds: [co.id], managerId: spare.id })).toMatchObject({ ok: false, error: expect.stringContaining("reason") });
+    expect(await bulkAssignClients(partner, { clientIds: [co.id], managerId: spare.id, managerChangeReason: "ab" })).toMatchObject({ ok: false });
+    expect((await db.client.findUniqueOrThrow({ where: { id: co.id } })).managerId).toBe(primary.id);
+    expect(await bulkAssignClients(partner, { clientIds: [co.id], managerId: spare.id, managerChangeReason: "Primary resigned" })).toMatchObject({ ok: true });
+
+    const row = await db.clientManagerChange.findFirstOrThrow({ where: { clientId: co.id } });
+    expect(row).toMatchObject({ fromId: primary.id, toId: spare.id, changedById: partner.id, reason: "Primary resigned" });
+    expect(row.effectiveOn.toISOString().slice(0, 10)).toBe(todayInMyt());
+    expect(row.team).toMatchObject({ personInCharge: "JD Senior", assignedStaff: ["JD Junior"], jointManagers: ["JD Joint"] });
+    expect(JSON.stringify((await db.auditLog.findFirstOrThrow({ where: { entityId: co.id, action: "CLIENT_UPDATED" }, orderBy: { at: "desc" } })).changes)).toContain("Primary resigned");
+
     const card = await loadManagerCard(partner, { id: co.id, managerId: spare.id, manager: { name: "JD Spare" } });
-    expect(card.primaryChanges[0]).toMatchObject({ from: "JD Primary", to: "JD Spare", by: "JD Partner" });
+    expect(card.primaryChanges).toHaveLength(1);
+    expect(card.primaryChanges[0]).toMatchObject({ from: "JD Primary", to: "JD Spare", by: "JD Partner", reason: "Primary resigned", recorded: true });
+    for (const viewer of [primary, joint, senior, { id: "x", role: "ADMIN" as Role }]) {
+      const view = await loadManagerCard(viewer, { id: co.id, managerId: spare.id, manager: { name: "JD Spare" } });
+      expect(JSON.stringify(view)).not.toContain("Primary resigned");
+      expect(view.primaryChanges[0]).toMatchObject({ from: "JD Primary", to: "JD Spare", reason: null, by: null, team: null });
+    }
+  });
+
+  it("shows older changes without inventing a reason", async () => {
+    const co = await company();
+    await db.auditLog.create({ data: { action: "CLIENT_UPDATED", actorId: partner.id, entityType: "Client", entityId: co.id, changes: { manager: { from: "Old Manager", to: "JD Primary" } } } });
+    const card = await loadManagerCard(partner, { id: co.id, managerId: primary.id, manager: { name: "JD Primary" } });
+    expect(card.primaryChanges[0]).toMatchObject({ from: "Old Manager", to: "JD Primary", reason: null, recorded: false });
   });
 });
 

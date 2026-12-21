@@ -134,7 +134,7 @@ describe("joint Managers across the modules (database)", () => {
   it("removes a former Manager's access and keeps the history: ended term, primary change, resignation, deactivation", async () => {
     // A transfer of the portfolio: the old primary loses access straight away, the history stays in the audit log.
     const co = await company();
-    expect(await bulkAssignClients(partner, { clientIds: [co.id], managerId: other.id })).toMatchObject({ ok: true });
+    expect(await bulkAssignClients(partner, { clientIds: [co.id], managerId: other.id, managerChangeReason: "Handover" })).toMatchObject({ ok: true });
     const job = await db.auditJob.create({ data: { clientId: co.id, year: 2022, stage: "MANAGER_REVIEW", createdById: primary.id } });
     const move = { fromStage: "MANAGER_REVIEW", reviewNote: "Reviewed", hours: "0", progressNote: "ok", nextAction: "Partner" };
     expect(await moveAuditStage(primary, job.id, move)).toMatchObject({ ok: false });

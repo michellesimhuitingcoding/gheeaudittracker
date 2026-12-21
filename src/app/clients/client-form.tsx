@@ -86,7 +86,10 @@ export function ClientForm({
   // An existing client shows just the names; the choices open on Change, or when one of them is wrong.
   const [changing, setChanging] = useState(!values);
   const [pic, setPic] = useState(values?.seniorId ?? "");
-  const peopleWrong = Boolean(state && !state.ok && ["ownerId", "managerId", "partnerId", "seniorId", "secretarialId", "assignedStaffIds"].some((field) => state.fieldErrors?.[field]));
+  const [manager, setManager] = useState(values?.managerId ?? "");
+  // Changing the primary Manager of an existing company needs a reason, which is kept with the change.
+  const managerChanging = Boolean(values) && manager !== (values?.managerId ?? "");
+  const peopleWrong = Boolean(state && !state.ok && ["ownerId", "managerId", "managerChangeReason", "partnerId", "seniorId", "secretarialId", "assignedStaffIds"].some((field) => state.fieldErrors?.[field]));
   const showPickers = changing || peopleWrong;
   const nameOf = (id: string | null | undefined, list: PersonOption[]) => list.find((person) => person.id === id)?.name ?? "—";
   const assistants = people.assignable.filter((person) => values?.assignedStaffIds.includes(person.id)).map((person) => person.name);
@@ -259,7 +262,7 @@ export function ClientForm({
         </label>
         <label className={labelClass}>
           Manager
-          <select name="managerId" defaultValue={values?.managerId ?? ""} disabled={leadsLocked} className={inputClass}>
+          <select name="managerId" defaultValue={values?.managerId ?? ""} onChange={(event) => setManager(event.target.value)} disabled={leadsLocked} className={inputClass}>
             <option value="">Not assigned</option>
             {people.managers.map((person) => (
               <option key={person.id} value={person.id}>
@@ -271,6 +274,13 @@ export function ClientForm({
           {leadsLocked && <span className="text-xs text-navy/80">Ask Admin or a Partner to change it.</span>}
           <FieldError state={state} name="managerId" />
         </label>
+        {managerChanging && (
+          <label className={`${labelClass} md:col-span-2`}>
+            Why is the Manager changing? (required; kept in the Manager history, seen only by those who may change Managers)
+            <input name="managerChangeReason" required minLength={3} maxLength={200} placeholder="For example: handover after resignation, portfolio rebalanced" className={inputClass} />
+            <FieldError state={state} name="managerChangeReason" />
+          </label>
+        )}
         <label className={labelClass}>
           Partner
           <select name="partnerId" defaultValue={values?.partnerId ?? ""} disabled={leadsLocked} className={inputClass}>

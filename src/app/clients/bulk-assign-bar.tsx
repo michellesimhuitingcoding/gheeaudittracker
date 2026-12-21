@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { FormMessage } from "@/components/form-message";
 import { bulkAssignAction } from "@/app/clients/actions";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
@@ -24,6 +26,7 @@ export function BulkAssignBar({
   onClear: () => void;
 }) {
   const [state, onSubmit, pending] = useFormAction(bulkAssignAction);
+  const [newManager, setNewManager] = useState(false);
   return (
     <form
       onSubmit={onSubmit}
@@ -50,7 +53,7 @@ export function BulkAssignBar({
       {canChangeManager && (
         <label className="flex flex-col gap-1 text-sm text-navy">
           Manager
-          <select name="managerId" defaultValue="" className={selectClass}>
+          <select name="managerId" defaultValue="" onChange={(event) => setNewManager(event.target.value !== "")} className={selectClass}>
             <option value="">Leave as it is</option>
             {managers.map((person) => (
               <option key={person.id} value={person.id}>
@@ -60,17 +63,21 @@ export function BulkAssignBar({
           </select>
         </label>
       )}
+      {canChangeManager && newManager && (
+        <label className="flex min-w-60 flex-1 flex-col gap-1 text-sm text-navy">
+          Reason for the new Manager (required)
+          <input name="managerChangeReason" required minLength={3} maxLength={200} className={selectClass} />
+        </label>
+      )}
       <button type="submit" disabled={pending} className={primaryButtonClass}>
         {pending ? "Saving…" : "Assign"}
       </button>
       <button type="button" onClick={onClear} className={secondaryButtonClass}>
         Clear selection
       </button>
-      {state && (
-        <p role="status" className={`basis-full text-sm ${state.ok ? "text-cobalt" : "text-navy"}`}>
-          {state.ok ? state.message : (state.error ?? "Could not assign.")}
-        </p>
-      )}
+      <div className="basis-full">
+        <FormMessage state={state} />
+      </div>
     </form>
   );
 }

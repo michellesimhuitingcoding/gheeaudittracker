@@ -190,3 +190,40 @@ export async function endJointTermsOfLeaver(tx: Tx, staffId: string, actorId: st
   }
   return terms.length;
 }
+
+// ---- Changing the primary Manager ----
+
+const changeReasonSchema = (value: unknown) => {
+  const text = typeof value === "string" ? value.trim() : "";
+  return text.length >= 3 && text.length <= 200 ? text : null;
+};
+export const managerChangeReasonOf = changeReasonSchema;
+export const MANAGER_CHANGE_REASON_ERROR = "Give a reason for changing the Manager (3 to 200 characters).";
+
+// Keeps the record of a change of primary Manager: who, when it took effect, why, and the team as it stood just before.
+// The change takes effect the day it is saved. Called inside the transaction that changes `Client.managerId`, before it.
+export async function recordManagerChange(tx: Tx, actorId: string, clientId: string, fromId: string | null, toId: string | null, reason: string): Promise<void> {
+  const [client, joint] = await Promise.all([
+    tx.client.findUnique({
+      where: { id: clientId },
+      select: { senior: { select: { name: true } }, partner: { select: { name: true } }, assignedStaff: { select: { staff: { select: { name: true } } } } },
+    }),
+    tx.clientJointManager.findMany({ where: { clientId, ...activeTermWhere() }, select: { staff: { select: { name: true } } } }),
+  ]);
+  await tx.clientManagerChange.create({
+    data: {
+      clientId,
+      fromId,
+      toId,
+      effectiveOn: dayOf(todayInMyt()),
+      reason,
+      changedById: actorId,
+      team: {
+        personInCharge: client?.senior?.name ?? null,
+        assignedStaff: client?.assignedStaff.map((row) => row.staff.name) ?? [],
+        partner: client?.partner?.name ?? null,
+        jointManagers: joint.map((row) => row.staff.name),
+      },
+    },
+  });
+}

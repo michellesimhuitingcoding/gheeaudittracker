@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MANAGER_CHANGE_REASON_ERROR, managerChangeReasonOf, recordManagerChange } from "@/lib/clients/managers";
 import { JOINT_NOW } from "@/lib/clients/manager-of";
 import { endJointTermIfNowPrimary } from "@/lib/clients/managers";
 import type { Role } from "@/generated/prisma/enums";
@@ -33,10 +34,12 @@ export async function bulkAssignClients(actor: Actor, input: unknown): Promise<R
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the selection." };
   const { clientIds, seniorId, managerId } = parsed.data;
   const ids = [...new Set(clientIds)];
+  const managerReason = managerChangeReasonOf((input as { managerChangeReason?: unknown }).managerChangeReason);
 
   if (managerId !== undefined && !canChangeClientLeads(actor)) {
     return { ok: false, error: "Only Admin or a Partner can change the Manager." };
   }
+  if (managerId !== undefined && !managerReason) return { ok: false, error: MANAGER_CHANGE_REASON_ERROR };
 
   return db.$transaction(async (tx) => {
     const clients = await tx.client.findMany({
@@ -79,6 +82,7 @@ export async function bulkAssignClients(actor: Actor, input: unknown): Promise<R
         data.seniorId === undefined
           ? {}
           : { seniorAllocatedById: data.seniorId ? actor.id : null, seniorAllocatedAt: data.seniorId ? new Date() : null };
+      if (data.managerId !== undefined && managerReason) await recordManagerChange(tx, actor.id, client.id, client.managerId, data.managerId, managerReason);
       await tx.client.update({ where: { id: client.id }, data: { ...data, ...allocation } });
       if (data.managerId) await endJointTermIfNowPrimary(tx, client.id, data.managerId, actor.id);
       if (data.seniorId) await tx.clientAssignedStaff.deleteMany({ where: { clientId: client.id, staffId: data.seniorId } });
@@ -87,15 +91,18 @@ export async function bulkAssignClients(actor: Actor, input: unknown): Promise<R
         actorId: actor.id,
         entityType: "Client",
         entityId: client.id,
-        changes: Object.fromEntries(
-          Object.entries(changes).map(([field, value]) => [
-            field,
-            {
-              from: value.from ? (byId.get(value.from)?.name ?? null) : null,
-              to: value.to ? (byId.get(value.to)?.name ?? null) : null,
-            },
-          ]),
-        ),
+        changes: {
+          ...Object.fromEntries(
+            Object.entries(changes).map(([field, value]) => [
+              field,
+              {
+                from: value.from ? (byId.get(value.from)?.name ?? null) : null,
+                to: value.to ? (byId.get(value.to)?.name ?? null) : null,
+              },
+            ]),
+          ),
+          ...(data.managerId !== undefined && managerReason ? { managerChangeReason: managerReason } : {}),
+        },
       });
       if (data.seniorId) {
         await notifyAssignedTeam(tx, actor.id, { id: client.id, name: client.name, managerId: data.managerId ?? client.managerId }, [data.seniorId]);
