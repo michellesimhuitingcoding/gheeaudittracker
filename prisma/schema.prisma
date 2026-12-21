@@ -652,6 +652,7 @@ enum TaxForm {
   CP21
   CP204
   CP204A
+  CP204B
   CP500
   CP37
   CP37A
@@ -761,6 +762,10 @@ model TaxJob {
   reconciledById        String?
   reconciledStamp       String?
   reconciledNote        String?
+  // Basis period confirmation (CP204, CP204A, CP204B, Form C): someone authorised confirmed the dates for a short or long period.
+  basisConfirmedAt      DateTime?
+  basisConfirmedById    String?
+  basisConfirmedNote    String?
   mitrsUploadedAt       DateTime?     @db.Date
   mitrsUploadedById     String?
   mitrsUploadedBy       Staff?        @relation("TaxJobMitrsBy", fields: [mitrsUploadedById], references: [id], onDelete: SetNull)

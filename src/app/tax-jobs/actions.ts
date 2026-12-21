@@ -17,6 +17,7 @@ import {
   answerRevisionReminder,
   completeTaxAdminStep,
   moveTaxStage,
+  confirmBasisPeriod,
   openFormEJobs,
   reconcileFormC,
   startEarlyFormC,
@@ -165,6 +166,13 @@ export async function startEarlyFormCAction(auditJobId: string, ...rest: [FormSt
 export async function reconcileFormCAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   const result = await reconcileFormC(actor, jobId, formData.get("note"));
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function confirmBasisPeriodAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await confirmBasisPeriod(actor, jobId, formData.get("note"));
   if (result.ok) refresh();
   return result;
 }

@@ -57,6 +57,7 @@ export const AUDIT_ACTIONS = {
   PRE_AUDIT_APPROVED: "Pre-Audit approved and job moved to Ready",
   PRE_AUDIT_DEADLINE_CONFIRMED: "Set pre-audit deadline",
   TAX_JOB_CREATED: "Created tax job",
+  TAX_BASIS_CONFIRMED: "Confirmed tax basis period",
   TAX_FORM_C_EARLY_OPENED: "Started Form C early (provisional)",
   TAX_FORM_C_RECONCILED: "Reconciled Form C to the final audit",
   TAX_STAGE_CHANGED: "Moved tax stage",

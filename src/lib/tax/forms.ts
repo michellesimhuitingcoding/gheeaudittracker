@@ -23,6 +23,7 @@ export const TAX_FORM_LABELS: Record<TaxForm, string> = {
   CP21: "CP21",
   CP204: "CP204",
   CP204A: "CP204A",
+  CP204B: "CP204B",
   CP500: "CP500",
   CP37: "CP37",
   CP37A: "CP37A",
@@ -52,6 +53,7 @@ export const TAX_FORM_NAMES: Record<TaxForm, string> = {
   CP21: "Employee leaving Malaysia",
   CP204: "Tax estimate",
   CP204A: "Revised tax estimate",
+  CP204B: "Notification of a change in accounting period",
   CP500: "Instalment payments (individual with business)",
   CP37: "Withholding tax: royalty and interest (section 109)",
   CP37A: "Withholding tax: contract payments to non-residents (section 107A)",
@@ -65,7 +67,7 @@ export const TAX_FORM_NAMES: Record<TaxForm, string> = {
 export const TAX_FORM_GROUPS: { label: string; forms: TaxForm[] }[] = [
   { label: "Annual returns", forms: ["FORM_C", "FORM_PT", "FORM_B", "FORM_BE", "FORM_M", "FORM_P", "FORM_TA", "FORM_TC", "FORM_TF", "FORM_TP"] },
   { label: "Employer", forms: ["FORM_E", "FORM_EA", "CP58", "CP22", "CP22A", "CP21"] },
-  { label: "Tax in advance", forms: ["CP204", "CP204A", "CP500"] },
+  { label: "Tax in advance", forms: ["CP204", "CP204A", "CP204B", "CP500"] },
   { label: "Withholding tax", forms: ["CP37", "CP37A", "CP37D"] },
   { label: "Appeals", forms: ["FORM_Q", "FORM_N"] },
   { label: "Other", forms: ["OTHER"] },
@@ -186,7 +188,7 @@ export const taxStageName = (stage: TaxStage, form: TaxForm, entityType: EntityT
 
 // Forms that can leave the client with tax to pay. Employer and notification forms do not, and CP204
 // is paid by monthly instalments, which are not tracked.
-const NOTHING_TO_PAY: readonly TaxForm[] = ["FORM_E", "FORM_EA", "CP58", "CP22", "CP22A", "CP21", "CP204", "CP204A"];
+const NOTHING_TO_PAY: readonly TaxForm[] = ["FORM_E", "FORM_EA", "CP58", "CP22", "CP22A", "CP21", "CP204", "CP204A", "CP204B"];
 export const recordsTaxPaid = (form: TaxForm): boolean => !NOTHING_TO_PAY.includes(form);
 
 export const isTaxJobFinished = (job: { stage: TaxStage; despatchedAt: Date | null; noDespatch?: boolean }): boolean =>
@@ -215,7 +217,7 @@ export function formEYearToOpen(today: string): number | null {
 
 // Forms that are routine filings: no Partner Review, whoever the client is.
 const NO_PARTNER_REVIEW: readonly TaxForm[] = [
-  "FORM_EA", "CP58", "CP22", "CP22A", "CP21", "CP204", "CP204A", "CP500", "CP37", "CP37A", "CP37D", "OTHER",
+  "FORM_EA", "CP58", "CP22", "CP22A", "CP21", "CP204", "CP204A", "CP204B", "CP500", "CP37", "CP37A", "CP37D", "OTHER",
 ];
 
 // Enterprise and individual clients skip Partner Review, and so do routine filings:

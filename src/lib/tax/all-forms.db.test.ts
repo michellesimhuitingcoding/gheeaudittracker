@@ -30,8 +30,8 @@ beforeAll(async () => {
 const ALL = Object.keys(TAX_FORM_LABELS) as TaxForm[];
 
 describe("every existing tax form type still opens (database)", () => {
-  it("covers all 25 form codes", () => {
-    expect(ALL).toHaveLength(25);
+  it("covers all 26 form codes (the 25 originals plus CP204B)", () => {
+    expect(ALL).toHaveLength(26);
   });
   it("opens each form, with its own identity and the due date the rules give", async () => {
     const co = await company("SDN_BHD");
@@ -42,7 +42,7 @@ describe("every existing tax form type still opens (database)", () => {
       expect(result, form).toMatchObject({ ok: true });
     }
     const jobs = await db.taxJob.findMany({ where: { clientId: co.id } });
-    expect(new Set(jobs.map((job) => job.form)).size).toBe(25);
+    expect(new Set(jobs.map((job) => job.form)).size).toBe(26);
     // Calendar-year forms carry no financial period; year-end forms do.
     for (const form of ["FORM_E", "FORM_EA", "CP58", "FORM_BE", "FORM_M"] as const) expect(jobs.find((job) => job.form === form)?.periodId, form).toBeNull();
     expect(jobs.find((job) => job.form === "FORM_C")?.periodId).not.toBeNull();

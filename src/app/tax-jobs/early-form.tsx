@@ -40,3 +40,21 @@ export function ReconcileForm({ action, label }: { action: Action; label: string
     </form>
   );
 }
+
+export function ConfirmBasisForm({ action }: { action: Action }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-2">
+      <label className={labelClass}>
+        What you relied on (required), for example the public ruling paragraph or the LHDN letter
+        <input name="note" required minLength={3} maxLength={500} className={inputClass} />
+      </label>
+      <div>
+        <button type="submit" disabled={pending} className={primaryButtonClass}>
+          {pending ? "Saving…" : "Confirm these dates"}
+        </button>
+      </div>
+      <FormMessage state={state} />
+    </form>
+  );
+}
