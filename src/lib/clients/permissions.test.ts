@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { managedBy } from "@/lib/clients/manager-of";
 import type { Role } from "@/generated/prisma/enums";
 import {
   canChangeClientLeads,
@@ -63,7 +64,7 @@ describe("client permissions", () => {
     expect(canViewClient(as("MANAGER", "other"), client)).toBe(false);
     // A Manager lists the companies they are primary or joint Manager of, or sourced.
     expect(clientListFilter(as("MANAGER", "mgr"))).toEqual({
-      OR: [{ OR: [{ managerId: "mgr" }, { jointManagers: { some: { staffId: "mgr", endsOn: null } } }] }, { ownerId: "mgr" }],
+      OR: [managedBy("mgr"), { ownerId: "mgr" }],
     });
     expect(canViewClient(as("MANAGER", "jnt"), { ...client, jointManagerIds: ["jnt"] })).toBe(true);
     expect(canViewClient(as("MANAGER", "jnt"), client)).toBe(false);

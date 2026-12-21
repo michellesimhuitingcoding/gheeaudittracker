@@ -1,5 +1,5 @@
 import type { Role } from "@/generated/prisma/enums";
-import { managedBy } from "@/lib/clients/manager-of";
+import { JOINT_NAMED, managedBy } from "@/lib/clients/manager-of";
 import { db } from "@/lib/db";
 import { todayInMyt } from "@/lib/format";
 import { jobsToOpen } from "@/lib/jobs/to-open";
@@ -26,6 +26,7 @@ export async function companiesToOpenFor(viewer: { id: string; role: Role }) {
       seniorId: true,
       managerId: true,
       manager: { select: { name: true } },
+      jointManagers: JOINT_NAMED,
       auditJobs: { select: { year: true, needsStockCount: true, needsCashCount: true, needsPpeSighting: true } },
       taxJobs: { select: { form: true, periodEnd: true } },
     },

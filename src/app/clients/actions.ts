@@ -8,6 +8,7 @@ import { teamFormValues } from "@/lib/clients/team";
 import { openJobs } from "@/lib/jobs/open";
 import { sendAdminWorkBill, sendCompanyBill } from "@/lib/timesheet/billing";
 import { bulkAssignClients } from "@/lib/clients/bulk";
+import { addJointManager, endJointManager } from "@/lib/clients/managers";
 import { clientFormValues, externalAuditorFormValues } from "@/lib/clients/schema";
 import {
   addExternalAuditor,
@@ -131,4 +132,15 @@ export async function bulkAssignAction(_prev: FormState, formData: FormData): Pr
       managerId: bulkValue(formData.get("managerId")),
     }),
   );
+}
+
+// Appointing and ending a joint Manager. The service checks who may.
+export async function addJointManagerAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  return refresh(await addJointManager(actor, clientId, String(formData.get("staffId") ?? ""), formData.get("reason"), formData.get("startsOn")));
+}
+
+export async function endJointManagerAction(clientId: string, staffId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  return refresh(await endJointManager(actor, clientId, staffId, formData.get("reason"), formData.get("endsOn")));
 }

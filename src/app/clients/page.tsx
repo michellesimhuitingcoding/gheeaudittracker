@@ -1,3 +1,4 @@
+import { JOINT_NAMED, managerLabel } from "@/lib/clients/manager-of";
 import type { Metadata } from "next";
 import { openTaxJobWhere, taxStageName } from "@/lib/tax/forms";
 import type { EntityType, TaxForm, TaxStage } from "@/generated/prisma/enums";
@@ -120,6 +121,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
         seniorId: true,
         assignedStaff: { select: { staffId: true, staff: { select: { name: true } } } },
         manager: { select: { name: true } },
+        jointManagers: JOINT_NAMED,
         partner: { select: { name: true } },
         senior: { select: { name: true } },
         owner: { select: { name: true } },
@@ -185,7 +187,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
               updated: updatedLabel(change?.at ?? job.createdAt, change?.by.name ?? null, now),
             }
           : null,
-      manager: client.manager?.name ?? null,
+      manager: managerLabel(client.manager?.name, client.jointManagers),
       partner: client.partner?.name ?? null,
       senior: client.senior?.name ?? null,
       sourcedBy: client.owner.name,

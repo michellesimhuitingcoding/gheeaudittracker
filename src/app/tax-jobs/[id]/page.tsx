@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
+import { JOINT_NAMED, managerLabel, withJoint } from "@/lib/clients/manager-of";
 import Link from "next/link";
 import { recordMitrsAction } from "../../jobs/actions";
 import { MITRS_STAGES, canRecordMitrs } from "@/lib/jobs/completion";
@@ -15,6 +15,7 @@ import {
   TAX_FORM_LABELS,
   checkTaxMove,
   needsTaxReviewNote,
+  isTaxStageRescue,
   ordinalMonth,
   skipsPartnerReview,
   stagesFor,
@@ -83,7 +84,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
       client: {
         include: {
           signingPartners: true,
-          jointManagers: JOINT_NOW,
+          jointManagers: JOINT_NAMED,
           assignedStaff: { include: { staff: { select: { name: true } } } },
           manager: { select: { name: true } },
           senior: { select: { name: true } },
@@ -157,7 +158,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
                   : " · please confirm whether the company has staff")}
             </span>
             <span className="text-sm text-navy/80">
-              Manager {job.client.manager?.name ?? "—"} · PIC {picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name))}
+              Manager {managerLabel(job.client.manager?.name, job.client.jointManagers) ?? "—"} · PIC {picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name))}
             </span>
             <span className="text-sm text-navy/80">{recentWorkText(entries.map((entry) => ({ name: entry.staff.name, date: entry.date })))}</span>
           </div>
@@ -342,6 +343,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             toLabel={label(move.to)}
             needsReviewNote={needsTaxReviewNote(job.stage)}
             submission={move.to === "FILED" ? { today } : undefined}
+            rescue={isTaxStageRescue(viewer.role, job.stage)}
           />
         ) : (
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/80">{move.reason}</p>

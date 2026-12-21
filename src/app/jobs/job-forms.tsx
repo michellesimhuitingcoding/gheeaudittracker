@@ -24,6 +24,7 @@ export function StageMoveForm({
   toLabel,
   needsReviewNote,
   submission,
+  rescue,
 }: {
   action: Action;
   fromStage: string;
@@ -31,6 +32,8 @@ export function StageMoveForm({
   needsReviewNote: boolean;
   // Given when this move is the submission of a tax form: its date is recorded.
   submission?: { today: string };
+  // Master Admin moving the job for the staff who normally would: a reason is needed and goes in the audit log.
+  rescue?: boolean;
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
   const ref = useResetOnSuccess(state);
@@ -81,6 +84,13 @@ export function StageMoveForm({
           Review note (required)
           <textarea name="reviewNote" rows={3} required className={inputClass} />
           <FieldError state={state} name="reviewNote" />
+        </label>
+      )}
+      {rescue && (
+        <label className={`${labelClass} ${span}`}>
+          Why are you moving this job for the staff? (required, kept in the audit log)
+          <input name="rescueReason" required minLength={3} maxLength={200} className={inputClass} />
+          <FieldError state={state} name="rescueReason" />
         </label>
       )}
       <div className={span}>

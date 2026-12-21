@@ -17,6 +17,7 @@ import {
   formEYearToOpen,
   checkTaxMove,
   needsTaxReviewNote,
+  isTaxStageRescue,
   addDays,
   endOfMonthOf,
   ordinalMonth,
@@ -325,6 +326,11 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
     const skip = skipsPartnerReview(job.form, job.client.entityType);
     const check = checkTaxMove(actor, job.stage, team, skip, hasClosingSteps(job.form, job.client.entityType), job.form === "FORM_C", needsMitrs(job.form));
     if (!check.ok) return { ok: false, error: check.reason };
+    // Master Admin moving the job for the staff who normally would must say why. It goes on the job and the audit log.
+    const rescue = isTaxStageRescue(actor.role, job.stage);
+    const rescueReason = rescue ? rescueReasonSchema.safeParse(change.rescueReason) : null;
+    if (rescue && rescueReason && !rescueReason.success) return { ok: false, fieldErrors: { rescueReason: [rescueReason.error.issues[0].message] } };
+    const rescueText = rescueReason?.success ? rescueReason.data : undefined;
     if (needsTaxReviewNote(job.stage) && !change.reviewNote) {
       return { ok: false, fieldErrors: { reviewNote: ["A review note is required to complete a review stage."] } };
     }
@@ -336,7 +342,7 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
     const valid = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && value <= today;
     const submittedOn = submitting ? (change.submittedOn ?? "") : "";
     if (submitting && !valid(submittedOn)) return { ok: false, fieldErrors: { submittedOn: ["Enter the date it was submitted, not in the future."] } };
-    const progressNote = change.progressNote ?? (submitting ? `${TAX_FORM_LABELS[job.form]} submitted.` : `Moved to ${stageName(check.to)}.`);
+    const progressNote = `${change.progressNote ?? (submitting ? `${TAX_FORM_LABELS[job.form]} submitted.` : `Moved to ${stageName(check.to)}.`)}${rescueText ? ` Moved by Master Admin for the staff responsible: ${rescueText}` : ""}`;
     const time = await logTimeWithMove(tx, actor, { taxJobId: jobId }, submittedOn || today, change.hours, progressNote);
     if (time.error) return { ok: false, fieldErrors: { hours: [time.error] } };
     const nextAction = change.nextAction ?? `Continue at ${stageName(check.to)}`;
@@ -384,6 +390,7 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
         progressNote,
         nextAction,
         ...(change.reviewNote ? { reviewNote: change.reviewNote } : {}),
+        ...(rescueText ? { masterAdminRescue: rescueText } : {}),
         ...(submittedOn ? { submittedOn } : {}),
       },
     });

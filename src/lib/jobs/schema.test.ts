@@ -17,6 +17,7 @@ describe("stage change gate", () => {
       hours: 1.5,
       nextAction: "Start pre-audit",
       reviewNote: null,
+      rescueReason: null,
     });
   });
 

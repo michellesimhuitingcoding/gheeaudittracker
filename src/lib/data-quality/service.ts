@@ -1,3 +1,4 @@
+import { JOINT_NOW } from "@/lib/clients/manager-of";
 import { db } from "@/lib/db";
 import type { Role } from "@/generated/prisma/enums";
 import { possibleDuplicates } from "./names";
@@ -34,7 +35,7 @@ export async function dataQualityReport() {
     db.client.findMany({
       where: { status: "ACTIVE", removedAt: null, OR: [{ managerId: null }, { manager: { is: { active: false } } }] },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, manager: { select: { name: true } }, jointManagers: { where: { endsOn: null }, select: { staffId: true } } },
+      select: { id: true, name: true, manager: { select: { name: true } }, jointManagers: JOINT_NOW },
     }),
   ]);
   return { noRate, noTin, openNoPic, unbilledNoInvoice, noSecretarialFirm, noActiveManager, duplicates: possibleDuplicates(clients) };

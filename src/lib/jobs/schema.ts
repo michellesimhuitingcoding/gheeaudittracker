@@ -18,6 +18,8 @@ export const stageChangeSchema = z.object({
     .max(2000, { error: "Review note is too long." })
     .optional()
     .transform((value) => (value ? value : null)),
+  // A Master Admin moving the job for the staff who normally would says why.
+  rescueReason: z.string().trim().max(200, { error: "Keep the reason under 200 characters." }).optional().transform((value) => (value ? value : null)),
 });
 
 export const createJobSchema = z.object({
@@ -39,5 +41,6 @@ export function stageChangeFormValues(formData: FormData) {
     hours: text("hours"),
     nextAction: text("nextAction"),
     reviewNote: text("reviewNote"),
+    rescueReason: text("rescueReason"),
   };
 }

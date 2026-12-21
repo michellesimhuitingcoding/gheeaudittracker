@@ -58,6 +58,8 @@ export const taxStageChangeSchema = z.object({
     .max(2000, { error: "Review note is too long." })
     .optional()
     .transform((value) => (value ? value : null)),
+  // A Master Admin moving the job for the staff who normally would says why.
+  rescueReason: z.string().trim().max(200, { error: "Keep the reason under 200 characters." }).optional().transform((value) => (value ? value : null)),
 });
 
 export const dueDateSchema = z.object({
@@ -116,6 +118,7 @@ export const taxStageFormValues = (formData: FormData) => ({
   hours: text(formData, "hours"),
   nextAction: text(formData, "nextAction"),
   reviewNote: text(formData, "reviewNote"),
+  rescueReason: text(formData, "rescueReason"),
   submittedOn: text(formData, "submittedOn"),
 });
 

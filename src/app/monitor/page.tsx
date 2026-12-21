@@ -1,3 +1,4 @@
+import { JOINT_NAMED, managerLabel } from "@/lib/clients/manager-of";
 import type { Metadata } from "next";
 import { picLine } from "@/lib/clients/pic-line";
 import { stillOurClient } from "@/lib/clients/working";
@@ -67,6 +68,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       partnerId: true,
       seniorId: true,
       manager: { select: { name: true } },
+      jointManagers: JOINT_NAMED,
       senior: { select: { name: true } },
       closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } },
       assignedStaff: { select: { staffId: true, staff: { select: { name: true } } } },
@@ -209,7 +211,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
               </td>
               <td className="align-top">
                 <div>{picLine(row.client.senior?.name, row.client.assignedStaff.map((entry) => entry.staff.name), "No PIC")}</div>
-                <div className="text-xs text-navy/80">{row.client.manager?.name ?? "No Manager"}</div>
+                <div className="text-xs text-navy/80">{managerLabel(row.client.manager?.name, row.client.jointManagers) ?? "No Manager"}</div>
               </td>
               <td className="align-top">
                 {row.audit ? (

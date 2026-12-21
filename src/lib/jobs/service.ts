@@ -14,7 +14,7 @@ import { countFlags } from "@/lib/counts/service";
 import { saveTeam, teamProblem, teamSchema } from "@/lib/clients/team";
 import type { FormState } from "@/lib/form-state";
 import { createJobSchema, stageChangeSchema } from "@/lib/jobs/schema";
-import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, canDoClosingStep, isClosingRescue, checkStageMove, closingStepDone, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
+import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, canDoClosingStep, isClosingRescue, checkStageMove, isStageRescue, closingStepDone, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
 import type { JobPeople } from "@/lib/notifications/rules";
 import { recordWork } from "@/lib/checkin/auto";
 import { openFormCForAudit } from "@/lib/tax/service";
@@ -280,11 +280,16 @@ async function applyStageMove(actor: Actor, jobId: string, change: StageChange):
         preAuditDelegated: job.preAuditDelegatedAt !== null,
       });
       if (!check.ok) return { ok: false, error: check.reason };
+      // Master Admin moving the job for the staff who normally would must say why. It goes on the job and the audit log.
+      const rescue = isStageRescue(actor.role, job.stage);
+      const rescueReason = rescue ? rescueReasonSchema.safeParse(change.rescueReason) : null;
+      if (rescue && rescueReason && !rescueReason.success) return { ok: false, fieldErrors: { rescueReason: [rescueReason.error.issues[0].message] } };
+      const rescueText = rescueReason?.success ? rescueReason.data : undefined;
       if (needsReviewNote(job.stage) && !change.reviewNote) {
         return { ok: false, fieldErrors: { reviewNote: ["A review note is required to complete a review stage."] } };
       }
 
-      const progressNote = change.progressNote ?? `Moved to ${stageLabel(check.to)}.`;
+      const progressNote = `${change.progressNote ?? `Moved to ${stageLabel(check.to)}.`}${rescueText ? ` Moved by Master Admin for the staff responsible: ${rescueText}` : ""}`;
       const time = await logTimeWithMove(tx, actor, { jobId }, todayInMyt(), change.hours, progressNote);
       if (time.error) return { ok: false, fieldErrors: { hours: [time.error] } };
       const nextAction = change.nextAction ?? `Continue at ${stageLabel(check.to)}`;
@@ -312,6 +317,7 @@ async function applyStageMove(actor: Actor, jobId: string, change: StageChange):
           progressNote,
           nextAction,
           ...(change.reviewNote ? { reviewNote: change.reviewNote } : {}),
+          ...(rescueText ? { masterAdminRescue: rescueText } : {}),
         },
       });
       await recordWork(tx, actor, { auditJobId: jobId });

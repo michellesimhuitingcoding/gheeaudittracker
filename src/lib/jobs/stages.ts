@@ -129,6 +129,10 @@ type JobPeople = {
   assignedStaffIds?: string[];
 };
 
+// A Master Admin moving a job on for the staff who normally would is a rescue, and needs a reason.
+export const isStageRescue = (role: Role, current: AuditStage | null): boolean =>
+  role === "MASTER_ADMIN" && MASTER_ADMIN_MOVES.includes(current) && !MOVES_FROM[current ?? "START"].roles.includes(role);
+
 export type MoveCheck = { ok: true; to: AuditStage } | { ok: false; reason: string };
 
 // Whether the viewer may move the job on to the next stage, and why not.

@@ -10,6 +10,7 @@ describe("stage move fields are optional", () => {
       hours: 0,
       nextAction: null,
       reviewNote: null,
+      rescueReason: null,
     });
     expect(taxStageChangeSchema.parse({ fromStage: "PREPARING", progressNote: "  ", hours: "", nextAction: "" })).toMatchObject({
       progressNote: null,

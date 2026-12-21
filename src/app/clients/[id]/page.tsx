@@ -26,6 +26,10 @@ import {
   canEditIdentity,
   secretarialSeesJob,
 } from "@/lib/clients/permissions";
+import { ManagersCardBody } from "./managers-card";
+import { activeTermWhere } from "@/lib/clients/manager-of";
+import { loadManagerCard } from "@/lib/clients/manager-card";
+import { addJointManagerAction, endJointManagerAction } from "../actions";
 import { BookkeepingCard } from "./bookkeeping-card";
 import { SsmCard } from "./client-batch";
 import { PaymentHistory } from "./payment-history";
@@ -34,7 +38,7 @@ import { clientPeopleOptions } from "@/lib/clients/queries";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, todayInMyt } from "@/lib/format";
 import { stageLabel } from "@/lib/jobs/stages";
 import { isAuditable } from "@/lib/jobs/service";
 import { stageTone } from "@/lib/status-tones";
@@ -76,7 +80,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
     include: {
       owner: { select: { name: true } },
       manager: { select: { name: true } },
-      jointManagers: { where: { endsOn: null }, include: { staff: { select: { name: true } } }, orderBy: { startsOn: "asc" } },
+      jointManagers: { where: activeTermWhere(), include: { staff: { select: { name: true } } }, orderBy: { startsOn: "asc" } },
       partner: { select: { name: true } },
       senior: { select: { name: true } },
       secretarial: { select: { name: true } },
@@ -155,6 +159,8 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   });
   const signingPartnerIds = client.signingPartners.map((row) => row.partnerId);
   const editable = canEditClient(viewer, client);
+  const managerCard = await loadManagerCard(viewer, client);
+  const endActions = Object.fromEntries(managerCard.terms.filter((term) => term.state !== "ended").map((term) => [term.staffId, endJointManagerAction.bind(null, client.id, term.staffId)]));
   const people = editable ? await clientPeopleOptions({ ...client, signingPartnerIds, assignedStaffIds }) : null;
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -169,7 +175,8 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
             .join(" · ")}
         </p>
         <p className="text-sm text-navy/80">
-          Manager: {client.manager?.name ?? "—"} · Partner: {client.partner?.name ?? "—"} · Person in charge: {client.senior?.name ?? "—"}
+          Manager: {client.manager?.name ?? "—"}
+          {client.jointManagers.length > 0 && ` (joint: ${client.jointManagers.map((row) => row.staff.name).join(", ")})`} · Partner: {client.partner?.name ?? "—"} · Person in charge: {client.senior?.name ?? "—"}
         </p>
       </div>
       {lastChange && (
@@ -284,6 +291,11 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
         </div>
       )}
       <div className="mt-6 flex flex-col gap-6">
+      <div id="managers" className="scroll-mt-20">
+        <Card title="Managers">
+          <ManagersCardBody card={managerCard} today={todayInMyt()} addAction={addJointManagerAction.bind(null, client.id)} endActions={endActions} />
+        </Card>
+      </div>
       <Card title="Form E (employer’s return)">
         <p className="mb-3 text-sm text-navy/80">
           Enter the E number and Form E is ours: its job opens by itself each year from 1 February (due 30 April). Choose

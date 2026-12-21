@@ -313,6 +313,10 @@ export function checkTaxMove(
   return { ok: true, to };
 }
 
+// A Master Admin moving a tax job on for the staff who normally would is a rescue, and needs a reason.
+export const isTaxStageRescue = (role: Role, current: TaxStage): boolean =>
+  role === "MASTER_ADMIN" && MOVES_FROM[current].roles === OPERATIONAL_ROLES;
+
 export const needsTaxReviewNote = (current: TaxStage) => current === "MANAGER_REVIEW" || current === "PARTNER_REVIEW";
 
 // ---- Due dates (dates are YYYY-MM-DD strings, Malaysia time) ----

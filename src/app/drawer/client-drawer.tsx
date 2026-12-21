@@ -1,3 +1,4 @@
+import { activeTermWhere } from "@/lib/clients/manager-of";
 import Link from "next/link";
 import { isTaxJobFinished } from "@/lib/tax/forms";
 import { DespatchFlag } from "@/components/despatch-flag";
@@ -96,7 +97,7 @@ export async function ClientDrawer({
     include: {
       owner: { select: { name: true } },
       manager: { select: { name: true } },
-      jointManagers: { where: { endsOn: null }, include: { staff: { select: { name: true } } }, orderBy: { startsOn: "asc" } },
+      jointManagers: { where: activeTermWhere(), include: { staff: { select: { name: true } } }, orderBy: { startsOn: "asc" } },
       partner: { select: { name: true } },
       senior: { select: { name: true } },
       secretarial: { select: { name: true } },
@@ -320,6 +321,7 @@ export async function ClientDrawer({
           <dl className="grid grid-cols-2 gap-4">
             <Detail label="Sourced by" value={client.owner.name} />
             <Detail label="Manager" value={client.manager?.name} />
+            <Detail label="Joint Manager" value={client.jointManagers.map((row) => row.staff.name).join(", ")} />
             <Detail label="Partner" value={client.partner?.name} />
             <Detail label="PIC" value={client.senior?.name} />
             <Detail label="Assigned staff" value={client.assignedStaff.map((row) => row.staff.name).join(", ")} />

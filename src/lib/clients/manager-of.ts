@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { todayInMyt } from "@/lib/format";
 
 // Kept apart from the rest so permission code can use it without importing the database.
 
@@ -10,13 +11,40 @@ export type ClientManagers = { managerId: string | null; jointManagerIds?: strin
 export const isManagerOf = (staffId: string, client: ClientManagers): boolean =>
   client.managerId === staffId || (client.jointManagerIds?.includes(staffId) ?? false) || (client.jointManagers?.some((row) => row.staffId === staffId) ?? false);
 
+// A joint-Manager term gives access from its start date up to, but not including, its end date. A term that starts
+// in the future gives nothing yet; a term whose end date is today or earlier gives nothing any more. Dates are
+// Malaysian dates, read when the query runs (never when the server started).
+export const activeTermWhere = (today = todayInMyt()): Prisma.ClientJointManagerWhereInput => {
+  const day = new Date(`${today}T00:00:00Z`);
+  return { startsOn: { lte: day }, OR: [{ endsOn: null }, { endsOn: { gt: day } }] };
+};
+
 // For a query: the clients this person is primary or joint Manager of, today.
 export const managedBy = (staffId: string): Prisma.ClientWhereInput => ({
-  OR: [{ managerId: staffId }, { jointManagers: { some: { staffId, endsOn: null } } }],
+  OR: [{ managerId: staffId }, { jointManagers: { some: { staffId, ...activeTermWhere() } } }],
 });
 
-// Added to a client query so its current joint Managers are loaded with it.
-export const JOINT_NOW = { where: { endsOn: null }, select: { staffId: true } } as const;
+// Added to a client query so its joint Managers in force today are loaded with it. `where` is worked out each time
+// Prisma reads it, so a long-running server never uses yesterday's date.
+export const JOINT_NOW = {
+  get where(): Prisma.ClientJointManagerWhereInput {
+    return activeTermWhere();
+  },
+  select: { staffId: true },
+} as const;
+
+// The same, with each joint Manager's name, for screens that show them.
+export const JOINT_NAMED = {
+  get where(): Prisma.ClientJointManagerWhereInput {
+    return activeTermWhere();
+  },
+  select: { staffId: true, staff: { select: { name: true } } },
+  orderBy: { startsOn: "asc" },
+} as const;
+
+// "Tan Wei Ming (joint: Lim Siew Hua)" for a list.
+export const managerLabel = (primary: string | null | undefined, joint: { staff: { name: string } }[] = []): string | null =>
+  primary || joint.length > 0 ? `${primary ?? "No primary Manager"}${joint.length > 0 ? ` (joint: ${joint.map((row) => row.staff.name).join(", ")})` : ""}` : null;
 
 // Every Manager of the company: the primary first, then the joint Managers. Used to tell all of them.
 export const managerIdsOf = (client: ClientManagers): string[] =>

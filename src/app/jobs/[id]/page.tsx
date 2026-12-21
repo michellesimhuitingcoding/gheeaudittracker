@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { JOINT_NOW } from "@/lib/clients/manager-of";
+import { JOINT_NAMED, managerLabel } from "@/lib/clients/manager-of";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -36,6 +36,7 @@ import {
   STAGES,
   STAGE_LABELS,
   checkStageMove,
+  isStageRescue,
   closingStepDone,
   canDoClosingStep,
   isClosingRescue,
@@ -85,7 +86,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       client: {
         include: {
           signingPartners: true,
-          jointManagers: JOINT_NOW,
+          jointManagers: JOINT_NAMED,
           senior: { select: { name: true } },
           manager: { select: { name: true } },
           assignedStaff: { include: { staff: { select: { name: true } } } },
@@ -161,7 +162,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             {!secretarial && (
               <>
                 <span className="text-sm text-navy/80">
-                  Manager {job.client.manager?.name ?? "—"} · PIC {picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name))}
+                  Manager {managerLabel(job.client.manager?.name, job.client.jointManagers) ?? "—"} · PIC {picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name))}
                 </span>
                 <span className="text-sm text-navy/80">{recentWorkText(entries.map((entry) => ({ name: entry.staff.name, date: entry.date })))}</span>
               </>
@@ -266,6 +267,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             fromStage={job.stage ?? ""}
             toLabel={STAGE_LABELS[move.to]}
             needsReviewNote={needsReviewNote(job.stage)}
+            rescue={isStageRescue(viewer.role, job.stage)}
           />
         ) : (
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/80">{move.reason}</p>

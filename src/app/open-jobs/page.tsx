@@ -1,3 +1,4 @@
+import { managerLabel, managerIdsOf } from "@/lib/clients/manager-of";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -195,11 +196,19 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
   const { companies, rows: everyRow } = await toOpenFor(viewer);
   const canOpen = canOpenJobs(viewer.role);
   // The Master Admin reads every Manager's list and can narrow it to one Manager.
-  const managerOf = new Map(companies.map((company) => [company.id, company.manager?.name ?? ""]));
-  const managerChoices = [...new Map(companies.filter((company) => company.managerId).map((company) => [company.managerId as string, company.manager?.name ?? ""])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const managerOf = new Map(companies.map((company) => [company.id, managerLabel(company.manager?.name, company.jointManagers) ?? ""]));
+  const managerChoices = [
+    ...new Map(
+      companies.flatMap((company) => [
+        ...(company.managerId ? [[company.managerId, company.manager?.name ?? ""] as const] : []),
+        ...company.jointManagers.map((row) => [row.staffId, row.staff.name] as const),
+      ]),
+    ).entries(),
+  ].sort((a, b) => a[1].localeCompare(b[1]));
   const managerFilter = canOpen ? undefined : one(search.manager);
-  const companyManagerId = new Map(companies.map((company) => [company.id, company.managerId ?? "none"]));
-  const all = managerFilter ? everyRow.filter((row) => companyManagerId.get(row.clientId) === managerFilter) : everyRow;
+  // A company is on a Manager's list whether they are its primary or a joint Manager, and is listed once.
+  const companyManagerIds = new Map(companies.map((company) => [company.id, managerIdsOf({ managerId: company.managerId, jointManagerIds: company.jointManagers.map((row) => row.staffId) }).length > 0 ? managerIdsOf({ managerId: company.managerId, jointManagerIds: company.jointManagers.map((row) => row.staffId) }) : ["none"]]));
+  const all = managerFilter ? everyRow.filter((row) => companyManagerIds.get(row.clientId)?.includes(managerFilter)) : everyRow;
   const chosen = one(search.client);
   const asked = Number(one(search.year));
   const year = Number.isInteger(asked) && asked >= 2000 && asked <= 2100 ? asked : new Date().getFullYear();
