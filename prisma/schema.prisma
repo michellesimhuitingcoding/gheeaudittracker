@@ -75,6 +75,8 @@ model Staff {
   managerChangesFrom    ClientManagerChange[]  @relation("ManagerChangeFrom")
   managerChangesTo      ClientManagerChange[]  @relation("ManagerChangeTo")
   managerChangesMade    ClientManagerChange[]  @relation("ManagerChangeBy")
+  salesRecorded         ClientSalesRevision[]  @relation("SalesRecordedBy")
+  feesRevised           ClientFeeRevision[]    @relation("FeeRevisedBy")
   createdAuditJobs      AuditJob[]
   createdTaxJobs        TaxJob[]               @relation("TaxJobCreatedBy")
   editedTaxDueDates     TaxJob[]               @relation("TaxDueDateEditedBy")
@@ -273,6 +275,8 @@ model Client {
   assignedStaff    ClientAssignedStaff[]
   jointManagers    ClientJointManager[]
   managerChanges   ClientManagerChange[]
+  salesRevisions   ClientSalesRevision[]
+  feeRevisions     ClientFeeRevision[]
   externalAuditors ExternalAuditor[]
   auditJobs        AuditJob[]
   taxJobs          TaxJob[]
@@ -352,6 +356,94 @@ model ClientJointManager {
   @@index([clientId, staffId])
   @@index([staffId, endsOn])
   @@index([clientId, endsOn])
+}
+
+// Annual sales of a company for one financial period. Append-only: a change is a new revision, the old ones stay.
+// The current figure is the highest revisionNo for the client and period end. Missing is no row, never zero.
+enum SalesStatus {
+  PRELIMINARY
+  MANAGER_CONFIRMED
+  FINALISED
+}
+
+enum SalesSource {
+  AUDITED_FS
+  UNAUDITED_FS
+  MANAGEMENT_ACCOUNTS
+  TRIAL_BALANCE
+  CLIENT_PROVIDED
+  IMPORTED
+  OTHER
+}
+
+enum FeeService {
+  AUDIT
+  TAX
+}
+
+enum FeeStatus {
+  PRELIMINARY
+  CONFIRMED
+}
+
+enum FeeSource {
+  ENGAGEMENT_LETTER
+  FEE_AGREEMENT
+  PARTNER_INSTRUCTION
+  IMPORTED
+  OTHER
+}
+
+model ClientSalesRevision {
+  id           String      @id @default(cuid())
+  clientId     String
+  client       Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  periodStart  DateTime    @db.Date
+  periodEnd    DateTime    @db.Date
+  revisionNo   Int
+  amount       Decimal     @db.Decimal(14, 2)
+  status       SalesStatus
+  source       SalesSource
+  sourceNote   String?
+  // Compulsory when a Manager-confirmed or finalised figure is corrected.
+  reason       String?
+  recordedById String
+  recordedBy   Staff       @relation("SalesRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  recordedAt   DateTime    @default(now())
+
+  @@unique([clientId, periodEnd, revisionNo])
+  @@index([clientId, periodEnd])
+}
+
+// The agreed annual fee for one service and financial period. Append-only; a revision keeps the earlier amounts.
+// A discount on a bill is never written here: it lives in the billing records.
+model ClientFeeRevision {
+  id                String     @id @default(cuid())
+  clientId          String
+  client            Client     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  service           FeeService
+  periodEnd         DateTime   @db.Date
+  revisionNo        Int
+  // Null with notApplicable true means the firm does not do this service for the period.
+  amount            Decimal?   @db.Decimal(12, 2)
+  notApplicable     Boolean    @default(false)
+  status            FeeStatus
+  source            FeeSource
+  sourceNote        String?
+  effectiveFrom     DateTime   @db.Date
+  reason            String
+  previousAmount    Decimal?   @db.Decimal(12, 2)
+  revisedById       String
+  revisedBy         Staff      @relation("FeeRevisedBy", fields: [revisedById], references: [id], onDelete: Restrict)
+  revisedByRole     String
+  revisedAt         DateTime   @default(now())
+  // Only where firm policy needs the Managing Partner's verbal approval.
+  mpApprovedBy      String?
+  mpApprovedOn      DateTime?  @db.Date
+  mpApprovalNote    String?
+
+  @@unique([clientId, service, periodEnd, revisionNo])
+  @@index([clientId, service, periodEnd])
 }
 
 model ClientManagerChange {

@@ -57,6 +57,8 @@ export const AUDIT_ACTIONS = {
   FORM_E_FIELDS_CHANGED: "Changed Form E details",
   TAX_DOCUMENT_ADDED: "Recorded a tax document received",
   TAX_DOCUMENT_REMOVED: "Removed a tax document entry",
+  SALES_RECORDED: "Recorded annual sales",
+  FEE_REVISED: "Recorded an agreed annual fee",
   REMARK_REQUESTED: "Asked for an update",
   REMARK_ADDED: "Wrote a remark",
   TAX_DOCS_RECEIVED: "Marked tax documents received",
