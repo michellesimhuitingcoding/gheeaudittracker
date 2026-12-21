@@ -127,6 +127,47 @@ describe("seed sandbox firm", () => {
       if (!job.client.seniorId) continue;
       await db.timesheetEntry.create({ data: { staffId: job.client.seniorId, jobId: job.id, date: new Date(`2026-12-${String(1 + (i % 18)).padStart(2, "0")}T00:00:00Z`), hours: 2 + (i % 5), category: "WORK", note: "Sandbox work" } });
     }
+    // K. CP204 jobs (current and next year) on tax-only companies, so the CP204 page, reminders and revisions have data.
+    const taxOnly = await db.client.findMany({ where: { services: { equals: ["TAX"] }, entityType: "SDN_BHD", status: "ACTIVE" }, select: { id: true }, take: 8, orderBy: { name: "asc" } });
+    for (const [i, c] of taxOnly.entries()) {
+      await createTaxJob(await managerOf(c.id), c.id, { form: "CP204", year: i % 2 ? 2026 : 2027, periodEnd: i % 2 ? "2026-12-31" : "2027-12-31" }).catch(() => undefined);
+    }
+    // L. Secretarial companies with the audit at the stages that hand work to Secretarial, some acknowledged, some not.
+    for (let i = 0; i < 6; i++) {
+      const id = await mk({ services: ["AUDIT", "TAX", "SECRETARIAL"], secretarialId: S.secretarial });
+      await audit(id, 2025, (["FINAL_REVIEW", "FINALISATION", "PRINTING", "BILL", "DESPATCH", "DESPATCH"] as const)[i]);
+      if (i >= 3) await db.auditJob.updateMany({ where: { clientId: id, year: 2025 }, data: { xbrlGeneratedAt: new Date("2026-11-20T04:00:00Z"), reportAcknowledgedAt: i === 5 ? new Date("2026-11-25T04:00:00Z") : null, reportAcknowledgedById: i === 5 ? S.secretarial : null } });
+    }
+    // M. Billing instructions: three waiting (one over 30 days), one already billed.
+    const billable = await db.auditJob.findMany({ where: { stage: { in: ["BILL", "DESPATCH", "PRINTING"] } }, take: 4, select: { id: true, clientId: true, client: { select: { managerId: true } } } });
+    for (const [i, j] of billable.entries()) {
+      await db.timeBilling.create({ data: { jobId: j.id, upTo: new Date("2026-11-30T00:00:00Z"), hours: 12 + i, amount: 3000 + i * 500, sentById: j.client.managerId!, sentAt: new Date(i === 0 ? "2026-10-15T04:00:00Z" : "2026-12-10T04:00:00Z"), ...(i === 3 ? { billedAt: new Date("2026-12-14T04:00:00Z"), billedById: S.admin, invoiceNo: "SBX-INV-0001" } : {}) } });
+    }
+    // N. Closure cases at different stages.
+    const closing = await db.client.findMany({ where: { name: { startsWith: "Sandbox 04" }, status: "ACTIVE" }, select: { id: true }, take: 3 });
+    for (const [i, c] of closing.entries()) {
+      await db.closureCase.create({ data: { clientId: c.id, type: i === 1 ? "WINDING_UP" : "STRIKE_OFF", stage: (["RESOLUTION_CESSATION", "FINAL_ACCOUNTS_TAX_CLEARANCE", "SSM_LODGEMENT_OR_LIQUIDATOR"] as const)[i], applicationDate: new Date("2026-11-01T00:00:00Z"), initiatedById: S.manager, updatedById: S.manager, notes: "Sandbox closure" } });
+    }
+    // O. Optional separate teams: Tax Partner, Manager and PIC differ from Audit for four companies (set by a Partner, as in life).
+    const { setServiceTeam } = await import("@/lib/teams/service-team");
+    const sep = await db.client.findMany({ where: { name: { startsWith: "Sandbox 01" }, status: "ACTIVE" }, select: { id: true }, take: 4, orderBy: { name: "asc" } });
+    for (const c of sep) {
+      const r = await setServiceTeam({ id: S.partner, role: "PARTNER" }, { clientId: c.id, service: "TAX", effectiveFrom: "2026-01-01", reason: "Sandbox: Tax handled by a different team", partnerId: S.partner2, managerId: S.manager2, jointManagerIds: [], seniorId: S.senior_2, assignedStaffIds: [S.junior_2], includesOpenJobs: true });
+      if (!r.ok) throw new Error(`service team failed ${JSON.stringify(r)}`);
+    }
+    // P. Future plans naming the person who is leaving, for the selective handover.
+    const leaverClients = await db.client.findMany({ where: { seniorId: S.leaver_senior, status: "ACTIVE" }, select: { id: true, managerId: true }, take: 3 });
+    for (const c of leaverClients) await db.jobPlan.create({ data: { clientId: c.id, periodEnd: new Date("2027-12-31T00:00:00Z"), seniorId: S.leaver_senior, assignedStaffIds: [], authorisedById: c.managerId!, status: "READY" } });
+    // Q. Overtime: audit and tax overtime, one administrative overtime entry, and one claim check with a revision.
+    const otJob = await db.auditJob.findFirstOrThrow({ where: { client: { seniorId: S.junior_1 } } }).catch(() => db.auditJob.findFirstOrThrow({}));
+    await db.timesheetEntry.createMany({ data: [
+      { staffId: S.junior_1, jobId: otJob.id, date: new Date("2026-11-10T00:00:00Z"), hours: 2.5, category: "OT", note: "Sandbox overtime" },
+      { staffId: S.junior_1, date: new Date("2026-11-12T00:00:00Z"), hours: 1, category: "ADMIN_OT", note: "Sandbox administrative overtime" },
+    ] });
+    const { overtimeSummary, recordOtClaimCheck } = await import("@/lib/timesheet/overtime");
+    const sum = (await overtimeSummary({ id: S.manager, role: "MANAGER" }, S.junior_1, "2026-11"))!;
+    await recordOtClaimCheck({ id: S.manager, role: "MANAGER" }, S.junior_1, "2026-11", { claimedHours: "3", claimRef: "SBX-CL-1", fingerprint: sum.fingerprint });
+    await recordOtClaimCheck({ id: S.manager, role: "MANAGER" }, S.junior_1, "2026-11", { claimedHours: "3.5", claimRef: "SBX-CL-1", fingerprint: sum.fingerprint, revisionReason: "Sandbox: claim form corrected" });
     void NOW;
   });
 });
