@@ -55,13 +55,16 @@ describe("CP204 follows the real basis period (database)", () => {
     expect(await confirmBasisPeriod(manager, normal.id, "x y z")).toMatchObject({ ok: false });
   });
 
-  it("tracks CP204B as its own job, due one month before the closing date it relates to (PR 6/2021 examples 6 and 7)", async () => {
+  it("tracks CP204B as its own job, due 30 days before the closing date it relates to (PR 6/2021 examples 6 and 7)", async () => {
     const co = await company();
     // Shortened period ending 30/09/2021, and an extended period originally ending 31/03/2021.
     expect(await createTaxJob(manager, co.id, { form: "CP204B", year: 2021, periodEnd: "2021-09-30" })).toMatchObject({ ok: true });
     expect(await createTaxJob(manager, co.id, { form: "CP204B", year: 2021, periodEnd: "2021-03-31" })).toMatchObject({ ok: true });
     const jobs = await db.taxJob.findMany({ where: { clientId: co.id, form: "CP204B" }, orderBy: { periodEnd: "asc" } });
     expect(jobs.map((j) => day(j.dueDate))).toEqual(["2021-02-28", "2021-08-30"]);
+    // A CP204B closing date is not a financial period: it adds none, so it cannot change another job's basis period.
+    expect(jobs.every((j) => j.periodId === null)).toBe(true);
+    expect(await db.financialPeriod.count({ where: { clientId: co.id } })).toBe(0);
     expect(await db.taxRevisionReminder.count({ where: { taxJobId: { in: jobs.map((j) => j.id) } } })).toBe(0);
   });
 

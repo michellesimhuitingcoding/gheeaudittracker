@@ -14,9 +14,10 @@ export async function dataQualityReport() {
     db.staff.findMany({ where: { active: true, hourlyRate: null, role: { in: [...KEEPS_TIMESHEET] } }, orderBy: { name: "asc" }, select: { id: true, name: true, role: true } }),
     db.client.findMany({ where: { status: "ACTIVE", tin: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.auditJob.findMany({
-      where: { stage: { not: null }, archivedAt: null, client: { status: "ACTIVE", seniorId: null } },
+      // No person in charge, or the person in charge has left (inactive): the job still needs someone to handle it.
+      where: { stage: { not: null }, archivedAt: null, client: { status: "ACTIVE", OR: [{ seniorId: null }, { senior: { is: { active: false } } }] } },
       orderBy: { client: { name: "asc" } },
-      select: { id: true, year: true, client: { select: { id: true, name: true } } },
+      select: { id: true, year: true, client: { select: { id: true, name: true, senior: { select: { name: true, active: true } } } } },
     }),
     db.timeBilling.findMany({
       where: { billedAt: { not: null }, invoiceNo: null, noChargeReason: null, amount: { gt: 0 } },

@@ -145,7 +145,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
 
 
   const basis = ["FORM_C", "CP204", "CP204A", "CP204B"].includes(job.form) ? await db.$transaction((tx) => effectiveBasis(tx, job)) : null;
-  const mayConfirmBasis = viewer.role === "MASTER_ADMIN" || viewer.role === "PARTNER" || (isManagerRole(viewer.role) && isManagerOf(viewer.id, withJoint(job.client)));
+  const mayConfirmBasis = viewer.role === "MASTER_ADMIN" || (viewer.role === "PARTNER" && (job.client.partnerId === viewer.id || job.client.signingPartners.some((row) => row.partnerId === viewer.id))) || (isManagerRole(viewer.role) && isManagerOf(viewer.id, withJoint(job.client)));
   const recon = await (async () => {
     const facts = job.earlyDraftAt ? await db.$transaction((tx) => readSourceFacts(tx, job)) : { auditId: null, final: false, backwardMoves: 0, periodStart: "", periodEnd: "", salesRevisionId: null };
     const state = reconciliationState(job, facts);
@@ -345,12 +345,12 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
                   <li key={line}>{line}</li>
                 ))}
                 {basis.exceptional && <li>CP204 is worked out as 31 days before the first day of this basis period (LHDN&rsquo;s published examples). Revision months (6th, 9th, 11th) are counted from that start and any month beyond the period is left out.</li>}
-                {basis.exceptional && <li>Check whether a CP204B (notification of a change in accounting period) is also needed for this company. The system does not decide this. A CP204B job is due one month before the closing date it relates to: for a shortened period use the new closing date, for an extended period use the original closing date.</li>}
+                {basis.exceptional && <li>Check whether a CP204B (notification of a change in accounting period) is also needed for this company. The system does not decide this. A CP204B job is due 30 days before the relevant closing date (31 days before it, counted as for CP204): for a shortened period use the new closing date, for an extended period use the original closing date.</li>}
                 {job.basisConfirmedNote && <li>Relied on: {job.basisConfirmedNote}</li>}
               </ul>
             </details>
           )}
-          {basis.exceptional && !job.basisConfirmedAt && (mayConfirmBasis ? <ConfirmBasisForm action={confirmBasisPeriodAction.bind(null, job.id)} /> : <p className="text-sm text-navy/80">The client&rsquo;s Manager, a Partner or the Master Admin confirms this.</p>)}
+          {basis.exceptional && !job.basisConfirmedAt && (mayConfirmBasis ? <ConfirmBasisForm action={confirmBasisPeriodAction.bind(null, job.id)} /> : <p className="text-sm text-navy/80">The client&rsquo;s Manager, the client&rsquo;s Partner or the Master Admin confirms this.</p>)}
         </Card>
       )}
 

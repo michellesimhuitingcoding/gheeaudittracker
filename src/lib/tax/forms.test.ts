@@ -205,10 +205,15 @@ describe("CP204 estimate due date", () => {
     expect(calculateDueDate("CP204", "2024-06-30")).toBe("2023-05-31");
     expect(calculateDueDate("CP204", "2024-09-30")).toBe("2023-08-31");
   });
-  it("works CP204B one month before the closing date it relates to (PR 6/2021 examples 6 and 7)", () => {
+  it("works CP204B 30 days before the closing date, counted as for CP204 (PR 6/2021 examples 6 and 7)", () => {
     expect(calculateDueDate("CP204B", "2021-09-30")).toBe("2021-08-30");
     expect(calculateDueDate("CP204B", "2021-03-31")).toBe("2021-02-28");
+    // Unusual dates: a leap year, a mid-month closing date, a 30-day month and a closing date in early January or March.
     expect(calculateDueDate("CP204B", "2024-03-31")).toBe("2024-02-29");
+    expect(calculateDueDate("CP204B", "2025-03-15")).toBe("2025-02-12");
+    expect(calculateDueDate("CP204B", "2025-04-30")).toBe("2025-03-30");
+    expect(calculateDueDate("CP204B", "2025-01-10")).toBe("2024-12-10");
+    expect(calculateDueDate("CP204B", "2024-03-01")).toBe("2024-01-30");
   });
 });
 

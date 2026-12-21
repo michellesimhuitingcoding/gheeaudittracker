@@ -80,3 +80,15 @@ Known gaps: CP204 short-period dates; CP204B absent; Fees on the review screen n
 | MF2 | An old closed job does not complete the latest period; filters need one job to meet all of them | `engagement.test.ts` |
 
 Deliberate changes to existing tests: CP204 expected dates moved one day earlier (forms, basis, to-open, calendar, tax tests); one Monitor filter expectation corrected because it asserted the old bug; the form-code count is 26; one slow test given a longer timeout.
+
+## Round 4, stage 1 (21/12/2026): permissions, CP204B, dates to review
+
+| ID | Behaviour | Evidence |
+|---|---|---|
+| PM1 | A Partner who is not the company's Partner or a signing partner cannot confirm or correct a period or confirm a basis period. The company's Manager, own Partner, signing partner and Master Admin can. **This tightens an earlier permission.** | `review-dates.db.test.ts` |
+| TX4 | CP204B is 30 days before the relevant closing date, counted as for CP204 (31 days before the date). Both PR 6/2021 examples pass, plus leap-year, mid-month and early-March dates. | `forms.test.ts` |
+| TX5 | A CP204B closing date no longer creates a financial period (it had been able to change another job's basis period). | `basis.db.test.ts` |
+| DQ1 | CP204 and CP204B stored dates that differ from the corrected rule are listed read-only in the Data check; nothing is changed | `review-dates.db.test.ts` |
+| DQ2 | An open job whose person in charge has left is listed in the Data check | `review-dates.db.test.ts` |
+
+Full run: 410 unit, 293 database, ESLint and build clean.

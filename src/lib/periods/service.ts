@@ -111,11 +111,14 @@ export async function periodsOf(clientId: string): Promise<PeriodRow[]> {
   });
 }
 
+// Who may confirm or correct a company's financial periods: the Master Admin, the company's own Manager (or joint Manager), and the
+// company's own Partner or a signing partner. A Partner who only watches the firm in Monitor has no right to change another Partner's company.
 export async function canConfirmPeriod(actor: Actor, clientId: string): Promise<boolean> {
-  if (actor.role === "MASTER_ADMIN" || actor.role === "PARTNER") return true;
-  if (!isManagerRole(actor.role)) return false;
-  const client = await db.client.findUnique({ where: { id: clientId }, select: { managerId: true, jointManagers: JOINT_NOW } });
-  return !!client && isManagerOf(actor.id, withJoint(client));
+  if (actor.role === "MASTER_ADMIN") return true;
+  const client = await db.client.findUnique({ where: { id: clientId }, select: { managerId: true, partnerId: true, jointManagers: JOINT_NOW, signingPartners: { select: { partnerId: true } } } });
+  if (!client) return false;
+  if (actor.role === "PARTNER") return client.partnerId === actor.id || client.signingPartners.some((row) => row.partnerId === actor.id);
+  return isManagerRole(actor.role) && isManagerOf(actor.id, withJoint(client));
 }
 
 // A Manager (or Partner, or Master Admin) confirms a period date that was only worked out. This changes no date;
@@ -124,7 +127,7 @@ export async function confirmPeriod(actor: Actor, periodId: string): Promise<Res
   return db.$transaction(async (tx) => {
     const period = await tx.financialPeriod.findUnique({ where: { id: periodId }, select: { clientId: true, basis: true, endsOn: true } });
     if (!period) return { ok: false, error: "Period not found." };
-    if (!(await canConfirmPeriod(actor, period.clientId))) return { ok: false, error: "Only the company's Manager, a Partner or Master Admin can confirm a period." };
+    if (!(await canConfirmPeriod(actor, period.clientId))) return { ok: false, error: "Only the company's Manager, its own Partner or a signing partner, or the Master Admin can confirm a period." };
     if (period.basis !== "DERIVED") return { ok: true, message: "Already confirmed." };
     const changed = await tx.financialPeriod.updateMany({ where: { id: periodId, basis: "DERIVED" }, data: { basis: "CONFIRMED", confirmedById: actor.id, confirmedAt: new Date() } });
     if (changed.count === 1) {
@@ -164,7 +167,7 @@ export async function correctPeriod(actor: Actor, periodId: string, input: Recor
       async (tx) => {
         const period = await tx.financialPeriod.findUnique({ where: { id: periodId }, include: { taxJobs: { select: { id: true } }, auditJobs: { select: { id: true } } } });
         if (!period) return { ok: false, error: "Period not found." };
-        if (!(await canConfirmPeriod(actor, period.clientId))) return { ok: false, error: "Only the company's Manager, a Partner or Master Admin can correct a period." };
+        if (!(await canConfirmPeriod(actor, period.clientId))) return { ok: false, error: "Only the company's Manager, its own Partner or a signing partner, or the Master Admin can correct a period." };
         const nowEnd = isoDay(period.endsOn)!;
         const nowStart = isoDay(period.startsOn);
         if (expectedEnd !== null && (expectedEnd !== nowEnd || expectedStart !== nowStart)) {

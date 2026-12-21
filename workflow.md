@@ -327,7 +327,7 @@ dismissed, gives the counts of items needing action, updates to read, and open a
 - Form BE (Individual) — 30 Apr / 15 May
 - Form E (Employer) — end of April (firm's rule, 2026-12-15; the public date is 31 March, 30 April for e-filing)
 - Form EA (Employee) — end February
-- CP204/CP204A — 31 days before the first day of the basis period (corrected 21/12/2026 to LHDN's published examples; CP204B one month before the closing date it relates to)
+- CP204/CP204A — 31 days before the first day of the basis period (corrected 21/12/2026 to LHDN's published examples; CP204B 31 days before the closing date it relates to)
 
 **Tax jobs (built).** A tax job is one return for one client and one period end (a company's accounting year end;
 31 December for individuals and Form E). Forms offered (as LHDN names them), because as tax agents we may be asked for any of them:
@@ -784,7 +784,7 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 ## CP204, CP204B and basis period (corrected 21/12/2026)
 
 - **CP204 deadline.** 31 days before the first day of the basis period. LHDN's published examples: start 01/01/2023 gives 01/12/2022; 01/03/2023 gives 29/01/2023; 01/07/2023 gives 31/05/2023; 01/10/2023 gives 31/08/2023. These are regression tests. The old calculation was one day later. Dates already stored on existing jobs are not rewritten.
-- **CP204B.** Tracked as its own job. Due one month before the closing date it relates to (PR 6/2021 examples 6 and 7: 30/09/2021 gives 30/08/2021; 31/03/2021 gives 28/02/2021). For a shortened period use the new closing date; for an extended period use the original closing date. No amounts are stored.
+- **CP204B.** Tracked as its own job. Due 30 days before the relevant closing date, counted as for CP204, which is 31 days before the closing date (PR 6/2021 paragraphs 5.1.1 and 5.1.2 as given by the owner; examples 6 and 7: 30/09/2021 gives 30/08/2021; 31/03/2021 gives 28/02/2021). For a shortened period use the new closing date; for an extended period use the original closing date. No amounts are stored.
 - **Revision months.** 6th, 9th and 11th month, counted from the basis period start.
 - **Exceptional periods.** A short, long or combined period is flagged. The client's Manager, a Partner or the Master Admin confirms it with a note, and may record the actual basis period start and end and the YA (PR 8/2014 example 6: 01/03/2014 to 31/12/2015 is one 22-month basis period for YA 2015). The system decides no tax treatment and creates no other return. CP204 follows the confirmed start unless a date was changed by hand.
 - **Form B closing workflow.** Printing, billing and despatch now apply to Individual as well as Enterprise Form B jobs. Enterprise and Individual Form B needs the preparer's reconciliation tick when handing over for Manager review.

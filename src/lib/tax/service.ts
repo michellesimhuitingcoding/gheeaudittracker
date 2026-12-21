@@ -158,7 +158,8 @@ async function insertJob(
   periodEndOverride: string | null = null,
 ) {
   const periodEnd = periodEndOverride ?? periodEndFor(form, year, client);
-  const periodId = (CALENDAR_YEAR_FORMS as readonly string[]).includes(form) ? null : await ensurePeriod(tx, client.id, periodEnd, "CREATED");
+  // A CP204B's date is a closing date (a new one, or the original of an extended period), not a financial period of its own, so it must not create one.
+  const periodId = (CALENDAR_YEAR_FORMS as readonly string[]).includes(form) || form === "CP204B" ? null : await ensurePeriod(tx, client.id, periodEnd, "CREATED");
   // CP204 is due 31 days before the first day of its real basis period (LHDN's published examples).
   const cp204Due = form === "CP204" ? cp204DueFor(await basisFor(tx, client.id, periodEnd)) : null;
   const job = await tx.taxJob.create({
@@ -950,8 +951,9 @@ export async function confirmBasisPeriod(actor: Actor, jobId: string, input: unk
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
     if (!job || !["FORM_C", "CP204", "CP204A", "CP204B"].includes(job.form)) return { ok: false, error: "This job has no basis period to confirm." };
     const people = withJoint(job.client);
-    const allowed = actor.role === "MASTER_ADMIN" || actor.role === "PARTNER" || (isManagerRole(actor.role) && isManagerOf(actor.id, people));
-    if (!allowed) return { ok: false, error: "Only the client's Manager, a Partner or the Master Admin confirms a basis period." };
+    const ownPartner = actor.role === "PARTNER" && (job.client.partnerId === actor.id || job.client.signingPartners.some((row) => row.partnerId === actor.id));
+    const allowed = actor.role === "MASTER_ADMIN" || ownPartner || (isManagerRole(actor.role) && isManagerOf(actor.id, people));
+    if (!allowed) return { ok: false, error: "Only the client's Manager, the client's Partner or a signing partner, or the Master Admin confirms a basis period." };
     const current = await effectiveBasis(tx, job);
     if (!current.exceptional && !start) return { ok: false, error: "The basis period is a normal 12 months. Nothing to confirm." };
     const data: Prisma.TaxJobUpdateInput = { basisConfirmedAt: new Date(), basisConfirmedById: actor.id, basisConfirmedNote: note };
