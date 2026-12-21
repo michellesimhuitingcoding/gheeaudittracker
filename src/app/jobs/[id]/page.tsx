@@ -13,6 +13,7 @@ import { Card, DataTable, StatusPill } from "@/components/ui";
 import { NoPermission } from "@/components/no-permission";
 import { canViewClient, secretarialSeesJob } from "@/lib/clients/permissions";
 import { isSecretarialRole } from "@/lib/roles";
+import { applyServiceTeamToPage } from "@/lib/teams/service-team";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { taxStageName } from "@/lib/tax/forms";
@@ -115,6 +116,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
     },
   });
   if (!job) notFound();
+  await applyServiceTeamToPage(job, "AUDIT");
   // Secretarial read only the audit jobs that have reached final review.
   const secretarial = isSecretarialRole(viewer.role);
   if (secretarial && !secretarialSeesJob(job.stage)) return <NoPermission />;

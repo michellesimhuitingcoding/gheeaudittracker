@@ -101,9 +101,10 @@ describe("pilot feedback centre", () => {
     expect(sum.ratingByModule[0]).toMatchObject({ module: "Clients", average: 1 }); // lowest first
     expect(sum.testers.find((t) => t.name === (db.staff && sum.testers[0].name))!.submissions).toBe(4);
     expect(sum.byImpact.find(([k]) => k === "BLOCKED")![1]).toBe(1);
-    const missing = (await nonParticipants(admin)).map((m) => m.name);
-    expect(missing.some((n) => n.includes("PARTNER"))).toBe(true);
-    expect(missing.some((n) => n.includes("JUNIOR_2"))).toBe(false);
+    const missing = (await nonParticipants(admin)).map((m) => m.staffId);
+    const code = async (p: P) => (await db.staff.findUniqueOrThrow({ where: { id: p.id }, select: { staffId: true } })).staffId;
+    expect(missing).toContain(await code(partner));
+    expect(missing).not.toContain(await code(junior2));
     expect(await nonParticipants(junior)).toEqual([]);
   });
 

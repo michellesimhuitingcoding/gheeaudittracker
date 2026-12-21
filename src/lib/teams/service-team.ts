@@ -62,14 +62,27 @@ export function overlayTeam(client: Overlayable, team: InForce): void {
 }
 
 // Called by scopeJob: narrows a loaded job's company team to the service team in force for that job's period, if there is one.
-export async function applyServiceTeamToJob(tx: Prisma.TransactionClient, job: { periodId: string | null; client: Overlayable }, service: SeparableService): Promise<void> {
+export async function applyServiceTeamToJob(tx: Prisma.TransactionClient, job: { periodId: string | null; client: Overlayable }, service: SeparableService): Promise<boolean> {
   const clientId = job.client.id ?? (job as { clientId?: string }).clientId;
-  if (!clientId || !job.periodId) return;
-  if (!(await tx.serviceTeam.count({ where: { clientId, service } }))) return;
+  if (!clientId || !job.periodId) return false;
+  if (!(await tx.serviceTeam.count({ where: { clientId, service } }))) return false;
   const period = await tx.financialPeriod.findUnique({ where: { id: job.periodId }, select: { endsOn: true, startsOn: true } });
-  if (!period) return;
+  if (!period) return false;
   const team = await serviceTeamInForce(tx, clientId, service, periodFirstDay(period.endsOn, period.startsOn), todayDate());
   if (team) overlayTeam(job.client, team);
+  return !!team;
+}
+
+// For a job page: show and check the team that applies to this job (the separate Audit or Tax team when there is one), names included.
+export async function applyServiceTeamToPage(job: { periodId: string | null; client: Overlayable }, service: SeparableService): Promise<void> {
+  const c = job.client as unknown as { managerId?: string | null; seniorId?: string | null; manager?: { name: string } | null; senior?: { name: string } | null; jointManagers: { staffId: string; staff: { name: string } }[]; assignedStaff: { staffId: string; staff?: { name: string } }[] };
+  if (!(await applyServiceTeamToJob(db, job, service))) return;
+  const ids = [c.managerId, c.seniorId, ...c.jointManagers.map((j) => j.staffId), ...c.assignedStaff.map((a) => a.staffId)].filter((x): x is string => !!x);
+  const names = new Map((await db.staff.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((r) => [r.id, r.name]));
+  c.manager = c.managerId ? { name: names.get(c.managerId) ?? "" } : null;
+  c.senior = c.seniorId ? { name: names.get(c.seniorId) ?? "" } : null;
+  for (const j of c.jointManagers) j.staff = { name: names.get(j.staffId) ?? "" };
+  for (const a of c.assignedStaff) a.staff = { name: names.get(a.staffId) ?? "" };
 }
 
 export type TeamInput = { clientId: string; service: SeparableService; effectiveFrom: string; reason: string; partnerId: string; managerId: string; jointManagerIds: string[]; seniorId: string; assignedStaffIds: string[]; includesOpenJobs: boolean };

@@ -8,7 +8,7 @@ import { createAuditJob } from "@/lib/jobs/service";
 import { scopeJob } from "@/lib/periods/on-job";
 import { createTaxJob } from "@/lib/tax/service";
 import { loadCapacity } from "@/lib/planning/capacity-service";
-import { returnToSharedTeam, serviceTeamInForce, serviceTeamsOverview, setServiceTeam } from "@/lib/teams/service-team";
+import { applyServiceTeamToPage, returnToSharedTeam, serviceTeamInForce, serviceTeamsOverview, setServiceTeam } from "@/lib/teams/service-team";
 
 type Person = { id: string; role: Role };
 const tag = () => randomUUID().slice(0, 8);
@@ -122,5 +122,23 @@ describe("optional separate Audit and Tax teams (PL-06, database)", { timeout: 6
     const row = (pid: string) => cap.rows.find((r) => r.id === pid)!;
     expect([row(taxPic.id).taxJobs, row(taxPic.id).auditJobs]).toEqual([1, 0]);
     expect([row(sharedPic.id).auditJobs, row(sharedPic.id).taxJobs]).toEqual([1, 0]);
+  });
+
+  it("job pages read the same service team as the actions, names included (MITRS button shown to the Tax PIC, not the Audit PIC)", async () => {
+    const id = await company();
+    expect(await createTaxJob(mgr, id, { form: "FORM_C", year: 2025 })).toMatchObject({ ok: true });
+    expect(await setServiceTeam(admin, input(id, { assignedStaffIds: [jr.id] }))).toMatchObject({ ok: true });
+    const page = { include: { client: { include: { assignedStaff: { include: { staff: { select: { name: true } } } }, jointManagers: { include: { staff: { select: { name: true } } } }, manager: { select: { name: true } }, senior: { select: { name: true } } } } }, where: { clientId: id } } as const;
+    const tax = await db.taxJob.findFirstOrThrow(page);
+    await applyServiceTeamToPage(tax as never, "TAX");
+    expect(tax.client.seniorId).toBe(picT.id);
+    expect(tax.client.managerId).toBe(mgr2.id);
+    expect(tax.client.senior?.name).toContain("ST Tax PIC");
+    expect(tax.client.manager?.name).toContain("ST Tax Manager");
+    expect(tax.client.assignedStaff.map((a) => a.staffId)).toEqual([jr.id]);
+    expect(tax.client.assignedStaff[0].staff.name).toContain("ST Junior");
+    const { canRecordMitrs } = await import("@/lib/jobs/completion");
+    expect(canRecordMitrs(picT, tax.client as never)).toBe(true);
+    expect(canRecordMitrs(picA, tax.client as never)).toBe(false);
   });
 });

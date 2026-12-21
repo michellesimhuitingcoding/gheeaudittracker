@@ -30,7 +30,7 @@ export function BulkAssignBar({
   return (
     <form
       onSubmit={onSubmit}
-      className="fixed bottom-4 left-1/2 z-20 flex w-[min(60rem,calc(100vw-2rem))] -translate-x-1/2 flex-wrap items-end gap-3 rounded-lg border border-navy bg-white p-4 shadow-lg"
+      className="fixed bottom-4 left-1/2 z-20 flex w-[min(60rem,calc(100vw-2rem))] -translate-x-1/2 md:left-[calc(50%+7.5rem)] md:w-[min(60rem,calc(100vw-17rem))] flex-wrap items-end gap-3 rounded-lg border border-navy bg-white p-4 shadow-lg"
     >
       {clientIds.map((id) => (
         <input key={id} type="hidden" name="clientIds" value={id} />

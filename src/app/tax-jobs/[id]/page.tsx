@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
 import { Card, DataTable, StatusPill, primaryButtonClass } from "@/components/ui";
+import { applyServiceTeamToPage } from "@/lib/teams/service-team";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
@@ -107,6 +108,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
     },
   });
   if (!job) notFound();
+  await applyServiceTeamToPage(job, "TAX");
   if (isSecretarialRole(viewer.role)) return <NoPermission />;
 
   // A bill the Manager sent to Admin for this job and Admin has not recorded yet.

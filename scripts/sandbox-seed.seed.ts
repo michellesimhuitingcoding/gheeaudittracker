@@ -202,6 +202,19 @@ describe("seed sandbox firm", () => {
         await audit(id, 2025, STAGES[(i * 7) % STAGES.length], fye === 12 ? {} : { periodEnd: `${fye === 3 ? 2026 : 2026}-${String(fye).padStart(2, "0")}-${fyeDay}` }).catch(() => undefined);
       }
     }
+    // T. Audited companies whose Form C job for the same year end was opened first (shows the "Open the Form C job" link on the audit job).
+    for (let i = 0; i < 4; i++) {
+      const id = await mk();
+      await createTaxJob(await managerOf(id), id, { form: "FORM_C", year: 2025 }).catch(() => undefined);
+      await audit(id, 2025, STAGES[3 + i]).catch(() => undefined);
+    }
+    // U. States for dashboard and link tests: a job over its budget, a Form C filed but not yet MITRS, a tax job waiting to be despatched.
+    const budgetJob = await db.auditJob.findFirstOrThrow({ where: { client: { managerId: S.manager, closureCase: null, status: "ACTIVE" }, stage: "IN_PROGRESS" }, select: { id: true } });
+    await db.auditJob.update({ where: { id: budgetJob.id }, data: { budgetHours: 1 } });
+    await db.timesheetEntry.create({ data: { staffId: S.junior_1, jobId: budgetJob.id, date: new Date("2026-12-15T00:00:00Z"), hours: 5, category: "WORK", note: "Sandbox hours over budget" } });
+    const fc = await db.taxJob.findMany({ where: { form: "FORM_C", client: { managerId: S.manager } }, select: { id: true }, take: 2, orderBy: { id: "asc" } });
+    if (fc[0]) await db.taxJob.update({ where: { id: fc[0].id }, data: { stage: "FILED" } });
+    if (fc[1]) await db.taxJob.update({ where: { id: fc[1].id }, data: { stage: "DESPATCH" } });
     void NAMES;
     void NOW;
   });
