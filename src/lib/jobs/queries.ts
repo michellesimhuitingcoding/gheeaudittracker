@@ -2,6 +2,7 @@ import { z } from "zod";
 import { JOINT_NOW, managerIdsOf } from "@/lib/clients/manager-of";
 import { Prisma } from "@/generated/prisma/client";
 import type { AuditStage, NotificationKind, Role } from "@/generated/prisma/enums";
+import { withFyLabel } from "@/lib/periods/label";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
@@ -69,9 +70,10 @@ export const canCloseQuery = isClientPartner;
 
 async function tell(tx: Tx, job: Job, kind: NotificationKind, ids: (string | null)[], actorId: string, message: string) {
   const wanted = [...new Set(ids.filter((id): id is string => Boolean(id) && id !== actorId))];
+  const text = await withFyLabel(tx, job, message);
   const active = await tx.staff.findMany({ where: { id: { in: wanted }, active: true }, select: { id: true } });
   await tx.notification.createMany({
-    data: active.map(({ id }) => ({ recipientId: id, clientId: job.clientId, jobId: job.id, kind, message })),
+    data: active.map(({ id }) => ({ recipientId: id, clientId: job.clientId, jobId: job.id, kind, message: text })),
   });
 }
 

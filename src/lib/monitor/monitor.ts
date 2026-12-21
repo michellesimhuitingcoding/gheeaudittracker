@@ -27,6 +27,8 @@ export type AuditItem = {
   preAuditDeadline: string | null;
   // The Partner has handed this job's pre-audit approval to the Manager.
   delegated?: boolean;
+  // The Pre-Audit's own state, when the job is at Pre-audit and has one: it decides who acts next.
+  preAudit?: PreAuditWait | null;
 };
 // quietDays is set when the job has had no activity for long enough to flag (see taxQuietDays).
 export type TaxItem = {
@@ -143,8 +145,21 @@ function closingWaiting(done: ClosingDone | undefined): { who: Waiting; ids: str
   return { who: printing && billing ? "Audit Admin and Admin" : printing ? "Audit Admin" : "Admin", ids: [] };
 }
 
-export function auditWaiting(stage: AuditStage | null, people: People, delegated = false, closing?: ClosingDone): { who: Waiting; ids: string[] } {
+export type PreAuditWait = { state: "DRAFT" | "SUBMITTED" | "SENT_TO_PARTNER" | "APPROVED"; delegatedToId: string | null; delegatedVersion: number | null; currentNumber: number; submitterIds: string[]; preparerIds: string[] };
+
+// Who acts next on a Pre-Audit: the preparers while it is a draft, the Manager once submitted, then the signing Partner, or the one named Manager.
+export function preAuditWaiting(preAudit: PreAuditWait, people: People): { who: Waiting; ids: string[]; exact: true } {
+  if (preAudit.state === "SUBMITTED") return { who: "Manager", ids: managersOf(people), exact: true };
+  if (preAudit.state === "SENT_TO_PARTNER") {
+    if (preAudit.delegatedToId && preAudit.delegatedVersion === preAudit.currentNumber) return { who: "Manager", ids: [preAudit.delegatedToId], exact: true };
+    return { who: "Partner", ids: [people.partnerId, ...people.signingPartnerIds].filter((id): id is string => Boolean(id)), exact: true };
+  }
+  return { who: "Staff", ids: preAudit.preparerIds, exact: true };
+}
+
+export function auditWaiting(stage: AuditStage | null, people: People, delegated = false, closing?: ClosingDone, preAudit?: PreAuditWait | null): { who: Waiting; ids: string[]; exact?: boolean } {
   if (stage === "PRINTING") return closingWaiting(closing);
+  if (stage === "PRE_AUDIT" && preAudit) return preAuditWaiting(preAudit, people);
   const worker = stageWorker(stage);
   if (stage === "PRE_AUDIT" && delegated) {
     return { who: "Manager", ids: managersOf(people) };
@@ -170,7 +185,7 @@ export function taxWaiting(stage: TaxStage, people: People, closing?: ClosingDon
 
 export function waitingText(audit: AuditItem | null, tax: readonly TaxItem[], people: People): string {
   const parts: string[] = [];
-  if (audit) parts.push(`Audit: ${auditWaiting(audit.stage, people, audit.delegated, { printed: audit.printed ?? false, billed: audit.billed ?? false }).who}`);
+  if (audit) parts.push(`Audit: ${auditWaiting(audit.stage, people, audit.delegated, { printed: audit.printed ?? false, billed: audit.billed ?? false }, audit.preAudit).who}`);
   const open = tax.filter((item) => item.stage !== "DONE");
   if (open.length > 0) {
     const first = [...open].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"))[0];

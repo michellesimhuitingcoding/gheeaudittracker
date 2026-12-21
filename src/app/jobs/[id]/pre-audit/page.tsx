@@ -158,6 +158,16 @@ async function PreAuditDetails({ params, searchParams }: { params: Promise<{ id:
               ))}
             </nav>
 
+            <Card>
+              <p className="text-sm text-navy" role="status">
+                <span className="font-semibold">Where it is now: </span>
+                {statusText}
+                {head.state === "SUBMITTED" && head.submittedAt && <> since {formatDateTime(head.submittedAt)} (submitted by {name(head.submittedById)}). Next: the Manager.</>}
+                {head.state === "SENT_TO_PARTNER" && head.sentAt && <> since {formatDateTime(head.sentAt)}. Next: {record.delegatedToId && record.delegatedVersion === head.number ? `${name(record.delegatedToId)} (named by the Partner)` : "the signing Partner"}.</>}
+                {head.state === "DRAFT" && <> Next: {people.picId ? name(people.picId) : people.submitterIds.map(name).join(", ") || "the Manager"} to submit.</>}
+                {head.state === "APPROVED" && head.decidedAt && <> on {formatDateTime(head.decidedAt)} by {name(head.decidedById)}.</>}
+              </p>
+            </Card>
             {head.state === "DRAFT" && head.number > 1 && (
               <Card>
                 <p className="text-sm text-navy">
@@ -189,10 +199,10 @@ async function PreAuditDetails({ params, searchParams }: { params: Promise<{ id:
             {screen === "documents" && (
               <Card title="2. Documents">
                 <p className="text-sm text-navy/80">
-                  The office recorded {job.documents.length} document{job.documents.length === 1 ? "" : "s"} as received on the job page. Say below, for each category, what you have actually checked. Nothing is
+                  The office recorded {job.documents.length} document{job.documents.length === 1 ? "" : "s"} as received on the job page{job.documents.length > 0 ? `: ${job.documents.map((row) => row.name).join(", ")}` : ""}. Say below, for each category, what you have actually checked. Nothing is
                   marked Received for you.
                 </p>
-                <SectionForm action={savePreAuditSectionAction.bind(null, id, "documents")} version={v} editable={mayEdit}>
+                <SectionForm action={savePreAuditSectionAction.bind(null, id, "documents")} version={v} stamp={content.stamps["documents"] ?? ""} editable={mayEdit}>
                   <div className="flex flex-col gap-4">
                     {DOC_CATEGORIES.map(({ key, label }) => (
                       <fieldset key={key} className="grid grid-cols-1 gap-3 rounded-md border border-line p-3 md:grid-cols-4">
@@ -215,14 +225,14 @@ async function PreAuditDetails({ params, searchParams }: { params: Promise<{ id:
                 )}
                 <Card title="3. Sales, movements and preliminary findings">
                   <p className="text-sm text-navy/80">{salesRecorded ? "Annual sales for this period are on the company record above." : "Annual sales for this period are not on the company record yet: enter them above, or explain below why they are not available."}</p>
-                  <SectionForm action={savePreAuditSectionAction.bind(null, id, "sales")} version={v} editable={mayEdit}>
+                  <SectionForm action={savePreAuditSectionAction.bind(null, id, "sales")} version={v} stamp={content.stamps["sales"] ?? ""} editable={mayEdit}>
                     <Area name="v.explanation" label="If sales are not available, why" value={content.sales.explanation} readOnly={!mayEdit} />
                     <Area name="v.previousYear" label="Relevant previous-year information" value={content.sales.previousYear} readOnly={!mayEdit} />
                     <Area name="v.movements" label="Significant financial movements and explanation" value={content.sales.movements} readOnly={!mayEdit} />
                     <Line name="v.source" label="Where the figures came from" value={content.sales.source} readOnly={!mayEdit} />
                     <Line name="v.sourceDate" label="Date of the figures" type="date" value={content.sales.sourceDate} readOnly={!mayEdit} />
                   </SectionForm>
-                  <SectionForm action={savePreAuditSectionAction.bind(null, id, "findings")} version={v} editable={mayEdit}>
+                  <SectionForm action={savePreAuditSectionAction.bind(null, id, "findings")} version={v} stamp={content.stamps["findings"] ?? ""} editable={mayEdit}>
                     <Pick name="v.opening" label="Opening balances" value={content.findings.opening} options={OPENING_STATES.map((s) => [s, OPENING_LABELS[s]] as const)} readOnly={!mayEdit} />
                     <Area name="v.openingNote" label="Opening balance matters" value={content.findings.openingNote} readOnly={!mayEdit} />
                     <Area name="v.priorIssues" label="Prior-year issues still open or important" value={content.findings.priorIssues} readOnly={!mayEdit} />
@@ -238,7 +248,7 @@ async function PreAuditDetails({ params, searchParams }: { params: Promise<{ id:
             {screen === "work" && (
               <Card title="4. Proposed audit work">
                 {content.work.enteredByManagerId && <p className="text-sm font-semibold text-navy">Entered by Manager ({name(content.work.enteredByManagerId)}): no Senior on this job.</p>}
-                <SectionForm action={savePreAuditSectionAction.bind(null, id, "work")} version={v} editable={mayEdit || mayHelp}>
+                <SectionForm action={savePreAuditSectionAction.bind(null, id, "work")} version={v} stamp={content.stamps["work"] ?? ""} editable={mayEdit || mayHelp}>
                   <Area name="v.procedures" label="Proposed procedures and scope" rows={5} value={content.work.procedures} readOnly={!mayEdit && !mayHelp} />
                   <Area name="v.questions" label="Technical planning questions" value={content.work.questions} readOnly={!mayEdit && !mayHelp} />
                   <Line name="v.evidenceRef" label="ABOT or evidence reference" value={content.work.evidenceRef} readOnly={!mayEdit && !mayHelp} />
@@ -259,7 +269,7 @@ async function PreAuditDetails({ params, searchParams }: { params: Promise<{ id:
 
             {screen === "review" && (
               <Card title="5. Readiness and submit">
-                <SectionForm action={savePreAuditSectionAction.bind(null, id, "submit")} version={v} editable={mayEdit}>
+                <SectionForm action={savePreAuditSectionAction.bind(null, id, "submit")} version={v} stamp={content.stamps["submit"] ?? ""} editable={mayEdit}>
                   <Pick name="v.readiness" label="Readiness recommendation" value={content.submit.readiness} options={READINESS.map((s) => [s, READINESS_LABELS[s]] as const)} readOnly={!mayEdit} />
                   <Area name="v.reviewerMatters" label="Matters for the reviewer's attention" value={content.submit.reviewerMatters} readOnly={!mayEdit} />
                   <Area name="v.blockers" label="Anything unresolved that blocks the start" value={content.submit.blockers} rows={2} readOnly={!mayEdit} />

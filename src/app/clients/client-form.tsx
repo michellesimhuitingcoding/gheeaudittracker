@@ -70,6 +70,7 @@ export function ClientForm({
   identityLocked = false,
   canEditPayment,
   submitLabel,
+  olderJobStaff = [],
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   values?: ClientFormValues;
@@ -81,6 +82,8 @@ export function ClientForm({
   identityLocked?: boolean;
   canEditPayment: boolean;
   submitLabel: string;
+  // People kept on for an older unfinished job (not part of the standing team).
+  olderJobStaff?: string[];
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
   // An existing client shows just the names; the choices open on Change, or when one of them is wrong.
@@ -224,6 +227,7 @@ export function ClientForm({
                 ["Person in charge", nameOf(values?.seniorId, people.seniors)],
                 ["Secretarial", nameOf(values?.secretarialId, people.secretarials)],
                 ["Assisting staff", assistants.join(", ") || "—"],
+                ...(olderJobStaff.length > 0 ? [["Still working an older job", olderJobStaff.join(", ")]] : []),
                 ["Sourced by", nameOf(values?.ownerId, people.owners)],
               ].map(([label, name]) => (
                 <div key={label} className="flex flex-col">

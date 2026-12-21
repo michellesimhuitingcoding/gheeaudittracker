@@ -6,6 +6,8 @@ import { daysSince } from "@/lib/checkin/activity";
 import { db } from "@/lib/db";
 import { SECRETARIAL_ROLES, SECRETARIAL_STEP_LABELS, closingStepsFor, openAuditJobWhere, pendingSecretarialSteps, stageLabel } from "@/lib/jobs/stages";
 import { auditWaiting, taxWaiting } from "@/lib/monitor/monitor";
+import { preAuditWaitFor } from "@/lib/preaudit/next";
+import { PRE_AUDIT_STATE_LABELS } from "@/lib/preaudit/labels";
 import { TAX_FORM_LABELS, openTaxJobWhere, taxStageName } from "@/lib/tax/forms";
 
 export type WaitingItem = {
@@ -51,10 +53,11 @@ const peopleOf = (client: Team) => ({
 // may move it on. Everything else is the turn of the named Manager or Partner.
 function isMyTurn(
   viewer: { id: string; role: Role },
-  waiting: { who: string; ids: string[] },
+  waiting: { who: string; ids: string[]; exact?: boolean },
   team: Team,
   closing: { printedAt: Date | null; billedAt: Date | null },
 ): boolean {
+  if (waiting.exact) return waiting.ids.includes(viewer.id);
   if (waiting.who.includes("Admin")) return closingStepsFor(viewer.role, closing).length > 0;
   if (waiting.who === "Staff") return viewer.id === team.seniorId || team.assignedStaff.some((row) => row.staffId === viewer.id);
   return waiting.ids.includes(viewer.id);
@@ -74,9 +77,11 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
         stage: true,
         createdAt: true,
         preAuditDelegatedAt: true,
+        periodId: true,
+        preAudit: { select: { state: true, currentNumber: true, delegatedToId: true, delegatedVersion: true } },
         printedAt: true,
         billedAt: true,
-        client: { select: teamSelect },
+        client: { select: { ...teamSelect, assignedStaff: { select: { staffId: true, retainedForPeriodId: true } } } },
         stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
       },
     }),
@@ -98,15 +103,16 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
   ]);
 
   const items: WaitingItem[] = [];
+  const preAudits = await preAuditWaitFor(auditJobs);
   for (const job of auditJobs) {
     const closing = { printed: job.printedAt !== null, billed: job.billedAt !== null };
-    if (!isMyTurn(viewer, auditWaiting(job.stage, peopleOf(job.client), job.preAuditDelegatedAt !== null, closing), job.client, job)) continue;
+    if (!isMyTurn(viewer, auditWaiting(job.stage, peopleOf(job.client), job.preAuditDelegatedAt !== null, closing, preAudits.get(job.id)), job.client, job)) continue;
     items.push({
       key: `a-${job.id}`,
-      href: `/jobs/${job.id}`,
+      href: job.stage === "PRE_AUDIT" && job.preAudit ? `/jobs/${job.id}/pre-audit` : `/jobs/${job.id}`,
       clientName: job.client.name,
       what: `Audit ${fyLabel(job, ambiguous)}`,
-      stage: stageLabel(job.stage),
+      stage: job.stage === "PRE_AUDIT" && job.preAudit ? `${stageLabel(job.stage)}: ${PRE_AUDIT_STATE_LABELS[job.preAudit.state].toLowerCase()}` : stageLabel(job.stage),
       days: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now),
     });
   }

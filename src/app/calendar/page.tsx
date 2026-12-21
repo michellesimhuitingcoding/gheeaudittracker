@@ -8,6 +8,10 @@ import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { DataTable, primaryButtonClass } from "@/components/ui";
 import { eventsByDay, monthGrid, monthParam, monthRange, parseMonth, shiftMonth, type CalendarEvent } from "@/lib/calendar";
+import { JOINT_NOW } from "@/lib/clients/manager-of";
+import { openAuditJobWhere } from "@/lib/jobs/stages";
+import { parseContent } from "@/lib/preaudit/content";
+import { preAuditWaitFor } from "@/lib/preaudit/next";
 import { statutoryDeadlines, yearEndText } from "@/lib/calendar-deadlines";
 import { clientListFilter } from "@/lib/clients/permissions";
 import { requireStaff } from "@/lib/current-staff";
@@ -35,6 +39,8 @@ const EVENT_STYLES: Record<CalendarEvent["kind"], string> = {
   OT: "border-cobalt bg-white text-cobalt",
   HOLIDAY: "border-line bg-line text-navy font-semibold",
   AWAY: "border-dashed border-navy/40 bg-white text-navy/80",
+  PROPOSED: "border-dashed border-gold bg-white text-gold-ink",
+  PLAN: "border-cobalt bg-white text-cobalt font-semibold",
 };
 
 const LEGEND: [CalendarEvent["kind"], string][] = [
@@ -46,6 +52,8 @@ const LEGEND: [CalendarEvent["kind"], string][] = [
   ["OT", "Overtime"],
   ["HOLIDAY", "Holiday"],
   ["AWAY", "Away"],
+  ["PROPOSED", "Proposed (Pre-Audit draft)"],
+  ["PLAN", "Approved plan"],
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -62,7 +70,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
 
   const canSet = hasRole(viewer.role, MANAGE_PUBLIC_HOLIDAYS) && canSetFirmDeadlines(viewer.role);
   // The overview covers the whole firm and names no client, so everyone sees the same dates.
-  const [holidays, firmDeadlines, clients, taxJobs, away, settings, extensions] = await Promise.all([
+  const [holidays, firmDeadlines, clients, taxJobs, away, settings, extensions, preAuditJobs] = await Promise.all([
     db.publicHoliday.findMany({ where: { date: { gte: from, lte: to } }, orderBy: { date: "asc" } }),
     db.firmDeadline.findMany({ where: { date: { gte: from, lte: to } }, orderBy: [{ date: "asc" }, { title: "asc" }] }),
     db.client.findMany({
@@ -90,6 +98,17 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
     }),
     getSettings(),
     db.taxExtension.findMany(),
+    // Pre-Audit milestones, only for the people on that job (preparers, its Managers and Partners): detailed planning is not firm-wide.
+    db.auditJob.findMany({
+      where: { ...openAuditJobWhere, client: { AND: [visible, stillOurClient] }, preAudit: { isNot: null } },
+      select: {
+        id: true,
+        periodId: true,
+        period: { select: { endsOn: true } },
+        client: { select: { managerId: true, jointManagers: JOINT_NOW, partnerId: true, seniorId: true, signingPartners: { select: { partnerId: true } }, assignedStaff: { select: { staffId: true, retainedForPeriodId: true } } } },
+        preAudit: { select: { state: true, currentNumber: true, delegatedToId: true, delegatedVersion: true, versions: { select: { number: true, content: true } } } },
+      },
+    }),
   ]);
 
   const due = statutoryDeadlines(
@@ -100,6 +119,18 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
     settings,
     new Map(extensions.map((row) => [`${row.form}|${isoDate(row.originalDue)}`, isoDate(row.newDue)])),
   );
+  const waits = await preAuditWaitFor(preAuditJobs);
+  const planned = preAuditJobs.flatMap((job) => {
+    const mine = [job.client.managerId, ...job.client.jointManagers.map((row) => row.staffId), job.client.partnerId, ...job.client.signingPartners.map((row) => row.partnerId), ...(waits.get(job.id)?.preparerIds ?? [])].includes(viewer.id);
+    const version = job.preAudit?.versions.find((row) => row.number === job.preAudit?.currentNumber);
+    if (!mine || !version || !job.period) return [];
+    const work = parseContent(version.content).work;
+    const approved = job.preAudit?.state === "APPROVED";
+    const ye = yearEndText(isoDate(job.period.endsOn));
+    return ([["Completion", work.proposedCompletion], ["Manager review", work.proposedManagerReview], ["Partner review", work.proposedPartnerReview]] as const)
+      .filter(([, date]) => date && date >= isoDate(from) && date <= isoDate(to))
+      .map(([name, date]) => ({ date: new Date(`${date}T00:00:00Z`), kind: (approved ? "PLAN" : "PROPOSED") as CalendarEvent["kind"], label: `${approved ? "Plan" : "Proposed"} ${name.toLowerCase()} · YE ${ye}`, yearEnd: null as string | null }));
+  });
   const asDate = (value: string) => new Date(`${value}T00:00:00Z`);
   const otDay = settings.otSubmissionDay ? Math.min(settings.otSubmissionDay, to.getUTCDate()) : 0;
 
@@ -109,6 +140,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
     ...firmDeadlines.map((row) => ({ date: row.date, kind: "FIRM" as const, label: row.title, yearEnd: null })),
     ...(otDay ? [{ date: new Date(Date.UTC(month.year, month.month - 1, otDay)), kind: "OT" as const, label: "Overtime submission", yearEnd: null }] : []),
     ...holidays.map((row) => ({ date: row.date, kind: "HOLIDAY" as const, label: row.name, yearEnd: null })),
+    ...planned,
   ].sort((a, b) => a.date.getTime() - b.date.getTime());
 
   const events: CalendarEvent[] = [

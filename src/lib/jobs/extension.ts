@@ -2,6 +2,7 @@ import { z } from "zod";
 import { JOINT_NOW, isManagerOf, managerIdsOf } from "@/lib/clients/manager-of";
 import { Prisma } from "@/generated/prisma/client";
 import type { AuditStage, Role } from "@/generated/prisma/enums";
+import { jobFyLabel } from "@/lib/periods/label";
 import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { formatDate, isoDate } from "@/lib/deadlines";
@@ -46,6 +47,7 @@ export async function requestExtension(actor: Actor, jobId: string, input: unkno
     }
 
     await tx.preAuditExtension.create({ data: { jobId, requestedDate: wanted, reason, requestedById: actor.id } });
+    const fy = await jobFyLabel(tx, job.id);
     const partners = [job.client.partnerId, ...job.client.signingPartners.map((row) => row.partnerId)].filter((id): id is string => Boolean(id));
     await tx.notification.createMany({
       data: [...new Set(partners)].map((recipientId) => ({
@@ -53,7 +55,7 @@ export async function requestExtension(actor: Actor, jobId: string, input: unkno
         clientId: job.clientId,
         jobId,
         kind: "EXTENSION_REQUESTED" as const,
-        message: `FY ${job.year} pre-audit: more time is asked for, until ${formatDate(wanted)}.`,
+        message: `${fy} pre-audit: more time is asked for, until ${formatDate(wanted)}.`,
       })),
     });
     await recordAudit(tx, {
@@ -93,6 +95,7 @@ export async function decideExtension(actor: Actor, requestId: string, approve: 
       });
     }
     await tx.notification.updateMany({ where: { jobId: job.id, kind: "EXTENSION_REQUESTED", closedAt: null }, data: { closedAt: now } });
+    const fy = await jobFyLabel(tx, job.id);
     const told = [request.requestedById, ...managerIdsOf(job.client)].filter((id): id is string => Boolean(id) && id !== actor.id);
     await tx.notification.createMany({
       data: [...new Set(told)].map((recipientId) => ({
@@ -101,8 +104,8 @@ export async function decideExtension(actor: Actor, requestId: string, approve: 
         jobId: job.id,
         kind: "EXTENSION_DECIDED" as const,
         message: approve
-          ? `FY ${job.year} pre-audit: extended to ${formatDate(request.requestedDate)}.`
-          : `FY ${job.year} pre-audit: the extension was refused. ${why}`,
+          ? `${fy} pre-audit: extended to ${formatDate(request.requestedDate)}.`
+          : `${fy} pre-audit: the extension was refused. ${why}`,
       })),
     });
     await recordAudit(tx, {

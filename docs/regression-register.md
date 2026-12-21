@@ -42,3 +42,16 @@ Full run on this branch (Step 1 complete): tsc clean, ESLint clean, 369 unit tes
 | PA5 | Effective PIC for this job and period (period team record), retained access gives no role; job-page team change moves that job's period only; role, active, locked and last day re-read at each action | `preaudit/service.ts`, `jobs/team.ts` | `preaudit.db.test.ts` | PASS |
 
 Not yet done (later phases): joint Managers, Pre-Audit form, fees and sales baseline, advance plan, announcements scheduling, OT check, Away request, control-register refresh against the 206 baseline rows, real-server pilot and 50-user tests.
+
+## Stage 2D connections (21/12/2026)
+
+| ID | Behaviour | Evidence (observed) |
+|---|---|---|
+| PA6 | Home, Monitor, notifications name the real next actor (preparer, Manager, signing Partner or named delegate); one notice per person; exact period label | `connections.db.test.ts`; browser screenshots h1, n1, m1 |
+| PA7 | Same-section stale save refused; other sections still save; changed sales, team, counts, documents or period block approval until re-review | `connections.db.test.ts` |
+| PA8 | Calendar separates Proposed and Approved plan; shown only to people on the job | browser c1 |
+| PA9 | Monitor lists every open audit period of a company; Client Details shows "Still working an older job"; month-end Billing shows exact period | browser m1, m2, m3 |
+| PA10 | Full engagement: CP204 and Form E independent; Form C opens once on the audit period; printing and billing never mark MBRS, MITRS or Form C | `engagement.db.test.ts` |
+| PA11 | Re-sending a bill replaces only that part; issued invoices untouched | `billing-labels.db.test.ts` |
+
+Run on 21/12/2026: tsc and ESLint clean; unit 397 pass; DB 275 pass; build OK; fresh migrations plus drift "No difference detected" (including `20270214000000_pre_audit_source_stamp`). Control rows (206) remain NOT RUN at runtime; 1,123 manifest rows were symbol-checked only. The manifest count discrepancy is not yet reconciled.

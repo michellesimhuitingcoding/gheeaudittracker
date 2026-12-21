@@ -1,3 +1,4 @@
+import { withFyLabel } from "@/lib/periods/label";
 import { stillOurClient } from "@/lib/clients/working";
 import { JOINT_NOW, isManagerOf, managerIdsOf } from "@/lib/clients/manager-of";
 import { managersToTell } from "@/lib/clients/managers";
@@ -26,10 +27,12 @@ type Job = { id: string; year: number; clientId: string; clientName: string };
 
 const jobName = (job: Job) => `FY ${job.year}`;
 
-function notify(tx: Tx, job: Job, kind: NotificationKind, recipientIds: string[], message: string) {
+async function notify(tx: Tx, job: Job, kind: NotificationKind, recipientIds: string[], message: string) {
   if (recipientIds.length === 0) return;
+  // Two audits in one calendar year are told apart by their year end.
+  const text = await withFyLabel(tx, job, message);
   return tx.notification.createMany({
-    data: recipientIds.map((recipientId) => ({ recipientId, clientId: job.clientId, jobId: job.id, kind, message })),
+    data: [...new Set(recipientIds)].map((recipientId) => ({ recipientId, clientId: job.clientId, jobId: job.id, kind, message: text })),
   });
 }
 

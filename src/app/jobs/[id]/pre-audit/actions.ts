@@ -37,7 +37,7 @@ const str = (formData: FormData, name: string) => (typeof formData.get(name) ===
 
 export async function savePreAuditSectionAction(jobId: string, section: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  return done(await savePreAuditSection(actor.id, jobId, num(formData), section, nested(formData, "v")), jobId);
+  return done(await savePreAuditSection(actor.id, jobId, num(formData), section, nested(formData, "v"), typeof formData.get("stamp") === "string" ? (formData.get("stamp") as string) : undefined), jobId);
 }
 
 export async function submitPreAuditAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {

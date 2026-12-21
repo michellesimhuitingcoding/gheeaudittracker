@@ -57,7 +57,7 @@ const jobArgs = {
   include: {
     client: { include: { signingPartners: true, jointManagers: JOINT_NOW, assignedStaff: { select: { staffId: true, retainedForPeriodId: true, staff: { select: { role: true } } } } } },
     preAudit: { include: { versions: { orderBy: { number: "asc" } } } },
-    documents: { where: { removedAt: null }, select: { id: true } },
+    documents: { where: { removedAt: null }, select: { id: true, name: true } },
   },
 } satisfies Prisma.AuditJobDefaultArgs;
 type Job = Prisma.AuditJobGetPayload<typeof jobArgs>;
@@ -178,9 +178,18 @@ async function open(tx: Tx, actorId: string, jobId: string, versionNumber: numbe
   return { actor, ...ctx, record, version } as const;
 }
 
+// What a reviewed version rests on. If any of it changes before the Partner decides, the approval is refused and the Manager reviews again.
+async function sourceStampOf(tx: Tx, job: Job): Promise<string> {
+  const period = job.periodId ? await tx.financialPeriod.findUnique({ where: { id: job.periodId }, select: { endsOn: true, startsOn: true } }) : null;
+  const sales = period ? await tx.clientSalesRevision.findFirst({ where: { clientId: job.clientId, periodEnd: period.endsOn }, orderBy: { revisionNo: "desc" }, select: { id: true } }) : null;
+  const team = job.periodId ? await tx.periodTeam.findFirst({ where: { periodId: job.periodId }, orderBy: { recordedAt: "desc" }, select: { id: true } }) : null;
+  const docs = await tx.auditDocument.count({ where: { jobId: job.id, removedAt: null } });
+  return JSON.stringify({ end: period?.endsOn.toISOString().slice(0, 10) ?? null, start: period?.startsOn?.toISOString().slice(0, 10) ?? null, sales: sales?.id ?? null, team: team?.id ?? null, docs, stock: job.needsStockCount, cash: job.needsCashCount, ppe: job.needsPpeSighting });
+}
+
 // ---- the staff form ----
 
-export async function savePreAuditSection(actorId: string, jobId: string, versionNumber: number, section: unknown, values: unknown): Promise<Result> {
+export async function savePreAuditSection(actorId: string, jobId: string, versionNumber: number, section: unknown, values: unknown, expectedStamp?: string): Promise<Result> {
   if (typeof section !== "string" || !SECTIONS.includes(section as Section)) return { ok: false, error: "Unknown section." };
   const key = section as Section;
   const shape = contentSchema.shape[key];
@@ -193,7 +202,9 @@ export async function savePreAuditSection(actorId: string, jobId: string, versio
     const helping = key === "work" && canHelpWithWork(actor, people);
     if (!canEditForm(actor, people) && !helping) return { ok: false, error: NOT_ALLOWED };
     const existing = parseContent(version.content);
-    const content = { ...existing, [key]: parsedValues.data } as typeof existing;
+    // Two people may edit different sections at once. The same section saved from an out-of-date copy is refused, never merged silently.
+    if (expectedStamp !== undefined && (existing.stamps[key] ?? "") !== expectedStamp) return { ok: false, error: "Someone else saved this section after you opened it. Refresh the page to see their changes, then add yours." };
+    const content = { ...existing, [key]: parsedValues.data, stamps: { ...existing.stamps, [key]: new Date().toISOString() } } as typeof existing;
     // Only the form decides who entered the technical section: a Manager helping signs it; nobody can write the mark by posting it.
     if (key === "work") content.work = { ...content.work, enteredByManagerId: helping ? actor.id : existing.work.enteredByManagerId };
     const done = await tx.preAuditVersion.updateMany({ where: { id: version.id, state: "DRAFT" }, data: { content: content as Prisma.InputJsonValue, savedById: actor.id, savedAt: new Date() } });
@@ -265,7 +276,7 @@ export async function sendToPartner(actorId: string, jobId: string, versionNumbe
     if (!isReviewingManager(actor, people)) return { ok: false, error: "Only the client's Manager can send the Pre-Audit to the Partner." };
     const problems = reviewProblems(parseReview(version.review));
     if (problems.length > 0) return { ok: false, error: `Finish your review first: ${problems[0]}`, fieldErrors: { review: problems } };
-    const moved = await tx.preAuditVersion.updateMany({ where: { id: version.id, state: "SUBMITTED" }, data: { state: "SENT_TO_PARTNER", sentAt: new Date(), reviewedById: actor.id } });
+    const moved = await tx.preAuditVersion.updateMany({ where: { id: version.id, state: "SUBMITTED" }, data: { state: "SENT_TO_PARTNER", sentAt: new Date(), reviewedById: actor.id, sourceStamp: await sourceStampOf(tx, job) } });
     if (moved.count !== 1) return { ok: false, error: STALE };
     await tx.preAudit.update({ where: { id: record.id }, data: { state: "SENT_TO_PARTNER" } });
     await closeTurns(tx, jobId);
@@ -330,6 +341,7 @@ export async function approvePreAudit(actorId: string, jobId: string, versionNum
     const { actor, job, people, version, record } = ctx;
     if (!canApprove(actor, people, record, versionNumber)) return { ok: false, error: "Only the client's signing Partner, or the Manager the Partner named for this version, can approve it." };
     if (!version.reviewedById) return { ok: false, error: "The Manager must review this version before it can be approved." };
+    if (version.sourceStamp && version.sourceStamp !== (await sourceStampOf(tx, job))) return { ok: false, error: "The information this review was based on has changed (period, sales, team, counts or documents). Return it to the Manager to review again." };
     const blockers = commencementBlockers(parseContent(version.content), parseReview(version.review));
     if (blockers.length > 0) return { ok: false, error: `Cannot approve yet: ${blockers[0]}`, fieldErrors: { blockers } };
 

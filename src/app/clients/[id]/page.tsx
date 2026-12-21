@@ -257,6 +257,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
             assignedStaffIds: standingStaffIds,
           }}
           people={people!}
+          olderJobStaff={olderJobStaff}
           auditFirms={await auditFirmOptions(client.auditFirmId)}
           ownerLocked={!canChangeOwner(viewer)}
           leadsLocked={!canChangeClientLeads(viewer)}

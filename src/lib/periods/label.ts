@@ -21,3 +21,10 @@ export async function jobFyLabel(tx: Pick<typeof db, "auditJob">, jobId: string)
   const same = await tx.auditJob.count({ where: { clientId: job.clientId, year: job.year } });
   return fyLabel(job, same > 1 ? new Set([`${job.clientId}|${job.year}`]) : new Set());
 }
+
+// A notification or log line that names the job by "FY 2026" says which period it means when the company has two audits that year.
+export async function withFyLabel(tx: Pick<typeof db, "auditJob">, job: { id: string; year: number }, message: string): Promise<string> {
+  if (!message.includes(`FY ${job.year}`)) return message;
+  const label = await jobFyLabel(tx, job.id);
+  return label === `FY ${job.year}` ? message : message.split(`FY ${job.year}`).join(label);
+}

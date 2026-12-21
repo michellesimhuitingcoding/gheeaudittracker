@@ -60,6 +60,8 @@ export type DocEntry = z.infer<typeof docEntry>;
 const docsShape = Object.fromEntries(DOC_KEYS.map((key) => [key, docEntry.default({ status: "NOT_CHECKED", note: "", followUp: "", evidenceRef: "", owner: "" })])) as Record<DocKey, z.ZodDefault<typeof docEntry>>;
 
 export const contentSchema = z.object({
+  // When each section was last saved. A save made from an older copy of the same section is refused; other sections are not affected.
+  stamps: z.record(z.string(), z.string()).default({}),
   documents: z.object(docsShape).default(() => emptyContent().documents),
   sales: z.object({
     // Used when the current sales figure is not on the company's own record yet.
@@ -106,6 +108,7 @@ export const SECTIONS: readonly Section[] = ["documents", "sales", "findings", "
 export function emptyContent(): PreAuditContent {
   const empty = { status: "NOT_CHECKED" as const, note: "", followUp: "", evidenceRef: "", owner: "" };
   return {
+    stamps: {},
     documents: Object.fromEntries(DOC_KEYS.map((key) => [key, { ...empty }])) as Record<DocKey, DocEntry>,
     sales: { explanation: "", previousYear: "", movements: "", source: "", sourceDate: "" },
     findings: { opening: "NOT_CHECKED", openingNote: "", priorIssues: "", observations: "", stockCount: "", cashCount: "", ppeSighting: "" },

@@ -24,6 +24,9 @@ import { RemarkBlock, remarkInclude } from "../remarks/remark-block";
 import { todayInMyt } from "@/lib/format";
 import { drawerHref } from "@/lib/jobs/drawer";
 import { isAuditable } from "@/lib/jobs/service";
+import { preAuditWaitFor } from "@/lib/preaudit/next";
+import { PRE_AUDIT_STATE_LABELS } from "@/lib/preaudit/labels";
+import { ambiguousYears, fyLabel } from "@/lib/periods/label";
 import { openAuditJobWhere } from "@/lib/jobs/stages";
 import { stageLabel } from "@/lib/jobs/stages";
 import {
@@ -82,9 +85,13 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       ...remarkInclude,
       auditJobs: {
         where: openAuditJobWhere,
-        orderBy: { year: "desc" },
-        take: 1,
+        orderBy: [{ year: "desc" }, { createdAt: "desc" }],
         select: {
+          id: true,
+          periodId: true,
+          period: { select: { endsOn: true } },
+          clientId: true,
+          preAudit: { select: { state: true, currentNumber: true, delegatedToId: true, delegatedVersion: true } },
           year: true,
           stage: true,
           createdAt: true,
@@ -115,10 +122,12 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
     },
   });
 
+  const preAudits = await preAuditWaitFor(clients.flatMap((client) => (isAuditable(client) ? client.auditJobs.map((job) => ({ ...job, client: { seniorId: client.seniorId, assignedStaff: client.assignedStaff } })) : [])));
+  const ambiguous = await ambiguousYears();
   const all = clients.map((client) => {
     const job = isAuditable(client) ? client.auditJobs[0] : undefined;
     const audit: AuditItem | null = job
-      ? { stage: job.stage, daysInStage: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now), preAuditDeadline: iso(job.preAuditDeadline), delegated: job.preAuditDelegatedAt !== null, printed: job.printedAt !== null, billed: job.billedAt !== null }
+      ? { stage: job.stage, daysInStage: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now), preAuditDeadline: iso(job.preAuditDeadline), delegated: job.preAuditDelegatedAt !== null, preAudit: preAudits.get(job.id) ?? null, printed: job.printedAt !== null, billed: job.billedAt !== null }
       : null;
     const tax: TaxItem[] = client.taxJobs.map((row) => {
       const last = lastActivity([row.createdAt, row.checkIns[0]?.createdAt, row.stageChanges[0]?.at]) ?? row.createdAt;
@@ -261,8 +270,16 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
               <td className="align-top">
                 {row.audit ? (
                   <div className="flex flex-col items-start gap-1">
+                    {row.client.auditJobs.length > 1 && row.client.auditJobs[0] && <span className="text-xs font-semibold text-navy">{fyLabel(row.client.auditJobs[0], ambiguous)}</span>}
                     <span>{stageLabel(row.audit.stage)}</span>
                     <span className="text-xs text-navy/80">{row.audit.daysInStage}d in stage</span>
+                    {row.client.auditJobs[0] && preAudits.get(row.client.auditJobs[0].id) && row.audit.stage === "PRE_AUDIT" && <span className="text-xs text-navy/80">Pre-Audit: {PRE_AUDIT_STATE_LABELS[preAudits.get(row.client.auditJobs[0].id)!.state].toLowerCase()}</span>}
+                    {row.client.auditJobs.slice(1).map((other) => (
+                      <span key={other.id} className="text-xs text-navy/80">
+                        Also open: {fyLabel(other, ambiguous)} · {stageLabel(other.stage)}
+                        {other.stage === "PRE_AUDIT" && preAudits.get(other.id) ? ` (${PRE_AUDIT_STATE_LABELS[preAudits.get(other.id)!.state].toLowerCase()})` : ""}
+                      </span>
+                    ))}
                   </div>
                 ) : isAuditable(row.client) ? (
                   <StatusPill tone="gold">Job not opened</StatusPill>

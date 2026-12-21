@@ -1437,6 +1437,8 @@ model PreAuditVersion {
   // The Partner (or delegated Manager) confirmed the mandatory checklist and commencement blockers when approving.
   checklistConfirmed        Boolean              @default(false)
   decisionNote              String?
+  // What the reviewed version was based on (period, sales revision, job team, counts, documents) when it was sent to the Partner.
+  sourceStamp               String?
 
   @@unique([preAuditId, number])
 }

@@ -1,3 +1,4 @@
+import { ambiguousYears, fyLabel } from "@/lib/periods/label";
 import { stillOurClient } from "@/lib/clients/working";
 import { JOINT_NOW, managerIdsOf } from "@/lib/clients/manager-of";
 import type { NotificationKind } from "@/generated/prisma/enums";
@@ -57,7 +58,7 @@ export async function raiseDeadlineReminders(now = new Date(), settings?: Settin
     }),
     db.auditJob.findMany({
       where: { OR: [{ stage: null }, { stage: { in: PRE_FIELDWORK_STAGES } }], preAuditDeadline: { not: null }, client: stillOurClient },
-      select: { id: true, year: true, preAuditDeadline: true, clientId: true, client: { select: clientSelect }, notifications: sent },
+      select: { id: true, year: true, period: { select: { endsOn: true } }, preAuditDeadline: true, clientId: true, client: { select: clientSelect }, notifications: sent },
     }),
     // Returns that are in, with the MITRS submission still to make.
     db.taxJob.findMany({
@@ -65,6 +66,7 @@ export async function raiseDeadlineReminders(now = new Date(), settings?: Settin
       select: { id: true, form: true, dueDate: true, dueDateEditedAt: true, clientId: true, client: { select: clientSelect }, notifications: sent },
     }),
   ]);
+  const ambiguous = await ambiguousYears();
   const pending: Pending[] = [
     ...taxJobs.map((job) => ({
       target: { taxJobId: job.id },
@@ -86,7 +88,7 @@ export async function raiseDeadlineReminders(now = new Date(), settings?: Settin
       target: { jobId: job.id },
       clientId: job.clientId,
       client: job.client,
-      what: `Pre-audit FY ${job.year}`,
+      what: `Pre-audit ${fyLabel(job, ambiguous)}`,
       due: job.preAuditDeadline!,
       sent: job.notifications,
     })),

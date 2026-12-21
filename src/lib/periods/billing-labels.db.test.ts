@@ -85,6 +85,46 @@ describe("calendar-year returns and periods in the same year (database)", () => 
   });
 });
 
+describe("re-sending a bill (database)", () => {
+  const now = new Date("2026-12-21T04:00:00Z");
+  it("replaces only the part sent again while it is waiting, keeps unrelated waiting parts, and never touches an issued invoice", async () => {
+    const { clientId, a1, formE } = await twoPeriodCompany(false);
+    await db.taxJob.update({ where: { id: formE.id }, data: { periodId: (await db.financialPeriod.findFirstOrThrow({ where: { clientId } })).id } });
+    expect(await addTimesheetEntry(senior, { date: "2026-12-15", category: "WORK", jobId: a1.id, hours: "2", note: "Fieldwork" })).toMatchObject({ ok: true });
+    expect(await sendCompanyBill(manager, clientId, "2026-06-30", { audit: "5000", tax: "900" }, now)).toMatchObject({ ok: true });
+    const waiting = () => db.timeBilling.findMany({ where: { OR: [{ jobId: a1.id }, { taxJobId: formE.id }] }, orderBy: { sentAt: "asc" } });
+    const first = await waiting();
+    expect(first).toHaveLength(2);
+    const auditRow = first.find((row) => row.jobId === a1.id)!;
+    // Sending only the tax part again: the audit part waiting for Admin stays exactly as it was.
+    expect(await sendCompanyBill(manager, clientId, "2026-06-30", { tax: "1100" }, now)).toMatchObject({ ok: true });
+    const second = await waiting();
+    expect(second).toHaveLength(2);
+    expect(second.find((row) => row.jobId === a1.id)).toMatchObject({ id: auditRow.id, amount: auditRow.amount });
+    expect(Number(second.find((row) => row.taxJobId === formE.id)!.amount)).toBe(1100);
+    // Admin issues the audit invoice. Sending the audit part again makes a new waiting part and leaves the issued one alone.
+    await db.timeBilling.update({ where: { id: auditRow.id }, data: { billedAt: new Date("2026-12-20T00:00:00Z"), invoiceNo: "INV-1" } });
+    expect(await sendCompanyBill(manager, clientId, "2026-06-30", { audit: "300" }, now)).toMatchObject({ ok: true });
+    const issued = await db.timeBilling.findUniqueOrThrow({ where: { id: auditRow.id } });
+    expect([Number(issued.amount), issued.invoiceNo, issued.billedAt !== null]).toEqual([5000, "INV-1", true]);
+    expect(await db.timeBilling.count({ where: { jobId: a1.id, billedAt: null } })).toBe(1);
+    expect(await db.timeBilling.count({ where: { taxJobId: formE.id, billedAt: null } })).toBe(1);
+  });
+
+  it("keeps a calendar-year instruction and the period instructions apart when each is re-sent", async () => {
+    const { clientId, a1, a2, formE } = await twoPeriodCompany();
+    expect(await sendCompanyBill(manager, clientId, "2026-06-30", { audit: "5000" }, now)).toMatchObject({ ok: true });
+    expect(await sendCompanyBill(manager, clientId, "2026-12-31", { audit: "4000" }, now)).toMatchObject({ ok: true });
+    expect(await sendCompanyBill(manager, clientId, "CY-2026", { tax: "900" }, now)).toMatchObject({ ok: true });
+    expect(await sendCompanyBill(manager, clientId, "CY-2026", { tax: "950" }, now)).toMatchObject({ ok: true });
+    expect(await sendCompanyBill(manager, clientId, "2026-06-30", { audit: "5100" }, now)).toMatchObject({ ok: true });
+    const amount = async (where: object) => (await db.timeBilling.findMany({ where: { ...where, billedAt: null } })).map((row) => Number(row.amount));
+    expect(await amount({ jobId: a1.id })).toEqual([5100]);
+    expect(await amount({ jobId: a2!.id })).toEqual([4000]);
+    expect(await amount({ taxJobId: formE.id })).toEqual([950]);
+  });
+});
+
 describe("job labels (database)", () => {
   it("adds the year end only where a company has two audits in the same year", async () => {
     const { clientId, a1, a2 } = await twoPeriodCompany();

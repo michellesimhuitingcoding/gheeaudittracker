@@ -9,11 +9,12 @@ import type { FormState } from "@/lib/form-state";
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
 // A section of the form: saves as a draft at any time. The version number goes with it, so a page that is out of date is refused.
-export function SectionForm({ action, version, children, saveLabel = "Save draft", editable = true }: { action: Action; version: number; children: ReactNode; saveLabel?: string; editable?: boolean }) {
+export function SectionForm({ action, version, children, saveLabel = "Save draft", editable = true, stamp }: { action: Action; version: number; children: ReactNode; saveLabel?: string; editable?: boolean; stamp?: string }) {
   const [state, onSubmit, pending] = useFormAction(action);
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <input type="hidden" name="version" value={version} />
+      {stamp !== undefined && <input type="hidden" name="stamp" value={stamp} />}
       {children}
       {editable && (
         <div className="flex flex-wrap items-center gap-3">
