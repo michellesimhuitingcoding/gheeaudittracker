@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
@@ -95,7 +96,7 @@ const Fact = ({ label, value }: { label: string; value: string | null | undefine
   </div>
 );
 
-export default async function PreAuditPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function PreAuditDetails({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await requireStaff();
   const { id } = await params;
   const raw = (await searchParams).s;
@@ -132,7 +133,6 @@ export default async function PreAuditPage({ params, searchParams }: { params: P
   const managers = [job.client.managerId, ...people.jointManagerIds].filter((x): x is string => !!x);
 
   return (
-    <PageShell title="Pre-Audit" parent={{ label: "Job", href: `/jobs/${id}` }}>
       <div className="flex max-w-5xl flex-col gap-5">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-xl font-semibold text-navy">
@@ -368,6 +368,15 @@ export default async function PreAuditPage({ params, searchParams }: { params: P
           </>
         )}
       </div>
+  );
+}
+
+export default function PreAuditPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  return (
+    <PageShell title="Pre-Audit" parent={{ label: "Job", href: "/jobs" }}>
+      <Suspense fallback={null}>
+        <PreAuditDetails params={params} searchParams={searchParams} />
+      </Suspense>
     </PageShell>
   );
 }
