@@ -1,4 +1,8 @@
 import { JOINT_NAMED, managerLabel } from "@/lib/clients/manager-of";
+import { CommercialCells, CommercialHeads, SummaryLine } from "@/components/commercial-figures";
+import { commercialOverview } from "@/lib/commercial/portfolio";
+import { mayListFees } from "@/lib/commercial/permissions";
+import { summarise } from "@/lib/commercial/rules";
 import type { Metadata } from "next";
 import { picLine } from "@/lib/clients/pic-line";
 import { stillOurClient } from "@/lib/clients/working";
@@ -142,6 +146,13 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const rows = inPic
     .filter((row) => matchesMonitorFilter(filter, row))
     .sort((a, b) => byUrgency({ ...a, name: a.client.name, daysInStage: a.audit?.daysInStage ?? 0 }, { ...b, name: b.client.name, daysInStage: b.audit?.daysInStage ?? 0 }));
+  // Sales and agreed fees for the companies listed, for those who may see them. Each company is counted once.
+  const planYear = Number(today.slice(0, 4));
+  const commercial = mayListFees(viewer.role) ? await commercialOverview(viewer, planYear) : null;
+  const listed = (() => {
+    const seen = rows.map((row) => commercial?.byClient.get(row.client.id)).filter((row): row is NonNullable<typeof row> => Boolean(row));
+    return { companies: new Set(seen.map((row) => row.clientId)).size, summary: summarise(seen) };
+  })();
   const count = (key: (typeof MONITOR_FILTERS)[number]) => inPic.filter((row) => matchesMonitorFilter(key, row)).length;
   const href = (key: string) => `/monitor?filter=${key}${pic ? `&pic=${pic}` : ""}`;
 
@@ -179,12 +190,24 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
         </button>
       </form>
 
+      {commercial && (
+        <section aria-label="Sales and agreed fees" className="flex flex-col gap-1 rounded-lg border border-line bg-white p-3">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-navy">Sales and agreed fees, year ending {planYear}</h2>
+          <p className="text-sm text-navy">
+            {listed.companies} {listed.companies === 1 ? "company" : "companies"} listed below, each counted once.
+          </p>
+          <SummaryLine summary={listed.summary} />
+          <p className="text-xs text-navy/80">Carried forward is an earlier year&rsquo;s confirmed figure, shown only as a guide. Billing, timecost and payment status are not part of these figures.</p>
+        </section>
+      )}
+
       <DataTable>
         <thead>
           <tr>
             <th>Status</th>
             <th>Client</th>
             <th>PIC / Manager</th>
+            {commercial && <CommercialHeads />}
             <th>Audit</th>
             <th>Next tax due</th>
             <th>Remark</th>
@@ -213,6 +236,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
                 <div>{picLine(row.client.senior?.name, row.client.assignedStaff.map((entry) => entry.staff.name), "No PIC")}</div>
                 <div className="text-xs text-navy/80">{managerLabel(row.client.manager?.name, row.client.jointManagers) ?? "No Manager"}</div>
               </td>
+              {commercial && <CommercialCells row={commercial.byClient.get(row.client.id)} />}
               <td className="align-top">
                 {row.audit ? (
                   <div className="flex flex-col items-start gap-1">
