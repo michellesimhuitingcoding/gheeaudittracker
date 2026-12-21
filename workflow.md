@@ -789,3 +789,10 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - **Exceptional periods.** A short, long or combined period is flagged. The client's Manager, a Partner or the Master Admin confirms it with a note, and may record the actual basis period start and end and the YA (PR 8/2014 example 6: 01/03/2014 to 31/12/2015 is one 22-month basis period for YA 2015). The system decides no tax treatment and creates no other return. CP204 follows the confirmed start unless a date was changed by hand.
 - **Form B closing workflow.** Printing, billing and despatch now apply to Individual as well as Enterprise Form B jobs. Enterprise and Individual Form B needs the preparer's reconciliation tick when handing over for Manager review.
 - **Monitor.** An obligation reads Completed only if a job exists for the latest financial period that has ended; otherwise Not recorded. Several filters must be met by the same job.
+
+## Job Planning & Allocation, stage A (built on branch, 21/12/2026)
+
+- One menu item, three tabs: **Job Planning** (the former Open jobs page: bulk assignment, manual opening, Undo), **Current Allocation** (the former Job Allocation Listing) and **Staff Capacity** (new, read-only).
+- Staff Capacity shows, per person: companies as person in charge, assistant and Manager (active, dormant, investment holding), open audit jobs, backlog and confirmed Away dates. Sales and agreed Audit and Tax fees show only to roles that may list fees. It never shows salary, rates, commission or payment status.
+- **Investment holding** is an optional Yes / No / Not recorded field on the company. It is separate from Active or Dormant; a company can be both dormant and investment holding.
+- Automatic rollover (approved in principle): uses an authorised saved plan, or the eligible team effective for that period. It never overwrites a historical team and never moves unfinished jobs silently. It stays off until separately approved. Not built yet.

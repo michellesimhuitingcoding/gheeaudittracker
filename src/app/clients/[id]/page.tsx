@@ -298,6 +298,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
           <PaymentHistory clientId={client.id} />
           <Detail label="Dormant" value={client.dormant ? "Yes" : "No"} />
+          <Detail label="Investment holding" value={client.investmentHolding === null ? "Not recorded" : client.investmentHolding ? "Yes" : "No"} />
           <Detail label="Audit by" value={client.auditFirm?.name} />
           <Detail
             label="Signing partners"

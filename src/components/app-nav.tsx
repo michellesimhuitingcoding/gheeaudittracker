@@ -9,6 +9,6 @@ export async function AppNav() {
   const staff = await requireStaff();
   // The Manager's menu counts the jobs waiting to be opened.
   const waiting = canOpenJobs(staff.role) ? urgentCount((await toOpenFor(staff)).rows) : 0;
-  const items = navItemsFor(staff).map((item) => (item.key === "openJobs" && waiting > 0 ? { ...item, count: waiting } : item));
+  const items = navItemsFor(staff).map((item) => (item.key === "planning" && waiting > 0 ? { ...item, count: waiting } : item));
   return <SideNav items={items} user={{ name: staff.name, roleLabel: ROLE_LABELS[staff.role] }} />;
 }

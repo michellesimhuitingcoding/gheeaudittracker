@@ -92,3 +92,16 @@ Deliberate changes to existing tests: CP204 expected dates moved one day earlier
 | DQ2 | An open job whose person in charge has left is listed in the Data check | `review-dates.db.test.ts` |
 
 Full run: 410 unit, 293 database, ESLint and build clean.
+
+## Round 5, stage A (21/12/2026): Job Planning & Allocation menu, investment holding
+
+| ID | Behaviour | Evidence |
+|---|---|---|
+| JP1 | One menu item "Job Planning & Allocation" replaces "Open jobs" and "Job Allocation Listing". Tabs: Job Planning (Manager grades and Master Admin), Current Allocation and Staff Capacity (as the old Job Allocation Listing permission). Old pages, bulk assignment, manual opening and Undo are unchanged. | `navigation.test.ts`; browser check as Manager, Senior 1, Partner, Secretarial |
+| JP2 | Staff Capacity is read-only. No salary, rate, commission or payment status. Sales and agreed fees only for roles that may list fees. | browser check (fees shown to Manager and Partner only) |
+| JP3 | Backlog = an open audit job for a period older than another open period of the same company. Dormant and investment holding are counted separately. | `capacity.test.ts` |
+| IH1 | Investment holding is an optional Yes / No / Not recorded field, separate from Active or Dormant. A save that does not send it leaves it unchanged and logs no false change. | `clients.db.test.ts` |
+
+Deliberate test change: `navigation.test.ts` now asserts the `planning` key and tabs instead of `openJobs` and `workload`.
+Full run: 414 unit, 294 database, ESLint clean, build OK, fresh migrations through `20270218` with "No difference detected".
+Not done yet: saved plans, rollover (preview only), Audit/Tax teams.

@@ -13,6 +13,7 @@ import { mayListFees } from "@/lib/commercial/permissions";
 import { teamOverview, type TeamMember } from "@/lib/team/service";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
+import { PlanningTabsBar } from "@/components/planning-tabs";
 import { StatusPill } from "@/components/ui";
 import { availability } from "@/lib/away/status";
 import { daysSince } from "@/lib/checkin/activity";
@@ -30,7 +31,7 @@ import { drawerHref } from "@/lib/jobs/drawer";
 import { MANAGER_ROLES, ROLE_LABELS, isLeadershipRole } from "@/lib/roles";
 import { buildWorkload, canViewWorkload, type WorkloadJob } from "@/lib/workload/workload";
 
-export const metadata: Metadata = { title: "Job Allocation Listing" };
+export const metadata: Metadata = { title: "Job Planning & Allocation" };
 
 const OVERSEERS: readonly Role[] = MANAGER_ROLES;
 
@@ -346,7 +347,10 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
 
 export default function WorkloadPage({ searchParams }: PageProps<"/workload">) {
   return (
-    <PageShell title="Job Allocation Listing">
+    <PageShell title="Job Planning & Allocation">
+      <Suspense fallback={null}>
+        <PlanningTabsBar active="allocation" />
+      </Suspense>
       <Suspense fallback={null}>
         <Workload searchParams={searchParams} />
       </Suspense>

@@ -43,6 +43,7 @@ export type ClientFormValues = {
   assignedStaffIds: string[];
   services: Service[];
   dormant: boolean;
+  investmentHolding?: boolean | null;
   status: ClientStatus;
   paymentStatus: PaymentStatus;
   auditFirmId: string | null;
@@ -392,6 +393,15 @@ export function ClientForm({
           <label className="flex items-center gap-2">
             <input type="checkbox" name="dormant" defaultChecked={values?.dormant} />
             Dormant
+          </label>
+          <label className="flex items-center gap-2">
+            Investment holding
+            <select name="investmentHolding" defaultValue={values?.investmentHolding === true ? "yes" : values?.investmentHolding === false ? "no" : ""} className={`${inputClass} !w-40`}>
+              <option value="">Not recorded</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+            <span className="text-xs text-navy/70">(separate from Active or Dormant)</span>
           </label>
         </div>
       </FormSection>

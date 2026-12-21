@@ -247,6 +247,8 @@ model Client {
   seniorAllocatedAt   DateTime?
   services          Service[]
   dormant           Boolean       @default(false)
+  // A separate classification, not a status: a company can be active or dormant and also an investment holding. Null means not recorded.
+  investmentHolding Boolean?
   // Taken off the listing after a change of auditor. The records are kept.
   // Bookkeeping is outsourced to home staff; everyone may see who handles it.
   bookkeeperName    String?

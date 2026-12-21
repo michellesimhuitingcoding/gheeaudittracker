@@ -9,6 +9,7 @@ import { Suspense } from "react";
 import { FilterForm } from "@/app/clients/filter-form";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
+import { PlanningTabsBar } from "@/components/planning-tabs";
 import { Card, DataTable, StatusPill, ViewOnly, inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import type { Role, TaxForm } from "@/generated/prisma/enums";
 import { clientPeopleOptions } from "@/lib/clients/queries";
@@ -29,7 +30,7 @@ import { openGroupAction, undoOpenedAction } from "./group-actions";
 import { OpenJobsForm } from "./open-jobs-form";
 import { UndoButton } from "./undo-button";
 
-export const metadata: Metadata = { title: "Open jobs" };
+export const metadata: Metadata = { title: "Job Planning & Allocation" };
 
 type Search = Promise<{ manager?: string | string[]; client?: string | string[]; year?: string | string[]; month?: string | string[]; overdue?: string | string[] }>;
 
@@ -346,7 +347,10 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
 
 export default function OpenJobsPage({ searchParams }: PageProps<"/open-jobs">) {
   return (
-    <PageShell title="Open jobs">
+    <PageShell title="Job Planning & Allocation">
+      <Suspense fallback={null}>
+        <PlanningTabsBar active="planning" />
+      </Suspense>
       <Suspense fallback={null}>
         <OpenJobs searchParams={searchParams} />
       </Suspense>

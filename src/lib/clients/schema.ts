@@ -58,6 +58,8 @@ export const clientSchema = z
       .transform((ids) => [...new Set(ids)]),
     services: z.array(z.enum(Service)).min(1, { error: "Choose at least one service." }),
     dormant: z.boolean(),
+    // yes, no, or not recorded. Left out of a request means "leave as it is".
+    investmentHolding: z.enum(["yes", "no", ""]).optional().transform((value) => (value === undefined ? undefined : value === "yes" ? true : value === "no" ? false : null)),
     status: z.enum(ClientStatus),
     paymentStatus: z.enum(PaymentStatus).optional(),
     auditFirmId: optionalId,
@@ -116,6 +118,7 @@ export function clientFormValues(formData: FormData) {
     assignedStaffIds: formData.getAll("assignedStaffIds").filter((value) => typeof value === "string" && value !== text("seniorId")),
     services: formData.getAll("services").filter((value) => typeof value === "string"),
     dormant: formData.get("dormant") === "on",
+    investmentHolding: formData.has("investmentHolding") ? text("investmentHolding") : undefined,
     status: text("status"),
     paymentStatus: text("paymentStatus") || undefined,
     auditFirmId: text("auditFirmId"),

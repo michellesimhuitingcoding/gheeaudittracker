@@ -82,6 +82,7 @@ export function clientAuditView(client: ClientValues, names: Map<string, string>
       .join(", "),
     services: client.services.map((service) => SERVICE_LABELS[service]).join(", "),
     dormant: yesNo(client.dormant),
+    investmentHolding: client.investmentHolding === undefined ? undefined : client.investmentHolding === null ? "Not recorded" : yesNo(client.investmentHolding),
     status: CLIENT_STATUS_LABELS[client.status],
     paymentStatus: PAYMENT_STATUS_LABELS[client.paymentStatus],
     auditBy: name(client.auditFirmId),
@@ -112,6 +113,7 @@ const AUDIT_VIEW_FIELDS = [
   "assignedStaff",
   "services",
   "dormant",
+  "investmentHolding",
   "status",
   "paymentStatus",
   "auditBy",
@@ -356,7 +358,7 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
 
       const changes = diffFields(
         clientAuditView(before, names),
-        clientAuditView({ ...data, paymentStatus }, names),
+        clientAuditView({ ...data, paymentStatus, investmentHolding: data.investmentHolding === undefined ? current.investmentHolding : data.investmentHolding }, names),
         AUDIT_VIEW_FIELDS,
       );
       if (Object.keys(changes).length === 0) return { ok: true, message: "No changes to save." };

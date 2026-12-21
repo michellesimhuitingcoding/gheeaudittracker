@@ -113,6 +113,22 @@ describe("clients (database)", () => {
     expect(await updateClient(admin, paid.id, { ...paid.input, status: "INACTIVE" })).toMatchObject({ ok: true });
   });
 
+  it("records investment holding separately from dormant, and leaves it alone when the field is not sent", async () => {
+    const { id, input } = await newClient({ investmentHolding: "yes", dormant: true });
+    let row = await db.client.findUniqueOrThrow({ where: { id } });
+    expect([row.investmentHolding, row.dormant]).toEqual([true, true]);
+    // Not sent: unchanged. Empty: back to not recorded. "no": recorded as no.
+    const without = { ...input } as Record<string, unknown>;
+    delete without.investmentHolding;
+    expect(await updateClient(manager, id, { ...without, dormant: false })).toMatchObject({ ok: true });
+    row = await db.client.findUniqueOrThrow({ where: { id } });
+    expect([row.investmentHolding, row.dormant]).toEqual([true, false]);
+    expect(await updateClient(manager, id, { ...without, investmentHolding: "no" })).toMatchObject({ ok: true });
+    expect((await db.client.findUniqueOrThrow({ where: { id } })).investmentHolding).toBe(false);
+    expect(await updateClient(manager, id, { ...without, investmentHolding: "" })).toMatchObject({ ok: true });
+    expect((await db.client.findUniqueOrThrow({ where: { id } })).investmentHolding).toBeNull();
+  });
+
   it("lets a Junior be recorded as the source", async () => {
     expect(await createClient(intake, clientInput({ ownerId: junior.id }))).toMatchObject({ ok: true });
   });

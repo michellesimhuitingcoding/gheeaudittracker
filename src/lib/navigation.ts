@@ -17,9 +17,8 @@ import { canViewOthersTimesheets } from "@/lib/timesheet/visibility";
 export type NavKey =
   | "home"
   | "clients"
-  | "openJobs"
+  | "planning"
   | "jobs"
-  | "workload"
   | "closures"
   | "monitor"
   | "billing"
@@ -47,10 +46,9 @@ const GROUP_OF: Record<NavKey, NavGroup | undefined> = {
   home: undefined,
   clients: "clients",
   closures: "clients",
-  openJobs: "work",
+  planning: "work",
   jobs: "work",
   calendar: "work",
-  workload: "work",
   timesheet: "work",
   notifications: "work",
   monitor: "monitor",
@@ -66,6 +64,21 @@ const GROUP_OF: Record<NavKey, NavGroup | undefined> = {
   password: "admin",
 };
 
+export type PlanningTab = { key: "planning" | "allocation" | "capacity"; label: string; href: string };
+
+// The three tabs under "Job Planning & Allocation". Job Planning (the old Open jobs page)
+// is for the Manager grades and the Master Admin. The other two follow the old
+// Job Allocation Listing permission. Showing a tab grants nothing: each page checks again.
+export function planningTabsFor(role: Role): PlanningTab[] {
+  const tabs: PlanningTab[] = [];
+  if (isManagerRole(role) || role === "MASTER_ADMIN") tabs.push({ key: "planning", label: "Job Planning", href: "/open-jobs" });
+  if (canViewWorkload(role)) {
+    tabs.push({ key: "allocation", label: "Current Allocation", href: "/workload" });
+    tabs.push({ key: "capacity", label: "Staff Capacity", href: "/planning/capacity" });
+  }
+  return tabs;
+}
+
 // Menu links for a staff member. Showing a link grants nothing: every page
 // still checks permissions on the server.
 export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
@@ -73,7 +86,6 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   if (clientListFilter(staff)) {
     items.push(
       // A Manager must open a job before anyone can be assigned, so it comes first.
-      ...(isManagerRole(staff.role) || staff.role === "MASTER_ADMIN" ? [{ key: "openJobs" as const, label: "Open jobs", href: "/open-jobs" }] : []),
       { key: "clients", label: "Master Listing", href: "/clients" },
       { key: "jobs", label: "Jobs", href: "/jobs" },
       { key: "calendar", label: "Calendar", href: "/calendar" },
@@ -81,8 +93,12 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   }
   if (canViewMonitor(staff.role)) items.push({ key: "monitor", label: "Portfolio monitor", href: "/monitor" });
   if (canViewBilling(staff.role)) items.push({ key: "billing", label: "Budget & billing", href: "/billing" });
-  if (canViewWorkload(staff.role)) {
-    items.push({ key: "workload", label: "Job Allocation Listing", href: "/workload" });
+  // One menu item for planning, allocation and capacity. Its first tab depends on the role.
+  const tabs = planningTabsFor(staff.role);
+  if (tabs.length > 0) {
+    const planningItem: NavItem = { key: "planning", label: "Job Planning & Allocation", href: tabs[0].href };
+    const at = items.findIndex((i) => i.key === "clients");
+    items.splice(at >= 0 ? at : 1, 0, planningItem);
   }
   if (canViewClosures(staff.role)) items.push({ key: "closures", label: "Strike off & winding up", href: "/closures" });
   // Only people who keep a timesheet, or may read others', see the link.
