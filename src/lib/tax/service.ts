@@ -33,6 +33,8 @@ import { closeTaxClosingTurns, notifyTaxDocsReceived, notifyTaxJobCreated, notif
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, canDoClosingStep, closingStepDone, isClosingRescue } from "@/lib/jobs/stages";
 import { settleBillingGroup } from "@/lib/timesheet/billing";
 import { formatDate } from "@/lib/deadlines";
+import { auditPeriodEnd } from "@/lib/periods/dates";
+import { CALENDAR_YEAR_FORMS, ensurePeriod } from "@/lib/periods/service";
 import { JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
 import { newJobBlocked, stillOurClient } from "@/lib/clients/working";
 import { canAnswerRevision, canCreateTaxJob, canOpenFormEJobs } from "@/lib/tax/permissions";
@@ -136,11 +138,15 @@ async function insertJob(
   year: number,
   title: string,
   noticeDate: string | null = null,
+  // A Form C that follows an audit takes that audit's period date, not one worked out from today's year end.
+  periodEndOverride: string | null = null,
 ) {
-  const periodEnd = periodEndFor(form, year, client);
+  const periodEnd = periodEndOverride ?? periodEndFor(form, year, client);
+  const periodId = (CALENDAR_YEAR_FORMS as readonly string[]).includes(form) ? null : await ensurePeriod(tx, client.id, periodEnd, "CREATED");
   const job = await tx.taxJob.create({
     data: {
       clientId: client.id,
+      periodId,
       form,
       title,
       periodEnd: asDate(periodEnd),
@@ -534,9 +540,11 @@ export async function openFormCForAudit(tx: Tx, actorId: string, clientId: strin
     select: teamSelect,
   });
   if (!client) return false;
-  const periodEnd = asDate(periodEndFor("FORM_C", year, client));
+  const audit = await tx.auditJob.findUnique({ where: { clientId_year: { clientId, year } }, select: { year: true, period: { select: { endsOn: true, basis: true } } } });
+  const periodIso = audit ? auditPeriodEnd(audit, client).endsOn : periodEndFor("FORM_C", year, client);
+  const periodEnd = asDate(periodIso);
   if (await tx.taxJob.findFirst({ where: { clientId, form: "FORM_C", periodEnd }, select: { id: true } })) return false;
-  const made = await insertJob(tx, { id: actorId }, client, "FORM_C", year, "");
+  const made = await insertJob(tx, { id: actorId }, client, "FORM_C", year, "", null, periodIso);
   await notifyTaxJobCreated(tx, actorId, { ...taxJobRef(made), name: `${client.name}, ${taxJobRef(made).name}` }, teamOf(client));
   return true;
 }

@@ -84,6 +84,7 @@ model Staff {
   taxRevisionAnswers    TaxRevisionReminder[]  @relation("TaxRevisionAnsweredBy")
   closuresInitiated     ClosureCase[]          @relation("ClosureInitiatedBy")
   closuresUpdated       ClosureCase[]          @relation("ClosureUpdatedBy")
+  periodsConfirmed      FinancialPeriod[]
   closureUpdates        ClosureUpdate[]
   taxDocsReceived       TaxJob[]               @relation("TaxDocsReceivedBy")
   taxTimesheetsReviewed TaxJob[]               @relation("TaxTimesheetReviewedBy")
@@ -280,6 +281,7 @@ model Client {
   externalAuditors ExternalAuditor[]
   auditJobs        AuditJob[]
   taxJobs          TaxJob[]
+  financialPeriods FinancialPeriod[]
   closureCase      ClosureCase?
   notifications    Notification[]
   internalNotes    InternalNote[]
@@ -512,6 +514,9 @@ model AuditJob {
   clientId                      String
   client                        Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
   year                          Int
+  // The financial period this audit is for. Null only for jobs not yet linked; readers then fall back to year + the company's year end.
+  periodId                      String?
+  period                        FinancialPeriod? @relation(fields: [periodId], references: [id], onDelete: Restrict)
   // Null until documents are received.
   stage                         AuditStage?
   createdById                   String
@@ -688,6 +693,9 @@ model TaxJob {
   title                 String        @default("")
   // The company's accounting year end, or 31 December for individuals and Form E.
   periodEnd             DateTime      @db.Date
+  // The company's financial period, for returns that follow its year end. Null for calendar-year returns (Form E, EA, BE, M, CP58).
+  periodId              String?
+  period                FinancialPeriod? @relation(fields: [periodId], references: [id], onDelete: Restrict)
   // Date of the assessment notice, for appeals (Form Q and Form N).
   noticeDate            DateTime?     @db.Date
   stage                 TaxStage      @default(DOCS_IN)
@@ -1272,4 +1280,33 @@ enum BookkeepingCategory {
 enum DespatchMethod {
   BY_COMPANY
   CLIENT_COLLECTED
+}
+
+// How we know a period's end date. Only RECORDED, CREATED and CONFIRMED are trusted; DERIVED was worked out from a
+// job's year and the company's year end at the time of migration, so a Manager is asked to confirm it.
+enum PeriodBasis {
+  RECORDED
+  CREATED
+  DERIVED
+  CONFIRMED
+}
+
+// One financial period of one company. Jobs, sales and fees point at the period, so a later change of year end
+// cannot move an old job's dates. Rows are never deleted.
+model FinancialPeriod {
+  id          String      @id @default(cuid())
+  clientId    String
+  client      Client      @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  endsOn      DateTime    @db.Date
+  basis       PeriodBasis
+  confirmedById String?
+  confirmedBy   Staff?    @relation(fields: [confirmedById], references: [id], onDelete: SetNull)
+  confirmedAt   DateTime?
+  createdAt   DateTime    @default(now())
+
+  auditJobs AuditJob[]
+  taxJobs   TaxJob[]
+
+  @@unique([clientId, endsOn])
+  @@index([clientId])
 }

@@ -1,3 +1,4 @@
+import { auditPeriodEnd } from "@/lib/periods/dates";
 import { logTimeWithMove } from "@/lib/timesheet/service";
 import { JOINT_NOW, isManagerOf } from "@/lib/clients/manager-of";
 import { TAX_FORM_LABELS, needsMitrs } from "@/lib/tax/forms";
@@ -15,7 +16,6 @@ import { notifySecretarial } from "@/lib/notifications/service";
 import { notifyTaxStageChange } from "@/lib/notifications/tax";
 import { isOperationalRole } from "@/lib/roles";
 import { DOCS_RECEIVED_ROLES } from "@/lib/tax/permissions";
-import { periodEndFor } from "@/lib/tax/forms";
 
 // What follows a completed audit: XBRL generated (compulsory before Secretarial can go on to the
 // MBRS), MITRS submitted on the Form C job, and the audit archived.
@@ -98,6 +98,7 @@ export async function recordMitrs(actor: Actor, taxJobId: string, date: unknown,
 type ArchiveJob = {
   stage: string | null;
   year: number;
+  period?: { endsOn: Date; basis: "RECORDED" | "CREATED" | "DERIVED" | "CONFIRMED" } | null;
   clientId: string;
   xbrlGeneratedAt: Date | null;
   mbrsSubmittedAt: Date | null;
@@ -111,7 +112,7 @@ export async function archiveBlockers(job: ArchiveJob, tx: Prisma.TransactionCli
   if (!job.xbrlGeneratedAt) waiting.push("the XBRL");
   if (!job.mbrsSubmittedAt) waiting.push("the MBRS submission");
   if (job.client.entityType === "SDN_BHD" && job.client.services.includes("TAX")) {
-    const periodEnd = new Date(`${periodEndFor("FORM_C", job.year, job.client)}T00:00:00Z`);
+    const periodEnd = new Date(`${auditPeriodEnd(job, job.client).endsOn}T00:00:00Z`);
     const formC = await tx.taxJob.findFirst({ where: { clientId: job.clientId, form: "FORM_C", periodEnd }, select: { stage: true, mitrsUploadedAt: true } });
     if (!formC || !MITRS_STAGES.includes(formC.stage)) waiting.push("the Form C filing");
     if (!formC?.mitrsUploadedAt) waiting.push("the MITRS submission");
@@ -122,7 +123,7 @@ export async function archiveBlockers(job: ArchiveJob, tx: Prisma.TransactionCli
 export async function archiveAudit(actor: Actor, jobId: string): Promise<Result> {
   if (!canArchive(actor.role)) return { ok: false, error: "Only Admin and Audit Admin archive an audit." };
   return db.$transaction(async (tx) => {
-    const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: { client: true } });
+    const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: { client: true, period: { select: { endsOn: true, basis: true } } } });
     if (!job) return { ok: false, error: "Audit job not found." };
     if (job.archivedAt) return { ok: false, error: "This audit is already archived." };
     const waiting = await archiveBlockers(job, tx);

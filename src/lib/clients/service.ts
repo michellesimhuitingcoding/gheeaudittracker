@@ -25,6 +25,7 @@ import {
 import { db } from "@/lib/db";
 import { notifyAssignedTeam } from "@/lib/notifications/service";
 import type { FormState } from "@/lib/form-state";
+import { pinPeriods } from "@/lib/periods/service";
 import { MANAGER_ROLES, OPERATIONAL_ROLES, PIC_ROLES } from "@/lib/roles";
 
 type Actor = { id: string; role: Role };
@@ -287,6 +288,9 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
         const { name, entityType, regNo, tin, fyeDay, fyeMonth, incorporationDate, contactName, contactPhone, contactEmail, address } = current;
         Object.assign(data, { name, entityType, regNo, tin, fyeDay, fyeMonth, incorporationDate, contactName, contactPhone, contactEmail, address });
       }
+
+      // A new year end applies from now on: jobs already opened keep the dates they had.
+      if (data.fyeDay !== current.fyeDay || data.fyeMonth !== current.fyeMonth) await pinPeriods(tx, id, actor.id);
 
       if (data.ownerId !== current.ownerId && !canChangeOwner(actor)) {
         return { ok: false, fieldErrors: { ownerId: ["Sourced by is locked after intake. Ask Audit Administrative to change it."] } };

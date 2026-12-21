@@ -58,6 +58,8 @@ export const AUDIT_ACTIONS = {
   TAX_DOCUMENT_ADDED: "Recorded a tax document received",
   TAX_DOCUMENT_REMOVED: "Removed a tax document entry",
   SALES_RECORDED: "Recorded annual sales",
+  PERIODS_PINNED: "Kept existing jobs on their old period dates before a year end change",
+  PERIOD_CONFIRMED: "Confirmed a financial period date",
   FEE_REVISED: "Recorded an agreed annual fee",
   REMARK_REQUESTED: "Asked for an update",
   REMARK_ADDED: "Wrote a remark",

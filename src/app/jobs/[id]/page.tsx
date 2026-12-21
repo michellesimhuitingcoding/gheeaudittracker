@@ -11,7 +11,7 @@ import { canViewClient, secretarialSeesJob } from "@/lib/clients/permissions";
 import { isSecretarialRole } from "@/lib/roles";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
-import { periodEndFor, taxStageName } from "@/lib/tax/forms";
+import { taxStageName } from "@/lib/tax/forms";
 import { formatDate, isoDate } from "@/lib/deadlines";
 import { formatDateTime, todayInMyt } from "@/lib/format";
 import { canConfirmPreAuditDeadline, canSetPreAuditDeadline } from "@/lib/jobs/deadline";
@@ -24,6 +24,7 @@ import { TeamCard, TimesheetCard } from "../job-cards";
 import { stageTone } from "@/lib/status-tones";
 import { canRecordDespatch } from "@/lib/jobs/despatch";
 import { canRecordSecretarialFor } from "@/lib/jobs/secretarial";
+import { auditPeriodEnd } from "@/lib/periods/dates";
 import { archiveBlockers, canArchive, canRecordXbrl } from "@/lib/jobs/completion";
 import { canRecordDocuments } from "@/lib/jobs/documents";
 import { primaryButtonClass } from "@/components/ui";
@@ -84,6 +85,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   const job = await db.auditJob.findUnique({
     where: { id },
     include: {
+      period: { select: { endsOn: true, basis: true } },
       client: {
         include: {
           signingPartners: true,
@@ -116,7 +118,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
     job.client.entityType === "SDN_BHD" && job.client.services.includes("TAX")
       ? {
           job: await db.taxJob.findFirst({
-            where: { clientId: job.clientId, form: "FORM_C", periodEnd: new Date(`${periodEndFor("FORM_C", job.year, job.client)}T00:00:00Z`) },
+            where: { clientId: job.clientId, form: "FORM_C", periodEnd: new Date(`${auditPeriodEnd(job, job.client).endsOn}T00:00:00Z`) },
             select: { id: true, stage: true },
           }),
         }

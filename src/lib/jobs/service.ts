@@ -17,6 +17,8 @@ import { createJobSchema, stageChangeSchema } from "@/lib/jobs/schema";
 import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, canDoClosingStep, isClosingRescue, checkStageMove, isStageRescue, closingStepDone, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
 import type { JobPeople } from "@/lib/notifications/rules";
 import { recordWork } from "@/lib/checkin/auto";
+import { ensurePeriod } from "@/lib/periods/service";
+import { periodEndFor } from "@/lib/tax/forms";
 import { openFormCForAudit } from "@/lib/tax/service";
 import { settleBillingGroup } from "@/lib/timesheet/billing";
 import { logTimeWithMove } from "@/lib/timesheet/service";
@@ -74,6 +76,8 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
           managerId: true,
           partnerId: true,
           seniorId: true,
+          fyeDay: true,
+          fyeMonth: true,
           signingPartners: { select: { partnerId: true } },
           assignedStaff: { select: { staffId: true, staff: { select: { role: true } } } },
           jointManagers: JOINT_NOW,
@@ -95,7 +99,8 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
       }
 
       const counts = countFlags(Array.isArray((input as { counts?: unknown }).counts) ? ((input as { counts: unknown[] }).counts.map(String)) : []);
-      const job = await tx.auditJob.create({ data: { clientId, year, createdById: actor.id, ...counts } });
+      const periodId = await ensurePeriod(tx, clientId, periodEndFor("FORM_C", year, client), "CREATED");
+      const job = await tx.auditJob.create({ data: { clientId, year, periodId, createdById: actor.id, ...counts } });
       const needed = COUNTS.filter((count) => counts[count.flag]).map((count) => count.label);
       await recordAudit(tx, {
         action: "AUDIT_JOB_CREATED",

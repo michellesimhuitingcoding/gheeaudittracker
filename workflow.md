@@ -734,3 +734,12 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - C1: Secretarial staff may read the ordinary details of any client. They still cannot open jobs, notes or payment information. Their working list is unchanged.
 - C4: Partner Monitoring shows the whole firm by default. A Partner may switch to their own portfolio. Secretarial roles have no Monitoring page.
 - Workload: a Manager sees each person's whole workload (company counts) across all portfolios. Sales and fee totals add up only for companies the viewer is allowed to see, and the screen says how many.
+
+## Financial periods (built on branch, approved 2026-12-21)
+- Each company has one permanent record and many financial periods (`FinancialPeriod`, unique by company and period end). Audit jobs and tax jobs that follow the company's year end point at a period. Form E, EA, BE, M and CP58 follow the calendar year and have no period.
+- Every period records how its date is known: Recorded (from a tax job), Created (set when the job was opened), Worked out (from the job's year and today's year end, shown as "please confirm") or Confirmed. A worked-out date is never treated as certain. The company's Manager, a Partner or Master Admin confirms it; confirming changes no date.
+- Before a company's year end is changed, every job not yet linked is pinned to the date the old year end gives. New jobs use the new year end. Old jobs keep their dates.
+- The Form C that follows an audit takes that audit's period date. Form C, Form E and CP204 triggers, their eligibility rules and duplicate checks are unchanged.
+- The audit job's unique key (company, year) is unchanged in this stage. Two periods ending in one calendar year are still refused until that is separately approved.
+- Periods are never deleted. They are counted in the backup check.
+- Not yet moved to periods (still use the company's current year end): Open Jobs suggestions, Calendar deadlines, and year-based budget, billing and timesheet reports. They are listed for the next stage.

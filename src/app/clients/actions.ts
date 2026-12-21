@@ -10,6 +10,7 @@ import { sendAdminWorkBill, sendCompanyBill } from "@/lib/timesheet/billing";
 import { bulkAssignClients } from "@/lib/clients/bulk";
 import { addJointManager, endJointManager } from "@/lib/clients/managers";
 import { recordSales, reviseFee } from "@/lib/commercial/service";
+import { confirmPeriod } from "@/lib/periods/service";
 import { clientFormValues, externalAuditorFormValues } from "@/lib/clients/schema";
 import {
   addExternalAuditor,
@@ -153,6 +154,13 @@ const sectionFields = (formData: FormData, names: string[]) => Object.fromEntrie
 export async function recordSalesAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   const result = await recordSales(actor, clientId, sectionFields(formData, ["periodStart", "periodEnd", "amount", "status", "source", "sourceNote", "reason", "expectedRevisionNo"]) as never);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function confirmPeriodAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await confirmPeriod(actor, String(formData.get("periodId") ?? ""));
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

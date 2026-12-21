@@ -28,11 +28,13 @@ import {
 } from "@/lib/clients/permissions";
 import { ManagersCardBody } from "./managers-card";
 import { FeesSection, SalesSection } from "./commercial-card";
+import { PeriodsCardBody } from "./periods-card";
+import { canConfirmPeriod, periodsOf } from "@/lib/periods/service";
 import { loadCommercial } from "@/lib/commercial/card";
 import { defaultPeriod } from "@/lib/commercial/defaults";
 import { activeTermWhere, withJoint } from "@/lib/clients/manager-of";
 import { loadManagerCard } from "@/lib/clients/manager-card";
-import { addJointManagerAction, endJointManagerAction, recordSalesAction, reviseFeeAction } from "../actions";
+import { addJointManagerAction, endJointManagerAction, confirmPeriodAction, recordSalesAction, reviseFeeAction } from "../actions";
 import { BookkeepingCard } from "./bookkeeping-card";
 import { SsmCard } from "./client-batch";
 import { PaymentHistory } from "./payment-history";
@@ -165,6 +167,8 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   const managerCard = await loadManagerCard(viewer, client);
   const endActions = Object.fromEntries(managerCard.terms.filter((term) => term.state !== "ended").map((term) => [term.staffId, endJointManagerAction.bind(null, client.id, term.staffId)]));
   const commercial = await loadCommercial(viewer, { ...withJoint(client), assignedStaffIds });
+  const periods = await periodsOf(client.id);
+  const canConfirmPeriods = await canConfirmPeriod(viewer, client.id);
   const period = defaultPeriod(client.fyeDay, client.fyeMonth);
   const people = editable ? await clientPeopleOptions({ ...client, signingPartnerIds, assignedStaffIds }) : null;
   return (
@@ -299,6 +303,11 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       <div id="managers" className="scroll-mt-20">
         <Card title="Managers">
           <ManagersCardBody card={managerCard} today={todayInMyt()} addAction={addJointManagerAction.bind(null, client.id)} endActions={endActions} />
+        </Card>
+      </div>
+      <div id="periods" className="scroll-mt-20">
+        <Card title="Financial periods">
+          <PeriodsCardBody rows={periods} canConfirm={canConfirmPeriods} showJobs={!isSecretarialRole(viewer.role)} action={confirmPeriodAction} />
         </Card>
       </div>
       {(commercial.canViewSales || commercial.canViewFees) && (

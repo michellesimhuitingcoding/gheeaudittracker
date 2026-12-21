@@ -18,6 +18,7 @@ const COUNTED = [
   ["Client", "clients"],
   ["AuditJob", "audit jobs"],
   ["TaxJob", "tax jobs"],
+  ["FinancialPeriod", "financial periods"],
   ["TimesheetEntry", "timesheet entries"],
   ["AuditLog", "audit log entries"],
 ] as const;
