@@ -114,7 +114,7 @@ describe("seed sandbox firm", () => {
     // H. 6 with joint Managers.
     for (let i = 0; i < 6; i++) {
       const id = await mk();
-      await db.clientJointManager.create({ data: { clientId: id, staffId: S.manager2 === (await db.client.findUniqueOrThrow({ where: { id }, select: { managerId: true } })).managerId ? S.senior_manager : S.manager2, addedById: S.master_admin, startsOn: new Date("2026-01-01T00:00:00Z") } }).catch(() => undefined);
+      await db.clientJointManager.create({ data: { clientId: id, staffId: S.manager2 === (await db.client.findUniqueOrThrow({ where: { id }, select: { managerId: true } })).managerId ? S.senior_manager : S.manager2, addedById: S.master_admin, startsOn: new Date("2026-01-01T00:00:00Z"), reason: "Sandbox joint Manager" } }).catch(() => undefined);
     }
     // I. Some saved plans for next year, one draft.
     const planned = await db.client.findMany({ where: { name: { startsWith: "Sandbox 00" } }, select: { id: true, managerId: true }, take: 6 });

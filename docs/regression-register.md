@@ -200,3 +200,8 @@ Full run: tsc and ESLint clean, 445 unit tests, 334 database tests. No new migra
 | JPI6 | Backup and restore count rollover runs and ledger | `restore.db.test.ts` | PASS |
 
 Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_item_manual`) applied to test and walk databases only. Fresh-migration drift check: No difference detected. Rollover is off and unscheduled.
+
+## Final integration round (21/12/2026)
+- Switch-off during an active run (lifecycle.db.test), handover (handover.db.test), monthly overtime check (overtime.db.test), populated-upgrade check, Monitor year-end filter.
+- Full run: tsc, ESLint clean; 453 unit; 366 database; build clean; fresh-migration drift "No difference detected".
+- Browser link sweep on the sandbox: 61 pass, 13 blocked (state not seeded), 4 tool errors, 0 failures. Button sweep not completed.

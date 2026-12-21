@@ -851,3 +851,8 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - **Automatic rollover (sandbox)**: OFF unless the Master Admin sets a start date in Settings. Per company, year end and service, one transaction: lock the company, re-check eligibility, service, period identity, staff, Manager and plan, open the job through the normal manual-opening code, record the team, mark the plan activated, write the ledger. Held periods are listed with the reason and never given to a replacement the system picks. Only year ends on or after the start date, and not older than 12 months, are considered. A Manager can switch automatic opening off for one year end.
 - **Durable ledger and recovery**: one row per company, year end and service. One run at a time (lease). A run interrupted by a restart is marked abandoned and the next run carries on without doing anything twice. A period the ledger shows as opened is not reopened if a Manager later removes the job.
 - Nothing schedules a run. The Master Admin "Run now" button appears only when a start date is set. Production activation needs separate approval.
+
+## Final integration round (21/12/2026)
+- Rollover switch-off verified: a switch-off during an active run stops further openings; resumes only when switched on again. Rollover remains OFF; sandbox only.
+- Added: resignation handover, monthly overtime check, Partner Monitor company year-end filter, clean fictional sandbox seed.
+- Not built (awaiting decision): Audit Job interface design, optional separate Audit/Tax teams, administrative overtime category.
