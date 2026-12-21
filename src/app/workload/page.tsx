@@ -251,9 +251,11 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
         >
           {showFinalised ? "Hide finished jobs" : "Show finished jobs"}
         </Link>
-        <Link href="/workload/handover" className="font-semibold text-cobalt underline">
-          Resignation handover
-        </Link>
+        {(isLeadershipRole(viewer.role) || viewer.role === "MASTER_ADMIN") && (
+          <Link href="/workload/handover" className="font-semibold text-cobalt underline">
+            Resignation handover
+          </Link>
+        )}
       </div>
 
       {commercial && (

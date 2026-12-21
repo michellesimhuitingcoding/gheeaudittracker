@@ -40,6 +40,8 @@ describe("seed sandbox firm", () => {
       ["leaver_senior", "SENIOR_1", "Senior Leaving", { lastDay: new Date("2027-01-31T00:00:00Z") }],
       ["away_junior", "JUNIOR_1", "Junior Away", { unavailableFrom: new Date("2026-12-28T00:00:00Z"), unavailableTo: new Date("2027-01-05T00:00:00Z"), unavailableReason: "Annual leave" }],
       ["inactive_junior", "JUNIOR_1", "Junior Gone", { active: false }],
+      ["spare_junior", "JUNIOR_1", "Junior Spare", {}],
+      ["locked_junior", "JUNIOR_2", "Junior Locked", { failedLogins: 5, lockedAt: new Date("2026-12-20T04:00:00Z") }],
     ];
     const S: Record<string, string> = {};
     for (const [key, role, name, extra] of staffRows) {
@@ -168,6 +170,20 @@ describe("seed sandbox firm", () => {
     const sum = (await overtimeSummary({ id: S.manager, role: "MANAGER" }, S.junior_1, "2026-11"))!;
     await recordOtClaimCheck({ id: S.manager, role: "MANAGER" }, S.junior_1, "2026-11", { claimedHours: "3", claimRef: "SBX-CL-1", fingerprint: sum.fingerprint });
     await recordOtClaimCheck({ id: S.manager, role: "MANAGER" }, S.junior_1, "2026-11", { claimedHours: "3.5", claimRef: "SBX-CL-1", fingerprint: sum.fingerprint, revisionReason: "Sandbox: claim form corrected" });
+    // R. States that only show on some screens: unread notifications, a notice, a password-reset request, an open query, a pending
+    // extension request, an open CP204 revision reminder, a firm deadline and a client who is on notice (see the control tests).
+    const ownedJob = await db.auditJob.findFirstOrThrow({ where: { stage: "IN_PROGRESS", client: { managerId: S.manager } }, select: { id: true, clientId: true } });
+    for (const who of [S.manager, S.junior_1, S.senior_1, S.partner]) {
+      await db.notification.create({ data: { recipientId: who, clientId: ownedJob.clientId, jobId: ownedJob.id, kind: "YOUR_TURN", message: "Sandbox: it is your turn on this job." } });
+    }
+    await db.notice.create({ data: { text: "Sandbox notice: office closes early on 24/12/2026.", endsOn: new Date("2026-12-31T00:00:00Z"), postedById: S.master_admin } });
+    await db.passwordResetRequest.create({ data: { staffId: S.senior_2 } });
+    await db.auditQuery.create({ data: { jobId: ownedJob.id, question: "Sandbox: please confirm the bank balance.", raisedById: S.manager } });
+    const preJob = await db.auditJob.findFirst({ where: { stage: "PRE_AUDIT" }, select: { id: true, client: { select: { seniorId: true } } } });
+    if (preJob) await db.preAuditExtension.create({ data: { jobId: preJob.id, requestedDate: new Date("2027-01-15T00:00:00Z"), reason: "Sandbox: client documents late", requestedById: preJob.client.seniorId ?? S.senior_1 } });
+    const cp = await db.taxJob.findFirst({ where: { form: "CP204" }, select: { id: true } });
+    if (cp) await db.taxRevisionReminder.updateMany({ where: { taxJobId: cp.id, month: 6 }, data: { status: "OPEN", opensOn: new Date("2026-12-01T00:00:00Z") } });
+    await db.firmDeadline.create({ data: { date: new Date("2027-01-10T00:00:00Z"), title: "Sandbox firm deadline", createdById: S.master_admin } });
     void NOW;
   });
 });

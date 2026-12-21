@@ -205,3 +205,9 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Switch-off during an active run (lifecycle.db.test), handover (handover.db.test), monthly overtime check (overtime.db.test), populated-upgrade check, Monitor year-end filter.
 - Full run: tsc, ESLint clean; 453 unit; 366 database; build clean; fresh-migration drift "No difference detected".
 - Browser link sweep on the sandbox: 61 pass, 13 blocked (state not seeded), 4 tool errors, 0 failures. Button sweep not completed.
+
+## Approved refinements round (21/12/2026): targeted regression
+- PL-06: shared default unchanged; only Partner or Master Admin can set; validation (roles, one primary and two joint Managers, active staff); Tax job reads the Tax team while the Audit job keeps the shared team; visibility; future-dated and open-job coverage; return to shared; capacity counts by service. (src/lib/teams/service-team.db.test.ts)
+- Admin overtime and OT revision controls (src/lib/timesheet/overtime.db.test.ts).
+- Selective handover, including all-or-nothing rollback (src/lib/staff/handover.db.test.ts).
+- Manual opening with Ready plans; daily scheduler call (src/lib/planning/lifecycle.db.test.ts, src/lib/daily/rollover-daily.db.test.ts).

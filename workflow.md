@@ -856,3 +856,12 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - Rollover switch-off verified: a switch-off during an active run stops further openings; resumes only when switched on again. Rollover remains OFF; sandbox only.
 - Added: resignation handover, monthly overtime check, Partner Monitor company year-end filter, clean fictional sandbox seed.
 - Not built (awaiting decision): Audit Job interface design, optional separate Audit/Tax teams, administrative overtime category.
+
+## Approved refinements completed (21/12/2026)
+- **Optional separate Audit and Tax teams (PL-06).** Shared team stays the default. A Partner or the Master Admin can set a separate Audit or Tax team for one company from Client Details (Audit and Tax teams card), with an effective date and a reason; earlier jobs keep the team recorded on them; returning to the shared team is also recorded. A job reads the team in force on its period's first day. No new signing right comes from it. Job actions, who sees the company, Staff Capacity and the Monitor follow the service team. History is kept and audit-logged.
+- **Administrative overtime.** New timesheet category "Admin overtime (no client)" for staff who already have the administrative timesheet category. No client, never billed, outside client time cost. Existing timesheet access restrictions unchanged.
+- **Overtime claim revision controls.** An identical re-check is refused; a revised check needs a reason and keeps the earlier checks; a claim reference cannot be reused for another month; concurrent checks are serialised.
+- **Selective resignation handover.** The Manager ticks exactly what moves: the standing team, individual unfinished jobs, individual future plans. All or nothing; the replacement is always chosen by the Manager.
+- **Manual opening meets Ready plans.** Opening a period with a Ready plan uses the plan's team (after the usual eligibility check) unless the Manager chooses one, and marks the plan used in the same transaction. A draft plan is never used.
+- **Partner Monitor year-end filter** now uses the actual financial periods of open jobs.
+- **Sandbox scheduler.** The daily task calls automatic rollover. It does nothing unless the Master Admin sets a start date (off by default).

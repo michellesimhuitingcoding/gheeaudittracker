@@ -8,6 +8,7 @@ import { PlanningTabsBar } from "@/components/planning-tabs";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { requireStaff } from "@/lib/current-staff";
 import { leaverWork, leaversOverview } from "@/lib/staff/handover";
+import { isManagerRole } from "@/lib/roles";
 import { canViewWorkload } from "@/lib/workload/workload";
 import { reassignLeaverAction } from "./actions";
 import { HandoverForm } from "./handover-form";
@@ -17,7 +18,8 @@ const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice
 
 async function Handover({ searchParams }: { searchParams: Promise<{ staff?: string | string[] }> }) {
   const viewer = await requireStaff();
-  if (!canViewWorkload(viewer.role)) return <NoPermission />;
+  // Who is on notice is HR information: only the people who may act on it (Managers) or review it (Partners, Master Admin) see this page.
+  if (!canViewWorkload(viewer.role) || !(isManagerRole(viewer.role) || viewer.role === "PARTNER" || viewer.role === "MASTER_ADMIN")) return <NoPermission />;
   const raw = (await searchParams).staff;
   const staffId = (Array.isArray(raw) ? raw[0] : raw)?.slice(0, 40);
   const leavers = await leaversOverview(viewer);
