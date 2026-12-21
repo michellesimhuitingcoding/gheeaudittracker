@@ -1,4 +1,5 @@
 import { auditPeriodEnd } from "@/lib/periods/dates";
+import { scopeJob } from "@/lib/periods/on-job";
 import { logTimeWithMove } from "@/lib/timesheet/service";
 import { JOINT_NOW, isManagerOf } from "@/lib/clients/manager-of";
 import { TAX_FORM_LABELS, needsMitrs } from "@/lib/tax/forms";
@@ -25,7 +26,7 @@ type Result = Exclude<FormState, null>;
 type Team = { managerId: string | null; jointManagers?: { staffId: string }[]; seniorId: string | null; assignedStaff: { staffId: string }[] };
 
 const serializable = { isolationLevel: Prisma.TransactionIsolationLevel.Serializable };
-const teamSelect = { managerId: true, jointManagers: JOINT_NOW, seniorId: true, assignedStaff: { select: { staffId: true } } } as const;
+const teamSelect = { managerId: true, jointManagers: JOINT_NOW, seniorId: true, assignedStaff: { select: { staffId: true, retainedForPeriodId: true } } } as const;
 
 const dateSchema = z
   .string({ error: "Choose the date." })
@@ -52,6 +53,7 @@ export async function recordXbrl(actor: Actor, jobId: string, date: unknown): Pr
   return db.$transaction(async (tx) => {
     const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: { client: { select: { name: true, ...teamSelect } } } });
     if (!job) return { ok: false, error: "Audit job not found." };
+    scopeJob(job);
     if (!canRecordXbrl(actor, job.client)) return { ok: false, error: "Only the client's team records the XBRL." };
     if (!job.stage || !SECRETARIAL_STAGES.includes(job.stage)) return { ok: false, error: "The report has not passed its final review yet." };
     if (job.xbrlGeneratedAt) return { ok: false, error: "The XBRL is already recorded." };
@@ -74,6 +76,7 @@ export async function recordMitrs(actor: Actor, taxJobId: string, date: unknown,
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: taxJobId }, include: { client: { select: teamSelect } } });
     if (!job || !needsMitrs(job.form)) return { ok: false, error: "MITRS applies to Form C and Form PT jobs only." };
+    scopeJob(job);
     if (!canRecordMitrs(actor, job.client)) return { ok: false, error: "Only the person in charge or assigned staff record MITRS." };
     if (!MITRS_STAGES.includes(job.stage)) return { ok: false, error: `File the ${TAX_FORM_LABELS[job.form]} first.` };
     if (job.mitrsUploadedAt) return { ok: false, error: "MITRS is already recorded." };

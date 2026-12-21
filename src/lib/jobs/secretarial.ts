@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { scopeJob } from "@/lib/periods/on-job";
 import { JOINT_NOW, isManagerOf, withJoint } from "@/lib/clients/manager-of";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
@@ -54,9 +55,10 @@ export async function completeSecretarialStep(actor: Actor, jobId: string, step:
     async (tx) => {
       const job = await tx.auditJob.findUnique({
         where: { id: jobId },
-        include: { client: { select: { name: true, seniorId: true, managerId: true, jointManagers: JOINT_NOW, services: true, assignedStaff: { select: { staffId: true } } } } },
+        include: { client: { select: { name: true, seniorId: true, managerId: true, jointManagers: JOINT_NOW, services: true, assignedStaff: { select: { staffId: true, retainedForPeriodId: true } } } } },
       });
       if (!job) return { ok: false, error: "Audit job not found." };
+      scopeJob(job);
       const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
       if (!canRecordSecretarialFor(actor, { ...job.client, assignedStaffIds })) {
         return {

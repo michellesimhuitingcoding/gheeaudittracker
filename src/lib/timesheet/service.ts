@@ -1,4 +1,5 @@
 import { jobFyLabel } from "@/lib/periods/label";
+import { scopeJob } from "@/lib/periods/on-job";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
@@ -59,6 +60,7 @@ async function loggableJob(
     include: { client: { include: { assignedStaff: true, signingPartners: true, jointManagers: JOINT_NOW } } },
   });
   if (!job) return { error: "Job not found." };
+  scopeJob(job);
   if (isNew && job.client.removedAt) return { error: REMOVED };
   const assigned = isAssignedToClient(actor.id, {
     ...withJoint(job.client),
@@ -90,6 +92,7 @@ async function loggableTaxJob(
     include: { client: { include: { assignedStaff: true, signingPartners: true, jointManagers: JOINT_NOW } } },
   });
   if (!job) return { error: "Job not found." };
+  scopeJob(job);
   if (isNew && job.client.removedAt) return { error: REMOVED };
   const assigned = isAssignedToClient(actor.id, {
     ...withJoint(job.client),

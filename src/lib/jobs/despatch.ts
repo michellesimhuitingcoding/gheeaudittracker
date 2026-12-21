@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { scopeJob } from "@/lib/periods/on-job";
 import { JOINT_NOW } from "@/lib/clients/manager-of";
 import { DespatchMethod, type Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
@@ -50,9 +51,10 @@ export async function recordDespatch(actor: Actor, jobId: string, input: unknown
   return db.$transaction(async (tx) => {
     const job = await tx.auditJob.findUnique({
       where: { id: jobId },
-      include: { client: { include: { assignedStaff: { select: { staffId: true } }, jointManagers: JOINT_NOW } } },
+      include: { client: { include: { assignedStaff: { select: { staffId: true, retainedForPeriodId: true } }, jointManagers: JOINT_NOW } } },
     });
     if (!job) return { ok: false, error: "Audit job not found." };
+    scopeJob(job);
     const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
     if (!canViewClient(actor, { ...job.client, assignedStaffIds })) {
       return { ok: false, error: "You do not have permission to update this job." };
@@ -90,9 +92,10 @@ export async function recordTaxDespatch(actor: Actor, taxJobId: string, input: u
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({
       where: { id: taxJobId },
-      include: { client: { include: { assignedStaff: { select: { staffId: true } }, jointManagers: JOINT_NOW } } },
+      include: { client: { include: { assignedStaff: { select: { staffId: true, retainedForPeriodId: true } }, jointManagers: JOINT_NOW } } },
     });
     if (!job) return { ok: false, error: "Tax job not found." };
+    scopeJob(job);
     const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
     if (!canViewClient(actor, { ...job.client, assignedStaffIds })) {
       return { ok: false, error: "You do not have permission to update this job." };
@@ -123,8 +126,9 @@ export async function recordNoDespatch(actor: Actor, jobId: string, input: unkno
   const parsed = noDespatchSchema.safeParse(input);
   if (!parsed.success) return { ok: false, fieldErrors: z.flattenError(parsed.error).fieldErrors };
   return db.$transaction(async (tx) => {
-    const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: { client: { include: { assignedStaff: { select: { staffId: true } }, jointManagers: JOINT_NOW } } } });
+    const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: { client: { include: { assignedStaff: { select: { staffId: true, retainedForPeriodId: true } }, jointManagers: JOINT_NOW } } } });
     if (!job) return { ok: false, error: "Audit job not found." };
+    scopeJob(job);
     if (!canViewClient(actor, { ...job.client, assignedStaffIds: job.client.assignedStaff.map((row) => row.staffId) })) {
       return { ok: false, error: "You do not have permission to update this job." };
     }
@@ -142,8 +146,9 @@ export async function recordTaxNoDespatch(actor: Actor, taxJobId: string, input:
   const parsed = noDespatchSchema.safeParse(input);
   if (!parsed.success) return { ok: false, fieldErrors: z.flattenError(parsed.error).fieldErrors };
   return db.$transaction(async (tx) => {
-    const job = await tx.taxJob.findUnique({ where: { id: taxJobId }, include: { client: { include: { assignedStaff: { select: { staffId: true } }, jointManagers: JOINT_NOW } } } });
+    const job = await tx.taxJob.findUnique({ where: { id: taxJobId }, include: { client: { include: { assignedStaff: { select: { staffId: true, retainedForPeriodId: true } }, jointManagers: JOINT_NOW } } } });
     if (!job) return { ok: false, error: "Tax job not found." };
+    scopeJob(job);
     if (!canViewClient(actor, { ...job.client, assignedStaffIds: job.client.assignedStaff.map((row) => row.staffId) })) {
       return { ok: false, error: "You do not have permission to update this job." };
     }

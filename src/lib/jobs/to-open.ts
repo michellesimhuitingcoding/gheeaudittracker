@@ -93,16 +93,20 @@ export function jobsToOpen(clients: ToOpenClient[], today: string, rules: SsmRul
       }
       if (!client.services.includes("TAX")) continue;
 
+      // Last year's return is a hint that one is due again, so any job of that form in the year counts.
       const had = (form: TaxForm, of: number) => client.taxJobs.some((job) => job.form === form && job.periodEnd.getUTCFullYear() === of);
+      // Whether this exact return is open: matched on its period end, so a second period ending in the same calendar year
+      // (30/06/2026 and 31/12/2026) is still listed. Calendar-year forms always end on 31/12, so this is the year for them.
+      const opened = (form: TaxForm, periodEnd: string) => client.taxJobs.some((job) => job.form === form && job.periodEnd.toISOString().slice(0, 10) === periodEnd);
       const main = mainFormFor(client.entityType);
       const forms = [...new Set([...(audited ? [] : [main]), ...YEARLY.filter((form) => had(form, year - 1))])];
       for (const form of forms) {
         const periodEnd = periodEndFor(form, year, client);
-        if (periodEnd < behind || periodEnd > ahead || had(form, year)) continue;
+        if (periodEnd < behind || periodEnd > ahead || opened(form, periodEnd)) continue;
         add(form, `${TAX_FORM_LABELS[form]} ${year}`, periodEnd, calculateDueDate(form, periodEnd));
       }
 
-      if ((client.entityType === "SDN_BHD" || client.entityType === "PLT") && !had("CP204", year)) {
+      if ((client.entityType === "SDN_BHD" || client.entityType === "PLT") && !opened("CP204", yearEnd)) {
         const due = calculateDueDate("CP204", yearEnd)!;
         // Once the year has ended, or a year after it was due, it is too late to chase here.
         if (yearEnd >= today && due >= behind && today >= addDays(due, -ESTIMATE_DAYS_AHEAD)) add("CP204", `CP204 ${year}`, yearEnd, due);

@@ -124,3 +124,24 @@ Not done yet: saved plans, rollover (preview only), Audit/Tax teams.
 Deliberate test change: `navigation.test.ts` now expects Partners to have the Job Planning tab.
 Full run: 421 unit, 300 database, ESLint clean, build OK. No schema change in this stage.
 Not changed: Partner Monitor lists companies by today's standing PIC (company view, by design). Away reasons elsewhere (Staff directory, Pre-Audit warnings to Manager and Partner) are unchanged.
+
+## Stage 1 final integration (21/12/2026): enforcement, not only display
+
+Each row below was reproduced as a failing test on commit `585c382` and passes after the change.
+
+| ID | Finding | Fix | Evidence |
+|---|---|---|---|
+| EN1 | People kept on for an older period (retainedForPeriodId) passed company-level checks, so they could move the **newer** audit job. | `scopeJob` narrows the company's assisting staff to the job's own period right after the job is loaded, before any check. Used in audit stage moves and closing steps, secretarial steps, despatch, XBRL/MITRS/archive, all tax actions, early Form C, timesheets. | `periods/enforcement.db.test.ts` (failed 4 of 6 on `585c382`) |
+| EN2 | Same, for timesheets: time could be logged to the newer audit and tax jobs. | as EN1 (`loggableJob`, `loggableTaxJob`) | `enforcement.db.test.ts` |
+| EN3 | Same, for tax: documents received on a newer Form C and on calendar-year returns (Form E). | as EN1; jobs with no period (Form E, CP204B, calendar forms) are the standing team's only | `enforcement.db.test.ts` |
+| EN4 | Same, for internal notes on a newer job. | notes check the job's period | `enforcement.db.test.ts` |
+| EN5 | Kept people still act on their own older job; the standing team keeps its existing right to older jobs; access ends when the period is finished; history stays. | unchanged behaviour, now tested | `enforcement.db.test.ts` |
+| MO1 | MBRS showed Completed for a finished audit with no MBRS recorded (only open audits were checked). | every audit job counts | `engagement.test.ts`, `monitor/obligations.db.test.ts` |
+| MO2 | Missing latest Form B: Form B (and BE, P, TF) fell under "Other tax", which showed Completed when nothing was open, even with the latest year never opened. | new "main return" line, judged against the latest ended period exactly as Form C | `engagement.test.ts`, `obligations.db.test.ts` |
+| MO3 | Form C versus MITRS: a Form C at Filed (waiting only for MITRS) showed as an open return. | Form C judged on its own filing; MITRS shows "to record" or "waiting for the return to be filed" | `engagement.test.ts`, `obligations.db.test.ts` |
+| MO4 | Service-period filter: "Tax" with a period matched companies whose audit had that period (and the reverse). | the period follows the chosen service's jobs | `engagement.test.ts`, browser check |
+| TO1 | Same-year obligations: a return counted as opened if any job of that form ended in the same calendar year, so the second period's Form B or CP204 (30/06 and 31/12) was never listed. | matched on the exact period end | `to-open.test.ts`, `obligations.db.test.ts` |
+
+Monitor's status is now built by `src/lib/monitor/engagement-service.ts` (was inline in the page) so it can be tested against the database. Behaviour otherwise unchanged.
+Full run: 426 unit, 310 database, ESLint clean, build OK. No schema change. Browser: Monitor for Partner, Manager and Master Admin with service and period filters and page 2, 12 of 12.
+Not changed, by design: viewing. People kept on for an older period may still open the company and read its other jobs; they can no longer act on them. Managers and Partners keep company-level rights.

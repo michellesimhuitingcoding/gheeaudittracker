@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { scopeJob } from "@/lib/periods/on-job";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
@@ -243,6 +244,7 @@ export async function completeAdminStep(actor: Actor, jobId: string, step: unkno
     async (tx) => {
       const job = await tx.auditJob.findUnique({ where: { id: jobId }, include: closingJobInclude });
       if (!job) return { ok: false, error: "Audit job not found." };
+      scopeJob(job);
       const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
       if (!canViewClient(actor, { ...withJoint(job.client), assignedStaffIds })) {
         return { ok: false, error: "You do not have permission to update this job." };
@@ -281,6 +283,7 @@ async function applyStageMove(actor: Actor, jobId: string, change: StageChange):
         },
       });
       if (!job) return { ok: false, error: "Audit job not found." };
+      scopeJob(job);
 
       const signingPartnerIds = job.client.signingPartners.map((row) => row.partnerId);
       const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);

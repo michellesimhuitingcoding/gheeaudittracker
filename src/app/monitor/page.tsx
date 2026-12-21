@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { picLine } from "@/lib/clients/pic-line";
 import { stillOurClient } from "@/lib/clients/working";
 import { openTaxJobWhere } from "@/lib/tax/forms";
+import { engagementsFor } from "@/lib/monitor/engagement-service";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
@@ -42,9 +43,8 @@ import {
   type Flag,
   type TaxItem,
 } from "@/lib/monitor/monitor";
-import { ITEM_LABELS, OVERALL_LABELS, SERVICES, SERVICE_LABELS, engagementOf, hasDetailFilters, matchesDetail, parseDetailFilters, type FilterFacts } from "@/lib/monitor/engagement";
+import { ITEM_LABELS, OVERALL_LABELS, SERVICES, SERVICE_LABELS, hasDetailFilters, matchesDetail, parseDetailFilters, type FilterFacts } from "@/lib/monitor/engagement";
 import { TAX_FORM_LABELS } from "@/lib/tax/forms";
-import { periodEnds } from "@/lib/calendar-deadlines";
 import { taxQuietDays } from "@/lib/tax/quiet";
 import { nextTaxDue } from "@/lib/tax/summary";
 
@@ -134,27 +134,10 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
 
   const preAudits = await preAuditWaitFor(clients.flatMap((client) => (isAuditable(client) ? client.auditJobs.map((job) => ({ ...job, client: { seniorId: client.seniorId, assignedStaff: client.assignedStaff } })) : [])));
   const ambiguous = await ambiguousYears();
-  // Every job the company has (open or not), for the overall status. Read once for all the companies listed.
-  const clientIds = clients.map((client) => client.id);
-  const [everyAudit, everyTax, everyPeriod] = await Promise.all([
-    db.auditJob.findMany({ where: { clientId: { in: clientIds } }, select: { id: true, clientId: true, year: true, mbrsSubmittedAt: true, period: { select: { endsOn: true } } } }),
-    db.taxJob.findMany({ where: { clientId: { in: clientIds } }, select: { id: true, clientId: true, form: true, periodEnd: true, mitrsUploadedAt: true } }),
-    db.financialPeriod.findMany({ where: { clientId: { in: clientIds } }, select: { clientId: true, endsOn: true } }),
-  ]);
+  // Every job the company has (open or not), for the overall status.
+  const engagements = await engagementsFor(clients, today);
   const all = clients.map((client) => {
-    const openAuditIds = new Set(client.auditJobs.map((job) => job.id));
-    const openTaxIds = new Set(client.taxJobs.map((job) => job.id));
-    // The latest financial period that has already ended (from the recorded periods and the year end), which every obligation is judged against.
-    const recorded = everyPeriod.filter((row) => row.clientId === client.id).map((row) => row.endsOn.toISOString().slice(0, 10));
-    const expectedEnd = periodEnds({ fyeDay: client.fyeDay, fyeMonth: client.fyeMonth, periods: recorded }, Number(today.slice(0, 4)) - 2, Number(today.slice(0, 4))).filter((end) => end < today).pop() ?? null;
-    const engagement = engagementOf({
-      expectedEnd,
-      services: client.services,
-      entityType: client.entityType,
-      auditable: isAuditable(client),
-      auditJobs: everyAudit.filter((job) => job.clientId === client.id).map((job) => ({ open: openAuditIds.has(job.id), mbrsDone: job.mbrsSubmittedAt !== null, periodEnd: iso(job.period?.endsOn ?? null), year: job.year })),
-      taxJobs: everyTax.filter((job) => job.clientId === client.id).map((job) => ({ form: job.form, open: openTaxIds.has(job.id), mitrsDone: job.mitrsUploadedAt !== null, periodEnd: iso(job.periodEnd) ?? undefined })),
-    });
+    const engagement = engagements.get(client.id)!;
     const facts: FilterFacts = {
       services: client.services,
       audits: client.auditJobs.map((job) => ({ periodEnd: iso(job.period?.endsOn ?? null), stage: job.stage, preAudit: job.stage === "PRE_AUDIT" ? (preAudits.get(job.id)?.state ?? null) : null, reportAcknowledged: job.reportAcknowledgedAt !== null, mbrsDone: job.mbrsSubmittedAt !== null, hasXbrl: job.xbrlGeneratedAt !== null })),

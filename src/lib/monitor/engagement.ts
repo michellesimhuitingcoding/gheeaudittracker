@@ -14,13 +14,18 @@ export type EngagementInput = {
   auditable: boolean;
   // Every audit job the company has, with whether it is still open and which period it is for.
   auditJobs: { open: boolean; mbrsDone: boolean; periodEnd?: string | null; year?: number }[];
-  // Every tax job the company has. mitrsDone is only meaningful for Form C and Form PT.
-  taxJobs: { form: string; open: boolean; mitrsDone: boolean; periodEnd?: string }[];
+  // Every tax job the company has. mitrsDone is only meaningful for Form C and Form PT. `filed` is true once the return
+  // itself has been submitted (Filed or later, or a submission date recorded), whether or not MITRS is still to do.
+  taxJobs: { form: string; open: boolean; mitrsDone: boolean; filed?: boolean; periodEnd?: string }[];
+  // The company's main return when it is not Form C or PT (Form B, BE, P, TF), and the period end its latest return is for.
+  mainForm?: string;
+  mainFormLabel?: string;
+  mainReturnEnd?: string | null;
   // The latest financial period that has already ended. An old closed job never stands in for it: if nothing
   // has been opened for this period, the obligation is "not recorded", not "completed".
   expectedEnd?: string | null;
 };
-export type EngagementItem = { key: "AUDIT" | "FORM_C" | "MITRS" | "MBRS" | "OTHER_TAX"; label: string; status: ItemStatus; detail: string };
+export type EngagementItem = { key: "AUDIT" | "FORM_C" | "MITRS" | "MBRS" | "MAIN_RETURN" | "OTHER_TAX"; label: string; status: ItemStatus; detail: string };
 export type Overall = "COMPLETE" | "OUTSTANDING" | "NOT_RECORDED" | "NOT_APPLICABLE";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -47,25 +52,33 @@ export function engagementOf(input: EngagementInput): { items: EngagementItem[];
 
   const returns = input.taxJobs.filter((job) => job.form === "FORM_C" || job.form === "FORM_PT");
   if (hasTax && formCApplies(input.entityType)) {
-    const open = returns.filter((job) => job.open);
+    // The return is judged on its own filing. A filed return waiting only for MITRS is not an open return: MITRS has its own line.
+    const unfiled = returns.filter((job) => job.open && !(job.filed ?? false));
     items.push(
       returns.length === 0
         ? { key: "FORM_C", label: "Form C / PT", status: "NOT_RECORDED", detail: "No Form C job recorded" }
-        : open.length > 0
-          ? { key: "FORM_C", label: "Form C / PT", status: "OUTSTANDING", detail: plural(open.length, "open return") }
+        : unfiled.length > 0
+          ? { key: "FORM_C", label: "Form C / PT", status: "OUTSTANDING", detail: `${plural(unfiled.length, "return")} not yet filed` }
           : !returnForEnd(returns)
             ? { key: "FORM_C", label: "Form C / PT", status: "NOT_RECORDED", detail: `No return opened for the year end ${dmy(end!)}` }
             : { key: "FORM_C", label: "Form C / PT", status: "COMPLETED", detail: "Submitted" },
     );
-    const noMitrs = returns.filter((job) => !job.mitrsDone);
+    // MITRS follows the filing: due on each filed return, and waiting (still outstanding) on a return not yet filed.
+    const toRecord = returns.filter((job) => !job.mitrsDone && (job.filed ?? !job.open));
+    const waiting = returns.filter((job) => !job.mitrsDone && !(job.filed ?? !job.open));
     items.push(
       returns.length === 0
         ? { key: "MITRS", label: "MITRS", status: "NOT_RECORDED", detail: "No return to report yet" }
-        : !returnForEnd(returns) && noMitrs.length === 0
-          ? { key: "MITRS", label: "MITRS", status: "NOT_RECORDED", detail: `No return opened for the year end ${dmy(end!)}` }
-        : noMitrs.length > 0
-          ? { key: "MITRS", label: "MITRS", status: "OUTSTANDING", detail: `${plural(noMitrs.length, "submission")} to record` }
-          : { key: "MITRS", label: "MITRS", status: "COMPLETED", detail: "Recorded" },
+        : toRecord.length > 0 || waiting.length > 0
+          ? {
+              key: "MITRS",
+              label: "MITRS",
+              status: "OUTSTANDING",
+              detail: [toRecord.length > 0 ? `${plural(toRecord.length, "submission")} to record` : null, waiting.length > 0 ? `${waiting.length} waiting for the return to be filed` : null].filter(Boolean).join(" · "),
+            }
+          : !returnForEnd(returns)
+            ? { key: "MITRS", label: "MITRS", status: "NOT_RECORDED", detail: `No return opened for the year end ${dmy(end!)}` }
+            : { key: "MITRS", label: "MITRS", status: "COMPLETED", detail: "Recorded" },
     );
   } else {
     items.push({ key: "FORM_C", label: "Form C / PT", status: "NOT_APPLICABLE", detail: hasTax ? "No Form C for this entity" : "No tax service" });
@@ -73,7 +86,8 @@ export function engagementOf(input: EngagementInput): { items: EngagementItem[];
   }
 
   if (input.services.includes("SECRETARIAL")) {
-    const owing = openAudit.filter((job) => !job.mbrsDone);
+    // Every audit job counts, open or finished: a completed audit whose MBRS is not recorded is still owed.
+    const owing = input.auditJobs.filter((job) => !job.mbrsDone);
     items.push(
       input.auditJobs.length === 0
         ? { key: "MBRS", label: "MBRS", status: "NOT_RECORDED", detail: "No audit period recorded" }
@@ -85,8 +99,27 @@ export function engagementOf(input: EngagementInput): { items: EngagementItem[];
     );
   } else items.push({ key: "MBRS", label: "MBRS", status: "NOT_APPLICABLE", detail: "No secretarial service" });
 
+  // The main return of a company that files something other than Form C or PT (Form B for an Enterprise, BE, P, TF). Its latest
+  // ended period must have a job, exactly as for Form C, or it is "not recorded": an older finished return never stands in for it.
+  const main = hasTax && input.mainForm && !["FORM_C", "FORM_PT"].includes(input.mainForm) ? input.mainForm : null;
+  if (main) {
+    const label = input.mainFormLabel ?? main;
+    const mine = input.taxJobs.filter((job) => job.form === main);
+    const unfiled = mine.filter((job) => job.open && !(job.filed ?? false));
+    const latest = input.mainReturnEnd ?? null;
+    items.push(
+      mine.length === 0
+        ? { key: "MAIN_RETURN", label, status: "NOT_RECORDED", detail: `No ${label} job recorded` }
+        : unfiled.length > 0
+          ? { key: "MAIN_RETURN", label, status: "OUTSTANDING", detail: `${plural(unfiled.length, "return")} not yet filed` }
+          : latest && !mine.some((job) => job.periodEnd === latest)
+            ? { key: "MAIN_RETURN", label, status: "NOT_RECORDED", detail: `No ${label} opened for the period ending ${dmy(latest)}` }
+            : { key: "MAIN_RETURN", label, status: "COMPLETED", detail: "Filed" },
+    );
+  }
+
   // Other tax obligations (CP204, Form E and the rest) are judged only on jobs that exist. No job means nothing is assumed owed.
-  const others = input.taxJobs.filter((job) => job.form !== "FORM_C" && job.form !== "FORM_PT");
+  const others = input.taxJobs.filter((job) => job.form !== "FORM_C" && job.form !== "FORM_PT" && job.form !== main);
   if (others.length > 0) {
     const open = others.filter((job) => job.open);
     items.push(open.length > 0 ? { key: "OTHER_TAX", label: "Other tax", status: "OUTSTANDING", detail: plural(open.length, "open obligation") } : { key: "OTHER_TAX", label: "Other tax", status: "COMPLETED", detail: "None open" });
@@ -150,6 +183,11 @@ export function matchesDetail(f: DetailFilters, facts: FilterFacts): boolean {
   const taxOk = (t: FilterFacts["taxes"][number]) => (!f.form || t.form === f.form) && (!f.period || t.periodEnd === f.period);
   if (auditFilter && !facts.audits.some(auditOk)) return false;
   if (taxFilter && !facts.taxes.some(taxOk)) return false;
-  if (f.period && !auditFilter && !taxFilter) return facts.audits.some(auditOk) || facts.taxes.some(taxOk);
+  // A period on its own follows the service chosen: Audit and Secretarial look at audit jobs, Tax at tax jobs, All at either.
+  if (f.period && !auditFilter && !taxFilter) {
+    if (f.service === "tax") return facts.taxes.some(taxOk);
+    if (f.service === "audit" || f.service === "secretarial") return facts.audits.some(auditOk);
+    return facts.audits.some(auditOk) || facts.taxes.some(taxOk);
+  }
   return true;
 }

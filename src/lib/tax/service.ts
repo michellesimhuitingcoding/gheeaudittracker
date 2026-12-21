@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { scopeJob } from "@/lib/periods/on-job";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role, TaxForm } from "@/generated/prisma/enums";
 import { recordAudit } from "@/lib/audit";
@@ -81,7 +82,7 @@ const teamSelect = {
   partnerId: true,
   seniorId: true,
   signingPartners: { select: { partnerId: true } },
-  assignedStaff: { select: { staffId: true } },
+  assignedStaff: { select: { staffId: true, retainedForPeriodId: true } },
   jointManagers: JOINT_NOW,
 } satisfies Prisma.ClientSelect;
 
@@ -325,6 +326,7 @@ export async function completeTaxAdminStep(actor: Actor, jobId: string, step: un
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
     if (!job) return { ok: false, error: "Tax job not found." };
+    scopeJob(job);
     if (job.stage !== "PRINTING") return { ok: false, error: "This job is not at printing and billing." };
     const label = CLOSING_STEP_LABELS[which];
     if (!canDoClosingStep(actor.role, which)) {
@@ -349,6 +351,7 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
     if (!job) return { ok: false, error: "Tax job not found." };
+    scopeJob(job);
     if (change.fromStage !== job.stage) {
       return { ok: false, error: "Someone else has moved this job. Refresh to see the latest stage." };
     }
@@ -517,6 +520,7 @@ export async function setTaxExtras(actor: Actor, jobId: string, input: unknown):
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
     if (!job) return { ok: false, error: "Tax job not found." };
+    scopeJob(job);
     if (job.form !== "FORM_BE") return { ok: false, error: "EA and rental statements apply to Form BE only." };
     if (!canViewClient(actor, { ...withJoint(job.client), assignedStaffIds: teamOf(job.client).assignedStaffIds })) {
       return { ok: false, error: "Only the client's team can update this job." };
@@ -789,6 +793,7 @@ export async function setTaxDocsReceived(actor: Actor, jobId: string, received: 
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
     if (!job) return { ok: false, error: "Tax job not found." };
+    scopeJob(job);
     if (!canRecordDocuments(actor, job.client)) {
       return { ok: false, error: "Only the client's Manager, person in charge, assigned staff and Admin roles record documents received." };
     }
@@ -847,8 +852,9 @@ export async function setTaxPaidDate(actor: Actor, jobId: string, date: unknown)
   }
 
   return db.$transaction(async (tx) => {
-    const job = await tx.taxJob.findUnique({ where: { id: jobId }, select: { form: true, taxPaidOn: true, client: { select: teamSelect } } });
+    const job = await tx.taxJob.findUnique({ where: { id: jobId }, select: { form: true, taxPaidOn: true, periodId: true, client: { select: teamSelect } } });
     if (!job) return { ok: false, error: "Tax job not found." };
+    scopeJob(job);
     if (!canRecordDocuments(actor, job.client)) {
       return { ok: false, error: "Only the client's Manager, person in charge, assigned staff and Admin roles record the payment date." };
     }
@@ -879,8 +885,9 @@ const mayDraftFormC = (actor: Actor, client: TeamClient): boolean => {
 export async function startEarlyFormC(actor: Actor, auditJobId: string): Promise<Result> {
   try {
     return await db.$transaction(async (tx) => {
-      const audit = await tx.auditJob.findUnique({ where: { id: auditJobId }, select: { id: true, clientId: true, year: true, stage: true, period: { select: { endsOn: true, basis: true } }, client: { select: teamSelect } } });
+      const audit = await tx.auditJob.findUnique({ where: { id: auditJobId }, select: { id: true, clientId: true, year: true, stage: true, periodId: true, period: { select: { endsOn: true, basis: true } }, client: { select: teamSelect } } });
       if (!audit) return { ok: false, error: "Audit job not found." };
+      scopeJob(audit);
       if (!mayDraftFormC(actor, audit.client)) return { ok: false, error: "Only the client's Manager, the person in charge or the assigned staff can start the Form C draft." };
       if (!audit.stage || !EARLY_AUDIT_STAGES.includes(audit.stage)) return { ok: false, error: "A Form C draft can be started early only while the audit is in final review. Otherwise it opens by itself when the audit is final." };
       const client = audit.client;
@@ -906,6 +913,7 @@ export async function reconcileFormC(actor: Actor, jobId: string, note: unknown)
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
     if (!job || job.form !== "FORM_C") return { ok: false, error: "Form C job not found." };
+    scopeJob(job);
     if (!mayDraftFormC(actor, job.client)) return { ok: false, error: "Only the client's Manager, the person in charge or the assigned staff can reconcile the Form C." };
     if (!job.earlyDraftAt) return { ok: false, error: "This Form C was opened after the audit was final, so no reconciliation is needed." };
     const facts = await readSourceFacts(tx, job);
@@ -950,6 +958,7 @@ export async function confirmBasisPeriod(actor: Actor, jobId: string, input: unk
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
     if (!job || !["FORM_C", "CP204", "CP204A", "CP204B"].includes(job.form)) return { ok: false, error: "This job has no basis period to confirm." };
+    scopeJob(job);
     const people = withJoint(job.client);
     const ownPartner = actor.role === "PARTNER" && (job.client.partnerId === actor.id || job.client.signingPartners.some((row) => row.partnerId === actor.id));
     const allowed = actor.role === "MASTER_ADMIN" || ownPartner || (isManagerRole(actor.role) && isManagerOf(actor.id, people));

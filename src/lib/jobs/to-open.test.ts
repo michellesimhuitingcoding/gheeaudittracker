@@ -57,4 +57,12 @@ describe("order and waiting", () => {
     expect(needsCountPlan(find(jobsToOpen([counted], "2026-10-01", rules), "Audit FY 2026")!)).toBe(false);
     expect(needsCountPlan(find(jobsToOpen([client], "2026-12-06", rules), "Audit FY 2026")!)).toBe(false);
   });
+
+  it("lists the second return when two periods end in the same calendar year", () => {
+    // Year end changed from 30/06 to 31/12: the 30/06/2026 Form B and CP204 exist; the 31/12/2026 ones do not.
+    const ent: ToOpenClient = { ...client, entityType: "ENTERPRISE", services: ["TAX"], auditJobs: [], taxJobs: [{ form: "FORM_B", periodEnd: new Date("2026-06-30T00:00:00Z") }] };
+    expect(jobsToOpen([ent], "2027-01-05", rules).some((row) => row.form === "FORM_B" && row.yearEnd === "2026-12-31")).toBe(true);
+    const plt: ToOpenClient = { ...client, entityType: "PLT", services: ["TAX"], auditJobs: [], taxJobs: [{ form: "CP204", periodEnd: new Date("2027-06-30T00:00:00Z") }] };
+    expect(jobsToOpen([plt], "2026-11-01", rules).some((row) => row.form === "CP204" && row.yearEnd === "2027-12-31")).toBe(true);
+  });
 });

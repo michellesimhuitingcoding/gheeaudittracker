@@ -71,3 +71,49 @@ describe("service and detail filters", () => {
     expect(parseDetailFilters({ service: "x", period: "bad", stage: "drop table", preaudit: "??", form: "a b" })).toEqual({ service: "all", period: "", stage: "", preaudit: "", form: "", secretarial: "" });
   });
 });
+
+describe("service and period filters together", () => {
+  const both: FilterFacts = {
+    services: ["AUDIT", "TAX", "SECRETARIAL"],
+    audits: [{ periodEnd: "2025-12-31", stage: "FIELDWORK", preAudit: null, reportAcknowledged: false, mbrsDone: false, hasXbrl: false }],
+    taxes: [{ form: "CP204", periodEnd: "2026-12-31" }],
+  };
+  const f = (service: string, period: string) => parseDetailFilters({ service, period });
+  it("matches the period against the chosen service's jobs only", () => {
+    // Only the audit is for 31/12/2025: Tax must not match it through the audit.
+    expect(matchesDetail(f("tax", "2025-12-31"), both)).toBe(false);
+    expect(matchesDetail(f("audit", "2025-12-31"), both)).toBe(true);
+    expect(matchesDetail(f("secretarial", "2025-12-31"), both)).toBe(true);
+    // Only the CP204 is for 31/12/2026: Audit and Secretarial must not match it through the tax job.
+    expect(matchesDetail(f("audit", "2026-12-31"), both)).toBe(false);
+    expect(matchesDetail(f("secretarial", "2026-12-31"), both)).toBe(false);
+    expect(matchesDetail(f("tax", "2026-12-31"), both)).toBe(true);
+    // All services: either kind of job.
+    expect(matchesDetail(f("all", "2025-12-31"), both)).toBe(true);
+    expect(matchesDetail(f("all", "2026-12-31"), both)).toBe(true);
+  });
+});
+
+describe("main return other than Form C", () => {
+  it("shows a missing latest Form B as not recorded, and a filed one as complete", () => {
+    const base = { services: ["TAX"], entityType: "ENTERPRISE", auditable: false, auditJobs: [], mainForm: "FORM_B", mainFormLabel: "Form B", mainReturnEnd: "2025-12-31" };
+    const old = { form: "FORM_B", open: false, mitrsDone: false, filed: true, periodEnd: "2024-12-31" };
+    expect(engagementOf({ ...base, taxJobs: [old] }).items.find((i) => i.key === "MAIN_RETURN")).toMatchObject({ status: "NOT_RECORDED" });
+    expect(engagementOf({ ...base, taxJobs: [old, { ...old, periodEnd: "2025-12-31" }] }).items.find((i) => i.key === "MAIN_RETURN")).toMatchObject({ status: "COMPLETED" });
+    expect(engagementOf({ ...base, taxJobs: [old, { ...old, open: true, filed: false, periodEnd: "2025-12-31" }] }).items.find((i) => i.key === "MAIN_RETURN")).toMatchObject({ status: "OUTSTANDING" });
+  });
+});
+
+describe("review findings on obligations", () => {
+  const sdn = { services: ["AUDIT", "TAX", "SECRETARIAL"], entityType: "SDN_BHD", auditable: true, expectedEnd: "2025-12-31" };
+  const key = (r: ReturnType<typeof engagementOf>, k: string) => r.items.find((i) => i.key === k);
+  it("MBRS: a finished audit with no MBRS is outstanding", () => {
+    const r = engagementOf({ ...sdn, auditJobs: [{ open: false, mbrsDone: false, periodEnd: "2025-12-31", year: 2025 }], taxJobs: [] });
+    expect(key(r, "MBRS")).toMatchObject({ status: "OUTSTANDING" });
+  });
+  it("Form C versus MITRS: a filed Form C is complete and MITRS is what is outstanding", () => {
+    const r = engagementOf({ ...sdn, auditJobs: [{ open: false, mbrsDone: true, periodEnd: "2025-12-31", year: 2025 }], taxJobs: [{ form: "FORM_C", open: true, filed: true, mitrsDone: false, periodEnd: "2025-12-31" }] });
+    expect(key(r, "FORM_C")).toMatchObject({ status: "COMPLETED" });
+    expect(key(r, "MITRS")).toMatchObject({ status: "OUTSTANDING", detail: "1 submission to record" });
+  });
+});

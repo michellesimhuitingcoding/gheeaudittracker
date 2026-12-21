@@ -806,3 +806,13 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - **Handover**: staff serving notice keep their existing work until their last day. Work due after that day, and the standing team for future periods, are flagged to the company's Manager and Partner. The system never picks a replacement.
 - **Away**: a warning only; never a reason to move work. The reason is shown only to the person, the Manager grades, Partners and the Master Admin.
 - Rollover rules (approved; to be built as preview only): use the authorised saved plan for the period; if there is none, carry forward the eligible standing team without asking the Manager to approve an unchanged portfolio. Never overwrite a historical team, move unfinished jobs silently, or assign work to inactive or resigned staff. Missing or unsuitable assignments stay visible to the Manager and Partner.
+
+## Stage 1 final integration (21/12/2026)
+
+- **Who may act on a job** is now decided per job. People kept on for an older unfinished period may work only on that period's jobs (audit, tax, timesheet, notes). Jobs without a period (Form E, CP204B, calendar-year forms) belong to the standing team. Managers and Partners keep their company-level rights. Viewing the company is unchanged.
+- **Monitor**:
+  - MBRS counts every audit job, finished or open.
+  - Form B, BE, P and TF have their own line, judged against the latest ended period.
+  - A filed Form C is complete; MITRS is then the outstanding step.
+  - A period filter follows the chosen service.
+- **Open jobs**: a return counts as opened only for its exact period end, so a second period ending in the same calendar year is listed.
