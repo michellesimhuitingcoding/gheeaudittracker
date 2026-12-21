@@ -33,7 +33,7 @@ import { UndoButton } from "./undo-button";
 
 export const metadata: Metadata = { title: "Job Planning & Allocation" };
 
-type Search = Promise<{ manager?: string | string[]; client?: string | string[]; year?: string | string[]; month?: string | string[]; overdue?: string | string[]; view?: string | string[]; page?: string | string[]; filter?: string | string[] }>;
+type Search = Promise<{ manager?: string | string[]; client?: string | string[]; year?: string | string[]; month?: string | string[]; overdue?: string | string[]; view?: string | string[]; page?: string | string[]; bucket?: string | string[]; ye?: string | string[]; status?: string | string[] }>;
 
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 const day = (date: string) => formatDate(new Date(`${date}T00:00:00Z`));
@@ -212,10 +212,14 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
   );
   if (view === "plans") {
     const pageNo = Math.max(1, Math.min(500, Number.parseInt(one(search.page) ?? "1", 10) || 1));
+    const bucketRaw = one(search.bucket);
+    const bucket = bucketRaw === "CURRENT" || bucketRaw === "HISTORICAL" ? bucketRaw : "FUTURE";
+    const yearEnd = /^\d{4}-\d{2}-\d{2}$/.test(one(search.ye) ?? "") ? one(search.ye)! : "";
+    const status = ["decide", "plan", "carry"].includes(one(search.status) ?? "") ? one(search.status)! : "";
     return (
       <div className="flex flex-col gap-4">
         {switcher}
-        <PlansView viewer={viewer} page={pageNo} filter={one(search.filter) === "decide" ? "decide" : ""} />
+        <PlansView viewer={viewer} filters={{ bucket, yearEnd, status, page: pageNo }} />
       </div>
     );
   }

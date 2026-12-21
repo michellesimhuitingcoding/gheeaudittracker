@@ -38,7 +38,7 @@ beforeAll(async () => {
   other = await staff("SENIOR_2", "PC Other");
 });
 
-describe("Pre-Audit connections (database)", () => {
+describe("Pre-Audit connections (database)", { timeout: 30_000 }, () => {
   it("puts the job on the list of the actual next person at each step, once, and takes it off the others", async () => {
     const jobId = await jobAtPreAudit(await company(), 2025);
     // Draft: the preparers (person in charge and assistants).

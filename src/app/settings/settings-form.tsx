@@ -50,8 +50,9 @@ export function SettingsForm({ action, settings }: { action: Action; settings: S
         {number("quietDays")}
         {number("quietManagerExtraDays")}
       </Card>
-      <Card title="Open jobs">
+      <Card title="Job Planning">
         {number("openJobsMonthsAhead")}
+        {number("planningHorizonMonths")}
       </Card>
       <Card title="Calendar">
         {number("otSubmissionDay")}

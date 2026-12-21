@@ -13,6 +13,7 @@ export async function savePlanAction(clientId: string, _prev: FormState, formDat
     seniorId: formData.get("seniorId"),
     assignedStaffIds: formData.getAll("assignedStaffIds").map(String),
     note: formData.get("note"),
+    expectedPlanId: formData.get("expectedPlanId"),
   });
   if (result.ok) revalidatePath("/open-jobs");
   return result;

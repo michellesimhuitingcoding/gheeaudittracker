@@ -175,3 +175,15 @@ Kept: company-level viewing for kept-on staff; fee and Away-reason restrictions 
 New table `JobPlan` (migration `20270219000000_job_plan`): applied to the test and walk databases only; fresh-migration drift check "No difference detected". Not applied to any production database.
 UI: Job Planning tab, new view "Next-period plans (preview)", 25 per page, "needs a decision" first, expandable rows. The Jobs to open view, bulk assignment, manual opening and Undo are unchanged.
 Full run: 436 unit, 323 database, ESLint clean, build OK. Browser: Manager, Partner, Senior, Secretarial (10 of 10).
+
+### Job Planning corrections (21/12/2026)
+
+| ID | Item | Test | Result |
+|---|---|---|---|
+| JPC1 | Future, current-unopened and older-unopened kept apart; plans survive a year change; incorporation date and changed year end respected; several-year simulation | `rollover.test.ts`, `plans.db.test.ts` | PASS |
+| JPC2 | 18-month horizon (configurable), year-end and status filters, planned versus actual capacity | `rollover.test.ts`, `plans.db.test.ts` | PASS |
+| JPC3 | Stale save, simultaneous saves, simultaneous withdrawals, withdraw only newest, withdrawal wording | `plans.db.test.ts` | PASS |
+| JPC4 | Server re-check of role, active status, leaver, Manager authority, client eligibility; activation re-check | `plans.db.test.ts` | PASS |
+| JPC5 | Saved plans, period teams and assignments in backup, test restore and restore; wrong phrase changes nothing | `restore.db.test.ts` | PASS |
+
+Full run: tsc and ESLint clean, 445 unit tests, 334 database tests. No new migration. Not applied to any production database. Automatic rollover remains off.

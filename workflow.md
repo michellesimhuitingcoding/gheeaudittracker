@@ -830,3 +830,14 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - **Rollover preview** (Job Planning tab, "Next-period plans"): shows, per company, the team now and what the next period would take. No plan means the standing team is carried forward, with no approval step. Leavers and inactive staff are left out and flagged, never replaced by the system. Away is a warning. Older unfinished periods and recorded teams are not touched.
 - **Automatic rollover is not built and is off.** It needs separate approval to activate.
 - Shared Audit and Tax team only. Separate Audit and Tax teams are not built yet.
+
+### Job Planning corrections (built on branch, 21/12/2026)
+
+- **Three separate groups** in the plans view: Future planning (year ends from today up to the planning horizon), Current: not yet opened (ended in the last 12 months) and Older unopened, review only (12 to 36 months back). Nothing is invented before the incorporation date, or before the earliest recorded period when that date is unknown. A saved plan never disappears when the calendar year changes; it moves with its period. A company with no Audit or Tax service has nothing expected. A changed year end keeps recorded periods.
+- **Planning horizon**: 18 months by default (Settings, Job Planning, 1 to 36). Year-end and status filters, 25 per page. Plans can be saved for Future and Current periods only. Older unopened periods stay review only, with no speculative opening.
+- **Actual versus planned capacity**: Staff Capacity shows planned work for the horizon beside current work, counting each company once per person and showing how much comes from saved plans. Roles that may see plans only. No salary, rate, commission or payment figures.
+- **Stale and concurrent saves**: each save carries the plan version the screen showed. The company is locked while saving. A second simultaneous save, or a save over a plan changed or withdrawn meanwhile, is refused with a clear message. Only the newest plan can be withdrawn, once.
+- **Withdrawal wording**: says whether an earlier plan (author and date) or the standing team becomes effective.
+- **Server checks on every save and withdrawal**: the actor is re-read from the database (active, Manager role, the company's Manager), the company must still be eligible, and the chosen people must be active, not leaving, and of a suitable role. A client made inactive after planning moves to an "unusable plans" list.
+- **Before any future activation** `revalidateForActivation` repeats these checks, plus: the period is still expected and has no recorded team, and the author is still the company's active Manager. Nothing calls it yet. Automatic rollover remains off.
+- **Backup and restore** now count and verify saved job plans, period team records and team assignments.

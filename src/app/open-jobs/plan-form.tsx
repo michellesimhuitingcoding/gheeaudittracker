@@ -11,12 +11,14 @@ import { StaffPicker } from "../clients/staff-picker";
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
 // The Manager plans the team for the next period. Nothing live changes when it is saved.
-export function PlanForm({ action, periodEnd, seniorId, assignedStaffIds, note, seniors, assignable }: { action: Action; periodEnd: string; seniorId: string; assignedStaffIds: string[]; note: string; seniors: PersonOption[]; assignable: PersonOption[] }) {
+export function PlanForm({ action, periodEnd, expectedPlanId, seniorId, assignedStaffIds, note, seniors, assignable }: { action: Action; periodEnd: string; expectedPlanId: string; seniorId: string; assignedStaffIds: string[]; note: string; seniors: PersonOption[]; assignable: PersonOption[] }) {
   const [state, onSubmit, pending] = useFormAction(action);
   const [pic, setPic] = useState(seniorId);
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3 border-t border-line pt-3">
       <input type="hidden" name="periodEnd" value={periodEnd} />
+      {/* The plan this form was opened on, so a save made on an out-of-date screen is refused instead of overwriting someone else. */}
+      <input type="hidden" name="expectedPlanId" value={expectedPlanId} />
       <label className={labelClass}>
         Person in charge
         <select name="seniorId" value={pic} onChange={(event) => setPic(event.target.value)} className={inputClass + " !w-72"}>
@@ -48,10 +50,11 @@ export function PlanForm({ action, periodEnd, seniorId, assignedStaffIds, note, 
   );
 }
 
-export function WithdrawButton({ action }: { action: Action }) {
+export function WithdrawButton({ action, effect }: { action: Action; effect: string }) {
   const [state, onSubmit, pending] = useFormAction(action);
   return (
     <form onSubmit={onSubmit} className="flex flex-col items-start gap-1">
+      <p className="text-xs text-navy/80">{effect}</p>
       <button type="submit" disabled={pending} className={secondaryButtonClass}>
         {pending ? "Withdrawing…" : "Withdraw plan"}
       </button>

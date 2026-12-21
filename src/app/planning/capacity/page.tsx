@@ -10,6 +10,8 @@ import { commercialOverview } from "@/lib/commercial/portfolio";
 import { requireStaff } from "@/lib/current-staff";
 import { attentionFor, mayReadAwayReason, type Attention, type AttentionKind, type ClientMix } from "@/lib/planning/capacity";
 import { loadCapacity } from "@/lib/planning/capacity-service";
+import { canViewPlans, firmPlannedLoad } from "@/lib/planning/plans";
+import { getSettings } from "@/lib/settings/service";
 import { ROLE_LABELS, isLeadershipRole, isManagerRole } from "@/lib/roles";
 import { canViewWorkload } from "@/lib/workload/workload";
 
@@ -71,9 +73,12 @@ async function Capacity() {
   if (!canViewWorkload(viewer.role)) return <NoPermission />;
   const { today, rows, attention } = await loadCapacity();
   const overview = mayListFees(viewer.role) ? await commercialOverview(viewer, Number(today.slice(0, 4))) : null;
+  // Planned load: counts only, for those who may read plans. Staff with planned work but nothing now still appear.
+  const planned = canViewPlans(viewer.role) ? await firmPlannedLoad() : null;
+  const horizon = (await getSettings()).planningHorizonMonths;
   const seen = attentionFor(viewer, attention, isManagerRole);
   const showAttention = viewer.role === "MASTER_ADMIN" || isLeadershipRole(viewer.role);
-  const working = rows.filter((r) => r.asPic.companies + r.asAssistant.companies + r.asManager.companies + r.auditJobs + r.taxJobs + r.unopened > 0);
+  const working = rows.filter((r) => r.asPic.companies + r.asAssistant.companies + r.asManager.companies + r.auditJobs + r.taxJobs + r.unopened > 0 || (planned?.get(r.id)?.pic ?? 0) + (planned?.get(r.id)?.assistant ?? 0) > 0);
   const totals = working.reduce((t, r) => ({ backlog: t.backlog + r.backlog, overdue: t.overdue + r.overdue, unopened: t.unopened + r.unopened }), { backlog: 0, overdue: 0, unopened: 0 });
   return (
     <div className="flex flex-col gap-3">
@@ -88,6 +93,7 @@ async function Capacity() {
           <li>Jobs follow the team recorded for each financial period. A later team change does not move older work.</li>
           <li><b>Backlog</b>: unfinished work for a period older than the company&rsquo;s latest ended period, however the newer period stands.</li>
           <li><b>Overdue</b>: past its due date (tax due date; audited accounts lodgement, after any SSM extension).</li>
+          <li><b>Planned</b>: companies each person would lead or assist in the planning horizon, from saved plans or the standing team carried forward. Now against planned, so you can see who gains or loses work. A company counts once per person.</li>
           <li><b>Not yet opened</b>: jobs that should be open now. Overdue ones are shown in brackets.</li>
           <li>Dormant and investment holding are counted separately, so one company can be both.</li>
           <li>Away dates are a warning only. Work is never moved automatically.</li>
@@ -99,6 +105,7 @@ async function Capacity() {
             <tr>
               <th>Staff</th>
               <th>Current portfolio</th>
+              {planned && <th>Planned, next {horizon} months</th>}
               <th>Open audit</th>
               <th>Open tax</th>
               <th>Backlog</th>
@@ -123,6 +130,21 @@ async function Capacity() {
                     <div className="text-xs font-normal text-navy/80">{ROLE_LABELS[r.role]}</div>
                   </td>
                   <td className="text-xs">{portfolio.length === 0 ? "—" : portfolio.map(([k, v]) => <div key={k}>{k}: {v}</div>)}</td>
+                  {planned && (
+                    <td className="text-xs">
+                      {(() => {
+                        const p = planned.get(r.id) ?? { pic: 0, assistant: 0, fromPlan: 0 };
+                        const diff = (plannedN: number, nowN: number) => (plannedN === nowN ? "no change" : `${plannedN > nowN ? "+" : "−"}${Math.abs(plannedN - nowN)}`);
+                        return (
+                          <>
+                            <div>PIC {p.pic} (now {r.asPic.companies}, {diff(p.pic, r.asPic.companies)})</div>
+                            <div>Assistant {p.assistant} (now {r.asAssistant.companies}, {diff(p.assistant, r.asAssistant.companies)})</div>
+                            <div className="text-navy/80">{p.fromPlan} from saved plans</div>
+                          </>
+                        );
+                      })()}
+                    </td>
+                  )}
                   <td>{r.auditJobs}</td>
                   <td>{r.taxJobs}</td>
                   <td>{r.backlog > 0 ? <span className="font-semibold text-gold-ink">{r.backlog}</span> : 0}</td>

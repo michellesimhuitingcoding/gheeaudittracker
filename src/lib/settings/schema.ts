@@ -12,6 +12,7 @@ export const NUMBER_SETTINGS = {
   quietDays: { label: "Quiet tax job: warn the person in charge after (days)", initial: 14, max: 60 },
   quietManagerExtraDays: { label: "Quiet tax job: then tell the Manager after (days more)", initial: 7, max: 60 },
   openJobsMonthsAhead: { label: "List a company under Open jobs this many months before its year end", initial: 6, max: 12, min: 1 },
+  planningHorizonMonths: { label: "Job Planning looks ahead this many months (plans can be saved for year ends within it)", initial: 18, max: 36, min: 1 },
   otSubmissionDay: { label: "Overtime submission deadline, day of each month", initial: 6, max: 28 },
   ssmAnnualReturnDays: { label: "Annual return: days after the incorporation anniversary", initial: 30, max: 90, min: 1 },
   ssmCircularMonths: { label: "Financial statements circulated within (months after year end)", initial: 6, max: 12, min: 1 },

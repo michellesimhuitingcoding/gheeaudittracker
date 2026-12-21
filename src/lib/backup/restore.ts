@@ -19,6 +19,9 @@ const COUNTED = [
   ["AuditJob", "audit jobs"],
   ["TaxJob", "tax jobs"],
   ["FinancialPeriod", "financial periods"],
+  ["PeriodTeam", "period team records"],
+  ["ClientAssignedStaff", "team assignments"],
+  ["JobPlan", "saved job plans"],
   ["TimesheetEntry", "timesheet entries"],
   ["AuditLog", "audit log entries"],
 ] as const;
