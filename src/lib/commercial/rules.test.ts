@@ -81,11 +81,11 @@ describe("totals", () => {
   });
   it("keeps each state apart, and never adds a missing figure as zero", () => {
     const s = summarise([a, b, c]);
-    expect(s.sales).toMatchObject({ confirmed: 1000, preliminary: 50, notRecorded: 1 });
+    expect(s.sales).toMatchObject({ confirmed: 1000, preliminary: 50, confirmedN: 1, preliminaryN: 1, carriedForwardN: 0, notRecorded: 1 });
     expect(s.audit).toMatchObject({ confirmed: 700, carriedForward: 200 });
     expect(s.tax).toMatchObject({ preliminary: 100, notRecorded: 1, notApplicable: 1 });
     // a is combined (preliminary because its tax part is), b is incomplete, c is audit only.
-    expect(s.combined).toEqual({ confirmed: 400, preliminary: 400, carriedForward: 0 });
+    expect(s.combined).toMatchObject({ confirmed: 400, preliminary: 400, carriedForward: 0, confirmedN: 1, preliminaryN: 1, carriedForwardN: 0 });
     expect(s.incompleteCombined).toBe(1);
   });
   it("leaves out figures the viewer may not see", () => {

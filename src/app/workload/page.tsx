@@ -5,7 +5,10 @@ import { Suspense } from "react";
 import { stillOurClient } from "@/lib/clients/working";
 import { ActivityBadge } from "@/components/activity-badge";
 import { AvailabilityBadge } from "@/components/availability-badge";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, todayInMyt } from "@/lib/format";
+import { CommercialCells, CommercialHeads, SummaryLine } from "@/components/commercial-figures";
+import { commercialOverview, type CommercialOverview, type PersonPortfolios } from "@/lib/commercial/portfolio";
+import { mayListFees } from "@/lib/commercial/permissions";
 import { teamOverview, type TeamMember } from "@/lib/team/service";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
@@ -29,6 +32,21 @@ export const metadata: Metadata = { title: "Job Allocation Listing" };
 
 const OVERSEERS: readonly Role[] = MANAGER_ROLES;
 
+// A person's companies: separate counts as PIC, as assistant and as Manager, each company once, with the fee mix.
+function PersonCommercial({ portfolios, managerLike }: { portfolios: PersonPortfolios | undefined; managerLike: boolean }) {
+  if (!portfolios) return null;
+  const main = managerLike ? portfolios.managing : portfolios.pic;
+  return (
+    <div className="mt-1 flex flex-col gap-1 text-xs text-navy/80">
+      <span>
+        {managerLike ? `${portfolios.managing.companies} ${portfolios.managing.companies === 1 ? "company" : "companies"} managed` : `${portfolios.pic.companies} companies as PIC · ${portfolios.assisting.companies} as assistant`}
+        {main.dormant > 0 && ` · ${main.dormant} dormant`}
+      </span>
+      {main.companies > 0 && <SummaryLine summary={main.summary} />}
+    </div>
+  );
+}
+
 function JobChip({ job, href }: { job: WorkloadJob; href: string }) {
   return (
     <Link href={href} className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-alabaster px-2.5 py-1.5 text-sm hover:border-cobalt">
@@ -38,7 +56,7 @@ function JobChip({ job, href }: { job: WorkloadJob; href: string }) {
   );
 }
 
-function JobTable({ personId, jobs, hrefOf }: { personId: string; jobs: WorkloadJob[]; hrefOf: (job: WorkloadJob) => string }) {
+function JobTable({ personId, jobs, hrefOf, commercial }: { personId: string; jobs: WorkloadJob[]; hrefOf: (job: WorkloadJob) => string; commercial: CommercialOverview | null }) {
   return (
     <div className="min-w-0 flex-1 overflow-x-auto">
       <table className="data-table">
@@ -49,6 +67,7 @@ function JobTable({ personId, jobs, hrefOf }: { personId: string; jobs: Workload
             <th>Stage</th>
             <th>Days</th>
             <th>Manager</th>
+            {commercial && <CommercialHeads />}
             <th>Allocated by</th>
           </tr>
         </thead>
@@ -68,6 +87,7 @@ function JobTable({ personId, jobs, hrefOf }: { personId: string; jobs: Workload
                 <StatusPill tone={daysInStageTone(job.daysInStage)}>{job.daysInStage}d</StatusPill>
               </td>
               <td className="whitespace-nowrap">{job.managerName ?? "—"}</td>
+              {commercial && <CommercialCells row={commercial.byClient.get(job.clientId)} />}
               <td className="whitespace-nowrap">{job.allocatedBy?.[personId] ?? "—"}</td>
             </tr>
           ))}
@@ -169,6 +189,11 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
     })),
   ];
   const { groups, unassigned, totals } = buildWorkload(staff, jobs);
+  // Sales and agreed fees are for Managers, Partners and the Admin side only, and only for companies the person may see.
+  const thisYear = Number(todayInMyt().slice(0, 4));
+  const planParam = Number(Array.isArray(rawParams.plan) ? rawParams.plan[0] : rawParams.plan);
+  const planYear = planParam >= thisYear - 1 && planParam <= thisYear + 2 ? planParam : thisYear;
+  const commercial = mayListFees(viewer.role) ? await commercialOverview(viewer, planYear) : null;
   const awayOf = new Map(staff.map((person) => [person.id, availability(person, now)]));
 
   return (
@@ -190,6 +215,26 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
           {showFinalised ? "Hide finished jobs" : "Show finished jobs"}
         </Link>
       </div>
+
+      {commercial && (
+        <section aria-label="Sales and agreed fees" className="flex flex-col gap-2 rounded-lg border border-line bg-white p-3">
+          <div className="flex flex-wrap items-center gap-3 text-sm text-navy">
+            <h2 className="text-sm font-bold uppercase tracking-wider">Sales and agreed fees, year ending {planYear}</h2>
+            {[thisYear, thisYear + 1].map((year) => (
+              <Link key={year} href={`/workload?plan=${year}${showFinalised ? "&finished=1" : ""}`} className={year === planYear ? "font-semibold underline" : "text-navy/80 underline"}>
+                {year}
+              </Link>
+            ))}
+          </div>
+          <p className="text-sm text-navy">
+            <strong>{commercial.firm.companies}</strong> companies ({commercial.firm.dormant} dormant), each counted once.
+          </p>
+          <SummaryLine summary={commercial.firm.summary} />
+          <p className="text-xs text-navy/80">
+            Confirmed is the figure for this year. Carried forward is an earlier year&rsquo;s confirmed figure, shown only as a guide. A person&rsquo;s totals below count their own companies, so they do not add up to this total. Only companies whose figures you may see are included.
+          </p>
+        </section>
+      )}
 
       {unassigned.length > 0 && (
         <section aria-label="Nobody assigned" className="flex flex-col gap-2 rounded-lg border border-gold bg-white p-3">
@@ -222,6 +267,11 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
                       {stuck > 0 && <span className="font-medium text-gold-ink"> · {stuck} stuck over 14 days</span>}
                     </span>
                     {status && <AvailabilityBadge {...status} />}
+                    {commercial && (
+                      <div className="basis-full">
+                        <PersonCommercial portfolios={commercial.byPerson.get(person.id)} managerLike />
+                      </div>
+                    )}
                   </li>
                 );
               }
@@ -233,6 +283,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
                       {ROLE_LABELS[person.role]} · {handled.length} {handled.length === 1 ? "job" : "jobs"}
                     </span>
                     {status && <AvailabilityBadge {...status} />}
+                    {commercial && <PersonCommercial portfolios={commercial.byPerson.get(person.id)} managerLike={false} />}
                     {figures && (
                       <dl className="mt-1 flex flex-col gap-0.5 text-xs text-navy/80">
                         <div>{figures.hoursThisWeek} h this week</div>
@@ -257,7 +308,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
                   {handled.length === 0 ? (
                     <span className="flex-1 text-sm text-navy/80">No open jobs</span>
                   ) : (
-                    <JobTable personId={person.id} jobs={handled} hrefOf={chipHref} />
+                    <JobTable personId={person.id} jobs={handled} hrefOf={chipHref} commercial={commercial} />
                   )}
                 </li>
               );

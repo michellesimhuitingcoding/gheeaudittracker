@@ -8,6 +8,7 @@ import { recordSales, reviseFee, type FeeInput, type SalesInput } from "@/lib/co
 import { baselineRows } from "@/lib/commercial/planning";
 import { summarise } from "@/lib/commercial/rules";
 import { addJointManager } from "@/lib/clients/managers";
+import { commercialOverview } from "@/lib/commercial/portfolio";
 
 type Person = { id: string; role: Role };
 const tag = () => randomUUID().slice(0, 8);
@@ -204,5 +205,50 @@ describe("planning baseline and totals (database)", () => {
     expect(mine.sales.confirmed).toBe(150000);
     expect(theirs.sales.confirmed).toBe(150000);
     expect(mine.sales.confirmed + theirs.sales.confirmed).not.toBe(firm.sales.confirmed);
+  });
+});
+
+describe("portfolio overview (database)", () => {
+  it("counts each company once in the firm, separately as PIC, assistant and Manager, and keeps other years apart", async () => {
+    const lead = await staff("PARTNER", "CM Overview Partner");
+    const pic = await staff("SENIOR_1", "CM Overview PIC");
+    const helper = await staff("JUNIOR_1", "CM Overview Helper");
+    const mgr = await staff("MANAGER", "CM Overview Manager");
+    const jointMgr = await staff("SENIOR_MANAGER", "CM Overview Joint");
+    const make = async (dormant: boolean) => {
+      const co = await db.client.create({ data: { name: `CM OV ${tag()}`, entityType: "SDN_BHD", fyeDay: 31, fyeMonth: 12, ownerId: mgr.id, managerId: mgr.id, partnerId: lead.id, seniorId: pic.id, dormant, services: ["AUDIT", "TAX"] } });
+      await db.clientAssignedStaff.create({ data: { clientId: co.id, staffId: helper.id, allocatedById: lead.id } });
+      await addJointManager(partner, co.id, jointMgr.id, "Shared");
+      return co;
+    };
+    const one = await make(false);
+    const two = await make(true);
+    for (const [co, amount] of [[one, "1000"], [two, "500"]] as const) {
+      await recordSales(mgr, co.id, sales({ status: "MANAGER_CONFIRMED", source: "MANAGEMENT_ACCOUNTS", amount }));
+      await reviseFee(mgr, co.id, fee({ amount: "300" }));
+    }
+    // An older year must not be added into the selected year's confirmed total.
+    await recordSales(mgr, one.id, sales({ periodStart: "2025-01-01", periodEnd: "2025-12-31", status: "MANAGER_CONFIRMED", source: "MANAGEMENT_ACCOUNTS", amount: "9999" }));
+    const view = await commercialOverview(lead, 2026);
+    const mine = [one.id, two.id];
+    expect(mine.every((id) => view.byClient.has(id))).toBe(true);
+    const person = view.byPerson.get(pic.id)!;
+    expect(person.pic.companies).toBe(2);
+    expect(person.assisting.companies).toBe(0);
+    expect(view.byPerson.get(helper.id)!.assisting.companies).toBe(2);
+    expect(view.byPerson.get(helper.id)!.pic.companies).toBe(0);
+    expect(person.pic.dormant).toBe(1);
+    expect(person.pic.summary.sales.confirmed).toBe(150000);
+    // Primary and joint Manager both manage both companies, and the totals match.
+    expect(view.byPerson.get(mgr.id)!.managing.summary.sales.confirmed).toBe(150000);
+    expect(view.byPerson.get(jointMgr.id)!.managing.summary.sales.confirmed).toBe(150000);
+    // The firm total counts the two companies once even though four people hold them.
+    const firmMine = summarise(mine.map((id) => view.byClient.get(id)!));
+    expect(firmMine.companies).toBe(2);
+    expect(firmMine.sales.confirmed).toBe(150000);
+    expect(firmMine.audit.confirmed).toBe(60000);
+    // A Senior is told nothing about fees through the overview.
+    const asSenior = await commercialOverview(pic, 2026);
+    expect(asSenior.byClient.get(one.id)).toMatchObject({ audit: null, tax: null });
   });
 });

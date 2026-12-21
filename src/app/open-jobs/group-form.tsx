@@ -20,6 +20,8 @@ export type OpenRow = {
   hint: string | null;
   warning: string | null;
   seniorId: string;
+  // Sales and agreed fees as text, for the Manager only. Absent when the viewer may not see them.
+  commercial?: { sales: string | null; audit: string | null; tax: string | null };
 };
 type Count = { value: string; label: string };
 
@@ -89,6 +91,7 @@ export function OpenList({
             <th>Job</th>
             <th>Status</th>
             <th>Person in charge</th>
+            {rows.some((row) => row.commercial) && <th>Sales and agreed fees</th>}
           </tr>
         </thead>
         <tbody>
@@ -125,6 +128,17 @@ export function OpenList({
                     <span className={row.seniorId ? "" : "text-navy/80"}>{nameOf(row.seniorId) || "Not assigned"}</span>
                   )}
                 </td>
+                {rows.some((entry) => entry.commercial) && (
+                  <td className="min-w-48 text-xs">
+                    {row.commercial ? (
+                      <>
+                        <div>Sales: {row.commercial.sales ?? "—"}</div>
+                        <div>Audit: {row.commercial.audit ?? "—"}</div>
+                        <div>Tax: {row.commercial.tax ?? "—"}</div>
+                      </>
+                    ) : null}
+                  </td>
+                )}
               </tr>
             );
           })}

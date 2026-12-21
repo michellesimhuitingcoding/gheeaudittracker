@@ -166,7 +166,18 @@ export function baselineFigure(byPeriod: Candidate[], target: string): Figure {
 
 // A figure is null where the viewer may not see it: it is then left out of that total, not shown as "Not recorded".
 export type BaselineRow = { clientId: string; sales: Figure | null; audit: Figure | null; tax: Figure | null };
-export type Bucket = { confirmed: number; preliminary: number; carriedForward: number; notRecorded: number; notApplicable: number; companies: number };
+// Sums in cents with how many companies each sum covers, so "no confirmed figure" is never shown as RM 0.00.
+export type Bucket = {
+  confirmed: number;
+  preliminary: number;
+  carriedForward: number;
+  confirmedN: number;
+  preliminaryN: number;
+  carriedForwardN: number;
+  notRecorded: number;
+  notApplicable: number;
+  companies: number;
+};
 export type Summary = {
   // Each company once, however many people or Managers it appears under.
   companies: number;
@@ -174,18 +185,22 @@ export type Summary = {
   audit: Bucket;
   tax: Bucket;
   // Audit plus tax where both are known, per state. A company with a missing part is counted in `incompleteCombined`.
-  combined: { confirmed: number; preliminary: number; carriedForward: number };
+  combined: { confirmed: number; preliminary: number; carriedForward: number; confirmedN: number; preliminaryN: number; carriedForwardN: number };
   incompleteCombined: number;
 };
 
-const emptyBucket = (): Bucket => ({ confirmed: 0, preliminary: 0, carriedForward: 0, notRecorded: 0, notApplicable: 0, companies: 0 });
+const emptyBucket = (): Bucket => ({ confirmed: 0, preliminary: 0, carriedForward: 0, confirmedN: 0, preliminaryN: 0, carriedForwardN: 0, notRecorded: 0, notApplicable: 0, companies: 0 });
 
 function add(bucket: Bucket, figure: Figure | null) {
   if (!figure) return;
   bucket.companies += 1;
   if (figure.state === "NOT_RECORDED") bucket.notRecorded += 1;
   else if (figure.state === "NOT_APPLICABLE") bucket.notApplicable += 1;
-  else if (figure.cents !== null) bucket[figure.state === "CONFIRMED" ? "confirmed" : figure.state === "PRELIMINARY" ? "preliminary" : "carriedForward"] += figure.cents;
+  else if (figure.cents !== null) {
+    const key = figure.state === "CONFIRMED" ? "confirmed" : figure.state === "PRELIMINARY" ? "preliminary" : "carriedForward";
+    bucket[key] += figure.cents;
+    bucket[`${key}N`] += 1;
+  }
 }
 
 // The weakest state of the two parts: a combined fee is only as firm as its less firm part.
@@ -199,7 +214,7 @@ const weakest = (a: Figure, b: Figure): FigureState => {
 // an assistant, a primary and a joint Manager is counted once. Two people's totals do not add up to the firm's.
 export function summarise(rows: BaselineRow[]): Summary {
   const unique = [...new Map(rows.map((row) => [row.clientId, row])).values()];
-  const summary: Summary = { companies: unique.length, sales: emptyBucket(), audit: emptyBucket(), tax: emptyBucket(), combined: { confirmed: 0, preliminary: 0, carriedForward: 0 }, incompleteCombined: 0 };
+  const summary: Summary = { companies: unique.length, sales: emptyBucket(), audit: emptyBucket(), tax: emptyBucket(), combined: { confirmed: 0, preliminary: 0, carriedForward: 0, confirmedN: 0, preliminaryN: 0, carriedForwardN: 0 }, incompleteCombined: 0 };
   for (const row of unique) {
     add(summary.sales, row.sales);
     add(summary.audit, row.audit);
@@ -211,7 +226,9 @@ export function summarise(rows: BaselineRow[]): Summary {
     if (!missing && !noService) {
       const cents = (row.audit.cents ?? 0) + (row.tax.cents ?? 0);
       const state = weakest(row.audit, row.tax);
-      summary.combined[state === "CONFIRMED" ? "confirmed" : state === "PRELIMINARY" ? "preliminary" : "carriedForward"] += cents;
+      const key = state === "CONFIRMED" ? "confirmed" : state === "PRELIMINARY" ? "preliminary" : "carriedForward";
+      summary.combined[key] += cents;
+      summary.combined[`${key}N`] += 1;
     }
   }
   return summary;
@@ -223,3 +240,7 @@ export function combinedFee(audit: Figure, tax: Figure): { cents: number; comple
   const complete = audit.state !== "NOT_RECORDED" && tax.state !== "NOT_RECORDED" && !(audit.state === "NOT_APPLICABLE" && tax.state === "NOT_APPLICABLE");
   return { cents: complete ? known : 0, complete, knownCents: known };
 }
+
+// A figure as one line of text, for lists that are built on the client. Null where the viewer may not see it.
+export const figureText = (figure: Figure | null): string | null =>
+  figure === null ? null : figure.state === "NOT_RECORDED" ? "Not recorded" : figure.state === "NOT_APPLICABLE" ? "Not applicable" : `${formatRm(figure.cents)} · ${FIGURE_LABELS[figure.state]}`;

@@ -1,3 +1,6 @@
+import { commercialOverview } from "@/lib/commercial/portfolio";
+import { mayListFees } from "@/lib/commercial/permissions";
+import { figureText } from "@/lib/commercial/rules";
 import { managerLabel, managerIdsOf } from "@/lib/clients/manager-of";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -218,6 +221,9 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
   const rows = all.filter((row) => (!month || Number(row.yearEnd.slice(5, 7)) === month) && (!overdue || row.status === "overdue"));
   const count = (status: ToOpen["status"]) => all.filter((row) => row.status === status).length;
   const seniorOf = new Map(companies.map((company) => [company.id, company.seniorId ?? ""]));
+  // Sales and agreed fees for the year of each job, for the Manager's own companies. Each state stays distinct.
+  const years = [...new Set(rows.map((row) => row.year))];
+  const overviews = mayListFees(viewer.role) ? new Map(await Promise.all(years.map(async (y) => [y, await commercialOverview(viewer, y)] as const))) : null;
   const openRows: OpenRow[] = rows.map((row) => ({
     key: `${row.clientId}|${row.year}|${row.form ?? ""}`,
     clientId: row.clientId,
@@ -231,6 +237,10 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
     hint: row.lastCounts.length > 0 ? `Last year: ${row.lastCounts.join(" · ")}` : null,
     warning: needsCountPlan(row) ? `Year end in ${row.yearEndIn} days. Open the job and assign staff for the count.` : null,
     seniorId: seniorOf.get(row.clientId) ?? "",
+    commercial: (() => {
+      const figures = overviews?.get(row.year)?.byClient.get(row.clientId);
+      return figures ? { sales: figureText(figures.sales), audit: figureText(figures.audit), tax: figureText(figures.tax) } : undefined;
+    })(),
   }));
   const people = canOpen ? await clientPeopleOptions() : null;
   const today = canOpen ? await openedToday(viewer) : [];
