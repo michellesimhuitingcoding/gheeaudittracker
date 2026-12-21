@@ -64,11 +64,28 @@ export function isAuditable(client: { entityType: string; services: string[] }):
 export async function createAuditJob(actor: Actor, clientId: string, input: unknown): Promise<Result> {
   const parsed = createJobSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
+  const year = parsed.data.periodEnd ? Number(parsed.data.periodEnd.slice(0, 4)) : parsed.data.year;
+  try {
+    return await db.$transaction((tx) => openAuditJobIn(tx, actor, clientId, input));
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return { ok: false, fieldErrors: { year: [`An audit for ${year} already exists for this client.`] } };
+    }
+    throw error;
+  }
+}
+
+// The whole opening, inside the caller's transaction, so manual opening and automatic rollover are one code path. The company is locked
+// first: two openings of the same company (a person and a rollover run, or two runs) take turns, and the unique period key then refuses
+// the second job. A duplicate surfaces as a unique-key error, which the caller turns into a message or an "already open" outcome.
+export async function openAuditJobIn(tx: Prisma.TransactionClient, actor: Actor, clientId: string, input: unknown): Promise<Result> {
+  const parsed = createJobSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
   const given = parsed.data.periodEnd;
   const year = given ? Number(given.slice(0, 4)) : parsed.data.year;
-
-  try {
-    return await db.$transaction(async (tx) => {
+  {
+    {
+      await tx.$queryRaw`SELECT id FROM "Client" WHERE id = ${clientId} FOR UPDATE`;
       const client = await tx.client.findUnique({
         where: { id: clientId },
         select: {
@@ -136,12 +153,7 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
       });
       await notifyJobCreated(tx, actor.id, { id: job.id, year, clientId, clientName: client.name }, jobPeople(people));
       return { ok: true, message: `Audit for ${year} created.${older.length > 0 ? ` The team was changed for the company. The previous team stays recorded for the older unfinished period${older.length === 1 ? "" : "s"} (year end ${older.map((d) => d.split("-").reverse().join("/")).join(", ")}).` : ""}` };
-    });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return { ok: false, fieldErrors: { year: [`An audit for ${year} already exists for this client.`] } };
     }
-    throw error;
   }
 }
 

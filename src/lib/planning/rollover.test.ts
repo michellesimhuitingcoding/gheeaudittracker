@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonthsIso, currentPlan, pendingPeriods, plannedLoad, planProblem, previewRow, previewRows, unsuitable, withdrawalEffect, type PlanCompany, type PlanStaff, type SavedPlan } from "@/lib/planning/rollover";
+import { addMonthsIso, currentPlan, replacementFor, pendingPeriods, plannedLoad, planProblem, previewRow, previewRows, unsuitable, withdrawalEffect, type PlanCompany, type PlanStaff, type SavedPlan } from "@/lib/planning/rollover";
 import { periodEnds } from "@/lib/calendar-deadlines";
 
 const TODAY = "2026-12-21";
@@ -7,11 +7,16 @@ const H = 18;
 const person = (id: string, over: Partial<PlanStaff> = {}): PlanStaff => ({ id, name: id.toUpperCase(), role: "SENIOR_1", active: true, lastDay: null, awayFrom: null, awayTo: null, ...over });
 const staff = (...list: PlanStaff[]) => new Map(list.map((p) => [p.id, p]));
 const ends = (fyeDay: number, fyeMonth: number, recorded: string[], today = TODAY) => periodEnds({ fyeDay, fyeMonth, periods: recorded }, Number(today.slice(0, 4)) - 3, Number(today.slice(0, 4)) + 4);
-const company = (over: Partial<PlanCompany> = {}): PlanCompany => ({
+// `recordedEnds` stands for "these periods are opened": the helper derives the real job records (opened) and the known periods from it.
+const company = (over: Partial<PlanCompany> = {}): PlanCompany => {
+  const merged = base(over);
+  return { ...merged, required: over.required ?? ["AUDIT"], opened: over.opened ?? Object.fromEntries(merged.recordedEnds.map((end) => [end, ["AUDIT" as const]])), knownEnds: over.knownEnds ?? merged.recordedEnds };
+};
+const base = (over: Partial<PlanCompany>) => ({
   id: "c", name: "Co", managerIds: ["m"], partnerId: "p", standing: { seniorId: "a", assignedStaffIds: ["j"] }, fyeDay: 31, fyeMonth: 12, incorporationDate: null, applicable: true,
   periodEnds: ends(31, 12, ["2024-12-31", "2025-12-31"]), recordedEnds: ["2024-12-31", "2025-12-31"], earliestRecorded: "2024-12-31", unfinishedEnds: [], ...over,
-});
-const plan = (over: Partial<SavedPlan> = {}): SavedPlan => ({ id: "p1", periodEnd: "2026-12-31", seniorId: "b", assignedStaffIds: [], note: null, authorisedById: "m", authorisedByName: "M", authorisedAt: "2026-11-01T00:00:00Z", ...over });
+}) as PlanCompany;
+const plan = (over: Partial<SavedPlan> = {}): SavedPlan => ({ id: "p1", periodEnd: "2026-12-31", seniorId: "b", assignedStaffIds: [], note: null, authorisedById: "m", authorisedByName: "M", authorisedAt: "2026-11-01T00:00:00Z", status: "READY", ...over });
 const all = staff(person("m", { role: "MANAGER" }), person("a"), person("b"), person("j", { role: "JUNIOR_1" }));
 const ofBucket = (c: PlanCompany, plans: string[] = [], today = TODAY) => pendingPeriods(c, plans, today, H).map((p) => `${p.periodEnd}:${p.bucket}`);
 
@@ -45,8 +50,9 @@ describe("three separate groups", () => {
     const may = ofBucket(c, ["2026-12-31"], "2026-12-21");
     expect(may).toContain("2026-12-31:FUTURE");
     expect(ofBucket(c, ["2026-12-31"], "2027-01-05")).toContain("2026-12-31:CURRENT");
-    // Years later, still unopened and still planned: still listed.
-    expect(ofBucket(c, ["2026-12-31"], "2031-01-05")).toContain("2026-12-31:HISTORICAL");
+    // Years later, still unopened and still planned: still listed, first as older unopened, then under the historical exceptions.
+    expect(ofBucket(c, ["2026-12-31"], "2028-01-05")).toContain("2026-12-31:HISTORICAL");
+    expect(ofBucket(c, ["2026-12-31"], "2031-01-05")).toContain("2026-12-31:EXCEPTION");
     // Recording the period's team removes it from the list (it is no longer pending).
     expect(ofBucket(company({ recordedEnds: ["2024-12-31", "2025-12-31", "2026-12-31"] }), ["2026-12-31"])).not.toContain("2026-12-31:FUTURE");
   });
@@ -87,7 +93,7 @@ describe("incorporation date, changed year end and service", () => {
     const c = company({ applicable: false });
     expect(ofBucket(c)).toEqual([]);
     const pending = pendingPeriods(c, ["2026-12-31"], TODAY, H);
-    expect(pending).toEqual([{ periodEnd: "2026-12-31", bucket: "FUTURE", planOnly: true }]);
+    expect(pending).toEqual([{ periodEnd: "2026-12-31", bucket: "FUTURE", planOnly: true, missing: ["AUDIT"], known: false }]);
     expect(previewRow(c, [plan()], all, TODAY, pending[0]).flags[0].kind).toBe("NOT_APPLICABLE");
   });
 
@@ -153,12 +159,12 @@ describe("plans, versions and withdrawal wording", () => {
   const older = plan({ id: "old", seniorId: "a", authorisedAt: "2026-10-01T00:00:00Z", authorisedByName: "Old Manager" });
   it("the newest plan is current and the one before it becomes effective on withdrawal", () => {
     expect(currentPlan([older, plan()], "2026-12-31")?.id).toBe("p1");
-    const r = previewRow(company(), [older, plan()], all, TODAY, { periodEnd: "2026-12-31", bucket: "FUTURE", planOnly: false });
+    const r = previewRow(company(), [older, plan()], all, TODAY, { periodEnd: "2026-12-31", bucket: "FUTURE", planOnly: false, missing: ["AUDIT"], known: false });
     expect(r.fallback?.id).toBe("old");
     expect(withdrawalEffect(r)).toContain("earlier plan saved by Old Manager on 01/10/2026 becomes effective");
   });
   it("with no earlier plan, withdrawal says the standing team is carried forward", () => {
-    const r = previewRow(company(), [plan()], all, TODAY, { periodEnd: "2026-12-31", bucket: "FUTURE", planOnly: false });
+    const r = previewRow(company(), [plan()], all, TODAY, { periodEnd: "2026-12-31", bucket: "FUTURE", planOnly: false, missing: ["AUDIT"], known: false });
     expect(withdrawalEffect(r)).toContain("standing team will be carried forward");
     expect(withdrawalEffect({ ...r, plan: null })).toBe("");
   });
@@ -177,8 +183,93 @@ describe("planned load", () => {
     const rows = previewRows([company()], [{ ...plan({ seniorId: "b", assignedStaffIds: ["j"] }), clientId: "c" }], all, TODAY, H);
     const load = plannedLoad(rows);
     // FY2026 is planned (b leads, j assists); FY2027 carries the standing team (a leads, j assists).
-    expect(load.get("b")).toEqual({ pic: 1, assistant: 0, fromPlan: 1 });
-    expect(load.get("a")).toEqual({ pic: 1, assistant: 0, fromPlan: 0 });
-    expect(load.get("j")).toEqual({ pic: 0, assistant: 1, fromPlan: 1 });
+    expect(load.get("b")).toEqual({ pic: 1, assistant: 0, fromPlan: 1, undecided: 0 });
+    expect(load.get("a")).toEqual({ pic: 1, assistant: 0, fromPlan: 0, undecided: 0 });
+    expect(load.get("j")).toEqual({ pic: 0, assistant: 1, fromPlan: 1, undecided: 0 });
+  });
+});
+
+describe("opened means the service-specific job exists for the financial period", () => {
+  it("a team record without a job does not make a period opened; it stays listed and is flagged", () => {
+    // Team recorded for 2026 (recordedEnds) but no audit job exists for it.
+    const c = company({ recordedEnds: ["2024-12-31", "2025-12-31", "2026-12-31"], opened: { "2024-12-31": ["AUDIT"], "2025-12-31": ["AUDIT"] } });
+    expect(ofBucket(c)).toContain("2026-12-31:FUTURE");
+    const row = previewRows([c], [], all, TODAY, H).find((r) => r.periodEnd === "2026-12-31")!;
+    expect(row.flags.map((f) => f.kind)).toContain("TEAM_WITHOUT_JOB");
+    expect(row.needsDecision).toBe(true);
+  });
+
+  it("matches the service: a Tax job does not open an audited company's audit, and an Audit job does not open a tax-only company's return", () => {
+    const audited = company({ required: ["AUDIT"], opened: { "2024-12-31": ["AUDIT"], "2025-12-31": ["AUDIT"], "2026-12-31": ["TAX"] } });
+    expect(ofBucket(audited)).toContain("2026-12-31:FUTURE");
+    expect(previewRows([audited], [], all, TODAY, H).find((r) => r.periodEnd === "2026-12-31")!.missing).toEqual(["AUDIT"]);
+    const taxOnly = company({ required: ["TAX"], opened: { "2024-12-31": ["TAX"], "2025-12-31": ["TAX"], "2026-12-31": ["AUDIT"] } });
+    expect(previewRows([taxOnly], [], all, TODAY, H).find((r) => r.periodEnd === "2026-12-31")!.missing).toEqual(["TAX"]);
+    // With its own service opened, the period is no longer pending.
+    expect(ofBucket(company({ opened: { "2024-12-31": ["AUDIT"], "2025-12-31": ["AUDIT"], "2026-12-31": ["AUDIT"] } }))).toEqual(["2027-12-31:FUTURE"]);
+  });
+
+  it("an unopened period is identified by its own year end: two periods in one calendar year stay separate", () => {
+    const rec = ["2025-06-30", "2025-12-31"];
+    const c = company({ fyeDay: 31, fyeMonth: 12, recordedEnds: rec, earliestRecorded: rec[0], opened: { "2025-06-30": ["AUDIT"] }, periodEnds: ends(31, 12, rec) });
+    // The June period is opened; the December one of the same year is not.
+    expect(ofBucket(c, [], "2026-03-01")).toContain("2025-12-31:CURRENT");
+    expect(ofBucket(c, [], "2026-03-01")).not.toContain("2025-06-30:CURRENT");
+  });
+});
+
+describe("historical exceptions", () => {
+  it("keeps a KNOWN unopened period beyond 36 months, and invents nothing", () => {
+    const known = company({ recordedEnds: [], knownEnds: ["2019-12-31"], earliestRecorded: "2019-12-31", opened: {}, periodEnds: ends(31, 12, ["2019-12-31"]) });
+    expect(ofBucket(known)).toContain("2019-12-31:EXCEPTION");
+    // Years between the recorded one and the window are not manufactured: only what is on record, plus the normal 36 months.
+    expect(ofBucket(known).filter((e) => e.endsWith(":EXCEPTION"))).toEqual(["2019-12-31:EXCEPTION"]);
+    const unknown = company({ recordedEnds: [], knownEnds: [], earliestRecorded: null, opened: {}, incorporationDate: "2015-01-01", periodEnds: ends(31, 12, []) });
+    expect(ofBucket(unknown).filter((e) => e.endsWith(":EXCEPTION"))).toEqual([]);
+  });
+
+  it("a known exception stays however many years pass, is review only, and leaves when its job is opened", () => {
+    const known = company({ recordedEnds: [], knownEnds: ["2019-12-31"], earliestRecorded: "2019-12-31", opened: {}, periodEnds: ends(31, 12, ["2019-12-31"], "2035-01-01") });
+    expect(ofBucket(known, [], "2035-01-01")).toContain("2019-12-31:EXCEPTION");
+    const row = previewRows([known], [], all, TODAY, H).find((r) => r.periodEnd === "2019-12-31")!;
+    expect(row).toMatchObject({ bucket: "EXCEPTION", source: "REVIEW_ONLY", proposed: null, needsDecision: true });
+    const done = company({ recordedEnds: [], knownEnds: ["2019-12-31"], earliestRecorded: "2019-12-31", opened: { "2019-12-31": ["AUDIT"] }, periodEnds: ends(31, 12, ["2019-12-31"]) });
+    expect(ofBucket(done)).not.toContain("2019-12-31:EXCEPTION");
+  });
+});
+
+describe("withdrawal shows the replacement, and capacity separates confirmed from undecided", () => {
+  const c = company();
+  it("names an earlier ready plan, or the standing team, and checks the people again", () => {
+    const earlier = plan({ id: "old", seniorId: "a", assignedStaffIds: [], authorisedAt: "2026-10-01T00:00:00Z" });
+    const rows = previewRows([c], [{ ...earlier, clientId: "c" }, { ...plan({ id: "new" }), clientId: "c" }], all, TODAY, H);
+    const row = rows.find((r) => r.periodEnd === "2026-12-31")!;
+    const r1 = replacementFor(row, all);
+    expect(r1).toMatchObject({ kind: "PLAN", key: "old", picName: "A", problems: [] });
+    const only = previewRows([c], [{ ...plan({ id: "new" }), clientId: "c" }], all, TODAY, H).find((r) => r.periodEnd === "2026-12-31")!;
+    const r2 = replacementFor(only, all);
+    expect(r2).toMatchObject({ kind: "STANDING", picName: "A", assistantNames: ["J"], problems: [] });
+    expect(r2.key).toBe("standing:a:j");
+    // The standing team's person in charge has left: the replacement shows the problem before anyone confirms.
+    const left = staff(person("m", { role: "MANAGER" }), person("a", { lastDay: "2027-01-31" }), person("b"), person("j", { role: "JUNIOR_1" }));
+    expect(replacementFor(only, left).problems).toEqual(["A is leaving on 31/01/2027."]);
+  });
+
+  it("a draft is not used: it holds the period, and its people count as undecided, not confirmed", () => {
+    const draft = [{ ...plan({ status: "DRAFT" }), clientId: "c" }];
+    const row = previewRows([c], draft, all, TODAY, H).find((r) => r.periodEnd === "2026-12-31")!;
+    expect(row).toMatchObject({ source: "DRAFT_PLAN", needsDecision: true });
+    expect(row.flags.map((f) => f.kind)).toContain("PLAN_DRAFT");
+    const load = plannedLoad(previewRows([c], draft, all, TODAY, H));
+    expect(load.get("b")).toEqual({ pic: 0, assistant: 0, fromPlan: 0, undecided: 1 });
+    // The standing team still counts as confirmed for the next, undecided-free year.
+    expect(load.get("a")).toMatchObject({ pic: 1, undecided: 0 });
+  });
+
+  it("a ready plan with someone leaving is undecided for everyone named in it", () => {
+    const left = staff(person("m", { role: "MANAGER" }), person("a"), person("b", { lastDay: "2027-02-01" }), person("j", { role: "JUNIOR_1" }));
+    const rows = previewRows([c], [{ ...plan({ seniorId: "b", assignedStaffIds: ["j"] }), clientId: "c" }], left, TODAY, H);
+    const load = plannedLoad(rows);
+    expect(load.get("j")).toMatchObject({ assistant: 1, undecided: 1 });
   });
 });

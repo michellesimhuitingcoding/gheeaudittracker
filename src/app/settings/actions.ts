@@ -13,6 +13,7 @@ export async function saveSettingsAction(_prev: FormState, formData: FormData): 
     ...Object.fromEntries(NUMBER_KEYS.map((key) => [key, formData.get(key)])),
     ...Object.fromEntries(FLAG_KEYS.map((key) => [key, formData.get(key) !== null])),
     overdueEveryDays: formData.get("overdueEveryDays"),
+    rolloverActivationDate: formData.get("rolloverActivationDate") ?? "",
   });
   if (result.ok) revalidatePath("/", "layout");
   return result;

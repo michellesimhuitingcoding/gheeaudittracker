@@ -302,6 +302,7 @@ model Client {
   remarks        ClientRemark[]
   remarkRequests RemarkRequest[]
   jobPlans         JobPlan[]
+  rolloverItems RolloverItem[]
 }
 
 // Firms that audit clients ("Audit by"). The firm's own practice is marked
@@ -1483,6 +1484,74 @@ model JobPlan {
   withdrawnAt      DateTime?
   withdrawnById    String?
   withdrawnBy      Staff?    @relation("JobPlanWithdrawnBy", fields: [withdrawnById], references: [id], onDelete: SetNull)
+  // DRAFT: being worked on, never used. READY: the Manager has confirmed it; rollover may use it. ACTIVATED: rollover opened the period with it.
+  status           JobPlanStatus @default(READY)
+  activatedAt      DateTime?
+  activatedRunId   String?
 
   @@index([clientId, periodEnd, authorisedAt])
+}
+
+enum JobPlanStatus {
+  DRAFT
+  READY
+  ACTIVATED
+}
+
+enum RolloverRunStatus {
+  RUNNING
+  COMPLETED
+  ABANDONED
+}
+
+enum RolloverOutcome {
+  OPENED
+  HELD
+  ALREADY_OPEN
+  SUPPRESSED
+  FAILED
+}
+
+// One automatic rollover run. A run holds a lease while it works; a run whose lease has run out (the server stopped) is marked
+// ABANDONED by the next run, which simply carries on: every unit is checked against the real jobs, so nothing is done twice.
+model RolloverRun {
+  id         String            @id @default(cuid())
+  startedAt  DateTime          @default(now())
+  finishedAt DateTime?
+  leaseUntil DateTime
+  status     RolloverRunStatus @default(RUNNING)
+  // The business day the run was for (MYT).
+  forDay     DateTime          @db.Date
+  startedById String?
+  recoveredRunId String?
+  opened     Int               @default(0)
+  held       Int               @default(0)
+  skipped    Int               @default(0)
+  failed     Int               @default(0)
+  items      RolloverItem[]
+
+  @@index([status, leaseUntil])
+}
+
+// The durable ledger: one row per company, year end and service, ever. The row records the latest outcome; the unique key is what
+// stops the same period being opened twice. Suppressed rows are never opened automatically.
+model RolloverItem {
+  id         String          @id @default(cuid())
+  clientId   String
+  client     Client          @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  periodEnd  DateTime        @db.Date
+  service    String
+  outcome    RolloverOutcome
+  reason     String?
+  planId     String?
+  jobId      String?
+  attempts   Int             @default(1)
+  // Null for a decision made by a person (suppressing a year end) rather than by a run.
+  runId      String?
+  run        RolloverRun?    @relation(fields: [runId], references: [id], onDelete: Restrict)
+  decidedAt  DateTime        @default(now())
+
+  @@unique([clientId, periodEnd, service])
+  @@index([outcome])
+  @@index([runId])
 }

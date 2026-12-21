@@ -213,7 +213,7 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
   if (view === "plans") {
     const pageNo = Math.max(1, Math.min(500, Number.parseInt(one(search.page) ?? "1", 10) || 1));
     const bucketRaw = one(search.bucket);
-    const bucket = bucketRaw === "CURRENT" || bucketRaw === "HISTORICAL" ? bucketRaw : "FUTURE";
+    const bucket = bucketRaw === "CURRENT" || bucketRaw === "HISTORICAL" || bucketRaw === "EXCEPTION" ? bucketRaw : "FUTURE";
     const yearEnd = /^\d{4}-\d{2}-\d{2}$/.test(one(search.ye) ?? "") ? one(search.ye)! : "";
     const status = ["decide", "plan", "carry"].includes(one(search.status) ?? "") ? one(search.status)! : "";
     return (

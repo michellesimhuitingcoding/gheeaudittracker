@@ -54,6 +54,16 @@ export function SettingsForm({ action, settings }: { action: Action; settings: S
         {number("openJobsMonthsAhead")}
         {number("planningHorizonMonths")}
       </Card>
+      <Card title="Automatic rollover (switched off until a date is set)">
+        <p className="text-sm text-navy/80">Leave the date empty and nothing is ever opened automatically. When a date is set, only year ends on or after it are opened, from the saved plan or the standing team. Held periods are listed for the Manager.</p>
+        <label className={labelClass}>
+          Automatic rollover starts from year ends on or after
+          <input name="rolloverActivationDate" type="date" defaultValue={settings.rolloverActivationDate} className={`${inputClass} !w-48`} />
+          <FieldError state={state} name="rolloverActivationDate" />
+        </label>
+        {number("rolloverAuditLeadDays")}
+        {number("rolloverTaxLeadDays")}
+      </Card>
       <Card title="Calendar">
         {number("otSubmissionDay")}
       </Card>

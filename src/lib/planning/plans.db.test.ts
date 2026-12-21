@@ -124,7 +124,7 @@ describe("stale versions and concurrency (database)", { timeout: 60000 }, () => 
     expect(withdrawn).toMatchObject({ ok: true, message: expect.stringContaining("earlier plan saved by") });
     expect(await rowFor(manager, id, "2026-12-31")).toMatchObject({ source: "PLAN", proposed: { seniorId: senior2.id } });
     const last = await withdrawPlan(manager, first.id);
-    expect(last).toMatchObject({ ok: true, message: expect.stringContaining("standing team will be carried forward") });
+    expect(last).toMatchObject({ ok: true, message: expect.stringContaining("The company's standing team is now effective") });
     expect(await rowFor(manager, id, "2026-12-31")).toMatchObject({ source: "CARRY_FORWARD", proposed: { seniorId: senior.id } });
     // Already withdrawn: refused, not repeated.
     expect(await withdrawPlan(manager, first.id)).toMatchObject({ ok: false, error: expect.stringContaining("already withdrawn") });
@@ -245,7 +245,7 @@ describe("revalidation before any future activation (database)", { timeout: 6000
     expect((await revalidateForActivation(id, "2026-12-31", NOW)).problems.join(" ")).toContain("no longer the company's active Manager");
     await db.client.update({ where: { id }, data: { managerId: manager.id } });
     expect(await createAuditJob(manager, id, { year: 2026, team: { seniorId: senior.id, assignedStaffIds: [] } })).toMatchObject({ ok: true });
-    expect((await revalidateForActivation(id, "2026-12-31", NOW)).problems.join(" ")).toContain("never overwritten");
+    expect((await revalidateForActivation(id, "2026-12-31", NOW)).problems.join(" ")).toContain("already opened");
     await db.client.update({ where: { id }, data: { status: "INACTIVE" } });
     expect(await revalidateForActivation(id, "2027-12-31", NOW)).toMatchObject({ ok: false, problems: [expect.stringContaining("no longer eligible")] });
   });
@@ -265,7 +265,7 @@ describe("planned capacity (database)", { timeout: 120000 }, () => {
     await save(manager, b, "2026-12-31", lead.id);
     const load = (await firmPlannedLoad(NOW)).get(lead.id)!;
     // Company A (standing team, two future year ends, counted once) and company B (planned for one of them).
-    expect(load).toEqual({ pic: 2, assistant: 0, fromPlan: 1 });
+    expect(load).toEqual({ pic: 2, assistant: 0, fromPlan: 1, undecided: 0 });
     expect(a).not.toBe(b);
   });
 });

@@ -15,10 +15,16 @@ import type { Role } from "@/generated/prisma/enums";
 //  - FUTURE:     year end today or later, within the planning horizon (18 months unless Settings says otherwise). Plannable.
 //  - CURRENT:    year end in the last 12 months, jobs not yet opened. Open them from "Jobs to open". Plannable until opened.
 //  - HISTORICAL: year end 12 to 36 months back, still unopened. Review only: never planned, never opened automatically.
-// A saved plan is always listed, whatever its date, until its period is recorded or the plan is withdrawn.
+//  - EXCEPTION:  year end more than 36 months back, but KNOWN to be unopened (a recorded financial period, or a saved plan names it).
+//                Kept for review so a known unresolved obligation is never dropped by the display window. Nothing is manufactured:
+//                a year end that no record shows is never listed.
+// "Opened" means the service-specific job exists for that financial period: the audit for an audited company, the main tax return
+// otherwise. A team record alone does not count. A saved plan is listed, whatever its date, until its period is opened or it is withdrawn.
 
 export type PlanTeam = { seniorId: string | null; assignedStaffIds: string[] };
-export type SavedPlan = PlanTeam & { id: string; periodEnd: string; note: string | null; authorisedById: string; authorisedByName: string; authorisedAt: string };
+export type PlanStatus = "DRAFT" | "READY";
+export type SavedPlan = PlanTeam & { id: string; periodEnd: string; note: string | null; authorisedById: string; authorisedByName: string; authorisedAt: string; status: PlanStatus };
+export type Service = "AUDIT" | "TAX";
 export type PlanStaff = { id: string; name: string; role: Role; active: boolean; lastDay: string | null; awayFrom: string | null; awayTo: string | null };
 
 export type PlanCompany = {
@@ -35,26 +41,34 @@ export type PlanCompany = {
   applicable: boolean;
   // The period ends the company has or is expected to have (recorded periods, and the year end for the years around today), sorted.
   periodEnds: string[];
-  // Period ends that already have a team record.
+  // Period ends that already have a team record (a recorded team is never overwritten).
   recordedEnds: string[];
+  // The services the company is expected to open each period for: the audit when audited, otherwise the main tax return.
+  required: Service[];
+  // Per period end, the services whose job really exists for that financial period (matched on period identity, not on a team record).
+  opened: Record<string, Service[]>;
+  // Every financial period the company has on record. These are KNOWN: the only way a period older than 36 months is ever listed.
+  knownEnds: string[];
   // The earliest recorded period end: history before it is unknown and is never invented.
   earliestRecorded: string | null;
   // Older periods with unfinished work (their recorded teams stay).
   unfinishedEnds: string[];
 };
 
-export type Bucket = "FUTURE" | "CURRENT" | "HISTORICAL";
-export type Pending = { periodEnd: string; bucket: Bucket; planOnly: boolean };
+export type Bucket = "FUTURE" | "CURRENT" | "HISTORICAL" | "EXCEPTION";
+export type Pending = { periodEnd: string; bucket: Bucket; planOnly: boolean; missing: Service[]; known: boolean };
 
-export type FlagKind = "NO_PIC" | "PIC_UNSUITABLE" | "ASSISTANT_UNSUITABLE" | "NO_MANAGER" | "AWAY" | "PLAN_OFF_CALENDAR" | "NOT_APPLICABLE";
+export type FlagKind = "NO_PIC" | "PIC_UNSUITABLE" | "ASSISTANT_UNSUITABLE" | "NO_MANAGER" | "AWAY" | "PLAN_OFF_CALENDAR" | "NOT_APPLICABLE" | "PLAN_DRAFT" | "TEAM_WITHOUT_JOB";
 export type PlanFlag = { kind: FlagKind; text: string; blocking: boolean };
 
-export type Source = "PLAN" | "CARRY_FORWARD" | "REVIEW_ONLY";
+export type Source = "PLAN" | "DRAFT_PLAN" | "CARRY_FORWARD" | "REVIEW_ONLY";
 export type PreviewRow = {
   company: PlanCompany;
   periodEnd: string;
   bucket: Bucket;
   source: Source;
+  // The services still to open for this period.
+  missing: Service[];
   plan: SavedPlan | null;
   // What becomes effective if the current plan is withdrawn: an earlier plan, or null for the standing team.
   fallback: SavedPlan | null;
@@ -83,8 +97,12 @@ export const CURRENT_MONTHS = 12;
 
 function bucketOf(periodEnd: string, today: string): Bucket {
   if (periodEnd >= today) return "FUTURE";
-  return periodEnd >= addMonthsIso(today, -CURRENT_MONTHS) ? "CURRENT" : "HISTORICAL";
+  if (periodEnd >= addMonthsIso(today, -CURRENT_MONTHS)) return "CURRENT";
+  return periodEnd >= addMonthsIso(today, -HISTORY_MONTHS) ? "HISTORICAL" : "EXCEPTION";
 }
+
+// The services still to open for a period: the company's required services whose job does not exist for it.
+export const missingServices = (company: Pick<PlanCompany, "required" | "opened">, periodEnd: string): Service[] => company.required.filter((service) => !(company.opened[periodEnd] ?? []).includes(service));
 
 // Every period with no recorded team that is expected for the company, plus every period a saved plan names.
 // - Never before the incorporation date. With no incorporation date, never before the earliest recorded period (history
@@ -94,23 +112,29 @@ function bucketOf(periodEnd: string, today: string): Bucket {
 // - A company with no applicable service has nothing expected; its plans still show.
 export function pendingPeriods(company: PlanCompany, planEnds: readonly string[], today: string, horizonMonths: number): Pending[] {
   const limit = addMonthsIso(today, horizonMonths);
-  const oldest = addMonthsIso(today, -HISTORY_MONTHS);
-  const recorded = new Set(company.recordedEnds);
+  const known = new Set(company.knownEnds);
+  const planned = new Set(planEnds);
+  const generated = new Set(company.periodEnds);
   const out = new Map<string, Pending>();
-  if (company.applicable) {
-    for (const end of company.periodEnds) {
-      if (recorded.has(end)) continue;
-      if (company.incorporationDate && end < company.incorporationDate) continue;
-      const bucket = bucketOf(end, today);
-      if (bucket === "FUTURE" && end > limit) continue;
-      if (bucket === "HISTORICAL" && (end < oldest || (!company.incorporationDate && (!company.earliestRecorded || end < company.earliestRecorded)))) continue;
-      out.set(end, { periodEnd: end, bucket, planOnly: false });
+  for (const end of new Set([...company.periodEnds, ...company.knownEnds, ...planEnds])) {
+    const missing = company.applicable ? missingServices(company, end) : [];
+    // Opened (every required service has its job) or not expected at all: nothing pending. A plan for an expected period still shows.
+    if (company.applicable && missing.length === 0) continue;
+    const isKnown = known.has(end);
+    const bucket = bucketOf(end, today);
+    const expected = company.applicable && (generated.has(end) || isKnown);
+    if (expected) {
+      if (bucket === "FUTURE" && end > limit && !planned.has(end)) continue;
+      // Years the firm never recorded are not invented: a generated year end must fall on or after the incorporation date, or, with
+      // no incorporation date, on or after the earliest recorded period. A recorded period is always kept.
+      if (!isKnown && company.incorporationDate && end < company.incorporationDate) continue;
+      if (!isKnown && !company.incorporationDate && (bucket === "HISTORICAL" || bucket === "EXCEPTION") && (!company.earliestRecorded || end < company.earliestRecorded)) continue;
+      // Beyond the 36-month display window only what is on record is kept, under the historical exceptions.
+      if (bucket === "EXCEPTION" && !isKnown && !planned.has(end)) continue;
+      if (bucket === "HISTORICAL" && !isKnown && end < addMonthsIso(today, -HISTORY_MONTHS)) continue;
     }
-  }
-  // A saved plan never disappears: not when the year changes, and not when the year end it was made for no longer applies.
-  for (const end of planEnds) {
-    if (recorded.has(end) || out.has(end)) continue;
-    out.set(end, { periodEnd: end, bucket: bucketOf(end, today), planOnly: true });
+    if (!expected && !planned.has(end)) continue;
+    out.set(end, { periodEnd: end, bucket, planOnly: !expected, missing: expected ? missing : company.required, known: isKnown });
   }
   return [...out.values()].sort((a, b) => a.periodEnd.localeCompare(b.periodEnd));
 }
@@ -132,6 +156,33 @@ export function plansOf(plans: readonly SavedPlan[], periodEnd: string): SavedPl
 
 export const currentPlan = (plans: readonly SavedPlan[], periodEnd: string | null): SavedPlan | null => (periodEnd ? (plansOf(plans, periodEnd)[0] ?? null) : null);
 
+const orNames = (ids: string[], staff: ReadonlyMap<string, PlanStaff>) => ids.map((id) => staff.get(id)?.name ?? "Someone");
+
+// What takes over if the current plan is withdrawn, shown to the Manager before they confirm, with the same eligibility checks the
+// rollover uses. `key` identifies exactly what was shown, so the server can refuse the withdrawal if it has changed since.
+export type Replacement = { kind: "PLAN" | "STANDING"; label: string; key: string; team: PlanTeam; picName: string | null; assistantNames: string[]; problems: string[]; draft: boolean };
+export function replacementFor(row: Pick<PreviewRow, "plan" | "fallback"> & { company: { standing: PlanTeam } }, staff: ReadonlyMap<string, PlanStaff>): Replacement {
+  const fallback = row.fallback;
+  const team = fallback ?? row.company.standing;
+  const problems: string[] = [];
+  if (!team.seniorId) problems.push("No person in charge.");
+  for (const id of [...(team.seniorId ? [team.seniorId] : []), ...team.assignedStaffIds]) {
+    const why = unsuitable(staff.get(id));
+    if (why) problems.push(`${staff.get(id)?.name ?? "Someone"} is ${why}.`);
+  }
+  if (fallback?.status === "DRAFT") problems.push("That earlier plan is only a draft. Nothing is opened automatically until it is made ready or withdrawn.");
+  return {
+    kind: fallback ? "PLAN" : "STANDING",
+    label: fallback ? `the earlier plan saved by ${fallback.authorisedByName} on ${dmy(fallback.authorisedAt.slice(0, 10))}` : "the company's standing team",
+    key: fallback ? fallback.id : `standing:${team.seniorId ?? ""}:${[...team.assignedStaffIds].sort().join(",")}`,
+    team,
+    picName: team.seniorId ? (staff.get(team.seniorId)?.name ?? "Someone") : null,
+    assistantNames: orNames(team.assignedStaffIds, staff),
+    problems,
+    draft: fallback?.status === "DRAFT",
+  };
+}
+
 export function previewRow(company: PlanCompany, plans: readonly SavedPlan[], staff: ReadonlyMap<string, PlanStaff>, today: string, pending: Pending): PreviewRow {
   const { periodEnd, bucket } = pending;
   const olderUnfinished = company.unfinishedEnds.filter((end) => end < periodEnd);
@@ -149,11 +200,20 @@ export function previewRow(company: PlanCompany, plans: readonly SavedPlan[], st
     });
   }
 
-  // History is for review only: nothing is planned or carried forward for it.
-  if (bucket === "HISTORICAL") {
-    return { company, periodEnd, bucket, source: "REVIEW_ONLY", plan, fallback, now: company.standing, proposed: null, flags, needsDecision: true, olderUnfinished };
+  // A recorded team with no job behind it: never overwritten, and not a normal unopened period either. For the Manager to look at.
+  if (company.recordedEnds.includes(periodEnd)) {
+    flags.push({ kind: "TEAM_WITHOUT_JOB", text: "A team is already recorded for this period but its job is not open. The recorded team is never overwritten: open the job from Jobs to open, or ask the Master Admin to check.", blocking: true });
   }
 
+  // History is for review only: nothing is planned or carried forward for it.
+  if (bucket === "HISTORICAL" || bucket === "EXCEPTION") {
+    return { company, periodEnd, bucket, source: "REVIEW_ONLY", missing: pending.missing, plan, fallback, now: company.standing, proposed: null, flags, needsDecision: true, olderUnfinished };
+  }
+
+  // A draft is not used: the Manager has not confirmed it. Rollover holds the period until the draft is made ready or withdrawn.
+  if (plan?.status === "DRAFT") {
+    flags.push({ kind: "PLAN_DRAFT", text: "The newest plan is still a draft. Mark it ready, or withdraw it. Until then nothing is opened for this period automatically.", blocking: true });
+  }
   const base = plan ?? company.standing;
   let seniorId = base.seniorId;
   if (seniorId) {
@@ -181,7 +241,8 @@ export function previewRow(company: PlanCompany, plans: readonly SavedPlan[], st
     company,
     periodEnd,
     bucket,
-    source: plan ? "PLAN" : "CARRY_FORWARD",
+    source: plan ? (plan.status === "DRAFT" ? "DRAFT_PLAN" : "PLAN") : "CARRY_FORWARD",
+    missing: pending.missing,
     plan,
     fallback,
     now: company.standing,
@@ -224,26 +285,37 @@ export function planProblem(team: PlanTeam, staff: ReadonlyMap<string, PlanStaff
 // What happens to a period when its current plan is withdrawn, in words for the Manager.
 export function withdrawalEffect(row: Pick<PreviewRow, "plan" | "fallback" | "periodEnd">): string {
   if (!row.plan) return "";
-  if (row.fallback) return `If you withdraw this plan, the earlier plan saved by ${row.fallback.authorisedByName} on ${dmy(row.fallback.authorisedAt.slice(0, 10))} becomes effective for the year end ${dmy(row.periodEnd)}.`;
+  if (row.fallback) return `If you withdraw this plan, the earlier ${row.fallback.status === "DRAFT" ? "draft plan" : "plan"} saved by ${row.fallback.authorisedByName} on ${dmy(row.fallback.authorisedAt.slice(0, 10))} becomes effective for the year end ${dmy(row.periodEnd)}.`;
   return `If you withdraw this plan, no plan is left for the year end ${dmy(row.periodEnd)}, and the company's standing team will be carried forward.`;
 }
 
 // Planned load per person from the FUTURE rows: how many companies each person would lead or assist in the planning horizon.
 // A company counts once per person however many of its periods are in the horizon.
-export type PlannedLoad = { pic: number; assistant: number; fromPlan: number };
+//  - pic, assistant: CONFIRMED work only: a ready plan, or the standing team carried forward, with nothing needing a decision.
+//  - fromPlan: how much of the confirmed work comes from ready plans.
+//  - undecided: companies where the person is named but the row needs a decision (a draft, someone leaving, no Manager...). Not firm.
+export type PlannedLoad = { pic: number; assistant: number; fromPlan: number; undecided: number };
 export function plannedLoad(rows: readonly PreviewRow[]): Map<string, PlannedLoad> {
-  const seen = new Map<string, { pic: Set<string>; assistant: Set<string>; fromPlan: Set<string> }>();
-  const of = (id: string) => seen.get(id) ?? seen.set(id, { pic: new Set(), assistant: new Set(), fromPlan: new Set() }).get(id)!;
+  const seen = new Map<string, { pic: Set<string>; assistant: Set<string>; fromPlan: Set<string>; undecided: Set<string> }>();
+  const of = (id: string) => seen.get(id) ?? seen.set(id, { pic: new Set(), assistant: new Set(), fromPlan: new Set(), undecided: new Set() }).get(id)!;
   for (const row of rows) {
-    if (row.bucket !== "FUTURE" || !row.proposed) continue;
-    if (row.proposed.seniorId) {
-      of(row.proposed.seniorId).pic.add(row.company.id);
-      if (row.source === "PLAN") of(row.proposed.seniorId).fromPlan.add(row.company.id);
+    if (row.bucket !== "FUTURE") continue;
+    // A draft is shown as what it names; the other rows as what rollover would record.
+    const team = row.source === "DRAFT_PLAN" && row.plan ? { seniorId: row.plan.seniorId, assignedStaffIds: row.plan.assignedStaffIds } : row.proposed;
+    if (!team) continue;
+    const people = [...(team.seniorId ? [team.seniorId] : []), ...team.assignedStaffIds];
+    if (row.needsDecision) {
+      for (const id of people) of(id).undecided.add(row.company.id);
+      continue;
     }
-    for (const id of row.proposed.assignedStaffIds) {
+    if (team.seniorId) {
+      of(team.seniorId).pic.add(row.company.id);
+      if (row.source === "PLAN") of(team.seniorId).fromPlan.add(row.company.id);
+    }
+    for (const id of team.assignedStaffIds) {
       of(id).assistant.add(row.company.id);
       if (row.source === "PLAN") of(id).fromPlan.add(row.company.id);
     }
   }
-  return new Map([...seen].map(([id, s]) => [id, { pic: s.pic.size, assistant: s.assistant.size, fromPlan: s.fromPlan.size }]));
+  return new Map([...seen].map(([id, v]) => [id, { pic: v.pic.size, assistant: v.assistant.size, fromPlan: v.fromPlan.size, undecided: v.undecided.size }]));
 }

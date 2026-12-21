@@ -78,7 +78,7 @@ async function Capacity() {
   const horizon = (await getSettings()).planningHorizonMonths;
   const seen = attentionFor(viewer, attention, isManagerRole);
   const showAttention = viewer.role === "MASTER_ADMIN" || isLeadershipRole(viewer.role);
-  const working = rows.filter((r) => r.asPic.companies + r.asAssistant.companies + r.asManager.companies + r.auditJobs + r.taxJobs + r.unopened > 0 || (planned?.get(r.id)?.pic ?? 0) + (planned?.get(r.id)?.assistant ?? 0) > 0);
+  const working = rows.filter((r) => r.asPic.companies + r.asAssistant.companies + r.asManager.companies + r.auditJobs + r.taxJobs + r.unopened > 0 || (planned?.get(r.id)?.pic ?? 0) + (planned?.get(r.id)?.assistant ?? 0) + (planned?.get(r.id)?.undecided ?? 0) > 0);
   const totals = working.reduce((t, r) => ({ backlog: t.backlog + r.backlog, overdue: t.overdue + r.overdue, unopened: t.unopened + r.unopened }), { backlog: 0, overdue: 0, unopened: 0 });
   return (
     <div className="flex flex-col gap-3">
@@ -93,7 +93,7 @@ async function Capacity() {
           <li>Jobs follow the team recorded for each financial period. A later team change does not move older work.</li>
           <li><b>Backlog</b>: unfinished work for a period older than the company&rsquo;s latest ended period, however the newer period stands.</li>
           <li><b>Overdue</b>: past its due date (tax due date; audited accounts lodgement, after any SSM extension).</li>
-          <li><b>Planned</b>: companies each person would lead or assist in the planning horizon, from saved plans or the standing team carried forward. Now against planned, so you can see who gains or loses work. A company counts once per person.</li>
+          <li><b>Planned</b>: companies each person would lead or assist in the planning horizon, from ready plans or the standing team carried forward. Work on a row that still needs a decision (a draft, someone leaving) is shown separately as not confirmed. Now against planned, so you can see who gains or loses work. A company counts once per person.</li>
           <li><b>Not yet opened</b>: jobs that should be open now. Overdue ones are shown in brackets.</li>
           <li>Dormant and investment holding are counted separately, so one company can be both.</li>
           <li>Away dates are a warning only. Work is never moved automatically.</li>
@@ -133,13 +133,14 @@ async function Capacity() {
                   {planned && (
                     <td className="text-xs">
                       {(() => {
-                        const p = planned.get(r.id) ?? { pic: 0, assistant: 0, fromPlan: 0 };
+                        const p = planned.get(r.id) ?? { pic: 0, assistant: 0, fromPlan: 0, undecided: 0 };
                         const diff = (plannedN: number, nowN: number) => (plannedN === nowN ? "no change" : `${plannedN > nowN ? "+" : "−"}${Math.abs(plannedN - nowN)}`);
                         return (
                           <>
                             <div>PIC {p.pic} (now {r.asPic.companies}, {diff(p.pic, r.asPic.companies)})</div>
                             <div>Assistant {p.assistant} (now {r.asAssistant.companies}, {diff(p.assistant, r.asAssistant.companies)})</div>
-                            <div className="text-navy/80">{p.fromPlan} from saved plans</div>
+                            <div className="text-navy/80">{p.fromPlan} from ready plans</div>
+                            {p.undecided > 0 && <div className="font-medium text-gold-ink">{p.undecided} not yet confirmed (needs a decision)</div>}
                           </>
                         );
                       })()}

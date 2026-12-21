@@ -187,3 +187,16 @@ Full run: 436 unit, 323 database, ESLint clean, build OK. Browser: Manager, Part
 | JPC5 | Saved plans, period teams and assignments in backup, test restore and restore; wrong phrase changes nothing | `restore.db.test.ts` | PASS |
 
 Full run: tsc and ESLint clean, 445 unit tests, 334 database tests. No new migration. Not applied to any production database. Automatic rollover remains off.
+
+### Job Planning: integration improvements and rollover sandbox (21/12/2026)
+
+| ID | Item | Test | Result |
+|---|---|---|---|
+| JPI1 | Opened by service-specific job on the period; team record alone does not count | `rollover.test.ts`, `lifecycle.db.test.ts` | PASS |
+| JPI2 | Historical exceptions beyond 36 months; nothing manufactured; review only | same | PASS |
+| JPI3 | Withdrawal shows and rechecks the replacement; confirmed against undecided capacity | same | PASS |
+| JPI4 | Draft, ready, activated; activation rechecks inside the transaction | `lifecycle.db.test.ts` | PASS |
+| JPI5 | Run ledger, lease, restart recovery, duplicate prevention, concurrent runs and manual opening, suppression, activation date | `lifecycle.db.test.ts` | PASS |
+| JPI6 | Backup and restore count rollover runs and ledger | `restore.db.test.ts` | PASS |
+
+Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_item_manual`) applied to test and walk databases only. Fresh-migration drift check: No difference detected. Rollover is off and unscheduled.

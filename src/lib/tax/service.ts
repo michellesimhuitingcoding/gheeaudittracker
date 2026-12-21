@@ -199,11 +199,27 @@ async function insertJob(
 export async function createTaxJob(actor: Actor, clientId: string, input: unknown): Promise<Result> {
   const parsed = createTaxJobSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
+  const { form, periodEnd: givenEnd } = parsed.data;
+  const year = givenEnd ? Number(givenEnd.slice(0, 4)) : parsed.data.year;
+  try {
+    return await db.$transaction((tx) => openTaxJobIn(tx, actor, clientId, input));
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return { ok: false, fieldErrors: { year: [`${TAX_FORM_LABELS[form]} for ${year} already exists for this client.`] } };
+    }
+    throw error;
+  }
+}
+
+// The whole opening, inside the caller's transaction (see openAuditJobIn).
+export async function openTaxJobIn(tx: Tx, actor: Actor, clientId: string, input: unknown): Promise<Result> {
+  const parsed = createTaxJobSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
   const { form, title, noticeDate, periodEnd: givenEnd } = parsed.data;
   const year = givenEnd ? Number(givenEnd.slice(0, 4)) : parsed.data.year;
-
-  try {
-    return await db.$transaction(async (tx) => {
+  {
+    {
+      await tx.$queryRaw`SELECT id FROM "Client" WHERE id = ${clientId} FOR UPDATE`;
       const client = await tx.client.findUnique({ where: { id: clientId }, select: teamSelect });
       if (!client) return { ok: false, error: "Client not found." };
       if (!canCreateTaxJob(actor, teamOf(client))) {
@@ -235,12 +251,7 @@ export async function createTaxJob(actor: Actor, clientId: string, input: unknow
       const people = await tx.client.findUniqueOrThrow({ where: { id: clientId }, select: teamSelect });
       await notifyTaxJobCreated(tx, actor.id, { ...taxJobRef(made), name: `${client.name}, ${taxJobRef(made).name}` }, teamOf(people));
       return { ok: true, message: `${TAX_FORM_LABELS[form]} for ${year} created.${older.length > 0 ? ` The team was changed for the company. The previous team stays recorded for the older unfinished period${older.length === 1 ? "" : "s"} (year end ${older.map((d) => d.split("-").reverse().join("/")).join(", ")}).` : ""}` };
-    });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return { ok: false, fieldErrors: { year: [`${TAX_FORM_LABELS[form]} for ${year} already exists for this client.`] } };
     }
-    throw error;
   }
 }
 

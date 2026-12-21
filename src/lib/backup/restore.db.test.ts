@@ -73,6 +73,7 @@ describe("restoring a backup (database)", { timeout: 60_000 }, () => {
     const tested = await testRestore(manager, name);
     expect(tested).toMatchObject({ ok: true });
     expect(tested.ok && tested.message).toContain("saved job plans");
+    expect(tested.ok && tested.message).toContain("rollover ledger entries");
     expect(await db.jobPlan.count({ where: { clientId: client.id } })).toBe(2);
 
     expect(await restoreBackup({ id: "none", name: "Master Admin" }, name, "wrong phrase")).toMatchObject({ ok: false });
