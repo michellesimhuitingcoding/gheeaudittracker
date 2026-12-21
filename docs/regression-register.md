@@ -27,5 +27,6 @@ Full run on this branch (Step 1 complete): tsc clean, ESLint clean, 369 unit tes
 | SV | Clear save confirmation (tick, time, scrolled into view) | `form-message.tsx` | browser | PASS |
 | FS1 | Annual sales and agreed fees: append-only revisions, statuses, sources, permissions, concurrency, YoY, baseline, totals | `src/lib/commercial/*`, `commercial-card.tsx`, `pre-audit-financials.tsx`, workload, open jobs, monitor | `rules.test.ts`, `commercial.db.test.ts`; browser | PASS |
 | C2b | Master Admin stage-move rescue reason (audit and tax) | `isStageRescue`, `isTaxStageRescue`, `StageMoveForm` | `managers-dates.db.test.ts`; browser | PASS |
+| C1C4 | Secretarial may read any client's ordinary details (still no jobs, notes, payment); Partner Monitor is firm-wide with an own-portfolio toggle; Secretarial has no Monitor; workload counts show whole workload while sales and fees add up only for companies the viewer may see | `secretarial-access.ts`, `monitor/page.tsx`, `portfolio.ts`, `workload/page.tsx` | `secretarial-access.db.test.ts`, `commercial.db.test.ts`, `monitor.test.ts` | PASS (unit, DB); browser check pending |
 
 Not yet done (later phases): joint Managers, Pre-Audit form, fees and sales baseline, advance plan, announcements scheduling, OT check, Away request, control-register refresh against the 206 baseline rows, real-server pilot and 50-user tests.

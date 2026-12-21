@@ -729,3 +729,8 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 **Planning baseline.** For a chosen year each company shows sales, Audit fee and Tax fee separately as Confirmed, Preliminary, Carried forward (the last confirmed figure of an earlier year, a guide only) or Not recorded. Totals keep the states apart, never add a missing figure as zero, count each company once (firm-wide), and give separate counts as PIC, as assistant and as Manager. A person's totals do not add up to the firm's. Backlog or earlier years are never added into the selected year's confirmed totals.
 
 **Screens.** Client details card "Annual sales and fees" (history collapsed). Pre-Audit card on the audit job writes to the same record. Job Allocation Listing (per company, per person, firm summary, year switch), Open jobs (Manager's own companies) and Portfolio monitor show the figures. The advance-allocation draft and activation screens are still to be built. Hourly rates, salaries, commission and payment status are not shown on any of these.
+
+## Visibility completion: C1, C4 and workload counts (built on branch, 2026-12-21)
+- C1: Secretarial staff may read the ordinary details of any client. They still cannot open jobs, notes or payment information. Their working list is unchanged.
+- C4: Partner Monitoring shows the whole firm by default. A Partner may switch to their own portfolio. Secretarial roles have no Monitoring page.
+- Workload: a Manager sees each person's whole workload (company counts) across all portfolios. Sales and fee totals add up only for companies the viewer is allowed to see, and the screen says how many.

@@ -42,7 +42,8 @@ function PersonCommercial({ portfolios, managerLike }: { portfolios: PersonPortf
         {managerLike ? `${portfolios.managing.companies} ${portfolios.managing.companies === 1 ? "company" : "companies"} managed` : `${portfolios.pic.companies} companies as PIC · ${portfolios.assisting.companies} as assistant`}
         {main.dormant > 0 && ` · ${main.dormant} dormant`}
       </span>
-      {main.companies > 0 && <SummaryLine summary={main.summary} />}
+      {main.withFigures < main.companies && <span>Sales and fees are shown for {main.withFigures} of these companies. You may not see the others.</span>}
+      {main.withFigures > 0 && <SummaryLine summary={main.summary} />}
     </div>
   );
 }
@@ -227,11 +228,11 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
             ))}
           </div>
           <p className="text-sm text-navy">
-            <strong>{commercial.firm.companies}</strong> companies ({commercial.firm.dormant} dormant), each counted once.
+            <strong>{commercial.firm.companies}</strong> companies ({commercial.firm.dormant} dormant), each counted once. Figures are shown for {commercial.firm.withFigures} of them.
           </p>
           <SummaryLine summary={commercial.firm.summary} />
           <p className="text-xs text-navy/80">
-            Confirmed is the figure for this year. Carried forward is an earlier year&rsquo;s confirmed figure, shown only as a guide. A person&rsquo;s totals below count their own companies, so they do not add up to this total. Only companies whose figures you may see are included.
+            Confirmed is the figure for this year. Carried forward is an earlier year&rsquo;s confirmed figure, shown only as a guide. A person&rsquo;s totals below count their own companies, so they do not add up to this total. Company counts are everyone&rsquo;s whole workload; sales and fees add up only for companies you may see.
           </p>
         </section>
       )}

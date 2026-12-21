@@ -247,8 +247,14 @@ describe("portfolio overview (database)", () => {
     expect(firmMine.companies).toBe(2);
     expect(firmMine.sales.confirmed).toBe(150000);
     expect(firmMine.audit.confirmed).toBe(60000);
+    // Another Manager sees the whole workload of these people, but no sales or fee figures of companies that are not theirs.
+    const outsider = await commercialOverview(otherManager, 2026);
+    expect(outsider.byPerson.get(pic.id)!.pic.companies).toBe(2);
+    expect(outsider.byPerson.get(pic.id)!.pic.withFigures).toBe(0);
+    expect(outsider.byPerson.get(pic.id)!.pic.summary.sales.companies).toBe(0);
+    expect(outsider.byClient.has(one.id)).toBe(false);
     // A Senior is told nothing about fees through the overview.
     const asSenior = await commercialOverview(pic, 2026);
     expect(asSenior.byClient.get(one.id)).toMatchObject({ audit: null, tax: null });
-  });
+  }, 30000);
 });

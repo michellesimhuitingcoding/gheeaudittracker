@@ -136,3 +136,15 @@ describe("filters and order", () => {
     expect(canViewMonitor("SECRETARIAL")).toBe(false);
   });
 });
+
+describe("who watches the firm (C4)", () => {
+  it("lets every Partner monitor the whole firm, and does not open the monitor to Secretarial", async () => {
+    const { clientListFilter } = await import("@/lib/clients/permissions");
+    expect(clientListFilter({ id: "p", role: "PARTNER" })).toEqual({});
+    expect(clientListFilter({ id: "p", role: "PARTNER" }, { mine: true })).toEqual({ OR: [{ partnerId: "p" }, { ownerId: "p" }] });
+    const { MONITOR_ROLES, canViewMonitor } = await import("@/lib/monitor/monitor");
+    expect(canViewMonitor("SECRETARIAL")).toBe(false);
+    expect(canViewMonitor("SECRETARIAL_ASSISTANT")).toBe(false);
+    expect(MONITOR_ROLES).toContain("PARTNER");
+  });
+});

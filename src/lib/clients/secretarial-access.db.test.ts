@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { clientListWhere } from "@/lib/clients/list";
 import { secretarialListingWhere } from "@/lib/clients/permissions";
-import { secretarialMaySeeClient } from "@/lib/clients/secretarial-access";
+import { secretarialMaySeeClient, secretarialWorksOnClient } from "@/lib/clients/secretarial-access";
 import { db } from "@/lib/db";
 
 const tag = () => randomUUID().slice(0, 8);
@@ -32,7 +32,11 @@ describe("which companies Secretarial see", () => {
 
     expect(await secretarialMaySeeClient(ours.id)).toBe(true);
     expect(await secretarialMaySeeClient(jobAtFinal.id)).toBe(true);
-    expect(await secretarialMaySeeClient(auditOnly.id)).toBe(false);
-    expect(await secretarialMaySeeClient(llp.id)).toBe(false);
+    // C1: every staff member reads a company's ordinary details, so these open too.
+    expect(await secretarialMaySeeClient(auditOnly.id)).toBe(true);
+    expect(await secretarialMaySeeClient(llp.id)).toBe(true);
+    expect(await secretarialMaySeeClient("no-such-client")).toBe(false);
+    expect(await secretarialWorksOnClient(auditOnly.id)).toBe(false);
+    expect(await secretarialWorksOnClient(ours.id)).toBe(true);
   });
 });

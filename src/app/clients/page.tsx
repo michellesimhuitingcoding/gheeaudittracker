@@ -32,7 +32,7 @@ import {
   formatFye,
   MONTHS,
 } from "@/lib/clients/options";
-import { canCreateClient, secretarialListingWhere } from "@/lib/clients/permissions";
+import { canCreateClient } from "@/lib/clients/permissions";
 import { PICKER_GROUPS } from "@/lib/clients/staff-picker";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
@@ -97,12 +97,12 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   const search = secretarial
     ? { ...parsed, payment: undefined, managerId: undefined, partnerId: undefined, picId: undefined, ownerId: undefined, state: parsed.state === "backlog" ? "all" as const : parsed.state }
     : parsed;
-  // Everyone sees every client, and starts on all of them. Secretarial see the Sdn Bhd companies that have the Secretarial service with us.
+  // Everyone sees every client, and starts on all of them. Secretarial read every company's ordinary details too, and nothing of its jobs, notes or payment.
   const removedHidden = search.state === "removed" && !canRemoveClient(viewer.role);
 
   const [clients, managers, partners, handlers, sourcers] = await Promise.all([
     db.client.findMany({
-      where: clientListWhere(secretarial ? secretarialListingWhere : {}, removedHidden ? { ...search, state: "all" } : search, { includeTin: true }),
+      where: clientListWhere({}, removedHidden ? { ...search, state: "all" } : search, { includeTin: true }),
       select: {
         id: true,
         name: true,

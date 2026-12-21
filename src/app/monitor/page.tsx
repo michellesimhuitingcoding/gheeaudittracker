@@ -57,7 +57,9 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const filter = parseMonitorFilter(first(raw.filter));
   const pic = first(raw.pic)?.slice(0, 40) || undefined;
   // Managers and Partners see their own portfolio. Admin and Master Admin have none, so they see all.
-  const visible = clientListFilter(viewer, { mine: viewer.role === "PARTNER" }) ?? { id: "none" };
+  // C4: every Partner monitors the whole firm. "Own portfolio" narrows it to the Partner's own clients.
+  const ownOnly = viewer.role === "PARTNER" && first(raw.own) === "1";
+  const visible = clientListFilter(viewer, { mine: ownOnly }) ?? { id: "none" };
 
   const now = new Date();
   const today = todayInMyt(now);
@@ -88,6 +90,9 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
           createdAt: true,
           preAuditDeadline: true,
           preAuditDelegatedAt: true,
+          reportAcknowledgedAt: true,
+          mbrsSubmittedAt: true,
+          xbrlGeneratedAt: true,
           printedAt: true,
           billedAt: true,
           stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
@@ -154,7 +159,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
     return { companies: new Set(seen.map((row) => row.clientId)).size, summary: summarise(seen) };
   })();
   const count = (key: (typeof MONITOR_FILTERS)[number]) => inPic.filter((row) => matchesMonitorFilter(key, row)).length;
-  const href = (key: string) => `/monitor?filter=${key}${pic ? `&pic=${pic}` : ""}`;
+  const href = (key: string) => `/monitor?filter=${key}${pic ? `&pic=${pic}` : ""}${ownOnly ? "&own=1" : ""}`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -172,8 +177,19 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
         ))}
       </nav>
 
+      {viewer.role === "PARTNER" && (
+        <p className="text-sm text-navy">
+          Showing {ownOnly ? "your own portfolio" : "the whole firm"} (Audit, Tax and Secretarial).{" "}
+          <Link href={`/monitor?filter=${filter}${pic ? `&pic=${pic}` : ""}${ownOnly ? "" : "&own=1"}`} className="font-semibold text-cobalt underline">
+            {ownOnly ? "Show the whole firm" : "Show only my portfolio"}
+          </Link>
+          . Watching the firm gives no right to sign, approve or change a job.
+        </p>
+      )}
+
       <form className="flex flex-wrap items-end gap-3 text-sm" aria-label="Filter by person in charge">
         <input type="hidden" name="filter" value={filter} />
+        {ownOnly && <input type="hidden" name="own" value="1" />}
         <label className="flex flex-col gap-1 text-navy">
           Person in charge
           <select name="pic" defaultValue={pic ?? ""} className={`${inputClass} !w-56`}>
@@ -231,6 +247,11 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
                   {row.client.name}
                 </Link>{" "}
                 <ClosureBadge closure={row.client.closureCase} />
+                {row.client.auditJobs[0]?.xbrlGeneratedAt && (
+                  <div className="text-xs text-navy/80">
+                    Secretarial: report {row.client.auditJobs[0].reportAcknowledgedAt ? "acknowledged" : "not yet acknowledged"} · MBRS {row.client.auditJobs[0].mbrsSubmittedAt ? "submitted" : "not yet submitted"}
+                  </div>
+                )}
               </td>
               <td className="align-top">
                 <div>{picLine(row.client.senior?.name, row.client.assignedStaff.map((entry) => entry.staff.name), "No PIC")}</div>
