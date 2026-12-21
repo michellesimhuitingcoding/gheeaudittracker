@@ -211,3 +211,9 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Admin overtime and OT revision controls (src/lib/timesheet/overtime.db.test.ts).
 - Selective handover, including all-or-nothing rollback (src/lib/staff/handover.db.test.ts).
 - Manual opening with Ready plans; daily scheduler call (src/lib/planning/lifecycle.db.test.ts, src/lib/daily/rollover-daily.db.test.ts).
+
+## Consolidated test, 21/12/2026
+- Handover page: Junior now sees "no permission" (was open); Partner can look but not move; Manager moves one job or one plan only (PeriodTeam or JobPlan changes by exactly one row, audit entry written).
+- Admin overtime logged with no client; no hours reach any job; Secretarial still has no timesheet.
+- Overtime claim: identical re-check refused, revised check with reason recorded.
+- Separate Tax team: Manager cannot set it; Partner sets and returns it; both audit-logged.

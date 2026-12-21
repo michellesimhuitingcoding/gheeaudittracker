@@ -865,3 +865,5 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - **Manual opening meets Ready plans.** Opening a period with a Ready plan uses the plan's team (after the usual eligibility check) unless the Manager chooses one, and marks the plan used in the same transaction. A draft plan is never used.
 - **Partner Monitor year-end filter** now uses the actual financial periods of open jobs.
 - **Sandbox scheduler.** The daily task calls automatic rollover. It does nothing unless the Master Admin sets a start date (off by default).
+- **Information-exposure fix found in the consolidated test.** The Resignation handover page (who is on notice, their last days) was open to Junior, Senior, Account Assistant and Audit Admin Assistant. It is now limited to Managers, Partners and the Master Admin, and the link is hidden for other roles.
+- **Final regression (21/12/2026):** ESLint and type check clean; 453 unit tests and 383 database tests pass; build clean; a fresh database built from the migrations shows no drift. Unit tests for client visibility and timesheet categories were updated for the approved service-team and admin-overtime changes.

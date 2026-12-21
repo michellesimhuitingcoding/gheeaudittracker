@@ -5,16 +5,16 @@ import { canUseTimesheet, TIMESHEET_ROLES, timesheetCategories } from "@/lib/tim
 describe("timesheet permissions", () => {
   it("lets Junior, Senior and Manager log every category", () => {
     for (const role of ["JUNIOR_1", "SENIOR_1", "MANAGER"] as Role[]) {
-      expect(timesheetCategories(role)).toEqual(["WORK", "OT", "STOCK_COUNT", "CASH_COUNT", "PPE_SIGHTING", "INTERNAL_AI_OPS", "TRAINING_CPD"]);
+      expect(timesheetCategories(role)).toEqual(["WORK", "OT", "STOCK_COUNT", "CASH_COUNT", "PPE_SIGHTING", "INTERNAL_AI_OPS", "ADMIN_OT", "TRAINING_CPD"]);
     }
   });
 
   it("lets Partners log every category too", () => {
-    expect(timesheetCategories("PARTNER")).toHaveLength(7);
+    expect(timesheetCategories("PARTNER")).toHaveLength(8);
   });
 
   it("limits Audit Administrative to Admin and Training", () => {
-    expect(timesheetCategories("AUDIT_ADMINISTRATIVE")).toEqual(["INTERNAL_AI_OPS", "TRAINING_CPD"]);
+    expect(timesheetCategories("AUDIT_ADMINISTRATIVE")).toEqual(["INTERNAL_AI_OPS", "ADMIN_OT", "TRAINING_CPD"]);
   });
 
   it("gives Admin, the Secretarial roles, the Audit Admin Assistant and Master Admin no timesheet", () => {

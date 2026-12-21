@@ -1,3 +1,4 @@
+import { onServiceTeamWhere } from "@/lib/teams/service-team";
 import { describe, expect, it } from "vitest";
 import { managedBy } from "@/lib/clients/manager-of";
 import type { Role } from "@/generated/prisma/enums";
@@ -64,7 +65,7 @@ describe("client permissions", () => {
     expect(canViewClient(as("MANAGER", "other"), client)).toBe(false);
     // A Manager lists the companies they are primary or joint Manager of, or sourced.
     expect(clientListFilter(as("MANAGER", "mgr"))).toEqual({
-      OR: [managedBy("mgr"), { ownerId: "mgr" }],
+      OR: [managedBy("mgr"), { ownerId: "mgr" }, onServiceTeamWhere("mgr")],
     });
     expect(canViewClient(as("MANAGER", "jnt"), { ...client, jointManagerIds: ["jnt"] })).toBe(true);
     expect(canViewClient(as("MANAGER", "jnt"), client)).toBe(false);
@@ -97,7 +98,7 @@ describe("client permissions", () => {
     expect(canViewClient(as("JUNIOR_1", "other"), client)).toBe(false);
     expect(canViewClient(as("SENIOR_1", "other"), client)).toBe(false);
     expect(clientListFilter(as("JUNIOR_1", "jnr"))).toEqual({
-      OR: [{ seniorId: "jnr" }, { assignedStaff: { some: { staffId: "jnr" } } }],
+      OR: [{ seniorId: "jnr" }, { assignedStaff: { some: { staffId: "jnr" } } }, onServiceTeamWhere("jnr")],
     });
     expect(clientListFilter(as("SENIOR_1", "snr"), { mine: false })).toEqual(clientListFilter(as("SENIOR_1", "snr")));
   });
