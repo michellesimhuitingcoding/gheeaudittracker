@@ -1,0 +1,117 @@
+role,route,url_used,result,note
+master_admin,/account/password,/account/password,200,Rendered
+master_admin,/audit,/audit,200,Rendered
+master_admin,/auditors,/auditors,200,Rendered
+master_admin,/backup,/backup,200,Rendered
+master_admin,/billing,/billing,200,Rendered
+master_admin,/calendar,/calendar,200,Rendered
+master_admin,/clients,/clients,200,Rendered
+master_admin,/clients/[id],/clients/cT,200,Rendered
+master_admin,/clients/new,/clients/new,200,Rendered
+master_admin,/closures,/closures,200,Rendered
+master_admin,/closures/[id],/closures/none,200,Not found (no such record in test data)
+master_admin,/cp204,/cp204,200,Rendered
+master_admin,/data-quality,/data-quality,200,Rendered
+master_admin,/jobs,/jobs,200,Rendered
+master_admin,/jobs/[id],/jobs/aT1,200,Rendered
+master_admin,/jobs/[id]/pre-audit,/jobs/aT1/pre-audit,200,Rendered
+master_admin,/monitor,/monitor,200,Rendered
+master_admin,/notifications,/notifications,200,Rendered
+master_admin,/open-jobs,/open-jobs,200,Rendered
+master_admin,/,/,200,Rendered
+master_admin,/rates,/rates,200,Rendered
+master_admin,/settings,/settings,200,Rendered
+master_admin,/staff,/staff,200,Rendered
+master_admin,/staff/[id],/staff/w-PARTNER,200,Rendered
+master_admin,/staff/new,/staff/new,200,Rendered
+master_admin,/tax-jobs,/tax-jobs,200,Rendered
+master_admin,/tax-jobs/[id],/tax-jobs/tTE,200,Rendered
+master_admin,/timesheet,/timesheet,200,Rendered
+master_admin,/workload,/workload,200,Rendered
+partner,/account/password,/account/password,200,Permission screen shown
+partner,/audit,/audit,200,Rendered
+partner,/auditors,/auditors,200,Permission screen shown
+partner,/backup,/backup,200,Permission screen shown
+partner,/billing,/billing,200,Rendered
+partner,/calendar,/calendar,200,Rendered
+partner,/clients,/clients,200,Rendered
+partner,/clients/[id],/clients/cT,200,Rendered
+partner,/clients/new,/clients/new,200,Permission screen shown
+partner,/closures,/closures,200,Rendered
+partner,/closures/[id],/closures/none,200,Not found (no such record in test data)
+partner,/cp204,/cp204,200,Rendered
+partner,/data-quality,/data-quality,200,Permission screen shown
+partner,/jobs,/jobs,200,Rendered
+partner,/jobs/[id],/jobs/aT1,200,Rendered
+partner,/jobs/[id]/pre-audit,/jobs/aT1/pre-audit,200,Rendered
+partner,/monitor,/monitor,200,Rendered
+partner,/notifications,/notifications,200,Rendered
+partner,/open-jobs,/open-jobs,200,Permission screen shown
+partner,/,/,200,Rendered
+partner,/rates,/rates,200,Rendered
+partner,/settings,/settings,200,Permission screen shown
+partner,/staff,/staff,200,Rendered
+partner,/staff/[id],/staff/w-PARTNER,200,Permission screen shown
+partner,/staff/new,/staff/new,200,Permission screen shown
+partner,/tax-jobs,/tax-jobs,200,Rendered
+partner,/tax-jobs/[id],/tax-jobs/tTE,200,Rendered
+partner,/timesheet,/timesheet,200,Rendered
+partner,/workload,/workload,200,Rendered
+manager,/account/password,/account/password,200,Permission screen shown
+manager,/audit,/audit,200,Rendered
+manager,/auditors,/auditors,200,Permission screen shown
+manager,/backup,/backup,200,Permission screen shown
+manager,/billing,/billing,200,Rendered
+manager,/calendar,/calendar,200,Rendered
+manager,/clients,/clients,200,Rendered
+manager,/clients/[id],/clients/cT,200,Rendered
+manager,/clients/new,/clients/new,200,Permission screen shown
+manager,/closures,/closures,200,Rendered
+manager,/closures/[id],/closures/none,200,Not found (no such record in test data)
+manager,/cp204,/cp204,200,Rendered
+manager,/data-quality,/data-quality,200,Permission screen shown
+manager,/jobs,/jobs,200,Rendered
+manager,/jobs/[id],/jobs/aT1,200,Rendered
+manager,/jobs/[id]/pre-audit,/jobs/aT1/pre-audit,200,Rendered
+manager,/monitor,/monitor,200,Rendered
+manager,/notifications,/notifications,200,Rendered
+manager,/open-jobs,/open-jobs,200,Rendered
+manager,/,/,200,Rendered
+manager,/rates,/rates,200,Rendered
+manager,/settings,/settings,200,Permission screen shown
+manager,/staff,/staff,200,Rendered
+manager,/staff/[id],/staff/w-PARTNER,200,Permission screen shown
+manager,/staff/new,/staff/new,200,Permission screen shown
+manager,/tax-jobs,/tax-jobs,200,Rendered
+manager,/tax-jobs/[id],/tax-jobs/tTE,200,Rendered
+manager,/timesheet,/timesheet,200,Rendered
+manager,/workload,/workload,200,Rendered
+senior_1,/account/password,/account/password,200,Permission screen shown
+senior_1,/audit,/audit,200,Rendered
+senior_1,/auditors,/auditors,200,Permission screen shown
+senior_1,/backup,/backup,200,Permission screen shown
+senior_1,/billing,/billing,200,Permission screen shown
+senior_1,/calendar,/calendar,200,Rendered
+senior_1,/clients,/clients,200,Rendered
+senior_1,/clients/[id],/clients/cT,200,Rendered
+senior_1,/clients/new,/clients/new,200,Permission screen shown
+senior_1,/closures,/closures,200,Permission screen shown
+senior_1,/closures/[id],/closures/none,200,Permission screen shown
+senior_1,/cp204,/cp204,200,Rendered
+senior_1,/data-quality,/data-quality,200,Permission screen shown
+senior_1,/jobs,/jobs,200,Rendered
+senior_1,/jobs/[id],/jobs/aT1,200,Rendered
+senior_1,/jobs/[id]/pre-audit,/jobs/aT1/pre-audit,200,Rendered
+senior_1,/monitor,/monitor,200,Permission screen shown
+senior_1,/notifications,/notifications,200,Rendered
+senior_1,/open-jobs,/open-jobs,200,Permission screen shown
+senior_1,/,/,200,Rendered
+senior_1,/rates,/rates,200,Permission screen shown
+senior_1,/settings,/settings,200,Permission screen shown
+senior_1,/staff,/staff,200,Permission screen shown
+senior_1,/staff/[id],/staff/w-PARTNER,200,Permission screen shown
+senior_1,/staff/new,/staff/new,200,Permission screen shown
+senior_1,/tax-jobs,/tax-jobs,200,Rendered
+senior_1,/tax-jobs/[id],/tax-jobs/tTE,200,Rendered
+senior_1,/timesheet,/timesheet,200,Rendered
+senior_1,/workload,/workload,200,Rendered

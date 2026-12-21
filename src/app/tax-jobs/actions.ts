@@ -154,7 +154,8 @@ export async function setTaxPaidDateAction(jobId: string, _prev: FormState, form
   return result;
 }
 
-export async function startEarlyFormCAction(auditJobId: string, _prev: FormState, _formData: FormData): Promise<FormState> {
+export async function startEarlyFormCAction(auditJobId: string, ...rest: [FormState, FormData]): Promise<FormState> {
+  void rest;
   const actor = await requireStaff();
   const result = await startEarlyFormC(actor, auditJobId);
   if (result.ok) refresh();

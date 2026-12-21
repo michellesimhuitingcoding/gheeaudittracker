@@ -42,6 +42,8 @@ import {
   type Flag,
   type TaxItem,
 } from "@/lib/monitor/monitor";
+import { ITEM_LABELS, OVERALL_LABELS, SERVICES, SERVICE_LABELS, engagementOf, hasDetailFilters, matchesDetail, parseDetailFilters, type FilterFacts } from "@/lib/monitor/engagement";
+import { TAX_FORM_LABELS } from "@/lib/tax/forms";
 import { taxQuietDays } from "@/lib/tax/quiet";
 import { nextTaxDue } from "@/lib/tax/summary";
 
@@ -58,6 +60,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   if (!canViewMonitor(viewer.role)) return <NoPermission />;
 
   const filter = parseMonitorFilter(first(raw.filter));
+  const detail = parseDetailFilters({ service: first(raw.service), period: first(raw.period), stage: first(raw.stage), preaudit: first(raw.preaudit), form: first(raw.form), secretarial: first(raw.secretarial) });
   const pic = first(raw.pic)?.slice(0, 40) || undefined;
   // Managers and Partners see their own portfolio. Admin and Master Admin have none, so they see all.
   // C4: every Partner monitors the whole firm. "Own portfolio" narrows it to the Partner's own clients.
@@ -76,12 +79,13 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       managerId: true,
       partnerId: true,
       seniorId: true,
+      partner: { select: { name: true } },
       manager: { select: { name: true } },
       jointManagers: JOINT_NAMED,
       senior: { select: { name: true } },
       closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } },
       assignedStaff: { select: { staffId: true, staff: { select: { name: true } } } },
-      signingPartners: { select: { partnerId: true } },
+      signingPartners: { select: { partnerId: true, partner: { select: { name: true } } } },
       ...remarkInclude,
       auditJobs: {
         where: openAuditJobWhere,
@@ -108,6 +112,8 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       taxJobs: {
         where: openTaxJobWhere,
         select: {
+          id: true,
+          periodEnd: true,
           form: true,
           title: true,
           stage: true,
@@ -124,7 +130,27 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
 
   const preAudits = await preAuditWaitFor(clients.flatMap((client) => (isAuditable(client) ? client.auditJobs.map((job) => ({ ...job, client: { seniorId: client.seniorId, assignedStaff: client.assignedStaff } })) : [])));
   const ambiguous = await ambiguousYears();
+  // Every job the company has (open or not), for the overall status. Read once for all the companies listed.
+  const clientIds = clients.map((client) => client.id);
+  const [everyAudit, everyTax] = await Promise.all([
+    db.auditJob.findMany({ where: { clientId: { in: clientIds } }, select: { id: true, clientId: true, mbrsSubmittedAt: true } }),
+    db.taxJob.findMany({ where: { clientId: { in: clientIds } }, select: { id: true, clientId: true, form: true, mitrsUploadedAt: true } }),
+  ]);
   const all = clients.map((client) => {
+    const openAuditIds = new Set(client.auditJobs.map((job) => job.id));
+    const openTaxIds = new Set(client.taxJobs.map((job) => job.id));
+    const engagement = engagementOf({
+      services: client.services,
+      entityType: client.entityType,
+      auditable: isAuditable(client),
+      auditJobs: everyAudit.filter((job) => job.clientId === client.id).map((job) => ({ open: openAuditIds.has(job.id), mbrsDone: job.mbrsSubmittedAt !== null })),
+      taxJobs: everyTax.filter((job) => job.clientId === client.id).map((job) => ({ form: job.form, open: openTaxIds.has(job.id), mitrsDone: job.mitrsUploadedAt !== null })),
+    });
+    const facts: FilterFacts = {
+      services: client.services,
+      audits: client.auditJobs.map((job) => ({ periodEnd: iso(job.period?.endsOn ?? null), stage: job.stage, preAudit: job.stage === "PRE_AUDIT" ? (preAudits.get(job.id)?.state ?? null) : null, reportAcknowledged: job.reportAcknowledgedAt !== null, mbrsDone: job.mbrsSubmittedAt !== null, hasXbrl: job.xbrlGeneratedAt !== null })),
+      taxes: client.taxJobs.map((job) => ({ form: job.form, periodEnd: job.periodEnd.toISOString().slice(0, 10) })),
+    };
     const job = isAuditable(client) ? client.auditJobs[0] : undefined;
     const audit: AuditItem | null = job
       ? { stage: job.stage, daysInStage: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now), preAuditDeadline: iso(job.preAuditDeadline), delegated: job.preAuditDelegatedAt !== null, preAudit: preAudits.get(job.id) ?? null, printed: job.printedAt !== null, billed: job.billedAt !== null }
@@ -145,6 +171,8 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
     const next = nextTaxDue(client.taxJobs, today);
     return {
       client,
+      engagement,
+      facts,
       audit,
       tax,
       ...result,
@@ -156,7 +184,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const pics = [...new Map(all.filter((row) => row.client.seniorId).map((row) => [row.client.seniorId!, row.client.senior?.name ?? ""])).entries()].sort(
     (a, b) => a[1].localeCompare(b[1]),
   );
-  const inPic = all.filter((row) => !pic || row.client.seniorId === pic);
+  const inPic = all.filter((row) => (!pic || row.client.seniorId === pic) && matchesDetail(detail, row.facts));
   const rows = inPic
     .filter((row) => matchesMonitorFilter(filter, row))
     .sort((a, b) => byUrgency({ ...a, name: a.client.name, daysInStage: a.audit?.daysInStage ?? 0 }, { ...b, name: b.client.name, daysInStage: b.audit?.daysInStage ?? 0 }));
@@ -168,7 +196,24 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
     return { companies: new Set(seen.map((row) => row.clientId)).size, summary: summarise(seen) };
   })();
   const count = (key: (typeof MONITOR_FILTERS)[number]) => inPic.filter((row) => matchesMonitorFilter(key, row)).length;
-  const href = (key: string) => `/monitor?filter=${key}${pic ? `&pic=${pic}` : ""}${ownOnly ? "&own=1" : ""}`;
+  const detailQuery = (over: Partial<typeof detail> = {}) => {
+    const merged = { ...detail, ...over };
+    return (["service", "period", "stage", "preaudit", "form", "secretarial"] as const).filter((k) => merged[k] && !(k === "service" && merged[k] === "all")).map((k) => `&${k}=${merged[k]}`).join("");
+  };
+  const href = (key: string) => `/monitor?filter=${key}${pic ? `&pic=${pic}` : ""}${ownOnly ? "&own=1" : ""}${detailQuery()}`;
+  // Options for the period filter come from the jobs listed, so a company with two periods in one year shows both.
+  const periodOptions = [...new Set(all.flatMap((row) => [...row.facts.audits.map((a) => a.periodEnd), ...row.facts.taxes.map((t) => t.periodEnd)]).filter((x): x is string => !!x))].sort().reverse();
+  const formOptions = [...new Set(all.flatMap((row) => row.facts.taxes.map((t) => t.form)))].sort();
+  const stageOptions = [...new Set(all.flatMap((row) => row.facts.audits.map((a) => a.stage)).filter((x): x is NonNullable<typeof x> => !!x))];
+  // Each company counts once, whatever its periods, services, Managers or staff.
+  const totals = {
+    companies: rows.length,
+    auditPeriods: rows.reduce((sum, row) => sum + row.facts.audits.length, 0),
+    taxObligations: rows.reduce((sum, row) => sum + row.facts.taxes.length, 0),
+    complete: rows.filter((row) => row.engagement.overall === "COMPLETE").length,
+    outstanding: rows.filter((row) => row.engagement.overall === "OUTSTANDING").length,
+    notRecorded: rows.filter((row) => row.engagement.overall === "NOT_RECORDED").length,
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -186,6 +231,15 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
         ))}
       </nav>
 
+      <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Service">
+        <span className="font-semibold text-navy">Service:</span>
+        {SERVICES.map((key) => (
+          <Link key={key} href={`/monitor?filter=${filter}${pic ? `&pic=${pic}` : ""}${ownOnly ? "&own=1" : ""}${detailQuery({ service: key })}`} className={`rounded-full border px-4 py-1.5 font-medium ${detail.service === key ? "border-cobalt bg-cobalt text-white" : "border-line bg-white text-navy hover:border-cobalt"}`}>
+            {SERVICE_LABELS[key]}
+          </Link>
+        ))}
+      </nav>
+
       {viewer.role === "PARTNER" && (
         <p className="text-sm text-navy">
           Showing {ownOnly ? "your own portfolio" : "the whole firm"} (Audit, Tax and Secretarial).{" "}
@@ -199,6 +253,60 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       <form className="flex flex-wrap items-end gap-3 text-sm" aria-label="Filter by person in charge">
         <input type="hidden" name="filter" value={filter} />
         {ownOnly && <input type="hidden" name="own" value="1" />}
+        {detail.service !== "all" && <input type="hidden" name="service" value={detail.service} />}
+        <label className="flex flex-col gap-1 text-navy">
+          Financial period (year end)
+          <select name="period" defaultValue={detail.period} className={`${inputClass} !w-44`}>
+            <option value="">All periods</option>
+            {periodOptions.map((end) => (
+              <option key={end} value={end}>
+                {end.split("-").reverse().join("/")}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-navy">
+          Audit stage
+          <select name="stage" defaultValue={detail.stage} className={`${inputClass} !w-44`}>
+            <option value="">Any stage</option>
+            {stageOptions.map((stage) => (
+              <option key={stage} value={stage}>
+                {stageLabel(stage as Parameters<typeof stageLabel>[0])}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-navy">
+          Pre-Audit
+          <select name="preaudit" defaultValue={detail.preaudit} className={`${inputClass} !w-44`}>
+            <option value="">Any</option>
+            <option value="NONE">Not started</option>
+            <option value="DRAFT">Being prepared</option>
+            <option value="SUBMITTED">Waiting for Manager</option>
+            <option value="SENT_TO_PARTNER">Waiting for Partner</option>
+            <option value="APPROVED">Approved</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-navy">
+          Tax form
+          <select name="form" defaultValue={detail.form} className={`${inputClass} !w-44`}>
+            <option value="">All forms</option>
+            {formOptions.map((form) => (
+              <option key={form} value={form}>
+                {TAX_FORM_LABELS[form as keyof typeof TAX_FORM_LABELS] ?? form}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-navy">
+          Secretarial
+          <select name="secretarial" defaultValue={detail.secretarial} className={`${inputClass} !w-52`}>
+            <option value="">Any</option>
+            <option value="ack_pending">Report not acknowledged</option>
+            <option value="mbrs_pending">MBRS not submitted</option>
+            <option value="mbrs_done">MBRS submitted</option>
+          </select>
+        </label>
         <label className="flex flex-col gap-1 text-navy">
           Person in charge
           <select name="pic" defaultValue={pic ?? ""} className={`${inputClass} !w-56`}>
@@ -214,6 +322,21 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
           Apply
         </button>
       </form>
+
+      <section aria-label="Totals" className="rounded-lg border border-line bg-white p-3 text-sm text-navy">
+        <p>
+          <span className="font-semibold">{totals.companies}</span> {totals.companies === 1 ? "company" : "companies"} listed, each counted once ({totals.auditPeriods} open audit {totals.auditPeriods === 1 ? "period" : "periods"}, {totals.taxObligations} open tax{" "}
+          {totals.taxObligations === 1 ? "obligation" : "obligations"}). {totals.complete} complete · {totals.outstanding} with obligations outstanding · {totals.notRecorded} with information not recorded.
+          {hasDetailFilters(detail) && (
+            <>
+              {" "}
+              <Link href={`/monitor?filter=${filter}${pic ? `&pic=${pic}` : ""}${ownOnly ? "&own=1" : ""}`} className="font-semibold text-cobalt underline">
+                Clear the service and detail filters
+              </Link>
+            </>
+          )}
+        </p>
+      </section>
 
       {commercial && (
         <section aria-label="Sales and agreed fees" className="flex flex-col gap-1 rounded-lg border border-line bg-white p-3">
@@ -233,6 +356,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
             <th>Client</th>
             <th>PIC / Manager</th>
             {commercial && <CommercialHeads />}
+            <th>Engagement</th>
             <th>Audit</th>
             <th>Next tax due</th>
             <th>Remark</th>
@@ -265,8 +389,22 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
               <td className="align-top">
                 <div>{picLine(row.client.senior?.name, row.client.assignedStaff.map((entry) => entry.staff.name), "No PIC")}</div>
                 <div className="text-xs text-navy/80">{managerLabel(row.client.manager?.name, row.client.jointManagers) ?? "No Manager"}</div>
+                <div className="text-xs text-navy/80">Partner: {[...new Set([row.client.partner?.name, ...row.client.signingPartners.map((p) => p.partner.name)].filter(Boolean))].join(", ") || "None"}</div>
               </td>
               {commercial && <CommercialCells row={commercial.byClient.get(row.client.id)} />}
+              <td className="align-top">
+                <div className="flex flex-col items-start gap-1">
+                  <span className="text-xs font-semibold text-navy">{OVERALL_LABELS[row.engagement.overall]}</span>
+                  {row.engagement.items
+                    .filter((item) => detail.service === "all" || (detail.service === "audit" && item.key === "AUDIT") || (detail.service === "tax" && ["FORM_C", "MITRS", "OTHER_TAX"].includes(item.key)) || (detail.service === "secretarial" && item.key === "MBRS"))
+                    .map((item) => (
+                      <span key={item.key} className="text-xs text-navy/80">
+                        {item.label}: {ITEM_LABELS[item.status]}
+                        {item.status !== "NOT_APPLICABLE" && item.detail ? ` (${item.detail})` : ""}
+                      </span>
+                    ))}
+                </div>
+              </td>
               <td className="align-top">
                 {row.audit ? (
                   <div className="flex flex-col items-start gap-1">
@@ -316,7 +454,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
           ))}
           {rows.length === 0 && (
             <tr>
-              <td colSpan={6} className="text-center text-navy/80">
+              <td colSpan={7} className="text-center text-navy/80">
                 No clients here.
               </td>
             </tr>

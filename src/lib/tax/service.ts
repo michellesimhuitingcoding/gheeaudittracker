@@ -36,7 +36,7 @@ import { formatDate } from "@/lib/deadlines";
 import { auditPeriodEnd } from "@/lib/periods/dates";
 import { CALENDAR_YEAR_FORMS, ensurePeriod } from "@/lib/periods/service";
 import { snapshotTeam } from "@/lib/periods/team";
-import { EARLY_AUDIT_STAGES, isAuditFinal, readSourceFacts, reconciliationBlock, reconciliationState, RECONCILED_BEFORE_LEAVING, stampOf } from "@/lib/tax/reconcile";
+import { EARLY_AUDIT_STAGES, readSourceFacts, reconciliationBlock, reconciliationState, RECONCILED_BEFORE_LEAVING, stampOf } from "@/lib/tax/reconcile";
 import { JOINT_NOW, isManagerOf, withJoint } from "@/lib/clients/manager-of";
 import { OPERATIONAL_ROLES, isManagerRole } from "@/lib/roles";
 import { newJobBlocked, stillOurClient } from "@/lib/clients/working";
@@ -859,7 +859,7 @@ export async function startEarlyFormC(actor: Actor, auditJobId: string): Promise
       const audit = await tx.auditJob.findUnique({ where: { id: auditJobId }, select: { id: true, clientId: true, year: true, stage: true, period: { select: { endsOn: true, basis: true } }, client: { select: teamSelect } } });
       if (!audit) return { ok: false, error: "Audit job not found." };
       if (!mayDraftFormC(actor, audit.client)) return { ok: false, error: "Only the client's Manager, the person in charge or the assigned staff can start the Form C draft." };
-      if (!audit.stage || !EARLY_AUDIT_STAGES.includes(audit.stage)) return { ok: false, error: "A Form C draft can be started early only while the audit is in final review or finalisation. Otherwise it opens by itself when the audit is final." };
+      if (!audit.stage || !EARLY_AUDIT_STAGES.includes(audit.stage)) return { ok: false, error: "A Form C draft can be started early only while the audit is in final review. Otherwise it opens by itself when the audit is final." };
       const client = audit.client;
       if (client.entityType !== "SDN_BHD" || !client.services.includes("TAX")) return { ok: false, error: "Only a Sdn Bhd client with the Tax service has a Form C." };
       const periodIso = auditPeriodEnd(audit, client).endsOn;

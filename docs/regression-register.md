@@ -55,3 +55,17 @@ Not yet done (later phases): joint Managers, Pre-Audit form, fees and sales base
 | PA11 | Re-sending a bill replaces only that part; issued invoices untouched | `billing-labels.db.test.ts` |
 
 Run on 21/12/2026: tsc and ESLint clean; unit 397 pass; DB 275 pass; build OK; fresh migrations plus drift "No difference detected" (including `20270214000000_pre_audit_source_stamp`). Control rows (206) remain NOT RUN at runtime; 1,123 manifest rows were symbol-checked only. The manifest count discrepancy is not yet reconciled.
+
+## Round 2 (21/12/2026): early Form C, Monitor filters, all forms
+
+| ID | Behaviour | Evidence (observed) |
+|---|---|---|
+| EF1 | Early Form C: only in Final review, only the Manager, PIC or assigned staff, one canonical job under concurrent presses, automatic trigger reuses it | `early-form-c.db.test.ts`; browser fc1, fc2 |
+| EF2 | Reconciliation blocks Manager review, Partner review, Finalisation and Client OK exits; sales revision, audit sent back, or audit not final make it invalid or unavailable; ordinary Form C not gated | `early-form-c.db.test.ts`; browser fc3, fc4 |
+| MF1 | Monitor service and detail filters, calculated engagement status, once-per-company totals | `engagement.test.ts` (unit); browser mon-all, mon-audit, mon-tax, mon-secretarial, mon-preaudit |
+| AF1 | All 25 tax form codes open; calendar-year forms have no period; Form C due dates per period; Enterprise Form B runs to despatch with no Partner step; Form PT needs its own MITRS | `all-forms.db.test.ts` |
+| RT1 | 31 routes (30 baseline plus the Pre-Audit page) x 4 roles rendered without error | `docs/route-runtime-evidence-2026-12-21.csv`: 116 checks, 0 failures, 1 route has no record in test data (`/closures/[id]`) |
+| RT2 | 206 control rows: 180 have route rendering evidence only, 26 not run, **0 clicked** | `docs/control-register-runtime-2026-12-21.csv` |
+| MN1 | Manifest reconciled: 1,123 data rows plus one header line = 1,124 lines. Per-kind counts add up to 1,123 (587+145+116+98+71+38+30+22+7+5+2+1+1). | counted from the baseline CSV |
+
+Known gaps: CP204 short-period dates; CP204B absent; Fees on the review screen not browser-checked as Junior or Senior.

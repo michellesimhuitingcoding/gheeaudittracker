@@ -9,9 +9,10 @@ import type { Prisma } from "@/generated/prisma/client";
 const ORDER: readonly AuditStage[] = ["DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY", "IN_PROGRESS", "MANAGER_REVIEW", "PARTNER_REVIEW", "CLEAR_REVIEW", "FINAL_REVIEW", "FINALISATION", "PRINTING", "BILL", "DESPATCH"];
 const rank = (stage: AuditStage | null) => (stage ? ORDER.indexOf(stage) : -1);
 
-// Early drafting is allowed only during the audit's final review and finalisation.
-export const EARLY_AUDIT_STAGES: readonly AuditStage[] = ["FINAL_REVIEW", "FINALISATION"];
-export const isAuditFinal = (stage: AuditStage | null): boolean => rank(stage) >= rank("PRINTING");
+// Early drafting is allowed only during the audit's final review. (Finalisation and Bill are old stages that no job enters now; a job already there counts as final.)
+export const EARLY_AUDIT_STAGES: readonly AuditStage[] = ["FINAL_REVIEW"];
+const FINAL_STAGES: readonly AuditStage[] = ["FINALISATION", "PRINTING", "BILL", "DESPATCH"];
+export const isAuditFinal = (stage: AuditStage | null): boolean => !!stage && FINAL_STAGES.includes(stage);
 
 // Moves out of these Form C stages are the Manager's and Partner's approvals and the submission. They need a current reconciliation.
 export const RECONCILED_BEFORE_LEAVING: readonly TaxStage[] = ["MANAGER_REVIEW", "PARTNER_REVIEW", "FINALISATION", "CLIENT_OK"];

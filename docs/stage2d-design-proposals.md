@@ -79,3 +79,79 @@ Principle: **today's shared team stays the default and needs no extra entry.**
 
 - **Service-specific counting for the existing Monitor "Tax due in 30 days"** is unchanged.
 - **Not retrospective:** jobs already Ready or later are unchanged and get no Pre-Audit.
+
+---
+
+# Update 21/12/2026: what was built after your conditions, and what still needs your approval
+
+## A. Built (sandbox branch only)
+
+| Item | Status |
+|---|---|
+| Early Form C draft | Built. Button on the audit job page, **only while the audit is in Final review**. Same Form C job as the automatic opening (no duplicate, tested with two people pressing at once). |
+| Reconciliation | Built. The Form C cannot leave Manager review, Partner review, Finalisation or Client OK until reconciled to the final audit. Changes to the audit period dates, the annual sales revision, or the audit being sent back and finalised again make it **out of date**. Master Admin is not exempt. A Form C opened the usual way is not gated. |
+| Monitor service filters | Built: Service (All, Audit, Tax, Secretarial), period, audit stage, Pre-Audit, tax form, secretarial status. |
+| Overall engagement status | Built, calculated only (nothing typed): Completed, Outstanding, Not applicable, Not recorded. |
+| Counts | Each company once. Separate counts of open audit periods and tax obligations. |
+| Stage 2D leftovers | Built: Away warning, fees and sales on the review screen (existing fee permissions), Pre-Audit status on Workload and the dashboard, review-form concurrency stamp. |
+
+**Reconciliation limit (please read).** The system keeps no audit figures, so "reconciled" is a recorded confirmation by the preparer or Manager, tied to the facts above. It cannot detect a change to a figure typed only in the working papers. The Form C page says so.
+
+## B. Gap report: changed year end, Form C, CP204, CP204A and CP204B
+
+| Question | Finding |
+|---|---|
+| Form C follows each financial period, not the calendar year | **Covered and tested.** Two periods in one year give two Form C jobs, each due 7 months after its own period end (30/06/2026 gives 31/01/2027; 31/12/2026 gives 31/07/2027). |
+| Does one audit period always give one tax return? | No assumption is made for Form C: it is keyed by company and period end. But Form C is **opened from the audit's period only**. A tax period that differs from the audit period (for example a basis period that is not the audit period) is not modelled. |
+| CP204 after a change of year end | **Gap.** The due date and the 6th, 9th and 11th month revision windows are worked out as a 12-month basis period ending on the job's period end. For a short or long period, the real basis period start differs, so these dates may be wrong. Not covered by any test. |
+| CP204A | Same gap (it follows the CP204 windows). |
+| CP204B | **Not in the build.** It is not one of the 25 form codes. I cannot confirm from the code what it requires, and I do not want to guess the LHDN rule. |
+| What I need from you | (1) the correct CP204 due date and revision months when the basis period is short or long; (2) whether CP204B must be added as a form, and what triggers it. Nothing was changed. |
+
+## C. Enterprise and sole proprietor: what exists
+
+Verified by running it (test `all-forms.db.test.ts`):
+
+| Step | Exists? |
+|---|---|
+| Documents in, preparing | Yes |
+| Manager review | Yes |
+| Partner review | Skipped by design for Enterprise and Individual |
+| Client OK, submission (filed, with date) | Yes |
+| Printing (Audit Admin) and billing (Admin), either order | Yes |
+| Despatch (person in charge records it) | Yes |
+| A separate "reconciliation" step | **No such stage exists.** Preparation includes it. I did not add one, to avoid duplicating the workflow. Tell me if you want a recorded step. |
+
+## D. Optional separate Audit and Tax teams: screens and permission changes (design only, nothing built)
+
+**Screen 1: Client Details, People (new block, only for a Partner or Master Admin).**
+
+```
+Responsibility                 Audit              Tax
+Partner                        [Shared team v]    [Shared team v]
+Manager (up to 3 with joint)   [Shared team v]    [Shared team v]
+Person in charge               [Shared team v]    [Shared team v]
+Assisting staff                [Shared team v]    [Shared team v]
+From date: [DD/MM/YYYY]   Reason: [__________]   [Save]
+History: 12/03/2027 Tax Partner changed A to B (reason, by whom)
+```
+
+"Shared team" is today's arrangement and the default. Choosing a person sets a **dated record** for that service only.
+
+| Permission or behaviour | Proposal |
+|---|---|
+| Who may set it | Partner or Master Admin (same people who change a Manager today). Reason compulsory, audit log. |
+| Signing authority | Unchanged. A service Partner does not become a signing Partner automatically. |
+| Delegation | Unchanged: a Partner delegates one reviewed version to a named Manager. |
+| Manager limit | The three-Manager cap counts people across both services together. |
+| Old jobs | Each job keeps its own period team record. A change applies only to jobs opened afterwards, unless you choose "apply to open jobs", which asks for a reason per job. |
+| Partner Monitor | Firm-wide, unchanged. The service filter shows the service Partner. |
+| Advance Allocation and annual rollover | Read the service responsibility effective on the new period's start date. Previous-period jobs are never touched. |
+
+**Decision for you:** approve the screen and the permission rules, or change them, before I build.
+
+## E. Remaining and not done in this round
+
+- The 206 control rows: **0 were clicked.** See `docs/control-register-runtime-2026-12-21.csv`. 180 rows have their route rendered (no error) and 26 are not run.
+- Fees and sales on the Pre-Audit review screen use the existing fee permission (`loadCommercial`). I did **not** browser-check them as a Junior or Senior this round, and I have no unit test that a Junior never receives fees on that screen. Please treat that as untested.
+- Not built: Advance Allocation, automatic annual rollover, the future separate service teams (section D), CP204 changes (section B).
