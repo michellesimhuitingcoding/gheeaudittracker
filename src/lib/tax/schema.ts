@@ -65,6 +65,8 @@ export const taxStageChangeSchema = z.object({
     .optional()
     .transform((value) => (value ? value : null)),
   // A Master Admin moving the job for the staff who normally would says why.
+  // Enterprise and sole proprietor Form B: the preparer confirms the figures were reconciled to the books when handing over for review.
+  reconciled: z.string().optional().transform((value) => value === "on" || value === "true"),
   rescueReason: z.string().trim().max(200, { error: "Keep the reason under 200 characters." }).optional().transform((value) => (value ? value : null)),
 });
 
@@ -125,6 +127,7 @@ export const taxStageFormValues = (formData: FormData) => ({
   nextAction: text(formData, "nextAction"),
   reviewNote: text(formData, "reviewNote"),
   rescueReason: text(formData, "rescueReason"),
+  reconciled: text(formData, "reconciled"),
   submittedOn: text(formData, "submittedOn"),
 });
 

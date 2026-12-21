@@ -63,3 +63,8 @@ export const reconciliationBlock = (state: ReconState, auditFinal: boolean): str
     ? "The audit or its source figures changed after the Form C was reconciled. Reconcile it to the final audit again before it moves on."
     : "Reconcile this Form C to the final audit before it moves on.";
 };
+
+// Enterprise and sole proprietor Form B: the preparer confirms, as part of handing the job over for Manager review, that the
+// figures were reconciled to the books. It is a recorded confirmation inside the existing move. It adds no stage.
+export const needsPrepReconciliation = (form: string, entityType: string, stage: TaxStage): boolean =>
+  form === "FORM_B" && (entityType === "ENTERPRISE" || entityType === "INDIVIDUAL") && stage === "PREPARING";

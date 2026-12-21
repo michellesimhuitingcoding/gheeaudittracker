@@ -25,6 +25,7 @@ export function StageMoveForm({
   needsReviewNote,
   submission,
   rescue,
+  reconcile,
 }: {
   action: Action;
   fromStage: string;
@@ -34,6 +35,8 @@ export function StageMoveForm({
   submission?: { today: string };
   // Master Admin moving the job for the staff who normally would: a reason is needed and goes in the audit log.
   rescue?: boolean;
+  // Enterprise and sole proprietor Form B at the hand-over to Manager review.
+  reconcile?: boolean;
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
   const ref = useResetOnSuccess(state);
@@ -85,6 +88,14 @@ export function StageMoveForm({
           <textarea name="reviewNote" rows={3} required className={inputClass} />
           <FieldError state={state} name="reviewNote" />
         </label>
+      )}
+      {reconcile && (
+        <div className={span}>
+          <label className="flex items-start gap-2 text-sm text-navy">
+            <input type="checkbox" name="reconciled" className="mt-1 h-4 w-4" />I confirm the figures in this return were reconciled to the client&rsquo;s books and records.
+          </label>
+          <FieldError state={state} name="reconciled" />
+        </div>
       )}
       {rescue && (
         <label className={`${labelClass} ${span}`}>

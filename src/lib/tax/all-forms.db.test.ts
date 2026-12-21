@@ -17,7 +17,7 @@ async function staff(role: Role, name: string): Promise<Person> {
 }
 const company = (entityType: EntityType, fye = { fyeDay: 31, fyeMonth: 12 }) =>
   db.client.create({ data: { name: `AF ${entityType} ${tag()}`, entityType, ...fye, ownerId: manager.id, managerId: manager.id, partnerId: partner.id, seniorId: senior.id, services: ["TAX"] } });
-const move = (who: Person, jobId: string, fromStage: string) => moveTaxStage(who, jobId, { fromStage, progressNote: "Done", hours: "0", nextAction: "Next", reviewNote: "Reviewed", submittedOn: "2026-12-15" });
+const move = (who: Person, jobId: string, fromStage: string, extra: Record<string, unknown> = {}) => moveTaxStage(who, jobId, { fromStage, progressNote: "Done", hours: "0", nextAction: "Next", reviewNote: "Reviewed", submittedOn: "2026-12-15", ...extra });
 
 beforeAll(async () => {
   manager = await staff("MANAGER", "AF Manager");
@@ -61,13 +61,14 @@ describe("enterprise and sole proprietor: preparation to despatch (database)", (
     expect(await createTaxJob(manager, ent.id, { form: "FORM_B", year: 2026 })).toMatchObject({ ok: true });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: ent.id } });
     const stages: string[] = [job.stage];
-    const step = async (who: Person) => {
+    const step = async (who: Person, extra: Record<string, unknown> = {}) => {
       const current = (await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage;
-      expect(await move(who, job.id, current), current).toMatchObject({ ok: true });
+      expect(await move(who, job.id, current, extra), current).toMatchObject({ ok: true });
       stages.push((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage);
     };
     await step(senior); // docs in -> preparing
-    await step(senior); // preparing -> manager review
+    expect(await move(senior, job.id, "PREPARING")).toMatchObject({ ok: false });
+    await step(senior, { reconciled: "on" }); // preparing -> manager review, with the reconciliation confirmed
     await step(manager); // manager review -> (no partner) client ok
     await step(senior); // client ok -> filed
     await step(senior); // filed (submission) -> printing

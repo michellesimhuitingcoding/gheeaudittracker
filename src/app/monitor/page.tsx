@@ -60,6 +60,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   if (!canViewMonitor(viewer.role)) return <NoPermission />;
 
   const filter = parseMonitorFilter(first(raw.filter));
+  const pageNo = Math.max(1, Math.min(500, Number.parseInt(first(raw.page) ?? "1", 10) || 1));
   const detail = parseDetailFilters({ service: first(raw.service), period: first(raw.period), stage: first(raw.stage), preaudit: first(raw.preaudit), form: first(raw.form), secretarial: first(raw.secretarial) });
   const pic = first(raw.pic)?.slice(0, 40) || undefined;
   // Managers and Partners see their own portfolio. Admin and Master Admin have none, so they see all.
@@ -196,6 +197,11 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
     return { companies: new Set(seen.map((row) => row.clientId)).size, summary: summarise(seen) };
   })();
   const count = (key: (typeof MONITOR_FILTERS)[number]) => inPic.filter((row) => matchesMonitorFilter(key, row)).length;
+  const PAGE_SIZE = 25;
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const current = Math.min(pageNo, pages);
+  const shownRows = rows.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const urgent = rows.filter((row) => row.flag === "red").length;
   const detailQuery = (over: Partial<typeof detail> = {}) => {
     const merged = { ...detail, ...over };
     return (["service", "period", "stage", "preaudit", "form", "secretarial"] as const).filter((k) => merged[k] && !(k === "service" && merged[k] === "all")).map((k) => `&${k}=${merged[k]}`).join("");
@@ -326,7 +332,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       <section aria-label="Totals" className="rounded-lg border border-line bg-white p-3 text-sm text-navy">
         <p>
           <span className="font-semibold">{totals.companies}</span> {totals.companies === 1 ? "company" : "companies"} listed, each counted once ({totals.auditPeriods} open audit {totals.auditPeriods === 1 ? "period" : "periods"}, {totals.taxObligations} open tax{" "}
-          {totals.taxObligations === 1 ? "obligation" : "obligations"}). {totals.complete} complete · {totals.outstanding} with obligations outstanding · {totals.notRecorded} with information not recorded.
+          {totals.taxObligations === 1 ? "obligation" : "obligations"}). {urgent > 0 && <strong className="text-alert">{urgent} need{urgent === 1 ? "s" : ""} attention (listed first). </strong>}{totals.complete} complete · {totals.outstanding} with obligations outstanding · {totals.notRecorded} with information not recorded.
           {hasDetailFilters(detail) && (
             <>
               {" "}
@@ -363,7 +369,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {shownRows.map((row) => (
             <tr key={row.client.id}>
               <td className="align-top">
                 <div className="flex flex-col items-start gap-1">
@@ -395,6 +401,8 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
               <td className="align-top">
                 <div className="flex flex-col items-start gap-1">
                   <span className="text-xs font-semibold text-navy">{OVERALL_LABELS[row.engagement.overall]}</span>
+                  <details className="text-xs text-navy/80">
+                    <summary className="cursor-pointer text-cobalt">Obligations ({row.engagement.items.filter((item) => item.status === "OUTSTANDING").length} outstanding)</summary>
                   {row.engagement.items
                     .filter((item) => detail.service === "all" || (detail.service === "audit" && item.key === "AUDIT") || (detail.service === "tax" && ["FORM_C", "MITRS", "OTHER_TAX"].includes(item.key)) || (detail.service === "secretarial" && item.key === "MBRS"))
                     .map((item) => (
@@ -403,6 +411,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
                         {item.status !== "NOT_APPLICABLE" && item.detail ? ` (${item.detail})` : ""}
                       </span>
                     ))}
+                  </details>
                 </div>
               </td>
               <td className="align-top">
@@ -461,6 +470,23 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
           )}
         </tbody>
       </DataTable>
+      {pages > 1 && (
+        <nav className="flex items-center gap-3 text-sm" aria-label="Pages">
+          {current > 1 && (
+            <Link href={`${href(filter)}&page=${current - 1}`} className="font-semibold text-cobalt underline">
+              Previous
+            </Link>
+          )}
+          <span>
+            Page {current} of {pages} · {rows.length} companies
+          </span>
+          {current < pages && (
+            <Link href={`${href(filter)}&page=${current + 1}`} className="font-semibold text-cobalt underline">
+              Next
+            </Link>
+          )}
+        </nav>
+      )}
       <p className="text-xs text-navy/80">
         Needs attention: tax overdue or due within 14 days, an audit stuck over 14 days, or a pre-audit deadline that has passed.
         Watch: tax due within 30 days, a tax job with no activity for 14 days when it is due within 60 days, or an audit with no update for 8 to 14 days. Filed tax jobs are not chased.

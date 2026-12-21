@@ -22,7 +22,7 @@ import {
 } from "@/lib/tax/forms";
 import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, needsMitrs, mitrsDueDate, MITRS_DAYS, recordsTaxPaid, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { teamOf } from "@/lib/tax/service";
-import { RECON_LABELS, readSourceFacts, reconciliationState } from "@/lib/tax/reconcile";
+import { RECON_LABELS, needsPrepReconciliation, readSourceFacts, reconciliationState } from "@/lib/tax/reconcile";
 import { OPERATIONAL_ROLES, isManagerRole } from "@/lib/roles";
 import { ConfirmBasisForm, ReconcileForm } from "../early-form";
 import { confirmBasisPeriodAction, reconcileFormCAction } from "../actions";
@@ -350,7 +350,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
               </ul>
             </details>
           )}
-          {basis.exceptional && !job.basisConfirmedAt && (mayConfirmBasis ? <ConfirmBasisForm action={confirmBasisPeriodAction.bind(null, job.id)} /> : <p className="text-sm text-navy/80">The client's Manager, a Partner or the Master Admin confirms this.</p>)}
+          {basis.exceptional && !job.basisConfirmedAt && (mayConfirmBasis ? <ConfirmBasisForm action={confirmBasisPeriodAction.bind(null, job.id)} /> : <p className="text-sm text-navy/80">The client&rsquo;s Manager, a Partner or the Master Admin confirms this.</p>)}
         </Card>
       )}
 
@@ -399,6 +399,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             needsReviewNote={needsTaxReviewNote(job.stage)}
             submission={move.to === "FILED" ? { today } : undefined}
             rescue={isTaxStageRescue(viewer.role, job.stage)}
+            reconcile={needsPrepReconciliation(job.form, job.client.entityType, job.stage)}
           />
         ) : (
           <p className="rounded-md border border-line bg-alabaster px-3 py-2 text-sm text-navy/80">{move.reason}</p>

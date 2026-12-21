@@ -155,3 +155,30 @@ History: 12/03/2027 Tax Partner changed A to B (reason, by whom)
 - The 206 control rows: **0 were clicked.** See `docs/control-register-runtime-2026-12-21.csv`. 180 rows have their route rendered (no error) and 26 are not run.
 - Fees and sales on the Pre-Audit review screen use the existing fee permission (`loadCommercial`). I did **not** browser-check them as a Junior or Senior this round, and I have no unit test that a Junior never receives fees on that screen. Please treat that as untested.
 - Not built: Advance Allocation, automatic annual rollover, the future separate service teams (section D), CP204 changes (section B).
+
+---
+
+# Update 21/12/2026 (round 3)
+
+## F. CP204, CP204A, CP204B and Form C: what was and was not done
+
+**I could not read the LHDN rulings.** `www.hasil.gov.my` was allowed for this session, but it returned a server error (HTTP 500) to my requests. I found no copy of **PR 8/2014** at all. For PR 6/2021 I only saw summaries by EY, PwC and CTIM. The summaries disagree on the CP204B deadline (one month before the new period, or 30 days). So I did **not** write any new statutory rule from them.
+
+| Item | Done |
+|---|---|
+| YA | Shown on Form C, CP204, CP204A and CP204B jobs as the calendar year in which the basis period ends. |
+| Normal 12-month period | **Unchanged**, proved by a test that the dates equal the old ones. |
+| Short or long period | CP204 is due 30 days before the **real start** of the period. Revision months (6th, 9th, 11th) are counted from that start. A month the period does not reach is left out. The job is flagged for confirmation by the client's Manager, a Partner or the Master Admin, with a compulsory note of what they relied on. The confirmation changes no date. |
+| Period with no recorded start | Treated as 12 months, with a note. It is not flagged. |
+| CP204B | Added as a form code (the 26th), under "Tax in advance". It has **no due date** until an authorised person sets one, and no reminders. The job page says to check whether it is needed. |
+| Not done | Revised instalment amounts after a change of period, and whether the 6th, 9th and 11th months are still the right revision months. Both depend on the ruling text. Calendar and dashboard projections still use the normal rule. |
+
+**Pre-existing difference I noticed but did not change:** for a year end that is not a month end, the old CP204 date is slightly different from "30 days before the day the period starts".
+
+## G. Enterprise and sole proprietor reconciliation
+
+Form B for Enterprise and Individual clients: when the preparer hands the job over for Manager review, they tick that the figures were reconciled to the books. It is recorded (who, when) and audit-logged. There is no new stage. Jobs already past that point are not affected. A job currently at "Preparing" now needs the tick to move on.
+
+## H. Separate Audit and Tax teams
+
+Mock-up for approval: `docs/mockups/separate-audit-tax-teams.png` (HTML source beside it). Nothing is built.

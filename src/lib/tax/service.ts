@@ -22,7 +22,6 @@ import {
   endOfMonthOf,
   ordinalMonth,
   periodEndFor,
-  revisionWindows,
   hasClosingSteps,
   skipsPartnerReview,
 } from "@/lib/tax/forms";
@@ -38,7 +37,7 @@ import { CALENDAR_YEAR_FORMS, ensurePeriod } from "@/lib/periods/service";
 import { snapshotTeam } from "@/lib/periods/team";
 import { basisOf, cp204DueFor, revisionWindowsFor, type BasisPeriod } from "@/lib/tax/basis";
 import { spansOf } from "@/lib/periods/span";
-import { EARLY_AUDIT_STAGES, readSourceFacts, reconciliationBlock, reconciliationState, RECONCILED_BEFORE_LEAVING, stampOf } from "@/lib/tax/reconcile";
+import { EARLY_AUDIT_STAGES, readSourceFacts, reconciliationBlock, reconciliationState, RECONCILED_BEFORE_LEAVING, needsPrepReconciliation, stampOf } from "@/lib/tax/reconcile";
 import { JOINT_NOW, isManagerOf, withJoint } from "@/lib/clients/manager-of";
 import { OPERATIONAL_ROLES, isManagerRole } from "@/lib/roles";
 import { newJobBlocked, stillOurClient } from "@/lib/clients/working";
@@ -362,6 +361,9 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
       const blocked = reconciliationBlock(reconciliationState(job, facts), facts.final);
       if (blocked) return { ok: false, error: blocked };
     }
+    // Enterprise and sole proprietor Form B: the hand-over to Manager review records that the figures were reconciled to the books.
+    const needsRecon = needsPrepReconciliation(job.form, job.client.entityType, job.stage);
+    if (needsRecon && !change.reconciled) return { ok: false, fieldErrors: { reconciled: ["Confirm that the figures were reconciled to the books before sending this for review."] } };
     // Master Admin moving the job for the staff who normally would must say why. It goes on the job and the audit log.
     const rescue = isTaxStageRescue(actor.role, job.stage);
     const rescueReason = rescue ? rescueReasonSchema.safeParse(change.rescueReason) : null;
@@ -398,6 +400,10 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
       where: { id: jobId },
       data: { stage: check.to, ...(submitting && { submittedOn: asDate(submittedOn), submittedById: actor.id }) },
     });
+    if (needsRecon) {
+      await tx.taxJob.update({ where: { id: jobId }, data: { reconciledAt: new Date(), reconciledById: actor.id, reconciledNote: "Reconciled to the books (confirmed when sent for Manager review)" } });
+      await recordAudit(tx, { action: "TAX_FORM_C_RECONCILED", actorId: actor.id, entityType: "TaxJob", entityId: jobId, changes: { form: job.form, confirmedAtHandover: true } });
+    }
     await recordWork(tx, actor, { taxJobId: jobId });
     const billTo = team.managerId ?? team.partnerId;
     if (submitting && job.form === "FORM_E" && billTo && !(await tx.timeBilling.findFirst({ where: { taxJobId: jobId }, select: { id: true } }))) {

@@ -156,7 +156,12 @@ describe("tax jobs (database)", () => {
     const bJob = await db.taxJob.findFirstOrThrow({ where: { clientId: ent.id } });
     expect(bJob.dueDate?.toISOString().slice(0, 10)).toBe("2027-06-30");
     await move(senior, bJob.id, "DOCS_IN");
-    await move(senior, bJob.id, "PREPARING");
+    // The hand-over to Manager review needs the preparer's confirmation that the figures were reconciled to the books.
+    expect(await move(senior, bJob.id, "PREPARING")).toMatchObject({ ok: false, fieldErrors: { reconciled: expect.any(Array) } });
+    expect((await db.taxJob.findUniqueOrThrow({ where: { id: bJob.id } })).stage).toBe("PREPARING");
+    expect(await move(senior, bJob.id, "PREPARING", { reconciled: "on" })).toMatchObject({ ok: true });
+    const recorded = await db.taxJob.findUniqueOrThrow({ where: { id: bJob.id } });
+    expect([recorded.reconciledById, recorded.reconciledAt !== null]).toEqual([senior.id, true]);
     await move(manager, bJob.id, "MANAGER_REVIEW", { reviewNote: "Checked" });
     expect((await db.taxJob.findUniqueOrThrow({ where: { id: bJob.id } })).stage).toBe("CLIENT_OK");
   });
