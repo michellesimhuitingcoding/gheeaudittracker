@@ -1,4 +1,5 @@
 import { JOINT_NAMED, managerLabel } from "@/lib/clients/manager-of";
+import { separateTeamsToday } from "@/lib/teams/service-team";
 import { CommercialCells, CommercialHeads, SummaryLine } from "@/components/commercial-figures";
 import { commercialOverview } from "@/lib/commercial/portfolio";
 import { mayListFees } from "@/lib/commercial/permissions";
@@ -183,6 +184,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const pics = [...new Map(all.filter((row) => row.client.seniorId).map((row) => [row.client.seniorId!, row.client.senior?.name ?? ""])).entries()].sort(
     (a, b) => a[1].localeCompare(b[1]),
   );
+  const separate = await separateTeamsToday(all.map((row) => row.client.id));
   const inPic = all.filter((row) => (!pic || row.client.seniorId === pic) && (!fye || row.client.fyeMonth === fye) && matchesDetail(detail, row.facts));
   const rows = inPic
     .filter((row) => matchesMonitorFilter(filter, row))
@@ -411,9 +413,25 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
                 )}
               </td>
               <td className="align-top">
-                <div>{picLine(row.client.senior?.name, row.client.assignedStaff.map((entry) => entry.staff.name), "No PIC")}</div>
-                <div className="text-xs text-navy/80">{managerLabel(row.client.manager?.name, row.client.jointManagers) ?? "No Manager"}</div>
-                <div className="text-xs text-navy/80">Partner: {[...new Set([row.client.partner?.name, ...row.client.signingPartners.map((p) => p.partner.name)].filter(Boolean))].join(", ") || "None"}</div>
+                {(() => {
+                  // Optional separate Audit or Tax team: the Audit filter shows the Audit team, the Tax filter the Tax team, All shows the shared team and notes any separate one. One row per company.
+                  const sep = separate.get(row.client.id);
+                  const only = detail.service === "audit" ? sep?.AUDIT : detail.service === "tax" ? sep?.TAX : undefined;
+                  const partnerNames = only ? (only.partner ? [only.partner] : []) : [...new Set([row.client.partner?.name, ...row.client.signingPartners.map((p) => p.partner.name)].filter(Boolean))];
+                  return (
+                    <>
+                      <div>{only ? picLine(only.pic, only.assisting, "No PIC") : picLine(row.client.senior?.name, row.client.assignedStaff.map((entry) => entry.staff.name), "No PIC")}</div>
+                      <div className="text-xs text-navy/80">{only ? managerLabel(only.manager, only.joint.map((name) => ({ staff: { name } }))) ?? "No Manager" : managerLabel(row.client.manager?.name, row.client.jointManagers) ?? "No Manager"}</div>
+                      <div className="text-xs text-navy/80">Partner: {partnerNames.join(", ") || "None"}</div>
+                      {sep && !only && (
+                        <div className="text-xs text-navy/80">
+                          {sep.AUDIT ? `Audit team: ${sep.AUDIT.manager ?? "—"} / ${sep.AUDIT.pic ?? "—"}. ` : ""}
+                          {sep.TAX ? `Tax team: ${sep.TAX.manager ?? "—"} / ${sep.TAX.pic ?? "—"}.` : ""}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </td>
               {commercial && <CommercialCells row={commercial.byClient.get(row.client.id)} />}
               <td className="align-top">

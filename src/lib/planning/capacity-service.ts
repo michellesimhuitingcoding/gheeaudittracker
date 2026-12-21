@@ -10,6 +10,7 @@ import { getSettings } from "@/lib/settings/service";
 import { ssmDue } from "@/lib/ssm/dates";
 import { openTaxJobWhere } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
+import { periodFirstDay, pickInForce, serviceTeamRows } from "@/lib/teams/service-team";
 import { buildCapacity, type CapClient, type CapJob, type Team } from "@/lib/planning/capacity";
 
 // The newest team recorded for each period. Periods with no record are left out, so callers fall back to the standing team.
@@ -114,6 +115,15 @@ export async function loadCapacity(now = new Date()) {
       };
     }),
   ];
+
+  // Optional separate Audit or Tax team: the job counts for the team in force on its period's first day instead of the shared team.
+  const sep = await serviceTeamRows([...new Set(jobs.map((j) => j.clientId))]);
+  for (const j of jobs) {
+    const rows = sep.map.get(`${j.clientId}|${j.kind === "audit" ? "AUDIT" : "TAX"}`);
+    if (!rows || !j.periodEnd) continue;
+    const team = pickInForce(rows, periodFirstDay(new Date(`${j.periodEnd}T00:00:00Z`), null), sep.today);
+    if (team) j.periodTeam = { managerIds: [...new Set([...(team.managerId ? [team.managerId] : []), ...team.jointManagerIds])], seniorId: team.seniorId, assistantIds: team.assignedStaffIds.filter((id) => id !== team.seniorId) };
+  }
 
   const toOpenClients = toOpenCompanies.map((company) => ({ ...company, auditJobs: company.auditJobs.map((job) => ({ ...job, endsOn: job.period?.endsOn.toISOString().slice(0, 10) })) }));
   const unopened = jobsToOpen(toOpenClients, today, settings)

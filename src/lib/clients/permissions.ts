@@ -1,3 +1,4 @@
+import { onServiceTeamWhere } from "@/lib/teams/service-team";
 import type { Role } from "@/generated/prisma/enums";
 import type { Prisma } from "@/generated/prisma/client";
 import type { AuditStage } from "@/generated/prisma/enums";
@@ -97,9 +98,9 @@ export function clientListFilter(viewer: Viewer, options: { mine?: boolean } = {
   }
   if (SEE_ALL_CLIENTS.includes(viewer.role)) return {};
   if (isSecretarialRole(viewer.role)) return secretarialClientWhere;
-  if (isManagerRole(viewer.role)) return { OR: [managedBy(viewer.id), { ownerId: viewer.id }] };
+  if (isManagerRole(viewer.role)) return { OR: [managedBy(viewer.id), { ownerId: viewer.id }, onServiceTeamWhere(viewer.id)] };
   if (isOperationalRole(viewer.role)) {
-    return { OR: [{ seniorId: viewer.id }, { assignedStaff: { some: { staffId: viewer.id } } }] };
+    return { OR: [{ seniorId: viewer.id }, { assignedStaff: { some: { staffId: viewer.id } } }, onServiceTeamWhere(viewer.id)] };
   }
   return null;
 }

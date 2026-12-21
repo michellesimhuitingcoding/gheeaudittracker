@@ -28,6 +28,10 @@ import {
   secretarialSeesJob,
 } from "@/lib/clients/permissions";
 import { ManagersCardBody } from "./managers-card";
+import { ServiceTeamsCardBody } from "./service-teams-card";
+import { returnToSharedAction, setServiceTeamAction } from "./service-team-actions";
+import { MAY_SET_SERVICE_TEAMS, serviceTeamsOverview } from "@/lib/teams/service-team";
+import { PIC_ROLES, isManagerRole as isMgrRole } from "@/lib/roles";
 import { FeesSection, SalesSection } from "./commercial-card";
 import { PeriodsCardBody } from "./periods-card";
 import { canConfirmPeriod, periodsOf } from "@/lib/periods/service";
@@ -175,6 +179,18 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   const endActions = Object.fromEntries(managerCard.terms.filter((term) => term.state !== "ended").map((term) => [term.staffId, endJointManagerAction.bind(null, client.id, term.staffId)]));
   const commercial = await loadCommercial(viewer, { ...withJoint(client), assignedStaffIds });
   const periods = await periodsOf(client.id);
+  const serviceTeams = await serviceTeamsOverview(client.id);
+  const canSetServiceTeams = MAY_SET_SERVICE_TEAMS.includes(viewer.role);
+  const teamPeople = canSetServiceTeams
+    ? await db.staff.findMany({ where: { active: true }, select: { id: true, name: true, role: true }, orderBy: { name: "asc" } })
+    : [];
+  const sharedTeam = {
+    partner: client.partner?.name ?? null,
+    manager: client.manager?.name ?? null,
+    joint: client.jointManagers.map((row) => row.staff.name),
+    pic: client.senior?.name ?? null,
+    assisting: client.assignedStaff.filter((row) => !row.retainedForPeriodId).map((row) => row.staff.name),
+  };
 
   const canConfirmPeriods = await canConfirmPeriod(viewer, client.id);
   // Pre-fill the sales form with the company's most recently ended recorded period (its real start when known), else the usual twelve months.
@@ -316,6 +332,22 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       <div id="managers" className="scroll-mt-20">
         <Card title="Managers">
           <ManagersCardBody card={managerCard} today={todayInMyt()} addAction={addJointManagerAction.bind(null, client.id)} endActions={endActions} />
+        </Card>
+      </div>
+      <div id="service-teams" className="scroll-mt-20">
+        <Card title="Audit and Tax teams">
+          <ServiceTeamsCardBody
+            data={{ ...serviceTeams, shared: { ...sharedTeam, manager: sharedTeam.manager } }}
+            canSet={canSetServiceTeams}
+            today={todayInMyt()}
+            people={{
+              partners: teamPeople.filter((p) => p.role === "PARTNER"),
+              managers: teamPeople.filter((p) => isMgrRole(p.role)),
+              staff: teamPeople.filter((p) => PIC_ROLES.includes(p.role) || p.role === "AUDIT_ADMINISTRATIVE"),
+            }}
+            setAction={setServiceTeamAction.bind(null, client.id)}
+            clearAction={returnToSharedAction.bind(null, client.id)}
+          />
         </Card>
       </div>
       <div id="periods" className="scroll-mt-20">

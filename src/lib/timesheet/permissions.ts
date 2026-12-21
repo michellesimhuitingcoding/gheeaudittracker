@@ -1,3 +1,4 @@
+import { onServiceTeamWhere } from "@/lib/teams/service-team";
 import type { Role, TimesheetCategory } from "@/generated/prisma/enums";
 import { isManagerOf, managedBy } from "@/lib/clients/manager-of";
 import { COUNT_CATEGORIES } from "@/lib/counts/kinds";
@@ -79,6 +80,7 @@ export function assignedClientWhere(staffId: string) {
       { seniorId: staffId },
       { assignedStaff: { some: { staffId } } },
       { signingPartners: { some: { partnerId: staffId } } },
+      onServiceTeamWhere(staffId),
     ],
   };
 }

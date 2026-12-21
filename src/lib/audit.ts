@@ -76,6 +76,8 @@ export const AUDIT_ACTIONS = {
   JOB_PLAN_READY: "Marked a planned team ready for rollover",
   JOB_PLAN_ACTIVATED: "A planned team was used to open a period",
   RESIGNATION_HANDOVER: "Moved a leaving staff member's place on a company to a chosen replacement",
+  SERVICE_TEAM_SET: "Set a separate Audit or Tax team for a company",
+  SERVICE_TEAM_CLEARED: "Returned an Audit or Tax service to the shared team",
   OT_CLAIM_CHECKED: "Checked a staff member's logged overtime hours against their manual claim",
   ROLLOVER_RUN: "Automatic rollover run (sandbox)",
   ROLLOVER_OPENED: "Rollover opened a period's job",

@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { unfinishedPeriodWhere } from "@/lib/periods/team";
+import { applyServiceTeamToJob } from "@/lib/teams/service-team";
 
 // Who may act on one job, as opposed to who may see the company.
 //
@@ -36,5 +37,7 @@ export async function namedForPeriod(tx: Prisma.TransactionClient, periodId: str
 export async function scopeJob<J extends { periodId: string | null; client: { assignedStaff: AssignmentRow[] } }>(tx: Prisma.TransactionClient, job: J): Promise<J> {
   const named = job.client.assignedStaff.some((row) => row.retainedForPeriodId) ? await namedForPeriod(tx, job.periodId) : null;
   (job.client as { assignedStaff: AssignmentRow[] }).assignedStaff = rowsOnJob(job.client.assignedStaff, named);
+  // Optional separate Audit or Tax team: a tax job (it carries a form) reads the Tax team, any other job the Audit team.
+  await applyServiceTeamToJob(tx, job as never, "form" in job ? "TAX" : "AUDIT");
   return job;
 }
