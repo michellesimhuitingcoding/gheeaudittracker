@@ -143,7 +143,8 @@ export const TAX_STAGES = (Object.keys(TAX_STAGE_LABELS) as TaxStage[]).filter((
 // Enterprise tax returns end like an audit report: after filing, Audit Admin prints and Admin bills (in either
 // order), then the signed report is despatched (the last stage). Other tax jobs go from Filed to Done.
 export const CLOSING_TAX_STAGES: readonly TaxStage[] = ["PRINTING", "BILL", "DESPATCH"];
-export const hasClosingSteps = (form: TaxForm, entityType: EntityType): boolean => entityType === "ENTERPRISE" && form === "FORM_B";
+// A sole proprietor files Form B as an Enterprise or as an Individual client, so both get printing, billing and despatch.
+export const hasClosingSteps = (form: TaxForm, entityType: EntityType): boolean => (entityType === "ENTERPRISE" || entityType === "INDIVIDUAL") && form === "FORM_B";
 
 // The names staff see on a job with closing steps: the Enterprise report and tax computation,
 // the client signing it, and its submission to LHDN.

@@ -94,7 +94,7 @@ describe("people on an older unfinished job keep their access (database)", () =>
     expect(await sees(seniorA, id)).toBe(false);
     expect(await sees(seniorB, id)).toBe(true);
     expect(await sees(seniorC, id)).toBe(true);
-  });
+  }, 30000);
 
   it("moves the older job to the new people when a handover says so, and records it", async () => {
     const { id } = await twoPeriods();

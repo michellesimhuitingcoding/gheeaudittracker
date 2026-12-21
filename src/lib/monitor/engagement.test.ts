@@ -35,14 +35,37 @@ const facts: FilterFacts = {
   ],
   taxes: [{ form: "CP204", periodEnd: "2026-12-31" }],
 };
+describe("an old closed job does not stand in for a period nobody has opened", () => {
+  it("is not recorded, not completed, when the latest ended period has no job", () => {
+    const old = engagementOf({ ...base, expectedEnd: "2026-12-31", auditJobs: [{ open: false, mbrsDone: true, periodEnd: "2025-12-31" }], taxJobs: [{ form: "FORM_C", open: false, mitrsDone: true, periodEnd: "2025-12-31" }] });
+    const by = Object.fromEntries(old.items.map((i) => [i.key, i.status]));
+    expect(by).toMatchObject({ AUDIT: "NOT_RECORDED", FORM_C: "NOT_RECORDED", MBRS: "NOT_RECORDED" });
+    expect(old.overall).toBe("NOT_RECORDED");
+    const current = engagementOf({ ...base, expectedEnd: "2026-12-31", auditJobs: [{ open: false, mbrsDone: true, periodEnd: "2026-12-31" }], taxJobs: [{ form: "FORM_C", open: false, mitrsDone: true, periodEnd: "2026-12-31" }] });
+    expect(current.overall).toBe("COMPLETE");
+  });
+});
+
 describe("service and detail filters", () => {
   it("matches a company once, however many periods, jobs or filters it meets", () => {
     expect(matchesDetail(parseDetailFilters({ service: "audit" }), facts)).toBe(true);
     expect(matchesDetail(parseDetailFilters({ service: "secretarial" }), facts)).toBe(false);
     expect(matchesDetail(parseDetailFilters({ preaudit: "SUBMITTED", period: "2026-06-30" }), facts)).toBe(true);
-    expect(matchesDetail(parseDetailFilters({ preaudit: "SUBMITTED", period: "2026-12-31" }), facts)).toBe(true);
+    // Corrected: the submitted Pre-Audit belongs to the June period, so asking for it on the December period matches nothing.
+    expect(matchesDetail(parseDetailFilters({ preaudit: "SUBMITTED", period: "2026-12-31" }), facts)).toBe(false);
     expect(matchesDetail(parseDetailFilters({ form: "FORM_C" }), facts)).toBe(false);
     expect(matchesDetail(parseDetailFilters({ form: "CP204", service: "tax" }), facts)).toBe(true);
+  });
+  it("needs one job to meet every audit filter, not different periods meeting different halves", () => {
+    // The June period is at Pre-Audit and submitted; only the December period is approved. Asking for both at once matches neither.
+    expect(matchesDetail(parseDetailFilters({ stage: "IN_PROGRESS", preaudit: "SUBMITTED" }), facts)).toBe(false);
+    expect(matchesDetail(parseDetailFilters({ stage: "PRE_AUDIT", preaudit: "SUBMITTED" }), facts)).toBe(true);
+    // A period filter applies to the same job as the stage filter.
+    expect(matchesDetail(parseDetailFilters({ stage: "PRE_AUDIT", period: "2026-12-31" }), facts)).toBe(false);
+    expect(matchesDetail(parseDetailFilters({ stage: "PRE_AUDIT", period: "2026-06-30" }), facts)).toBe(true);
+    // The period and form are met by the same tax job.
+    expect(matchesDetail(parseDetailFilters({ form: "CP204", period: "2026-06-30" }), facts)).toBe(false);
+    expect(matchesDetail(parseDetailFilters({ form: "CP204", period: "2026-12-31" }), facts)).toBe(true);
   });
   it("ignores values it does not know", () => {
     expect(parseDetailFilters({ service: "x", period: "bad", stage: "drop table", preaudit: "??", form: "a b" })).toEqual({ service: "all", period: "", stage: "", preaudit: "", form: "", secretarial: "" });

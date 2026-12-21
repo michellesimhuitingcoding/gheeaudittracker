@@ -56,8 +56,8 @@ describe("every existing tax form type still opens (database)", () => {
 });
 
 describe("enterprise and sole proprietor: preparation to despatch (database)", () => {
-  it("runs Form B from documents to review, submission, printing, billing and despatch, without a Partner step", async () => {
-    const ent = await company("ENTERPRISE");
+  it.each(["ENTERPRISE", "INDIVIDUAL"] as const)("runs a %s Form B from documents to review, submission, printing, billing and despatch, without a Partner step", async (entityType) => {
+    const ent = await company(entityType);
     expect(await createTaxJob(manager, ent.id, { form: "FORM_B", year: 2026 })).toMatchObject({ ok: true });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: ent.id } });
     const stages: string[] = [job.stage];
