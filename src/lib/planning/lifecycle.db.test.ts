@@ -7,6 +7,7 @@ import { createAuditJob } from "@/lib/jobs/service";
 import { createTaxJob } from "@/lib/tax/service";
 import { assessActivation, markPlanReady, rolloverPreview, savePlan, withdrawPlan } from "@/lib/planning/plans";
 import { activateUnit, recoverStaleRuns, runRollover, setRolloverSuppressed } from "@/lib/planning/run";
+import { undoOpenedJob } from "@/lib/jobs/group-open";
 
 type Person = { id: string; role: Role };
 const tag = () => randomUUID().slice(0, 8);
@@ -329,19 +330,18 @@ describe("concurrency, recovery and duplicate prevention (database)", { timeout:
     expect(await db.$transaction((tx) => recoverStaleRuns(tx, NOW))).toBeNull();
   });
 
-  it("a job a Manager later removes is not silently reopened: the ledger remembers it was opened", async () => {
+  it("RO-04: a job a Manager undoes the same day is not silently reopened by the next run; the ledger remembers it", async () => {
     const id = await company();
     await run([id]);
     const job = (await audits(id))[0];
-    await db.$transaction(async (tx) => {
-      await tx.preAudit.deleteMany({ where: { auditJobId: job.id } }).catch(() => undefined);
-      await tx.auditJob.delete({ where: { id: job.id } });
-    }).catch(() => undefined);
-    if ((await audits(id)).length === 0) {
-      await run([id]);
-      expect(await audits(id)).toHaveLength(0);
-      expect((await item(id, "2026-12-31"))?.outcome).toBe("OPENED");
-    }
+    // Rollover opened it as the company's Manager, so that Manager can undo it today (nothing has been done on it).
+    // (The job record is stamped with the real clock, so Undo is asked at the real "today".)
+    const undone = await undoOpenedJob(manager, "audit", job.id);
+    expect(undone).toMatchObject({ ok: true });
+    expect(await audits(id)).toHaveLength(0);
+    expect(await run([id])).toMatchObject({ ok: true, run: { opened: 0 } });
+    expect(await audits(id)).toHaveLength(0);
+    expect((await item(id, "2026-12-31"))?.outcome).toBe("OPENED");
   });
 
   it("FP-03/04: older unfinished periods keep their recorded team when rollover opens the next period with a plan", async () => {
@@ -353,5 +353,55 @@ describe("concurrency, recovery and duplicate prevention (database)", { timeout:
     const of = (end: string) => teams.filter((t) => t.period.endsOn.toISOString().slice(0, 10) === end).at(-1);
     expect(of("2025-12-31")?.seniorId).toBe(senior.id);
     expect(of("2026-12-31")?.seniorId).toBe(senior2.id);
+  });
+});
+
+describe("switching rollover off stops further openings (database)", { timeout: 120000 }, () => {
+  it("RO-01: switched off in the middle of a run, no further period is opened and the run says it stopped", async () => {
+    const ids = await Promise.all([company(), company(), company(), company()]);
+    let switched = false;
+    const result = await runRollover({
+      now: NOW,
+      clientIds: ids,
+      afterUnit: async (done) => {
+        if (done === 1) {
+          await setSettings({ rolloverActivationDate: "" });
+          switched = true;
+        }
+      },
+    });
+    await setSettings({ rolloverActivationDate: "2026-12-01" });
+    expect(switched).toBe(true);
+    expect(result).toMatchObject({ ok: true, run: { opened: 1, stopped: true } });
+    const total = (await Promise.all(ids.map(async (id) => (await audits(id)).length))).reduce((a, b) => a + b, 0);
+    expect(total).toBe(1);
+    expect(await db.rolloverRun.count({ where: { status: "RUNNING" } })).toBe(0);
+    // Switched back on, the next run carries on with the rest, once each.
+    expect(await runRollover({ now: NOW, clientIds: ids })).toMatchObject({ ok: true, run: { opened: 3 } });
+  });
+
+  it("RO-01: a unit that starts after the switch-off does nothing, even if the list was read while it was on", async () => {
+    const id = await company();
+    const runRow = await db.rolloverRun.create({ data: { leaseUntil: new Date(NOW.getTime() + 60_000), forDay: new Date("2027-01-05T00:00:00Z"), status: "COMPLETED", finishedAt: new Date() } });
+    await setSettings({ rolloverActivationDate: "" });
+    const outcome = await db.$transaction((tx) => activateUnit(tx, { clientId: id, periodEnd: "2026-12-31", service: "AUDIT" }, runRow.id, NOW));
+    await setSettings({ rolloverActivationDate: "2026-12-01" });
+    expect(outcome).toBe("STOPPED");
+    expect(await audits(id)).toHaveLength(0);
+    expect(await item(id, "2026-12-31")).toBeNull();
+  });
+
+  it("RO-01: a switch-off saved while a unit is in flight waits for that unit, and nothing opens afterwards", async () => {
+    const ids = await Promise.all([company(), company()]);
+    const inflight = runRollover({ now: NOW, clientIds: ids });
+    // Saved at the same moment as the run; whichever order, no unit opens after the switch-off is committed.
+    const off = setSettings({ rolloverActivationDate: "" });
+    await Promise.all([inflight, off]);
+    const countAtOff = (await Promise.all(ids.map(async (id) => (await audits(id)).length))).reduce((a, b) => a + b, 0);
+    await runRollover({ now: NOW, clientIds: ids }).catch(() => undefined);
+    const countAfter = (await Promise.all(ids.map(async (id) => (await audits(id)).length))).reduce((a, b) => a + b, 0);
+    await setSettings({ rolloverActivationDate: "2026-12-01" });
+    expect(countAfter).toBe(countAtOff);
+    expect(countAfter).toBeLessThanOrEqual(2);
   });
 });

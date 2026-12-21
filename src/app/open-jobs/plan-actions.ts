@@ -57,5 +57,5 @@ export async function runRolloverAction(...rest: [FormState, FormData]): Promise
   if (!result.ok) return { ok: false, error: result.error };
   revalidatePath("/open-jobs");
   const r = result.run;
-  return { ok: true, message: `Run finished: ${r.opened} opened, ${r.held} held for a decision, ${r.skipped} skipped, ${r.failed} failed.${r.recoveredRunId ? " An earlier interrupted run was recovered." : ""}` };
+  return { ok: true, message: `Run finished: ${r.opened} opened, ${r.held} held for a decision, ${r.skipped} skipped, ${r.failed} failed.${r.stopped ? " Rollover was switched off, so the run stopped early." : ""}${r.recoveredRunId ? " An earlier interrupted run was recovered." : ""}` };
 }

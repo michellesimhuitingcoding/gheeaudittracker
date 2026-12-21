@@ -36,7 +36,7 @@ type Result = Exclude<FormState, null>;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const asDate = (value: string) => new Date(`${value}T00:00:00Z`);
 
-export type RunSummary = { id: string; opened: number; held: number; skipped: number; failed: number; recoveredRunId: string | null };
+export type RunSummary = { id: string; opened: number; held: number; skipped: number; failed: number; recoveredRunId: string | null; stopped: boolean };
 export type RunResult = { ok: true; run: RunSummary } | { ok: false; error: string };
 
 class Held extends Error {}
@@ -67,12 +67,14 @@ export function isDue(periodEnd: string, service: Service, today: string, rules:
 }
 
 // `clientIds` limits a run to those companies: for a staged pilot, and for tests.
-export async function runRollover(options: { startedById?: string | null; now?: Date; clientIds?: string[] } = {}): Promise<RunResult> {
+// `afterUnit` is a hook for tests: it runs after each unit, so a switch-off can be tried in the middle of a run.
+export async function runRollover(options: { startedById?: string | null; now?: Date; clientIds?: string[]; afterUnit?: (done: number) => Promise<void> } = {}): Promise<RunResult> {
   const now = options.now ?? new Date();
   const today = todayInMyt(now);
   const settings = await getSettings();
   if (!settings.rolloverActivationDate) return { ok: false, error: "Automatic rollover is switched off. Nothing was opened." };
-  const rules = { activationDate: settings.rolloverActivationDate, auditLeadDays: settings.rolloverAuditLeadDays, taxLeadDays: settings.rolloverTaxLeadDays };
+  const rulesOf = (values: typeof settings) => ({ activationDate: values.rolloverActivationDate, auditLeadDays: values.rolloverAuditLeadDays, taxLeadDays: values.rolloverTaxLeadDays });
+  let rules = rulesOf(settings);
 
   // One run at a time: the advisory lock makes "is a run active?" and "start one" a single step.
   const started = await db.$transaction(async (tx) => {
@@ -87,11 +89,25 @@ export async function runRollover(options: { startedById?: string | null; now?: 
   const runId = started.id;
 
   const counts = { opened: 0, held: 0, skipped: 0, failed: 0 };
+  let stopped = false;
+  let done = 0;
   const candidates = (await rolloverCandidates(now)).flatMap((c) => c.missing.map((service) => ({ clientId: c.clientId, periodEnd: c.periodEnd, service }))).filter((u) => (!options.clientIds || options.clientIds.includes(u.clientId)) && isDue(u.periodEnd, u.service, today, rules));
   const ledger = await db.rolloverItem.findMany({ where: { clientId: { in: [...new Set(candidates.map((c) => c.clientId))] } }, select: { clientId: true, periodEnd: true, service: true, outcome: true } });
   const settled = new Set(ledger.filter((i) => ["OPENED", "ALREADY_OPEN", "SUPPRESSED"].includes(i.outcome)).map((i) => `${i.clientId}|${iso(i.periodEnd)}|${i.service}`));
 
   for (const unit of candidates) {
+    // Switching rollover off takes effect at once, even in the middle of a run: the settings are read again before every unit, and again
+    // inside the unit's own transaction. A change of start date or lead time also applies from the next unit.
+    const fresh = await getSettings();
+    if (!fresh.rolloverActivationDate) {
+      stopped = true;
+      break;
+    }
+    rules = rulesOf(fresh);
+    if (!isDue(unit.periodEnd, unit.service, today, rules)) {
+      counts.skipped += 1;
+      continue;
+    }
     if (settled.has(`${unit.clientId}|${unit.periodEnd}|${unit.service}`)) {
       counts.skipped += 1;
       continue;
@@ -101,6 +117,10 @@ export async function runRollover(options: { startedById?: string | null; now?: 
     if (lease.count === 0) break;
     try {
       const outcome = await db.$transaction(async (tx) => activateUnit(tx, unit, runId, now));
+      if (outcome === "STOPPED") {
+        stopped = true;
+        break;
+      }
       counts[outcome === "OPENED" ? "opened" : outcome === "HELD" ? "held" : "skipped"] += 1;
     } catch (error) {
       if (error instanceof Held) {
@@ -117,18 +137,24 @@ export async function runRollover(options: { startedById?: string | null; now?: 
         counts.failed += 1;
       }
     }
+    done += 1;
+    await options.afterUnit?.(done);
   }
 
   await db.$transaction(async (tx) => {
     await tx.rolloverRun.updateMany({ where: { id: runId, status: "RUNNING" }, data: { status: "COMPLETED", finishedAt: new Date(), ...counts } });
-    await recordAudit(tx, { action: "ROLLOVER_RUN", actorId: options.startedById ?? null, entityType: "RolloverRun", entityId: runId, changes: { ...counts, recoveredRunId: started.recoveredRunId } });
+    await recordAudit(tx, { action: "ROLLOVER_RUN", actorId: options.startedById ?? null, entityType: "RolloverRun", entityId: runId, changes: { ...counts, recoveredRunId: started.recoveredRunId, ...(stopped ? { stopped: "rollover was switched off during the run" } : {}) } });
   });
-  return { ok: true, run: { id: runId, ...counts, recoveredRunId: started.recoveredRunId } };
+  return { ok: true, run: { id: runId, ...counts, recoveredRunId: started.recoveredRunId, stopped } };
 }
 
 // One unit, in the caller's transaction. Exported so tests can prove the checks read the database inside the transaction.
-export async function activateUnit(tx: Prisma.TransactionClient, unit: Unit, runId: string, now: Date): Promise<"OPENED" | "HELD" | "ALREADY_OPEN"> {
+export async function activateUnit(tx: Prisma.TransactionClient, unit: Unit, runId: string, now: Date): Promise<"OPENED" | "HELD" | "ALREADY_OPEN" | "STOPPED"> {
   await lockClient(tx, unit.clientId);
+  // The switch is read inside this transaction under a share lock: a switch-off being saved waits for this unit to finish, and a unit
+  // that starts after the switch-off commits sees it and does nothing.
+  const [switchRow] = await tx.$queryRaw<{ on: boolean }[]>`SELECT COALESCE(NULLIF(values->>'rolloverActivationDate', ''), '') <> '' AS "on" FROM "FirmSettings" WHERE id = 'firm' FOR SHARE`;
+  if (!switchRow?.on) return "STOPPED";
   const existing = await tx.rolloverItem.findUnique({ where: { clientId_periodEnd_service: { clientId: unit.clientId, periodEnd: asDate(unit.periodEnd), service: unit.service } }, select: { outcome: true } });
   if (existing && ["OPENED", "ALREADY_OPEN", "SUPPRESSED"].includes(existing.outcome)) return "ALREADY_OPEN";
 

@@ -133,6 +133,8 @@ model Staff {
   remarkRequests RemarkRequest[] @relation("RemarkRequester")
   jobPlansAuthorised    JobPlan[]              @relation("JobPlanAuthorisedBy")
   jobPlansWithdrawn     JobPlan[]              @relation("JobPlanWithdrawnBy")
+  otClaimsAbout OtClaimCheck[] @relation("OtClaimSubject")
+  otClaimsChecked OtClaimCheck[] @relation("OtClaimChecker")
 }
 
 // "Forgot password?" asks the Master Admin for a reset. Closed when the
@@ -1554,4 +1556,33 @@ model RolloverItem {
   @@unique([clientId, periodEnd, service])
   @@index([outcome])
   @@index([runId])
+}
+
+enum OtCheckStatus {
+  MATCH
+  MISMATCH
+}
+
+// A Manager's check of one person's logged overtime hours for a month against the overtime claim the person made by hand.
+// Hours only: no pay, rates or approval. A check is a snapshot; if the logged hours change afterwards it shows as out of date.
+model OtClaimCheck {
+  id            String        @id @default(cuid())
+  staffId       String
+  staff         Staff         @relation("OtClaimSubject", fields: [staffId], references: [id], onDelete: Restrict)
+  // First day of the month checked.
+  month         DateTime      @db.Date
+  claimedHours  Decimal       @db.Decimal(6, 2)
+  loggedHours   Decimal       @db.Decimal(6, 2)
+  auditHours    Decimal       @db.Decimal(6, 2)
+  taxHours      Decimal       @db.Decimal(6, 2)
+  status        OtCheckStatus
+  claimRef      String?
+  note          String?
+  // A fingerprint of the entries that made up loggedHours, so a later edit, delete or unlock is noticed.
+  fingerprint   String
+  checkedById   String
+  checkedBy     Staff         @relation("OtClaimChecker", fields: [checkedById], references: [id], onDelete: Restrict)
+  checkedAt     DateTime      @default(now())
+
+  @@index([staffId, month, checkedAt])
 }

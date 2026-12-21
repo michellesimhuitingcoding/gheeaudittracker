@@ -233,6 +233,9 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             + Log Entry
           </a>
         )}
+        <Link href="/timesheet/overtime" className="font-semibold text-cobalt underline">
+          Monthly overtime
+        </Link>
       </div>
 
       <div className="flex flex-wrap items-end gap-4 text-sm">

@@ -56,6 +56,8 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 const iso = (date: Date | null) => (date ? date.toISOString().slice(0, 10) : null);
 const FLAG_TONE: Record<Flag, "alert" | "gold" | "cobalt"> = { red: "alert", amber: "gold", green: "cobalt" };
 
+const FYE_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
 async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const raw = await searchParams;
   const viewer = await requireStaff();
@@ -65,6 +67,9 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const pageNo = Math.max(1, Math.min(500, Number.parseInt(first(raw.page) ?? "1", 10) || 1));
   const detail = parseDetailFilters({ service: first(raw.service), period: first(raw.period), stage: first(raw.stage), preaudit: first(raw.preaudit), form: first(raw.form), secretarial: first(raw.secretarial) });
   const pic = first(raw.pic)?.slice(0, 40) || undefined;
+  // Company year end by month (1 to 12): every company whose financial year ends in that month, whatever job or period it has open.
+  const fyeRaw = Number.parseInt(first(raw.fye) ?? "", 10);
+  const fye = fyeRaw >= 1 && fyeRaw <= 12 ? fyeRaw : 0;
   // Managers and Partners see their own portfolio. Admin and Master Admin have none, so they see all.
   // C4: every Partner monitors the whole firm. "Own portfolio" narrows it to the Partner's own clients.
   const ownOnly = viewer.role === "PARTNER" && first(raw.own) === "1";
@@ -178,7 +183,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const pics = [...new Map(all.filter((row) => row.client.seniorId).map((row) => [row.client.seniorId!, row.client.senior?.name ?? ""])).entries()].sort(
     (a, b) => a[1].localeCompare(b[1]),
   );
-  const inPic = all.filter((row) => (!pic || row.client.seniorId === pic) && matchesDetail(detail, row.facts));
+  const inPic = all.filter((row) => (!pic || row.client.seniorId === pic) && (!fye || row.client.fyeMonth === fye) && matchesDetail(detail, row.facts));
   const rows = inPic
     .filter((row) => matchesMonitorFilter(filter, row))
     .sort((a, b) => byUrgency({ ...a, name: a.client.name, daysInStage: a.audit?.daysInStage ?? 0 }, { ...b, name: b.client.name, daysInStage: b.audit?.daysInStage ?? 0 }));
@@ -197,11 +202,12 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const urgent = rows.filter((row) => row.flag === "red").length;
   const detailQuery = (over: Partial<typeof detail> = {}) => {
     const merged = { ...detail, ...over };
-    return (["service", "period", "stage", "preaudit", "form", "secretarial"] as const).filter((k) => merged[k] && !(k === "service" && merged[k] === "all")).map((k) => `&${k}=${merged[k]}`).join("");
+    return (["service", "period", "stage", "preaudit", "form", "secretarial"] as const).filter((k) => merged[k] && !(k === "service" && merged[k] === "all")).map((k) => `&${k}=${merged[k]}`).join("") + (fye ? `&fye=${fye}` : "");
   };
   const href = (key: string) => `/monitor?filter=${key}${pic ? `&pic=${pic}` : ""}${ownOnly ? "&own=1" : ""}${detailQuery()}`;
   // Options for the period filter come from the jobs listed, so a company with two periods in one year shows both.
   const periodOptions = [...new Set(all.flatMap((row) => [...row.facts.audits.map((a) => a.periodEnd), ...row.facts.taxes.map((t) => t.periodEnd)]).filter((x): x is string => !!x))].sort().reverse();
+  const fyeOptions = [...new Set(all.map((row) => row.client.fyeMonth))].sort((a, b) => a - b);
   const formOptions = [...new Set(all.flatMap((row) => row.facts.taxes.map((t) => t.form)))].sort();
   const stageOptions = [...new Set(all.flatMap((row) => row.facts.audits.map((a) => a.stage)).filter((x): x is NonNullable<typeof x> => !!x))];
   // Each company counts once, whatever its periods, services, Managers or staff.
@@ -253,6 +259,17 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
         <input type="hidden" name="filter" value={filter} />
         {ownOnly && <input type="hidden" name="own" value="1" />}
         {detail.service !== "all" && <input type="hidden" name="service" value={detail.service} />}
+        <label className="flex flex-col gap-1 text-navy">
+          Company year end
+          <select name="fye" defaultValue={fye ? String(fye) : ""} className={`${inputClass} !w-44`}>
+            <option value="">All year ends</option>
+            {fyeOptions.map((month) => (
+              <option key={month} value={month}>
+                {FYE_MONTHS[month - 1]}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="flex flex-col gap-1 text-navy">
           Financial period (year end)
           <select name="period" defaultValue={detail.period} className={`${inputClass} !w-44`}>
@@ -326,7 +343,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
         <p>
           <span className="font-semibold">{totals.companies}</span> {totals.companies === 1 ? "company" : "companies"} listed, each counted once ({totals.auditPeriods} open audit {totals.auditPeriods === 1 ? "period" : "periods"}, {totals.taxObligations} open tax{" "}
           {totals.taxObligations === 1 ? "obligation" : "obligations"}). {urgent > 0 && <strong className="text-alert">{urgent} need{urgent === 1 ? "s" : ""} attention (listed first). </strong>}{totals.complete} complete · {totals.outstanding} with obligations outstanding · {totals.notRecorded} with information not recorded.
-          {hasDetailFilters(detail) && (
+          {(hasDetailFilters(detail) || fye > 0) && (
             <>
               {" "}
               <Link href={`/monitor?filter=${filter}${pic ? `&pic=${pic}` : ""}${ownOnly ? "&own=1" : ""}`} className="font-semibold text-cobalt underline">
