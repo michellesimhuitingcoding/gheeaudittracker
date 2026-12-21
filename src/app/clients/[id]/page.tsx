@@ -1,3 +1,4 @@
+import { ambiguousYears, fyLabel } from "@/lib/periods/label";
 import { TimesheetLockButton } from "../../jobs/job-forms";
 import { changePaymentStatusAction, setClientRemovedAction } from "../actions";
 import { PaymentStatusForm } from "./payment-form";
@@ -96,10 +97,12 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
       ...remarkInclude,
       taxJobs: { orderBy: [{ periodEnd: "desc" }, { form: "asc" }], select: { id: true, form: true, title: true, periodEnd: true, stage: true, dueDate: true, submittedOn: true, taxPaidOn: true, mitrsUploadedAt: true } },
       auditJobs: {
-        orderBy: { year: "desc" },
+        orderBy: [{ year: "desc" }, { period: { endsOn: "desc" } }],
         select: {
           id: true,
           year: true,
+          clientId: true,
+          period: { select: { endsOn: true } },
           stage: true,
           createdAt: true,
           checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
@@ -110,7 +113,11 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   });
   if (!client) notFound();
   if (isSecretarialRole(viewer.role) && !(await secretarialMaySeeClient(client.id))) notFound();
+  const ambiguous = await ambiguousYears();
   const assignedStaffIds = client.assignedStaff.map((row) => row.staffId);
+  // The standing team only, for the form: people kept on for an older unfinished job are not saved as part of it.
+  const standingStaffIds = client.assignedStaff.filter((row) => !row.retainedForPeriodId).map((row) => row.staffId);
+  const olderJobStaff = client.assignedStaff.filter((row) => row.retainedForPeriodId).map((row) => row.staff.name);
   // Everyone sees every client in full, read-only. Only the client's team works on its jobs.
 
   // Secretarial read a company's details for their filings, and nothing of its jobs, notes, payment or progress.
@@ -145,7 +152,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
                 .map((job) => (
                   <li key={job.id}>
                     <Link href={`/jobs/${job.id}`} className="font-medium text-navy underline hover:text-cobalt">
-                      Audit FY {job.year}
+                      Audit {fyLabel(job, ambiguous)}
                     </Link>{" "}
                     · {stageLabel(job.stage)}
                   </li>
@@ -168,11 +175,12 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   const endActions = Object.fromEntries(managerCard.terms.filter((term) => term.state !== "ended").map((term) => [term.staffId, endJointManagerAction.bind(null, client.id, term.staffId)]));
   const commercial = await loadCommercial(viewer, { ...withJoint(client), assignedStaffIds });
   const periods = await periodsOf(client.id);
+
   const canConfirmPeriods = await canConfirmPeriod(viewer, client.id);
   // Pre-fill the sales form with the company's most recently ended recorded period (its real start when known), else the usual twelve months.
   const lastPeriod = periods.find((row) => row.endsOn <= todayInMyt());
   const period = lastPeriod ? { start: lastPeriod.startsOn ?? twelveMonthsTo(lastPeriod.endsOn), end: lastPeriod.endsOn } : defaultPeriod(client.fyeDay, client.fyeMonth);
-  const people = editable ? await clientPeopleOptions({ ...client, signingPartnerIds, assignedStaffIds }) : null;
+  const people = editable ? await clientPeopleOptions({ ...client, signingPartnerIds, assignedStaffIds: standingStaffIds }) : null;
   return (
     <div className="flex max-w-5xl flex-col gap-6">
       <ClientTabs
@@ -246,7 +254,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
             ...client,
             incorporationDate: dateOnly(client.incorporationDate),
             signingPartnerIds,
-            assignedStaffIds,
+            assignedStaffIds: standingStaffIds,
           }}
           people={people!}
           auditFirms={await auditFirmOptions(client.auditFirmId)}
@@ -282,7 +290,8 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <Detail label="Person in charge" value={client.senior?.name} />
           <Detail label="Secretarial" value={client.secretarial?.name} />
           <Detail label="Secretarial firm (not us)" value={client.secretarialFirm} />
-          <Detail label="Assigned staff" value={client.assignedStaff.map((row) => row.staff.name).join(", ")} />
+          <Detail label="Assigned staff" value={client.assignedStaff.filter((row) => !row.retainedForPeriodId).map((row) => row.staff.name).join(", ")} />
+          {olderJobStaff.length > 0 && <Detail label="Still working an older job" value={olderJobStaff.join(", ")} />}
           <Detail label="Services" value={client.services.map((service) => SERVICE_LABELS[service]).join(", ")} />
           <Detail label="Status" value={CLIENT_STATUS_LABELS[client.status]} />
           <Detail label="Payment status" value={PAYMENT_STATUS_LABELS[client.paymentStatus]} />
@@ -379,7 +388,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
             {client.auditJobs.map((job) => (
               <li key={job.id} className="flex flex-wrap items-center gap-2 py-2">
                 <Link href={`/jobs/${job.id}`} className="font-medium text-navy underline">
-                  FY {job.year}
+                  {fyLabel(job, ambiguous)}
                 </Link>
                 <StatusPill tone={stageTone(job.stage)}>{stageLabel(job.stage)}</StatusPill>
                 <ActivityBadge

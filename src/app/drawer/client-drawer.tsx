@@ -89,8 +89,8 @@ export async function ClientDrawer({
   const secretarial = isSecretarialRole(viewer.role);
   const request = secretarial ? { ...parsed, tab: "details" as const } : parsed;
   const closeHref = drawerHref(basePath, raw, null);
-  const here = (tab: DrawerTab, year?: number | null) =>
-    drawerHref(basePath, raw, { clientId: request.clientId, year: year ?? request.year, tab });
+  const here = (tab: DrawerTab, year?: number | null, periodEnd?: string | null) =>
+    drawerHref(basePath, raw, { clientId: request.clientId, year: year ?? request.year, periodEnd: year === undefined || year === null ? request.periodEnd : periodEnd, tab });
 
   const client = await db.client.findUnique({
     where: { id: request.clientId },
@@ -110,8 +110,9 @@ export async function ClientDrawer({
       assignedStaff: { select: { staffId: true, staff: { select: { name: true, role: true } } } },
       signingPartners: { select: { partnerId: true, partner: { select: { name: true } } } },
       auditJobs: {
-        orderBy: { year: "desc" },
+        orderBy: [{ year: "desc" }, { period: { endsOn: "desc" } }],
         include: {
+          period: { select: { endsOn: true } },
           stageChanges: { orderBy: { at: "desc" }, include: { by: { select: { name: true } } } },
           checkIns: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
         },
@@ -151,7 +152,11 @@ export async function ClientDrawer({
     return shell("Client not found", null, <p className="p-5 text-sm text-navy/80">This client no longer exists.</p>);
   }
 
-  const job = request.year ? client.auditJobs.find((candidate) => candidate.year === request.year) : client.auditJobs[0];
+  const job = request.periodEnd
+    ? client.auditJobs.find((candidate) => candidate.period?.endsOn.toISOString().slice(0, 10) === request.periodEnd)
+    : request.year
+      ? client.auditJobs.find((candidate) => candidate.year === request.year)
+      : client.auditJobs[0];
   const now = new Date();
 
   const tabs = (
@@ -246,7 +251,7 @@ export async function ClientDrawer({
               {client.auditJobs.map((candidate) => (
                 <Link
                   key={candidate.id}
-                  href={here("progress", candidate.year)}
+                  href={here("progress", candidate.year, client.auditJobs.filter((other) => other.year === candidate.year).length > 1 ? candidate.period?.endsOn.toISOString().slice(0, 10) : null)}
                   aria-current={candidate.id === job.id ? "page" : undefined}
                   className={
                     candidate.id === job.id
@@ -254,7 +259,7 @@ export async function ClientDrawer({
                       : "rounded-md border border-line bg-white px-2.5 py-1 text-navy"
                   }
                 >
-                  {candidate.year}
+                  {fyShort(candidate, client.auditJobs)}
                 </Link>
               ))}
             </nav>
@@ -267,7 +272,7 @@ export async function ClientDrawer({
               {despatchPending({ kind: "audit", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt: stageSince }) && <DespatchFlag />}
             </div>
             <Link href={`/jobs/${job.id}`} className="self-start text-sm font-semibold text-cobalt underline">
-            Audit job FY {job.year}
+            Audit job FY {fyShort(job, client.auditJobs)}
           </Link>
             <Link href={`/jobs/${job.id}#action`} className="self-start text-sm font-semibold text-cobalt underline">
               Go to Move stage
@@ -366,7 +371,7 @@ export async function ClientDrawer({
         <div className="flex flex-col gap-5 p-5">
           <section className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/80">
-              Hours on FY {job.year} (Work and Overtime)
+              Hours on FY {fyShort(job, client.auditJobs)} (Work and Overtime)
             </h3>
             <p className="text-2xl font-semibold text-navy">{total} h</p>
             {visible.length > 0 && (
@@ -424,4 +429,10 @@ export async function ClientDrawer({
       </div>
     </>,
   );
+}
+
+// The year, or the year with its year end when the company has two audits in that year.
+function fyShort(job: { year: number; period?: { endsOn: Date } | null }, all: { year: number }[]) {
+  const same = all.filter((other) => other.year === job.year).length > 1;
+  return same && job.period ? `${job.year} (year end ${job.period.endsOn.toISOString().slice(0, 10).split("-").reverse().join("/")})` : String(job.year);
 }

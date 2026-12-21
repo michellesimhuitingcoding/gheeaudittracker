@@ -29,6 +29,8 @@ export type WorkloadJob = {
   clientId: string;
   clientName: string;
   year: number;
+  // The job's name for a screen when the year alone is not exact (two periods in one calendar year).
+  fy?: string;
   stage: AuditStage | null;
   daysInStage: number;
   ownerId: string;

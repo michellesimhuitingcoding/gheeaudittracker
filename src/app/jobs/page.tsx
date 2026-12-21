@@ -1,3 +1,4 @@
+import { ambiguousYears, fyLabel } from "@/lib/periods/label";
 import { despatchPending } from "@/lib/jobs/despatch-flag";
 import { JOINT_NOW, isManagerOf } from "@/lib/clients/manager-of";
 import type { Metadata } from "next";
@@ -57,6 +58,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
   // Secretarial get a simple list of their own, not the board.
   if (isSecretarialRole(viewer.role)) return <SecretarialJobs viewer={viewer} filter={typeof raw.secretarial === "string" ? raw.secretarial : ""} />;
 
+  const ambiguous = await ambiguousYears();
   const [rows, managers, seniors] = await Promise.all([
     db.auditJob.findMany({
       // Archived audits are off the board; they stay on the client's page.
@@ -68,6 +70,8 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
       select: {
         id: true,
         year: true,
+        clientId: true,
+        period: { select: { endsOn: true } },
         stage: true,
         createdAt: true,
         despatchedAt: true,
@@ -140,10 +144,11 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
     cards: columns.get(key)!.map((job) => ({
       id: job.id,
       clientId: job.client.id,
-      href: drawerHref("/jobs", { ...raw, view }, { clientId: job.client.id, year: job.year }),
+      href: drawerHref("/jobs", { ...raw, view }, { clientId: job.client.id, year: job.year, periodEnd: ambiguous.has(`${job.clientId}|${job.year}`) ? job.period?.endsOn.toISOString().slice(0, 10) : null }),
       name: job.client.name,
       closure: job.client.closureCase,
       year: job.year,
+      fy: fyLabel(job, ambiguous),
       people: `${picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name), "No PIC")} / ${job.client.manager?.name ?? "No Manager"}`,
       days: job.daysInStage,
       despatchNotDone: despatchPending({ kind: "audit", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt: job.stageChanges[0]?.at ?? job.createdAt }),

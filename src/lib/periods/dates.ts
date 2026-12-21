@@ -38,3 +38,14 @@ export const PERIOD_SOURCE_LABELS: Record<PeriodSource, string> = {
   CLIENT_CONFIRMATION: "Client's written confirmation",
   OTHER: "Other (explain below)",
 };
+
+// Which financial period a calendar-year return (Form E, EA, BE, M, CP58) is reported and billed with. A return of a
+// calendar year has its own identity: the calendar year. It sits with the company's financial period when exactly one
+// period ends in that year (the usual case). When two or more do (after a change of year end) or none does, it is
+// reported and billed on its own as "CY-<year>", so it is never charged twice or with the wrong period.
+export const calendarYearKey = (year: number) => `CY-${year}`;
+export const isCalendarYearKey = (key: string) => /^CY-\d{4}$/.test(key);
+export function calendarYearOwner(year: number, periodEnds: readonly string[]): string {
+  const inYear = periodEnds.filter((end) => Number(end.slice(0, 4)) === year);
+  return inYear.length === 1 ? inYear[0] : calendarYearKey(year);
+}

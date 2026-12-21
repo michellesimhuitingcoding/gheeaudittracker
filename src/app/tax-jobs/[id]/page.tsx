@@ -107,6 +107,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
   const billWaiting = (await db.timeBilling.count({ where: { taxJobId: job.id, billedAt: null } })) > 0;
 
   const team = teamOf(job.client);
+  const standingStaffIds = job.client.assignedStaff.filter((row) => !row.retainedForPeriodId).map((row) => row.staffId);
   // Everyone can read a tax job. Only the client's team moves it or adds notes.
   const canWork = canViewClient(viewer, { ...withJoint(job.client), assignedStaffIds: team.assignedStaffIds });
   const skip = skipsPartnerReview(job.form, job.client.entityType);
@@ -124,10 +125,10 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
   });
   const asManager = canCreateAuditJob(viewer, job.client);
   const people = asManager || canAddAssistingStaff(viewer, job.client)
-    ? await clientPeopleOptions({ ...job.client, signingPartnerIds: team.signingPartnerIds, assignedStaffIds: team.assignedStaffIds })
+    ? await clientPeopleOptions({ ...job.client, signingPartnerIds: team.signingPartnerIds, assignedStaffIds: standingStaffIds })
     : null;
   const teamChoice = people
-    ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds: team.assignedStaffIds, assistOnly: !asManager }
+    ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds: standingStaffIds, assistOnly: !asManager }
     : null;
   const finished = isTaxJobFinished(job);
   const currentIndex = stages.indexOf(job.stage);

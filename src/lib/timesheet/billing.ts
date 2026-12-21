@@ -1,3 +1,5 @@
+import { jobFyLabel } from "@/lib/periods/label";
+import { isCalendarYearKey } from "@/lib/periods/dates";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
@@ -36,7 +38,7 @@ async function findJob(tx: Tx, target: BillingTarget) {
   } as const;
   if ("jobId" in target) {
     const job = await tx.auditJob.findUnique({ where: { id: target.jobId }, select: { ...select, year: true } });
-    return job && { ...job, name: `FY ${job.year}` };
+    return job && { ...job, name: await jobFyLabel(tx, target.jobId) };
   }
   const job = await tx.taxJob.findUnique({ where: { id: target.taxJobId }, select: { ...select, form: true, title: true, periodEnd: true } });
   return job && { ...job, name: `${job.title || TAX_FORM_LABELS[job.form]} (year end ${formatDate(job.periodEnd)})` };
@@ -113,8 +115,9 @@ export async function sendCompanyBill(
   input: { audit?: unknown; tax?: unknown; auditNoCharge?: unknown; auditReason?: unknown; taxNoCharge?: unknown; taxReason?: unknown },
   now = new Date(),
 ): Promise<Result> {
-  const periodEnd = typeof periodKey === "string" ? periodKey : null;
-  const year = typeof periodKey === "string" ? Number(periodKey.slice(0, 4)) : periodKey;
+  const calendarOnly = typeof periodKey === "string" && isCalendarYearKey(periodKey);
+  const periodEnd = typeof periodKey === "string" && !calendarOnly ? periodKey : null;
+  const year = typeof periodKey === "string" ? Number(calendarOnly ? periodKey.slice(3) : periodKey.slice(0, 4)) : periodKey;
   const auditFree = noCharge(input.auditNoCharge, input.auditReason);
   const taxFree = noCharge(input.taxNoCharge, input.taxReason);
   if (auditFree === "missing") return { ok: false, fieldErrors: { auditReason: ["Give a reason for no charge (at least 3 characters)."] } };
@@ -127,6 +130,9 @@ export async function sendCompanyBill(
   if (audit === null && tax === null) return { ok: false, error: "Enter the amount to bill, or mark it no charge with a reason." };
 
   return db.$transaction(async (tx) => {
+    const inYear = { gte: new Date(`${year}-01-01T00:00:00Z`), lte: new Date(`${year}-12-31T00:00:00Z`) };
+    // A calendar-year return is billed with the company's one period ending in that year, or on its own (CY-year) when there are several or none, so it is never charged twice.
+    const withCalendar = periodEnd !== null && (await tx.financialPeriod.count({ where: { clientId, endsOn: inYear } })) === 1;
     const client = await tx.client.findUnique({
       where: { id: clientId },
       select: {
@@ -134,11 +140,13 @@ export async function sendCompanyBill(
         managerId: true,
         jointManagers: JOINT_NOW,
         partnerId: true,
-        auditJobs: { where: periodEnd ? { period: { endsOn: new Date(`${periodEnd}T00:00:00Z`) } } : { year }, select: { id: true } },
+        auditJobs: { where: calendarOnly ? { id: { in: [] } } : periodEnd ? { period: { endsOn: new Date(`${periodEnd}T00:00:00Z`) } } : { year }, select: { id: true } },
         taxJobs: {
-          where: periodEnd
-            ? { OR: [{ period: { endsOn: new Date(`${periodEnd}T00:00:00Z`) } }, { periodId: null, periodEnd: { gte: new Date(`${year}-01-01`), lte: new Date(`${year}-12-31`) } }] }
-            : { periodEnd: { gte: new Date(`${year}-01-01`), lte: new Date(`${year}-12-31`) } },
+          where: calendarOnly
+            ? { periodId: null, periodEnd: inYear }
+            : periodEnd
+              ? { OR: [{ period: { endsOn: new Date(`${periodEnd}T00:00:00Z`) } }, ...(withCalendar ? [{ periodId: null, periodEnd: inYear }] : [])] }
+              : { periodEnd: { gte: new Date(`${year}-01-01`), lte: new Date(`${year}-12-31`) } },
           orderBy: { createdAt: "asc" },
           select: { id: true, form: true },
         },

@@ -12,7 +12,7 @@ type Tx = Prisma.TransactionClient;
 async function standing(tx: Tx, clientId: string) {
   const client = await tx.client.findUniqueOrThrow({
     where: { id: clientId },
-    select: { managerId: true, seniorId: true, jointManagers: JOINT_NOW, assignedStaff: { select: { staffId: true } } },
+    select: { managerId: true, seniorId: true, jointManagers: JOINT_NOW, assignedStaff: { where: { retainedForPeriodId: null }, select: { staffId: true } } },
   });
   return {
     managerId: client.managerId,
@@ -55,7 +55,11 @@ export async function unfinishedPeriods(tx: Tx, clientId: string, exceptPeriodId
 export async function freezeOpenPeriods(tx: Tx, clientId: string, actorId: string, exceptPeriodId?: string | null): Promise<string[]> {
   const open = await unfinishedPeriods(tx, clientId, exceptPeriodId);
   let recorded = 0;
-  for (const period of open) if (await snapshotTeam(tx, clientId, period.id, "FROZEN", actorId)) recorded += 1;
+  for (const period of open) {
+    // A period that already has a record keeps it: the team an older job was opened or frozen with is not rewritten by a later change.
+    if (await tx.periodTeam.count({ where: { periodId: period.id } })) continue;
+    if (await snapshotTeam(tx, clientId, period.id, "FROZEN", actorId)) recorded += 1;
+  }
   if (recorded > 0) {
     await recordAudit(tx, { action: "PERIOD_TEAM_RECORDED", actorId, entityType: "Client", entityId: clientId, changes: { periodsRecorded: recorded }, detail: "The previous team was recorded for unfinished periods before the standing team changed" });
   }

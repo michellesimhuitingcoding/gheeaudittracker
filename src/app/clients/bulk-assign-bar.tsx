@@ -69,6 +69,10 @@ export function BulkAssignBar({
           <input name="managerChangeReason" required minLength={3} maxLength={200} className={selectClass} />
         </label>
       )}
+      <label className="flex basis-full items-center gap-2 text-sm text-navy">
+        <input type="checkbox" name="moveOlderJobs" />
+        Older unfinished jobs move to the new people too (leave unticked to let the people on them finish them)
+      </label>
       <button type="submit" disabled={pending} className={primaryButtonClass}>
         {pending ? "Saving…" : "Assign"}
       </button>

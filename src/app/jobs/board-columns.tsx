@@ -16,6 +16,7 @@ export type BoardCard = {
   name: string;
   closure: { type: ClosureType; stage: ClosureStage } | null;
   year: number;
+  fy: string;
   people: string;
   days: number;
   // A finished audit whose despatch is not done.
@@ -111,7 +112,7 @@ export function BoardColumns({
                       {card.name} <ClosureBadge closure={card.closure} />
                       {card.sourced && <span className="ml-2 text-xs font-semibold text-gold-ink">Sourced by you</span>}
                     </span>
-                    <span className="rounded border border-line bg-white px-1.5 text-xs text-navy/80">FY {card.year}</span>
+                    <span className="rounded border border-line bg-white px-1.5 text-xs text-navy/80">{card.fy}</span>
                     <span className="w-56 text-xs text-navy/80">{card.people}</span>
                     <StatusPill tone={card.tone}>{card.days}d</StatusPill>
                     {card.despatchNotDone && <DespatchFlag />}

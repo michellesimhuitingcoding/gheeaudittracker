@@ -38,7 +38,7 @@ export async function createClientAction(_prev: FormState, formData: FormData): 
 
 export async function updateClientAction(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  return refresh(await updateClient(actor, id, clientFormValues(formData), { confirmOutstanding: formData.get("confirmOutstanding") === "on", managerChangeReason: formData.get("managerChangeReason") }));
+  return refresh(await updateClient(actor, id, clientFormValues(formData), { confirmOutstanding: formData.get("confirmOutstanding") === "on", managerChangeReason: formData.get("managerChangeReason"), moveOlderJobs: formData.get("moveOlderJobs") === "on" }));
 }
 
 export async function changePaymentStatusAction(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -133,6 +133,7 @@ export async function bulkAssignAction(_prev: FormState, formData: FormData): Pr
       seniorId: bulkValue(formData.get("seniorId")),
       managerId: bulkValue(formData.get("managerId")),
       managerChangeReason: formData.get("managerChangeReason"),
+      moveOlderJobs: formData.get("moveOlderJobs") === "on",
     }),
   );
 }

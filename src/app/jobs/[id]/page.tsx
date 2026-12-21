@@ -126,6 +126,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   const toArchive = job.stage === "DESPATCH" && !job.archivedAt ? await archiveBlockers(job) : [];
   const signingPartnerIds = job.client.signingPartners.map((row) => row.partnerId);
   const assignedStaffIds = job.client.assignedStaff.map((row) => row.staffId);
+  const standingStaffIds = job.client.assignedStaff.filter((row) => !row.retainedForPeriodId).map((row) => row.staffId);
   // Everyone can read a job. Only the client's team can move the stage or add notes.
   const canWork = secretarial || canViewClient(viewer, { ...job.client, assignedStaffIds });
 
@@ -139,9 +140,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   });
   const asManager = canCreateAuditJob(viewer, job.client);
   const people = asManager || canAddAssistingStaff(viewer, job.client)
-    ? await clientPeopleOptions({ ...job.client, signingPartnerIds, assignedStaffIds })
+    ? await clientPeopleOptions({ ...job.client, signingPartnerIds, assignedStaffIds: standingStaffIds })
     : null;
-  const teamChoice = people ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds, assistOnly: !asManager } : null;
+  const teamChoice = people ? { seniors: people.seniors, assignable: people.assignable, seniorId: job.client.seniorId, assignedStaffIds: standingStaffIds, assistOnly: !asManager } : null;
 
   const move = checkStageMove(viewer, job.stage, {
     ...job.client,

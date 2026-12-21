@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { managedBy } from "@/lib/clients/manager-of";
+import { ambiguousYears, fyLabel } from "@/lib/periods/label";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
 
 export type MonthEndRow = {
@@ -7,6 +8,8 @@ export type MonthEndRow = {
   clientId: string;
   client: string;
   year: number;
+  // "FY 2026", with the year end when the company has two audits in that year.
+  fy: string;
   hours: number;
   budgetHours: number | null;
   unratedHours: number;
@@ -31,16 +34,18 @@ export async function monthEndFor(viewerId: string): Promise<MonthEndRow[]> {
     select: {
       id: true,
       year: true,
+      period: { select: { endsOn: true } },
       budgetHours: true,
       client: { select: { id: true, name: true } },
       timesheetEntries: { where: { category: { in: BILLABLE_CATEGORIES.slice() } }, select: { hours: true, staff: { select: { hourlyRate: true } } } },
     },
   });
+  const ambiguous = await ambiguousYears();
   const rows = jobs.map((job): MonthEndRow => {
     const hours = job.timesheetEntries.reduce((sum, entry) => sum + Number(entry.hours), 0);
     const unratedHours = job.timesheetEntries.filter((entry) => entry.staff.hourlyRate === null).reduce((sum, entry) => sum + Number(entry.hours), 0);
     const budgetHours = job.budgetHours === null ? null : Number(job.budgetHours);
-    return { jobId: job.id, clientId: job.client.id, client: job.client.name, year: job.year, hours, budgetHours, unratedHours, status: monthEndStatus(hours, budgetHours) };
+    return { jobId: job.id, clientId: job.client.id, client: job.client.name, year: job.year, fy: fyLabel({ clientId: job.client.id, year: job.year, period: job.period }, ambiguous), hours, budgetHours, unratedHours, status: monthEndStatus(hours, budgetHours) };
   });
   return rows.sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.client.localeCompare(b.client));
 }

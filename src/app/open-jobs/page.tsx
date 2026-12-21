@@ -1,3 +1,4 @@
+import { ambiguousYears, fyLabel } from "@/lib/periods/label";
 import { commercialOverview } from "@/lib/commercial/portfolio";
 import { mayListFees } from "@/lib/commercial/permissions";
 import { figureText } from "@/lib/commercial/rules";
@@ -117,14 +118,15 @@ async function OpenFor({ viewer, clientId, year, rows }: { viewer: { id: string;
     where: { id: clientId },
     include: {
       signingPartners: { select: { partnerId: true } },
-      assignedStaff: { select: { staffId: true } },
-      auditJobs: { orderBy: { year: "desc" }, select: { id: true, year: true, stage: true } },
+      assignedStaff: { select: { staffId: true, retainedForPeriodId: true } },
+      auditJobs: { orderBy: [{ year: "desc" }, { period: { endsOn: "desc" } }], select: { id: true, year: true, clientId: true, period: { select: { endsOn: true } }, stage: true } },
       taxJobs: { orderBy: [{ periodEnd: "desc" }, { form: "asc" }], select: { id: true, form: true, title: true, periodEnd: true, stage: true } },
     },
   });
   if (!client || !canCreateAuditJob(viewer, client)) return null;
 
-  const assignedStaffIds = client.assignedStaff.map((row) => row.staffId);
+  const ambiguous = await ambiguousYears();
+  const assignedStaffIds = client.assignedStaff.filter((row) => !row.retainedForPeriodId).map((row) => row.staffId);
   const people = await clientPeopleOptions({ ...client, signingPartnerIds: client.signingPartners.map((row) => row.partnerId), assignedStaffIds });
   const audited = isAuditable(client);
   const hasTax = client.services.includes("TAX");
@@ -170,7 +172,7 @@ async function OpenFor({ viewer, clientId, year, rows }: { viewer: { id: string;
         <Card title="Jobs already open">
           <ul className="flex flex-col divide-y divide-line text-sm">
             {[
-              ...client.auditJobs.map((job) => ({ id: job.id, href: `/jobs/${job.id}`, label: `Audit FY ${job.year}`, stage: stageLabel(job.stage) })),
+              ...client.auditJobs.map((job) => ({ id: job.id, href: `/jobs/${job.id}`, label: `Audit ${fyLabel(job, ambiguous)}`, stage: stageLabel(job.stage) })),
               ...client.taxJobs.map((job) => ({
                 id: job.id,
                 href: `/tax-jobs/${job.id}`,

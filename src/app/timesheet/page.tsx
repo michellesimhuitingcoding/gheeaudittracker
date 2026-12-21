@@ -1,3 +1,4 @@
+import { ambiguousYears, fyLabel } from "@/lib/periods/label";
 import type { Metadata } from "next";
 import { stillOurClient } from "@/lib/clients/working";
 import { openTaxJobWhere } from "@/lib/tax/forms";
@@ -75,10 +76,13 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
   const allowed = isOwn ? timesheetCategories(viewer.role) : [];
 
   const today = todayInMyt();
+  const ambiguous = await ambiguousYears();
   const date = parseDate(search.date, today);
   const jobSelect = {
     id: true,
     year: true,
+    clientId: true,
+    period: { select: { endsOn: true } },
     needsStockCount: true,
     needsCashCount: true,
     needsPpeSighting: true,
@@ -118,7 +122,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
       where: { staffId: subject.id, date: new Date(`${date}T00:00:00Z`) },
       orderBy: { createdAt: "asc" },
       include: {
-        job: { select: { year: true, timesheetLock: true, timeLockedTo: true, client: { select: { name: true } } } },
+        job: { select: { year: true, clientId: true, period: { select: { endsOn: true } }, timesheetLock: true, timeLockedTo: true, client: { select: { name: true } } } },
         taxJob: { select: { ...taxSelect, timesheetLock: true, timeLockedTo: true } },
       },
     }),
@@ -134,7 +138,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
             aiAssisted: true,
             jobId: true,
             taxJobId: true,
-            job: { select: { year: true, client: { select: { name: true } } } },
+            job: { select: { year: true, clientId: true, period: { select: { endsOn: true } }, client: { select: { name: true } } } },
             taxJob: { select: taxSelect },
           },
         })
@@ -163,7 +167,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
   // One job box holds both kinds of job: audit jobs by id, tax jobs as "tax:<id>".
   const auditOption = (job: (typeof jobs)[number]) => ({
     value: job.id,
-    label: `${job.client.name} · FY ${job.year}`,
+    label: `${job.client.name} · ${fyLabel(job, ambiguous)}`,
     group: "Audit Jobs",
     counts: COUNTS.filter((count) => job[count.flag]).map((count) => count.category as string),
   });
@@ -289,7 +293,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
         </div>
       )}
 
-      {view === "week" && <WeekGrid start={start} entries={weekEntries} name={isOwn ? "Your" : `${subject.name}\u2019s`} href={href} />}
+      {view === "week" && <WeekGrid ambiguous={ambiguous} start={start} entries={weekEntries} name={isOwn ? "Your" : `${subject.name}\u2019s`} href={href} />}
 
       {view === "list" && (
       <section className="flex flex-col gap-3">
@@ -311,7 +315,7 @@ async function Timesheet({ searchParams }: { searchParams: Promise<Search> }) {
               <tr key={entry.id}>
                 <td>
                   {entry.job
-                    ? `${entry.job.client.name} · FY ${entry.job.year}`
+                    ? `${entry.job.client.name} · ${fyLabel(entry.job, ambiguous)}`
                     : entry.taxJob
                       ? `${entry.taxJob.client.name} · ${taxJobLabel(entry.taxJob)}`
                       : "—"}
@@ -383,7 +387,7 @@ type WeekEntry = {
   aiAssisted: boolean;
   jobId: string | null;
   taxJobId: string | null;
-  job: { year: number; client: { name: string } } | null;
+  job: { year: number; clientId: string; period?: { endsOn: Date } | null; client: { name: string } } | null;
   taxJob: TaxJobRef | null;
 };
 
@@ -405,7 +409,9 @@ function WeekGrid({
   entries,
   name,
   href,
+  ambiguous,
 }: {
+  ambiguous: ReadonlySet<string>;
   start: string;
   entries: WeekEntry[];
   name: string;
@@ -418,7 +424,7 @@ function WeekGrid({
     const charged = entry.jobId ?? entry.taxJobId;
     const key = charged ? `${charged}:${entry.category}` : entry.category;
     const label = entry.job
-      ? `${entry.job.client.name} · FY ${entry.job.year}`
+      ? `${entry.job.client.name} · ${fyLabel(entry.job, ambiguous)}`
       : entry.taxJob
         ? `${entry.taxJob.client.name} · ${taxJobLabel(entry.taxJob)}`
         : CATEGORY_LABELS[entry.category];

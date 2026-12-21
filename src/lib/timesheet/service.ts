@@ -1,3 +1,4 @@
+import { jobFyLabel } from "@/lib/periods/label";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
@@ -72,7 +73,7 @@ async function loggableJob(
   if (job.timesheetLock !== "OPEN") return { error: LOCKED };
   const sent = await sentForBilling(tx, { jobId }, date);
   if (sent) return { error: sent };
-  return { name: `${job.client.name} · FY ${job.year}` };
+  return { name: `${job.client.name} · ${await jobFyLabel(tx, jobId)}` };
 }
 
 // The same assignment and lock rules for a tax job.
@@ -273,7 +274,7 @@ export async function updateTimesheetEntry(actor: Actor, entryId: string, input:
     const before = {
       date: isoDate(existing.date),
       job: existing.job
-        ? `${existing.job.client.name} · FY ${existing.job.year}`
+        ? `${existing.job.client.name} · ${await jobFyLabel(tx, existing.job.id)}`
         : existing.taxJob
           ? `${existing.taxJob.client.name} · ${taxJobName(existing.taxJob)}`
           : null,
@@ -331,7 +332,7 @@ export async function removeTimesheetEntry(actor: Actor, entryId: string): Promi
       changes: {
         date: isoDate(existing.date),
         job: existing.job
-        ? `${existing.job.client.name} · FY ${existing.job.year}`
+        ? `${existing.job.client.name} · ${await jobFyLabel(tx, existing.job.id)}`
         : existing.taxJob
           ? `${existing.taxJob.client.name} · ${taxJobName(existing.taxJob)}`
           : null,

@@ -25,6 +25,7 @@ import {
 import { db } from "@/lib/db";
 import { notifyAssignedTeam } from "@/lib/notifications/service";
 import type { FormState } from "@/lib/form-state";
+import { afterTeamChange } from "@/lib/periods/access";
 import { pinPeriods } from "@/lib/periods/service";
 import { freezeOpenPeriods } from "@/lib/periods/team";
 import { MANAGER_ROLES, OPERATIONAL_ROLES, PIC_ROLES } from "@/lib/roles";
@@ -271,7 +272,7 @@ export async function changePaymentStatus(actor: Actor, id: string, status: unkn
   });
 }
 
-export async function updateClient(actor: Actor, id: string, input: unknown, options: { confirmOutstanding?: boolean; managerChangeReason?: unknown } = {}): Promise<Result> {
+export async function updateClient(actor: Actor, id: string, input: unknown, options: { confirmOutstanding?: boolean; managerChangeReason?: unknown; moveOlderJobs?: boolean } = {}): Promise<Result> {
   const parsed = clientSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const data = parsed.data;
@@ -296,7 +297,7 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
       if (
         data.managerId !== current.managerId ||
         (data.seniorId ?? null) !== current.seniorId ||
-        [...(data.assignedStaffIds ?? [])].sort().join() !== current.assignedStaff.map((row) => row.staffId).sort().join()
+        [...(data.assignedStaffIds ?? [])].sort().join() !== current.assignedStaff.filter((row) => !row.retainedForPeriodId).map((row) => row.staffId).sort().join()
       ) {
         await freezeOpenPeriods(tx, id, actor.id);
       }
@@ -347,7 +348,8 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
       const before = {
         ...current,
         signingPartnerIds: current.signingPartners.map((row) => row.partnerId),
-        assignedStaffIds: current.assignedStaff.map((row) => row.staffId),
+        // The standing team only: people kept on for an older unfinished period are not shown or saved as part of it.
+        assignedStaffIds: current.assignedStaff.filter((row) => !row.retainedForPeriodId).map((row) => row.staffId),
       };
       const { errors, names } = await checkPeople(tx, data, before);
       if (Object.keys(errors).length > 0) return { ok: false, fieldErrors: errors };
@@ -372,7 +374,7 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
           },
           // People who stay keep the record of who allocated them.
           assignedStaff: {
-            deleteMany: { staffId: { notIn: assignedStaffIds } },
+            deleteMany: { OR: [{ staffId: { notIn: assignedStaffIds } }, { retainedForPeriodId: { not: null } }] },
             create: assignedStaffIds
               .filter((staffId) => !before.assignedStaffIds.includes(staffId))
               .map((staffId) => ({ staffId, allocatedById: actor.id, allocatedAt: new Date() })),
@@ -383,6 +385,7 @@ export async function updateClient(actor: Actor, id: string, input: unknown, opt
         },
       });
       if (data.managerId && data.managerId !== current.managerId) await endJointTermIfNowPrimary(tx, id, data.managerId, actor.id);
+      await afterTeamChange(tx, id, actor.id, options.moveOlderJobs === true);
       await recordAudit(tx, { action: "CLIENT_UPDATED", actorId: actor.id, entityType: "Client", entityId: id, changes: { ...changes, ...(managerReason ? { managerChangeReason: managerReason } : {}) } });
       const added = [
         ...(data.seniorId && data.seniorId !== current.seniorId ? [data.seniorId] : []),

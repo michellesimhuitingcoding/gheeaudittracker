@@ -1,3 +1,4 @@
+import { syncRetainedAccess } from "@/lib/periods/access";
 import { freezeOpenPeriods } from "@/lib/periods/team";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -50,7 +51,8 @@ export async function saveTeam(
 ): Promise<string[]> {
   const seniorId = team.seniorId || null;
   const assigned = [...new Set(team.assignedStaffIds)].filter((id) => id !== seniorId);
-  const before = current.assignedStaff.map((row) => row.staffId);
+  // The standing team only: people kept on for an older unfinished period are not part of it.
+  const before = (await tx.clientAssignedStaff.findMany({ where: { clientId, retainedForPeriodId: null }, select: { staffId: true } })).map((row) => row.staffId);
   const seniorChanged = seniorId !== current.seniorId;
   const assignedChanged = assigned.length !== before.length || assigned.some((id) => !before.includes(id));
   if (!seniorChanged && !assignedChanged) return [];
@@ -60,7 +62,7 @@ export async function saveTeam(
     where: { id: clientId },
     data: {
       ...(seniorChanged && { seniorId, seniorAllocatedById: seniorId ? actorId : null, seniorAllocatedAt: seniorId ? new Date() : null }),
-      ...(assignedChanged && { assignedStaff: { deleteMany: {}, create: assigned.map((staffId) => ({ staffId })) } }),
+      ...(assignedChanged && { assignedStaff: { deleteMany: { OR: [{ retainedForPeriodId: null }, { staffId: { in: assigned } }] }, create: assigned.map((staffId) => ({ staffId })) } }),
     },
   });
   const names = new Map(
@@ -79,5 +81,6 @@ export async function saveTeam(
       ...(assignedChanged && { assignedStaff: { from: list(before), to: list(assigned) } }),
     },
   });
+  await syncRetainedAccess(tx, clientId, actorId);
   return older;
 }

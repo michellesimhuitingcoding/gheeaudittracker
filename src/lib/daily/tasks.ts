@@ -5,6 +5,7 @@ import { backupIfDue } from "@/lib/backup/service";
 import { raiseDeadlineReminders } from "@/lib/notifications/deadlines";
 import { raiseNoUpdateAlerts } from "@/lib/notifications/service";
 import { raiseTaxQuietAlerts } from "@/lib/notifications/tax-quiet";
+import { syncAllRetainedAccess } from "@/lib/periods/access";
 import { deactivateLeavers } from "@/lib/resignation/service";
 import { openDueFormEJobs, raiseRevisionReminders } from "@/lib/tax/service";
 
@@ -25,6 +26,11 @@ export async function runDailyTasks() {
       (await raiseTaxQuietAlerts(new Date(), settings)) +
       (await raiseDeadlineReminders(new Date(), settings));
   const deactivated = await deactivateLeavers();
+  // Access kept for an older unfinished job ends when that job is finished or the person has left.
+  const retained = await syncAllRetainedAccess().catch((error) => {
+    process.emitWarning(`Retained access check failed. ${error}`);
+    return 0;
+  });
   const formE = await openDueFormEJobs();
   const revisions = await raiseRevisionReminders();
   // Last, and never stopping the rest: the office computer's daily copy of the database. A failed one
@@ -35,5 +41,5 @@ export async function runDailyTasks() {
         process.emitWarning(`Backup failed. ${error}`);
         return false;
       });
-  return { raised, deactivated, formE, revisions, backedUp };
+  return { raised, deactivated, retained, formE, revisions, backedUp };
 }

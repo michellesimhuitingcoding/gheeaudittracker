@@ -181,6 +181,8 @@ export async function managersToTell(tx: Pick<Tx, "clientJointManager">, client:
 // including appointments that had not started. The terms are kept, with the end date and reason, so the history shows
 // who was a joint Manager and when.
 export async function endJointTermsOfLeaver(tx: Tx, staffId: string, actorId: string | null): Promise<number> {
+  // Someone kept on for an older unfinished job loses that access with the account.
+  await tx.clientAssignedStaff.deleteMany({ where: { staffId, retainedForPeriodId: { not: null } } });
   const today = todayInMyt();
   const terms = await tx.clientJointManager.findMany({ where: { staffId, ...openTermWhere(today) }, select: { id: true, clientId: true } });
   if (terms.length === 0) return 0;

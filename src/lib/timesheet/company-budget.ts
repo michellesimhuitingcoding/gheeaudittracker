@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { calendarYearOwner, isCalendarYearKey } from "@/lib/periods/dates";
 import { TAX_FORM_LABELS } from "@/lib/tax/forms";
 import { jobTimecost } from "@/lib/timecost/timecost";
 import { BILLABLE_CATEGORIES } from "@/lib/timecost/utilisation";
@@ -50,15 +51,19 @@ export async function companyBudget(clientId: string) {
   ]);
   const keyOfAudit = (job: (typeof audits)[number]) => (job.period ? iso(job.period.endsOn) : `${job.year}-12-31`);
   const keys = new Set<string>([...audits.map(keyOfAudit), ...taxes.flatMap((job) => (job.period ? [iso(job.period.endsOn)] : []))]);
-  const latestInYear = (year: number) => [...keys].filter((key) => Number(key.slice(0, 4)) === year).sort().pop();
-  const keyOfTax = (job: (typeof taxes)[number]) => (job.period ? iso(job.period.endsOn) : (latestInYear(job.periodEnd.getUTCFullYear()) ?? iso(job.periodEnd)));
+  // The company's period ends in each year, from its recorded periods (a calendar-year return is placed against these).
+  const periodEnds = (await db.financialPeriod.findMany({ where: { clientId }, select: { endsOn: true } })).map((row) => iso(row.endsOn));
+  const keyOfTax = (job: (typeof taxes)[number]) => (job.period ? iso(job.period.endsOn) : calendarYearOwner(job.periodEnd.getUTCFullYear(), periodEnds));
   for (const job of taxes) keys.add(keyOfTax(job));
-  const buckets = [...keys].sort().reverse();
+  // Newest year first; within a year the period ends, then the calendar-year returns that stand on their own.
+  const sortKey = (key: string) => (isCalendarYearKey(key) ? `${key.slice(3)}-12-31~` : key);
+  const buckets = [...keys].sort((a, b) => sortKey(b).localeCompare(sortKey(a)));
 
   return buckets.map((periodEnd) => {
-    const year = Number(periodEnd.slice(0, 4));
-    const several = buckets.filter((key) => Number(key.slice(0, 4)) === year).length > 1;
-    const suffix = several ? ` (year end ${dmy(periodEnd)})` : "";
+    const calendarOnly = isCalendarYearKey(periodEnd);
+    const year = Number(calendarOnly ? periodEnd.slice(3) : periodEnd.slice(0, 4));
+    const several = !calendarOnly && buckets.filter((key) => !isCalendarYearKey(key) && Number(key.slice(0, 4)) === year).length > 1;
+    const suffix = calendarOnly ? " (calendar-year returns)" : several ? ` (year end ${dmy(periodEnd)})` : "";
     const audit = audits.filter((job) => keyOfAudit(job) === periodEnd);
     const tax = taxes.filter((job) => keyOfTax(job) === periodEnd);
     const line = (kind: "audit" | "tax", jobs: typeof audit | typeof tax) => {

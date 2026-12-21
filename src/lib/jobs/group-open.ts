@@ -44,7 +44,7 @@ export async function openGroup(actor: Actor, input: { items: GroupItem[]; assig
       continue;
     }
     // Re-read the team each time: an earlier row for the same company may have changed it.
-    const current = await db.client.findUniqueOrThrow({ where: { id: client.id }, select: { seniorId: true, assignedStaff: { select: { staffId: true } } } });
+    const current = await db.client.findUniqueOrThrow({ where: { id: client.id }, select: { seniorId: true, assignedStaff: { where: { retainedForPeriodId: null }, select: { staffId: true } } } });
     const seniorId = item.seniorId || current.seniorId || "";
     const assigned = [...new Set([...current.assignedStaff.map((row) => row.staffId), ...input.assignedStaffIds])].filter((id) => id !== seniorId);
     const result = await openJobs(actor, client.id, {

@@ -1,3 +1,4 @@
+import { afterTeamChange } from "@/lib/periods/access";
 import { freezeOpenPeriods } from "@/lib/periods/team";
 import { z } from "zod";
 import { MANAGER_CHANGE_REASON_ERROR, managerChangeReasonOf, recordManagerChange } from "@/lib/clients/managers";
@@ -21,6 +22,8 @@ export const bulkAssignSchema = z
     clientIds: z.array(z.string().min(1)).min(1, "Choose at least one client.").max(MAX_BULK_CLIENTS),
     seniorId: z.string().min(1).nullable().optional(),
     managerId: z.string().min(1).nullable().optional(),
+    // A deliberate handover: older unfinished jobs move to the new team too. Left off, their people keep working them.
+    moveOlderJobs: z.boolean().optional(),
   })
   .refine((value) => value.seniorId !== undefined || value.managerId !== undefined, {
     message: "Choose a PIC or a Manager to assign.",
@@ -86,6 +89,7 @@ export async function bulkAssignClients(actor: Actor, input: unknown): Promise<R
       if (data.managerId !== undefined && managerReason) await recordManagerChange(tx, actor.id, client.id, client.managerId, data.managerId, managerReason);
       await freezeOpenPeriods(tx, client.id, actor.id);
       await tx.client.update({ where: { id: client.id }, data: { ...data, ...allocation } });
+      await afterTeamChange(tx, client.id, actor.id, parsed.data.moveOlderJobs === true);
       if (data.managerId) await endJointTermIfNowPrimary(tx, client.id, data.managerId, actor.id);
       if (data.seniorId) await tx.clientAssignedStaff.deleteMany({ where: { clientId: client.id, staffId: data.seniorId } });
       await recordAudit(tx, {

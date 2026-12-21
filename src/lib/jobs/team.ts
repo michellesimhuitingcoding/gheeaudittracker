@@ -24,7 +24,7 @@ async function tellManager(tx: Prisma.TransactionClient, actorId: string, client
   });
 }
 
-const withTeam = { include: { client: { include: { assignedStaff: { select: { staffId: true } }, jointManagers: JOINT_NOW } } } } as const;
+const withTeam = { include: { client: { include: { assignedStaff: { select: { staffId: true, retainedForPeriodId: true } }, jointManagers: JOINT_NOW } } } } as const;
 
 // The client's Manager changes who handles the work from an audit or tax job page. It is saved on the client.
 export async function assignJobTeam(actor: Actor, target: { jobId: string } | { taxJobId: string }, input: unknown): Promise<Result> {
@@ -42,7 +42,8 @@ export async function assignJobTeam(actor: Actor, target: { jobId: string } | { 
       const manager = canCreateAuditJob(actor, job.client);
       const pic = !manager && canAddAssistingStaff(actor, job.client);
       if (!manager && !pic) return { ok: false, error: "Only the client's Manager or person in charge can assign staff to this job." };
-      const kept = new Set(job.client.assignedStaff.map((row) => row.staffId));
+      // The standing team only: people kept on for an older unfinished job are not part of what is being edited here.
+      const kept = new Set(job.client.assignedStaff.filter((row) => !row.retainedForPeriodId).map((row) => row.staffId));
       // The person in charge can add helpers but not change who is in charge or take anyone off.
       if (pic && (team.seniorId !== job.client.seniorId || [...kept].some((id) => !team.assignedStaffIds.includes(id)))) {
         return { ok: false, error: "The person in charge can add assisting staff. To change or remove anyone, ask the client's Manager." };

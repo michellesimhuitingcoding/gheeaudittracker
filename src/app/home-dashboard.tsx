@@ -71,7 +71,7 @@ export async function HomeDashboard({ raw }: { raw: Record<string, string | stri
               <tr key={job.id}>
                 <td>
                   <Link href={drawerHref("/", raw, { clientId: job.clientId, year: job.year })} className="underline">
-                    {job.clientName} FY {job.year}
+                    {job.clientName} {job.fy}
                   </Link>
                 </td>
                 <td>

@@ -211,8 +211,8 @@ describe("who worked a period is recorded before the team changes (database)", (
     await createAuditJob(manager, id, { year: 2026 });
     expect(await updateClient(manager, id, { ...data, seniorId: seniorA.id })).toMatchObject({ ok: true });
     const after = await db.periodTeam.findMany({ where: { period: { clientId: id, endsOn: new Date("2025-12-31T00:00:00Z") } }, orderBy: { recordedAt: "asc" } });
-    // The client edit changed the senior again, so 2025's team (now Senior B) was written down before it moved to Senior A.
-    expect(after.map((row) => row.seniorId)).toEqual([seniorA.id, seniorB.id]);
-    expect(after.map((row) => row.origin)).toEqual(["OPENED", "FROZEN"]);
+    // 2025 keeps the team it was opened with (Senior A): a later change by the company never rewrites who did an older job.
+    expect(after.map((row) => row.seniorId)).toEqual([seniorA.id]);
+    expect(after.map((row) => row.origin)).toEqual(["OPENED"]);
   });
 });

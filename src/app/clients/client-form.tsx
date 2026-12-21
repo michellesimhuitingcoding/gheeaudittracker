@@ -323,6 +323,10 @@ export function ClientForm({
           Assigned staff (on the job or assisting)
           <StaffPicker name="assignedStaffIds" people={people.assignable} selected={values?.assignedStaffIds ?? []} exclude={pic} />
           <FieldError state={state} name="assignedStaffIds" />
+          <label className="mt-2 flex items-center gap-2 text-sm text-navy">
+            <input type="checkbox" name="moveOlderJobs" />
+            Older unfinished jobs move to the new people too (leave unticked to let the people on them finish them)
+          </label>
         </div>
         </div>
       </FormSection>

@@ -87,7 +87,7 @@ async function Billing({ searchParams }: { searchParams: Promise<{ client?: stri
                     <Link href={`/billing?client=${row.clientId}`} className="underline">
                       {row.client}
                     </Link>{" "}
-                    {row.year}: {row.hours} of {row.budgetHours ?? "no budget"} hours
+                    {row.fy.replace("FY ", "")}: {row.hours} of {row.budgetHours ?? "no budget"} hours
                     {row.status === "over" && <span className="ml-2 font-semibold text-red-700">Over budget</span>}
                     {row.status === "near" && <span className="ml-2 font-semibold text-amber-700">Near budget</span>}
                     {row.status === "no-budget" && <span className="ml-2 text-navy/80">Set a budget</span>}

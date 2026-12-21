@@ -1,3 +1,4 @@
+import { ambiguousYears, fyLabel } from "@/lib/periods/label";
 import { stillOurClient } from "@/lib/clients/working";
 import { JOINT_NOW } from "@/lib/clients/manager-of";
 import type { Role } from "@/generated/prisma/enums";
@@ -61,12 +62,15 @@ function isMyTurn(
 
 // Every open audit and tax job that is waiting on this person right now, longest wait first.
 export async function waitingOnMe(viewer: { id: string; role: Role }, now = new Date()): Promise<WaitingItem[]> {
+  const ambiguous = await ambiguousYears();
   const [auditJobs, taxJobs] = await Promise.all([
     db.auditJob.findMany({
       where: { ...openAuditJobWhere, client: stillOurClient },
       select: {
         id: true,
         year: true,
+        clientId: true,
+        period: { select: { endsOn: true } },
         stage: true,
         createdAt: true,
         preAuditDelegatedAt: true,
@@ -101,7 +105,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
       key: `a-${job.id}`,
       href: `/jobs/${job.id}`,
       clientName: job.client.name,
-      what: `Audit FY ${job.year}`,
+      what: `Audit ${fyLabel(job, ambiguous)}`,
       stage: stageLabel(job.stage),
       days: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now),
     });
@@ -130,14 +134,14 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
         // Only the companies whose secretarial work is with us; for the others the client's team records the dates.
         client: { AND: [stillOurClient, { services: { has: "SECRETARIAL" } }] },
       },
-      select: { id: true, year: true, printedAt: true, reportAcknowledgedAt: true, mbrsSubmittedAt: true, client: { select: { name: true } } },
+      select: { id: true, year: true, clientId: true, period: { select: { endsOn: true } }, printedAt: true, reportAcknowledgedAt: true, mbrsSubmittedAt: true, client: { select: { name: true } } },
     });
     for (const job of printed) {
       items.push({
         key: `s-${job.id}`,
         href: `/jobs/${job.id}`,
         clientName: job.client.name,
-        what: `Audit FY ${job.year}`,
+        what: `Audit ${fyLabel(job, ambiguous)}`,
         stage: pendingSecretarialSteps(job).map((step) => SECRETARIAL_STEP_LABELS[step].todo).join("; "),
         days: daysSince(job.printedAt!, now),
       });

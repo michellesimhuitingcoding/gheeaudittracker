@@ -1,3 +1,4 @@
+import { ambiguousYears, fyLabel } from "@/lib/periods/label";
 import type { Metadata } from "next";
 import { JOINT_NAMED, managerLabel } from "@/lib/clients/manager-of";
 import Link from "next/link";
@@ -52,7 +53,7 @@ function JobChip({ job, href }: { job: WorkloadJob; href: string }) {
   return (
     <Link href={href} className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-alabaster px-2.5 py-1.5 text-sm hover:border-cobalt">
       <span className="font-medium text-navy">{job.clientName}</span>
-      <span className="text-xs text-navy/80">{job.tax ? job.tax.name : `Audit FY ${job.year}`}</span>
+      <span className="text-xs text-navy/80">{job.tax ? job.tax.name : `Audit ${job.fy ?? `FY ${job.year}`}`}</span>
     </Link>
   );
 }
@@ -80,7 +81,7 @@ function JobTable({ personId, jobs, hrefOf, commercial }: { personId: string; jo
                   {job.clientName}
                 </Link>
               </td>
-              <td className="whitespace-nowrap">{job.tax ? job.tax.name : `Audit FY ${job.year}`}</td>
+              <td className="whitespace-nowrap">{job.tax ? job.tax.name : `Audit ${job.fy ?? `FY ${job.year}`}`}</td>
               <td>
                 <StatusPill tone={job.tax ? "muted" : stageTone(job.stage)}>{job.tax ? job.tax.stage : stageLabel(job.stage)}</StatusPill>
               </td>
@@ -123,6 +124,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
     seniorAllocatedBy: { select: { name: true } },
     assignedStaff: { select: { staffId: true, allocatedBy: { select: { name: true } } } },
   } as const;
+  const ambiguous = await ambiguousYears();
   const [staff, rows, taxRows] = await Promise.all([
     db.staff.findMany({
       where: { active: true },
@@ -133,6 +135,8 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
       select: {
         id: true,
         year: true,
+        clientId: true,
+        period: { select: { endsOn: true } },
         stage: true,
         createdAt: true,
         client: { select: clientPeople },
@@ -169,11 +173,19 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
       ...(client.seniorId && client.seniorAllocatedBy ? [[client.seniorId, client.seniorAllocatedBy.name]] : []),
     ]),
   });
+  // Two returns of the same kind for one calendar year (a short period) show their year end.
+  const taxCount = new Map<string, number>();
+  for (const row of taxRows) {
+    const key = `${row.client.id}|${row.form}|${row.title}|${row.periodEnd.getUTCFullYear()}`;
+    taxCount.set(key, (taxCount.get(key) ?? 0) + 1);
+  }
+  const sameTaxYear = new Set([...taxCount].filter(([, count]) => count > 1).map(([key]) => key));
   const jobs: WorkloadJob[] = [
     ...rows.map((row) => ({
       ...peopleOf(row.client),
       id: row.id,
       year: row.year,
+      fy: fyLabel(row, ambiguous),
       stage: row.stage,
       daysInStage: daysSince(row.stageChanges[0]?.at ?? row.createdAt, now),
     })),
@@ -184,7 +196,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
       stage: null,
       daysInStage: daysSince(row.stageChanges[0]?.at ?? row.createdAt, now),
       tax: {
-        name: `${taxFormName(row)} ${row.periodEnd.getUTCFullYear()}`,
+        name: `${taxFormName(row)} ${row.periodEnd.getUTCFullYear()}${sameTaxYear.has(`${row.client.id}|${row.form}|${row.title}|${row.periodEnd.getUTCFullYear()}`) ? ` (year end ${row.periodEnd.toISOString().slice(0, 10).split("-").reverse().join("/")})` : ""}`,
         stage: taxStageName(row.stage, row.form, row.client.entityType),
       },
     })),

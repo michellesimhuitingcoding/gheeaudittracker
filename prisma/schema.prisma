@@ -332,9 +332,14 @@ model ClientAssignedStaff {
   allocatedById String?
   allocatedBy   Staff?    @relation("AssignmentAllocatedBy", fields: [allocatedById], references: [id], onDelete: SetNull)
   allocatedAt   DateTime?
+  // Set when this person is no longer on the company's standing team but still works an older period that is unfinished.
+  // The company's team screens show only the standing team (this null); permissions read both. See periods/access.ts.
+  retainedForPeriodId String?
+  retainedFor         FinancialPeriod? @relation(fields: [retainedForPeriodId], references: [id], onDelete: Restrict)
 
   @@id([clientId, staffId])
   @@index([staffId])
+  @@index([retainedForPeriodId])
 }
 
 // A joint Manager works the company alongside its primary Manager (Client.managerId). A term has a start date and,
@@ -1313,6 +1318,7 @@ model FinancialPeriod {
   taxJobs   TaxJob[]
   changes   FinancialPeriodChange[]
   teams     PeriodTeam[]
+  retainedStaff ClientAssignedStaff[]
 
   @@unique([clientId, endsOn])
   @@index([clientId])
@@ -1348,6 +1354,8 @@ model FinancialPeriodChange {
 enum TeamOrigin {
   OPENED
   FROZEN
+  // A deliberate handover that moved the older unfinished periods to the new team too.
+  HANDOVER
 }
 
 // Who worked a period: written when its job is opened, and again just before the company's standing team changes
