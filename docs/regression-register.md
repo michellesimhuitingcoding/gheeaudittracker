@@ -19,10 +19,12 @@ Result key: PASS (automated test run), CODE (changed and type-checked, not click
 | C2 | Master Admin rescue needs reason | `completeAdminStep`, `completeTaxAdminStep`, `AdminStepButton` | `closing.db.test.ts`, `phase0.db.test.ts` | PASS (service); CODE (form) |
 | Restore | Restore test over 5 s | 60 s limit, timing measured | `restore.db.test.ts` | PASS |
 
-Full run on this branch (Step 1 complete): tsc clean, ESLint clean, 353 unit tests, 206 database tests (47 files), production build OK, fresh migrations apply and match the schema (no drift). Browser walkthrough on synthetic data: appointment, future appointment, three-Manager limit, collapsible history, role restrictions, termination, former and future Manager lose access, concurrent appointment, Master Admin rescue forms, undo, duplicate timesheet click, Secretarial timesheet message, billing from joint Manager to Admin.
+Full run on this branch (Step 1 complete): tsc clean, ESLint clean, 353 unit tests, 207 database tests (47 files), production build OK, fresh migrations apply and match the schema (no drift). Browser walkthrough on synthetic data: appointment, future appointment, three-Manager limit, collapsible history, role restrictions, termination, former and future Manager lose access, concurrent appointment, Master Admin rescue forms, undo, duplicate timesheet click, Secretarial timesheet message, billing from joint Manager to Admin.
 
 | JM | Joint Managers: model, service, central permissions, screens | `managers.ts`, `manager-of.ts`, `manager-card.ts`, `managers-card.tsx`, `ClientJointManager` | `managers.db.test.ts`, `managers-wiring.db.test.ts`, `managers-dates.db.test.ts`; browser walkthrough | PASS |
 | JM2 | Effective dates, three-Manager cap, withdraw, leaver, primary change keeps PIC, concurrent appointment, reasons hidden from others | `managers.ts`, `manager-card.ts` | `managers-dates.db.test.ts` (12) and browser | PASS |
+| JM3 | Primary Manager change: compulsory reason, effective date, team snapshot, reasons hidden from others, legacy shown as Not recorded | `managers.ts` (`recordManagerChange`), `service.ts`, `bulk.ts`, `manager-card.ts` | `managers-dates.db.test.ts`, `clients.db.test.ts`; browser | PASS |
+| SV | Clear save confirmation (tick, time, scrolled into view) | `form-message.tsx` | browser | PASS |
 | C2b | Master Admin stage-move rescue reason (audit and tax) | `isStageRescue`, `isTaxStageRescue`, `StageMoveForm` | `managers-dates.db.test.ts`; browser | PASS |
 
 Not yet done (later phases): joint Managers, Pre-Audit form, fees and sales baseline, advance plan, announcements scheduling, OT check, Away request, control-register refresh against the 206 baseline rows, real-server pilot and 50-user tests.
