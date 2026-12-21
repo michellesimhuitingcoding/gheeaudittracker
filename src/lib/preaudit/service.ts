@@ -235,14 +235,17 @@ export async function submitPreAudit(actorId: string, jobId: string, versionNumb
 
 // ---- the Manager's review ----
 
-export async function savePreAuditReview(actorId: string, jobId: string, versionNumber: number, values: unknown): Promise<Result> {
-  const parsed = reviewSchema.safeParse(values);
+export async function savePreAuditReview(actorId: string, jobId: string, versionNumber: number, values: unknown, expectedStamp?: string): Promise<Result> {
+  const parsed = reviewSchema.safeParse({ ...(values as object), stamp: undefined });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the values." };
   return run(async (tx) => {
     const ctx = await open(tx, actorId, jobId, versionNumber, ["SUBMITTED"]);
     if ("error" in ctx) return { ok: false, error: ctx.error };
     if (!isReviewingManager(ctx.actor, ctx.people)) return { ok: false, error: "Only the client's Manager can review the Pre-Audit." };
-    const done = await tx.preAuditVersion.updateMany({ where: { id: ctx.version.id, state: "SUBMITTED" }, data: { review: parsed.data as Prisma.InputJsonValue, reviewedById: ctx.actor.id, savedById: ctx.actor.id, savedAt: new Date() } });
+    // Two Managers (joint Managers) may open the same review. A save from an out-of-date copy is refused, never merged silently.
+    if (expectedStamp !== undefined && parseReview(ctx.version.review).stamp !== expectedStamp) return { ok: false, error: "Another Manager saved this review after you opened it. Refresh the page to see their changes, then add yours." };
+    const review = { ...parsed.data, stamp: new Date().toISOString() };
+    const done = await tx.preAuditVersion.updateMany({ where: { id: ctx.version.id, state: "SUBMITTED" }, data: { review: review as Prisma.InputJsonValue, reviewedById: ctx.actor.id, savedById: ctx.actor.id, savedAt: new Date() } });
     if (done.count !== 1) return { ok: false, error: STALE };
     return { ok: true, message: "Review saved." };
   });

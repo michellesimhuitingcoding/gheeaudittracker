@@ -14,7 +14,7 @@ export function validContent(): PreAuditContent {
   return content;
 }
 
-export const validReview = (): PreAuditReview => ({ acceptance: "RESOLVED", independence: "RESOLVED", evidenceRef: "ABOT-123", materiality: "RM 50,000", riskResponse: "Standard approach", technical: "ACCEPTABLE", readiness: "READY", blockingDocs: [], note: "" });
+export const validReview = (): PreAuditReview => ({ acceptance: "RESOLVED", independence: "RESOLVED", evidenceRef: "ABOT-123", materiality: "RM 50,000", riskResponse: "Standard approach", technical: "ACCEPTABLE", readiness: "READY", blockingDocs: [], note: "", stamp: "" });
 
 export async function fillAndSubmit(picId: string, jobId: string, version = 1, content: PreAuditContent = validContent()) {
   for (const section of ["documents", "sales", "findings", "work", "submit"] as const) {

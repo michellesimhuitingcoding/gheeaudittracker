@@ -20,6 +20,7 @@ import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { STUCK_AFTER_DAYS, daysInStageTone } from "@/lib/jobs/board";
 import type { Role } from "@/generated/prisma/enums";
+import { preAuditStatusText, preAuditWaitFor } from "@/lib/preaudit/next";
 import { openAuditJobWhere, stageLabel } from "@/lib/jobs/stages";
 import { stageTone } from "@/lib/status-tones";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
@@ -84,6 +85,11 @@ function JobTable({ personId, jobs, hrefOf, commercial }: { personId: string; jo
               <td className="whitespace-nowrap">{job.tax ? job.tax.name : `Audit ${job.fy ?? `FY ${job.year}`}`}</td>
               <td>
                 <StatusPill tone={job.tax ? "muted" : stageTone(job.stage)}>{job.tax ? job.tax.stage : stageLabel(job.stage)}</StatusPill>
+                {job.preAuditText && (
+                  <Link href={`/jobs/${job.id}/pre-audit`} className="mt-1 block text-xs text-navy/80 underline">
+                    {job.preAuditText}
+                  </Link>
+                )}
               </td>
               <td>
                 <StatusPill tone={daysInStageTone(job.daysInStage)}>{job.daysInStage}d</StatusPill>
@@ -137,6 +143,8 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
         year: true,
         clientId: true,
         period: { select: { endsOn: true } },
+        periodId: true,
+        preAudit: { select: { state: true, currentNumber: true, delegatedToId: true, delegatedVersion: true } },
         stage: true,
         createdAt: true,
         client: { select: clientPeople },
@@ -180,6 +188,8 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
     taxCount.set(key, (taxCount.get(key) ?? 0) + 1);
   }
   const sameTaxYear = new Set([...taxCount].filter(([, count]) => count > 1).map(([key]) => key));
+  const waits = await preAuditWaitFor(rows.filter((row) => row.stage === "PRE_AUDIT"));
+  const staffName = new Map(staff.map((row) => [row.id, row.name]));
   const jobs: WorkloadJob[] = [
     ...rows.map((row) => ({
       ...peopleOf(row.client),
@@ -187,6 +197,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
       year: row.year,
       fy: fyLabel(row, ambiguous),
       stage: row.stage,
+      preAuditText: row.stage === "PRE_AUDIT" ? preAuditStatusText(waits.get(row.id), (id) => staffName.get(id) ?? "the named Manager") : undefined,
       daysInStage: daysSince(row.stageChanges[0]?.at ?? row.createdAt, now),
     })),
     ...taxRows.map((row) => ({

@@ -172,6 +172,8 @@ export const reviewSchema = z.object({
   // Documents the Manager says must be in hand before work starts.
   blockingDocs: z.array(z.enum(DOC_KEYS as [DocKey, ...DocKey[]])).default([]),
   note: text(),
+  // Set by the server at each save. Used to refuse a save made from an out-of-date copy.
+  stamp: z.string().default(""),
 });
 export type PreAuditReview = z.infer<typeof reviewSchema>;
 export const emptyReview = (): PreAuditReview => reviewSchema.parse({});

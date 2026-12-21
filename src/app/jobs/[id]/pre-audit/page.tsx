@@ -30,6 +30,7 @@ import {
   type PreAuditContent,
   type PreAuditReview,
 } from "@/lib/preaudit/content";
+import { availability } from "@/lib/away/status";
 import { PRE_AUDIT_STATE_LABELS, PRE_AUDIT_VERSION_LABELS } from "@/lib/preaudit/labels";
 import { canApprove, canEditForm, canHelpWithWork, canSubmitForm, canViewPreAudit, isDelegateFor, isLive, isReviewingManager, isSigningPartner } from "@/lib/preaudit/permissions";
 import { readPreAudit } from "@/lib/preaudit/service";
@@ -127,6 +128,15 @@ async function PreAuditDetails({ params, searchParams }: { params: Promise<{ id:
   const blockers = head ? commencementBlockers(content, review) : [];
   const canDecide = !!head && canApprove(me, people, record!, head.number) && deciding;
 
+  // Away warning: shown to the people who are waiting on, or deciding about, this Pre-Audit.
+  const watchers = reviewing || deciding || isReviewingManager(me, people) || me.role === "PARTNER";
+  const awayRows = watchers
+    ? await db.staff.findMany({ where: { id: { in: [people.picId, ...people.submitterIds, record?.delegatedToId].filter((x): x is string => !!x) } }, select: { id: true, name: true, unavailableFrom: true, unavailableTo: true, unavailableReason: true } })
+    : [];
+  const awayNotes = awayRows.flatMap((row) => {
+    const a = availability(row);
+    return a.period ? [`${row.name}${a.away ? " is away now" : " will be away"} (${a.period}).`] : [];
+  });
   const href = (s: Screen) => `/jobs/${id}/pre-audit?s=${s}`;
   const v = head?.number ?? 1;
   const statusText = record ? PRE_AUDIT_STATE_LABELS[record.state] : "Not started";
@@ -168,6 +178,14 @@ async function PreAuditDetails({ params, searchParams }: { params: Promise<{ id:
                 {head.state === "APPROVED" && head.decidedAt && <> on {formatDateTime(head.decidedAt)} by {name(head.decidedById)}.</>}
               </p>
             </Card>
+            {awayNotes.length > 0 && (
+              <Card>
+                <p className="text-sm text-navy" role="status">
+                  <span className="font-semibold">Away: </span>
+                  {awayNotes.join(" ")} Waiting on this person may delay the Pre-Audit. Nothing is reassigned for you.
+                </p>
+              </Card>
+            )}
             {head.state === "DRAFT" && head.number > 1 && (
               <Card>
                 <p className="text-sm text-navy">
@@ -265,6 +283,10 @@ async function PreAuditDetails({ params, searchParams }: { params: Promise<{ id:
                 </SectionForm>
                 <p className="text-sm text-navy/80">These dates and hours are proposals. They change no deadline, budget, timesheet or billing.</p>
               </Card>
+            )}
+
+            {screen === "review" && !!job.periodId && periodEnd && (reviewing || deciding || isReviewingManager(me, people) || me.role === "PARTNER") && (
+              <PreAuditFinancials viewer={viewer} client={{ ...withJoint(job.client), assignedStaffIds: [people.picId, ...people.assistantIds].filter((x): x is string => !!x), fyeDay: job.client.fyeDay, fyeMonth: job.client.fyeMonth }} year={job.year} periodEnd={auditPeriodEnd(job, job.client).endsOn} />
             )}
 
             {screen === "review" && (
@@ -394,7 +416,7 @@ export default function PreAuditPage({ params, searchParams }: { params: Promise
 function ReviewPanel({ id, v, review, content, editable }: { id: string; v: number; review: PreAuditReview; content: PreAuditContent; editable: boolean }) {
   const yes = [["", "Not decided yet"], ["RESOLVED", "Resolved"], ["UNRESOLVED", "Unresolved"]] as const;
   return (
-    <SectionForm action={saveReviewAction.bind(null, id)} version={v} saveLabel="Save review" editable={editable}>
+    <SectionForm action={saveReviewAction.bind(null, id)} version={v} stamp={review.stamp} saveLabel="Save review" editable={editable}>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Pick name="r.acceptance" label="Engagement acceptance" value={review.acceptance} options={yes} readOnly={!editable} />
         <Pick name="r.independence" label="Independence" value={review.independence} options={yes} readOnly={!editable} />

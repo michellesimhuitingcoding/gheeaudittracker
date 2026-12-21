@@ -133,4 +133,24 @@ describe("Pre-Audit connections (database)", () => {
     expect(await approvePreAudit(manager.id, job.id, 1, { checklistConfirmed: true })).toMatchObject({ ok: false });
     expect((await mine(senior, job.id))?.stage).toContain("being prepared");
   });
+
+  it("refuses a Manager review saved from an out-of-date copy, and shows the status text for lists", async () => {
+    const jobId = await jobAtPreAudit(await company(), 2025);
+    await fillAndSubmit(senior.id, jobId);
+    const stampOf = async () => (JSON.parse(JSON.stringify((await db.preAuditVersion.findFirstOrThrow({ where: { preAudit: { auditJobId: jobId }, number: 1 } })).review ?? {})) as { stamp?: string }).stamp ?? "";
+    const opened = await stampOf();
+    expect(await savePreAuditReview(manager.id, jobId, 1, validReview(), opened)).toMatchObject({ ok: true });
+    // The joint Manager still holds the copy opened earlier.
+    const refused = await savePreAuditReview(jointManager.id, jobId, 1, { ...validReview(), note: "Late" }, opened);
+    expect(refused).toMatchObject({ ok: false });
+    expect(JSON.stringify(refused)).toContain("Another Manager saved");
+    expect(await savePreAuditReview(jointManager.id, jobId, 1, { ...validReview(), note: "Fresh" }, await stampOf())).toMatchObject({ ok: true });
+    // A posted stamp inside the values is ignored: the server writes it.
+    await savePreAuditReview(manager.id, jobId, 1, { ...validReview(), stamp: "forged" }, await stampOf());
+    expect(await stampOf()).not.toBe("forged");
+    const { preAuditStatusText } = await import("@/lib/preaudit/next");
+    expect(preAuditStatusText({ state: "SUBMITTED", currentNumber: 1, delegatedToId: null, delegatedVersion: null, submitterIds: [], preparerIds: [] })).toBe("Pre-Audit waiting for Manager review");
+    expect(preAuditStatusText({ state: "SENT_TO_PARTNER", currentNumber: 2, delegatedToId: "x", delegatedVersion: 2, submitterIds: [], preparerIds: [] }, () => "Joint")).toContain("Joint");
+    expect(preAuditStatusText(null)).toBe("Pre-Audit not started");
+  });
 });

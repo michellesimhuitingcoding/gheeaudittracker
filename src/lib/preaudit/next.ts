@@ -37,3 +37,12 @@ export async function preAuditWaitFor(jobs: JobRef[]): Promise<Map<string, PreAu
   }
   return out;
 }
+
+// One short line for lists: where the Pre-Audit is and who acts next.
+export function preAuditStatusText(wait: PreAuditWait | null | undefined, nameOf: (id: string) => string = () => "the named Manager"): string {
+  if (!wait) return "Pre-Audit not started";
+  if (wait.state === "DRAFT") return wait.currentNumber > 1 ? "Pre-Audit returned to the preparer" : "Pre-Audit being prepared";
+  if (wait.state === "SUBMITTED") return "Pre-Audit waiting for Manager review";
+  if (wait.state === "SENT_TO_PARTNER") return wait.delegatedToId && wait.delegatedVersion === wait.currentNumber ? `Pre-Audit waiting for ${nameOf(wait.delegatedToId)} (named by the Partner)` : "Pre-Audit waiting for the Partner";
+  return "Pre-Audit approved";
+}

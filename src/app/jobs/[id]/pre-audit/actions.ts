@@ -49,7 +49,7 @@ export async function saveReviewAction(jobId: string, _prev: FormState, formData
   const actor = await requireStaff();
   const values = nested(formData, "r");
   values.blockingDocs = formData.getAll("r.blockingDocs").filter((value): value is string => typeof value === "string");
-  return done(await savePreAuditReview(actor.id, jobId, num(formData), values), jobId);
+  return done(await savePreAuditReview(actor.id, jobId, num(formData), values, typeof formData.get("stamp") === "string" ? (formData.get("stamp") as string) : undefined), jobId);
 }
 
 export async function returnToPicAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {

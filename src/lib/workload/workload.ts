@@ -32,6 +32,8 @@ export type WorkloadJob = {
   // The job's name for a screen when the year alone is not exact (two periods in one calendar year).
   fy?: string;
   stage: AuditStage | null;
+  // For an audit at Pre-audit: where the Pre-Audit is and who acts next.
+  preAuditText?: string;
   daysInStage: number;
   ownerId: string;
   managerId: string | null;

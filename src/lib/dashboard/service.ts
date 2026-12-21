@@ -1,3 +1,4 @@
+import { PRE_AUDIT_STATE_LABELS } from "@/lib/preaudit/labels";
 import { stillOurClient } from "@/lib/clients/working";
 import type { AuditStage, Role } from "@/generated/prisma/enums";
 import { clientListFilter } from "@/lib/clients/permissions";
@@ -68,7 +69,7 @@ export async function managerDashboard(viewer: { id: string; role: Role }, now =
         preAuditDeadline: { lte: horizon },
         OR: [{ stage: null }, { stage: { in: [...BEFORE_READY] } }],
       },
-      select: { id: true, year: true, clientId: true, period: { select: { endsOn: true } }, preAuditDeadline: true, client: { select: { name: true } } },
+      select: { id: true, year: true, clientId: true, period: { select: { endsOn: true } }, preAuditDeadline: true, preAudit: { select: { state: true } }, client: { select: { name: true } } },
     }),
     db.taxExtension.findMany(),
   ]);
@@ -136,8 +137,8 @@ export async function managerDashboard(viewer: { id: string; role: Role }, now =
     ...preAudit.map((job) => ({
       date: job.preAuditDeadline!,
       kind: "PRE_AUDIT" as const,
-      label: `Pre-audit · ${job.client.name} ${fyLabel(job, ambiguous)}`,
-      href: `/jobs/${job.id}`,
+      label: `Pre-audit · ${job.client.name} ${fyLabel(job, ambiguous)}${job.preAudit ? ` · ${PRE_AUDIT_STATE_LABELS[job.preAudit.state]}` : ""}`,
+      href: `/jobs/${job.id}/pre-audit`,
     })),
   ];
 
