@@ -796,3 +796,13 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - Staff Capacity shows, per person: companies as person in charge, assistant and Manager (active, dormant, investment holding), open audit jobs, backlog and confirmed Away dates. Sales and agreed Audit and Tax fees show only to roles that may list fees. It never shows salary, rates, commission or payment status.
 - **Investment holding** is an optional Yes / No / Not recorded field on the company. It is separate from Active or Dormant; a company can be both dormant and investment holding.
 - Automatic rollover (approved in principle): uses an authorised saved plan, or the eligible team effective for that period. It never overwrites a historical team and never moves unfinished jobs silently. It stays off until separately approved. Not built yet.
+
+### Stage A corrections (21/12/2026)
+
+- Sidebar item: **Job Planning**. Page heading: **Job Planning & Allocation**.
+- Partners may open Job Planning for the whole firm, read-only. Only the company's Manager opens jobs or assigns staff.
+- Staff Capacity and Current Allocation show each job under the team recorded for its financial period. Audit and tax are counted separately.
+- **Backlog**: unfinished work for a period older than the company's latest ended period. **Overdue**: past its due date (tax due date; audited accounts lodgement after any SSM extension). **Not yet opened**: jobs that should be open now. Each is its own count.
+- **Handover**: staff serving notice keep their existing work until their last day. Work due after that day, and the standing team for future periods, are flagged to the company's Manager and Partner. The system never picks a replacement.
+- **Away**: a warning only; never a reason to move work. The reason is shown only to the person, the Manager grades, Partners and the Master Admin.
+- Rollover rules (approved; to be built as preview only): use the authorised saved plan for the period; if there is none, carry forward the eligible standing team without asking the Manager to approve an unchanged portfolio. Never overwrite a historical team, move unfinished jobs silently, or assign work to inactive or resigned staff. Missing or unsuitable assignments stay visible to the Manager and Partner.

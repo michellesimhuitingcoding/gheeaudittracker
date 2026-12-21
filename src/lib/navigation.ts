@@ -67,11 +67,11 @@ const GROUP_OF: Record<NavKey, NavGroup | undefined> = {
 export type PlanningTab = { key: "planning" | "allocation" | "capacity"; label: string; href: string };
 
 // The three tabs under "Job Planning & Allocation". Job Planning (the old Open jobs page)
-// is for the Manager grades and the Master Admin. The other two follow the old
+// is for the Manager grades, the Master Admin and Partners (read-only for the last two). The other two follow the old
 // Job Allocation Listing permission. Showing a tab grants nothing: each page checks again.
 export function planningTabsFor(role: Role): PlanningTab[] {
   const tabs: PlanningTab[] = [];
-  if (isManagerRole(role) || role === "MASTER_ADMIN") tabs.push({ key: "planning", label: "Job Planning", href: "/open-jobs" });
+  if (isManagerRole(role) || role === "MASTER_ADMIN" || role === "PARTNER") tabs.push({ key: "planning", label: "Job Planning", href: "/open-jobs" });
   if (canViewWorkload(role)) {
     tabs.push({ key: "allocation", label: "Current Allocation", href: "/workload" });
     tabs.push({ key: "capacity", label: "Staff Capacity", href: "/planning/capacity" });
@@ -96,7 +96,7 @@ export function navItemsFor(staff: { id: string; role: Role }): NavItem[] {
   // One menu item for planning, allocation and capacity. Its first tab depends on the role.
   const tabs = planningTabsFor(staff.role);
   if (tabs.length > 0) {
-    const planningItem: NavItem = { key: "planning", label: "Job Planning & Allocation", href: tabs[0].href };
+    const planningItem: NavItem = { key: "planning", label: "Job Planning", href: tabs[0].href };
     const at = items.findIndex((i) => i.key === "clients");
     items.splice(at >= 0 ? at : 1, 0, planningItem);
   }

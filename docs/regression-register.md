@@ -105,3 +105,22 @@ Full run: 410 unit, 293 database, ESLint and build clean.
 Deliberate test change: `navigation.test.ts` now asserts the `planning` key and tabs instead of `openJobs` and `workload`.
 Full run: 414 unit, 294 database, ESLint clean, build OK, fresh migrations through `20270218` with "No difference detected".
 Not done yet: saved plans, rollover (preview only), Audit/Tax teams.
+
+## Round 5, stage A corrections (21/12/2026): period teams, backlog, handover, Partner view
+
+| ID | Behaviour | Evidence |
+|---|---|---|
+| JP4 | Staff Capacity credits each audit and tax job to the team recorded for its own financial period; jobs without a period record use the standing team. | `capacity.test.ts`, `capacity.db.test.ts` (2025 job stays with Senior A after 2026 opened with Senior B) |
+| JP5 | Current Allocation also shows each job under its period team (financial-period integration gap closed). | code change in `workload/page.tsx`; DB test on the shared loader |
+| JP6 | Backlog = unfinished work for a period older than the latest ended period, whether the newer period is open, finished, unopened or with another PIC. Backlog, Overdue (past due, after any SSM extension) and Not yet opened are separate counts. | `capacity.test.ts`, `capacity.db.test.ts` (backlog unchanged after the newer job is finished) |
+| JP7 | Partners open Job Planning firm-wide, read-only. Opening and allocating stay with the company's Manager; a Partner's open request is refused by the server. **Widens read access for Partners, as approved.** | `capacity.db.test.ts`, `navigation.test.ts`, browser check |
+| HO1 | A leaver (last day set) keeps existing work. Open jobs and unopened jobs due after the last day, and the standing team for future periods, are flagged. Nothing is reassigned and no replacement is suggested. | `capacity.test.ts`, `capacity.db.test.ts` |
+| HO2 | An open job whose PIC or assistant has left, or with no active Manager, is flagged. Away dates are a warning only and are never flagged for reassignment. | `capacity.test.ts`, `capacity.db.test.ts` |
+| HO3 | "Needs attention" is shown to the company's own Manager, and firm-wide to Partners and the Master Admin. Not to Seniors, Juniors or Admin. | `capacity.test.ts`, browser check |
+| AW1 | The Away reason shows only to the person, the Manager grades, Partners and the Master Admin, on Staff Capacity and Current Allocation. Others see the dates only. **Narrows what Seniors, Juniors and Admin saw on Current Allocation.** | `capacity.test.ts`, browser check (Junior cannot see "Medical leave"; Senior 1 sees their own) |
+| NV1 | Sidebar says "Job Planning"; page heading stays "Job Planning & Allocation". | `navigation.test.ts`, browser check |
+| PF1 | Staff Capacity loads in under 1 second with 5,500 staff and 4,700 companies (was 19 seconds before indexing by person). | timed on the test database |
+
+Deliberate test change: `navigation.test.ts` now expects Partners to have the Job Planning tab.
+Full run: 421 unit, 300 database, ESLint clean, build OK. No schema change in this stage.
+Not changed: Partner Monitor lists companies by today's standing PIC (company view, by design). Away reasons elsewhere (Staff directory, Pre-Audit warnings to Manager and Partner) are unchanged.

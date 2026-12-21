@@ -29,6 +29,8 @@ import { openTaxJobWhere, taxStageName } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
 import { drawerHref } from "@/lib/jobs/drawer";
 import { MANAGER_ROLES, ROLE_LABELS, isLeadershipRole } from "@/lib/roles";
+import { mayReadAwayReason } from "@/lib/planning/capacity";
+import { newestPeriodTeams } from "@/lib/planning/capacity-service";
 import { buildWorkload, canViewWorkload, type WorkloadJob } from "@/lib/workload/workload";
 
 export const metadata: Metadata = { title: "Job Planning & Allocation" };
@@ -160,6 +162,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
         title: true,
         stage: true,
         periodEnd: true,
+        periodId: true,
         createdAt: true,
         client: { select: { ...clientPeople, entityType: true } },
         stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
@@ -189,11 +192,18 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
     taxCount.set(key, (taxCount.get(key) ?? 0) + 1);
   }
   const sameTaxYear = new Set([...taxCount].filter(([, count]) => count > 1).map(([key]) => key));
+  // Each job is shown under the team recorded for its own financial period; a later team change does not move it.
+  const periodTeams = await newestPeriodTeams([...rows.map((row) => row.periodId), ...taxRows.map((row) => row.periodId)]);
+  const teamFor = (periodId: string | null, people: ReturnType<typeof peopleOf>) => {
+    const team = periodId ? periodTeams.get(periodId) : undefined;
+    if (!team) return people;
+    return { ...people, managerId: team.managerIds[0] ?? null, jointManagerIds: team.managerIds.slice(1), seniorId: team.seniorId, assignedStaffIds: team.assistantIds, managerName: team.managerIds.map((id) => staffName.get(id)).filter(Boolean).join(" & ") || null };
+  };
   const waits = await preAuditWaitFor(rows.filter((row) => row.stage === "PRE_AUDIT"));
   const staffName = new Map(staff.map((row) => [row.id, row.name]));
   const jobs: WorkloadJob[] = [
     ...rows.map((row) => ({
-      ...peopleOf(row.client),
+      ...teamFor(row.periodId, peopleOf(row.client)),
       id: row.id,
       year: row.year,
       fy: fyLabel(row, ambiguous),
@@ -202,7 +212,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
       daysInStage: daysSince(row.stageChanges[0]?.at ?? row.createdAt, now),
     })),
     ...taxRows.map((row) => ({
-      ...peopleOf(row.client),
+      ...teamFor(row.periodId, peopleOf(row.client)),
       id: row.id,
       year: row.periodEnd.getUTCFullYear(),
       stage: null,
@@ -219,7 +229,9 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
   const planParam = Number(Array.isArray(rawParams.plan) ? rawParams.plan[0] : rawParams.plan);
   const planYear = planParam >= thisYear - 1 && planParam <= thisYear + 2 ? planParam : thisYear;
   const commercial = mayListFees(viewer.role) ? await commercialOverview(viewer, planYear) : null;
-  const awayOf = new Map(staff.map((person) => [person.id, availability(person, now)]));
+  // Dates for everyone; the reason only for the person, the Manager grades, Partners and the Master Admin.
+  const readReason = (id: string) => mayReadAwayReason(viewer, id, isLeadershipRole);
+  const awayOf = new Map(staff.map((person) => [person.id, availability(readReason(person.id) ? person : { ...person, unavailableReason: null }, now)]));
 
   return (
     <div className="flex flex-col gap-4">

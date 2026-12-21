@@ -14,12 +14,13 @@ describe("navItemsFor", () => {
     }
   });
 
-  it("gives the Job Planning tab to the three Manager grades and the Master Admin only, with billing for Managers and the Master Admin", () => {
+  it("gives the Job Planning tab to the Manager grades, the Master Admin and Partners (read-only), with billing for Managers and the Master Admin", () => {
     for (const role of ["ASSISTANT_MANAGER", "MANAGER", "SENIOR_MANAGER", "MASTER_ADMIN"] as Role[]) {
       expect(keys(role)).toEqual(expect.arrayContaining(["planning", "billing"]));
       expect(planningTabsFor(role).map((t) => t.key)).toEqual(["planning", "allocation", "capacity"]);
     }
-    for (const role of ["PARTNER", "ADMIN", "SENIOR_1", "AUDIT_ADMINISTRATIVE"] as Role[]) {
+    expect(planningTabsFor("PARTNER").map((t) => t.key)).toEqual(["planning", "allocation", "capacity"]);
+    for (const role of ["ADMIN", "SENIOR_1", "AUDIT_ADMINISTRATIVE"] as Role[]) {
       expect(planningTabsFor(role).map((t) => t.key)).not.toContain("planning");
     }
     for (const role of ["SENIOR_1", "AUDIT_ADMINISTRATIVE", "SECRETARIAL"] as Role[]) {
@@ -55,7 +56,11 @@ describe("navItemsFor", () => {
 });
 
 describe("Workload link", () => {
-  it("shows one Job Planning & Allocation item to everyone who handles jobs, and not to Secretarial", () => {
+  it("labels the sidebar item Job Planning", () => {
+    expect(navItemsFor({ id: "s1", role: "MANAGER" }).find((i) => i.key === "planning")?.label).toBe("Job Planning");
+  });
+
+  it("shows one Job Planning item to everyone who handles jobs, and not to Secretarial", () => {
     for (const role of ["JUNIOR_1", "SENIOR_2", "AUDIT_ADMINISTRATIVE", "MANAGER", "PARTNER", "ADMIN", "MASTER_ADMIN"] as Role[]) {
       expect(keys(role)).toContain("planning");
     }

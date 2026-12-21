@@ -9,12 +9,13 @@ import { getSettings } from "@/lib/settings/service";
 // Only a company's Manager opens its jobs. The Master Admin reads the whole firm's list and opens nothing.
 export const canOpenJobs = (role: Role): boolean => isManagerRole(role);
 // Open jobs is for the three Manager grades. The Master Admin reads every Manager's list but cannot open a job.
-export const canUseOpenJobs = (role: Role): boolean => canOpenJobs(role) || role === "MASTER_ADMIN";
+// Partners read the whole firm's list too (firm-wide monitoring), with no right to open or allocate.
+export const canUseOpenJobs = (role: Role): boolean => canOpenJobs(role) || role === "MASTER_ADMIN" || role === "PARTNER";
 
 // The Manager's companies (every company, for the Master Admin) that still have work: not removed, not changed auditor, not closing.
 export async function companiesToOpenFor(viewer: { id: string; role: Role }) {
   return db.client.findMany({
-    where: { ...(viewer.role === "MASTER_ADMIN" ? {} : managedBy(viewer.id)), removedAt: null, status: "ACTIVE", closureCase: { isNot: { withdrawnAt: null } } },
+    where: { ...(viewer.role === "MASTER_ADMIN" || viewer.role === "PARTNER" ? {} : managedBy(viewer.id)), removedAt: null, status: "ACTIVE", closureCase: { isNot: { withdrawnAt: null } } },
     orderBy: { name: "asc" },
     select: {
       id: true,

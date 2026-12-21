@@ -201,7 +201,7 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
   const search = await searchParams;
   const { companies, rows: everyRow } = await toOpenFor(viewer);
   const canOpen = canOpenJobs(viewer.role);
-  // The Master Admin reads every Manager's list and can narrow it to one Manager.
+  // Partners and the Master Admin read every Manager's list and can narrow it to one Manager.
   const managerOf = new Map(companies.map((company) => [company.id, managerLabel(company.manager?.name, company.jointManagers) ?? ""]));
   const managerChoices = [
     ...new Map(
@@ -265,7 +265,7 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
               />
             ) : (
               <>
-                <ViewOnly>View only. Master Admin reads every Manager&apos;s list. Only the company&apos;s Manager opens jobs.</ViewOnly>
+                <ViewOnly>View only. Partners and the Master Admin read every Manager&apos;s list. Only the company&apos;s Manager opens jobs or assigns staff.</ViewOnly>
                 <FilterForm>
                   <label className="flex flex-col gap-1 text-navy">
                     Manager
