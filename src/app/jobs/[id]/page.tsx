@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { JOINT_NAMED, managerLabel } from "@/lib/clients/manager-of";
+import { JOINT_NAMED, managerLabel, withJoint } from "@/lib/clients/manager-of";
+import { PreAuditFinancials } from "./pre-audit-financials";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -286,6 +287,14 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         senior={job.client.senior?.name ?? null}
         assigned={job.client.assignedStaff.map((row) => row.staff.name)}
       />
+
+      {!secretarial && (
+        <PreAuditFinancials
+          viewer={viewer}
+          client={{ ...withJoint(job.client), assignedStaffIds, fyeDay: job.client.fyeDay, fyeMonth: job.client.fyeMonth }}
+          year={job.year}
+        />
+      )}
 
       <div id="documents" className="scroll-mt-20">
       <Card title="Documents received">

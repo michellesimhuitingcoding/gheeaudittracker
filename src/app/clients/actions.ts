@@ -9,6 +9,7 @@ import { openJobs } from "@/lib/jobs/open";
 import { sendAdminWorkBill, sendCompanyBill } from "@/lib/timesheet/billing";
 import { bulkAssignClients } from "@/lib/clients/bulk";
 import { addJointManager, endJointManager } from "@/lib/clients/managers";
+import { recordSales, reviseFee } from "@/lib/commercial/service";
 import { clientFormValues, externalAuditorFormValues } from "@/lib/clients/schema";
 import {
   addExternalAuditor,
@@ -144,4 +145,21 @@ export async function addJointManagerAction(clientId: string, _prev: FormState, 
 export async function endJointManagerAction(clientId: string, staffId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   return refresh(await endJointManager(actor, clientId, staffId, formData.get("reason"), formData.get("endsOn")));
+}
+
+// Annual sales and agreed fees. The service checks who may do what.
+const sectionFields = (formData: FormData, names: string[]) => Object.fromEntries(names.map((name) => [name, formData.get(name)]));
+
+export async function recordSalesAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await recordSales(actor, clientId, sectionFields(formData, ["periodStart", "periodEnd", "amount", "status", "source", "sourceNote", "reason", "expectedRevisionNo"]) as never);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function reviseFeeAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await reviseFee(actor, clientId, sectionFields(formData, ["service", "periodEnd", "amount", "notApplicable", "status", "source", "sourceNote", "effectiveFrom", "reason", "mpApprovedBy", "mpApprovedOn", "mpApprovalNote", "expectedRevisionNo"]) as never);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
 }

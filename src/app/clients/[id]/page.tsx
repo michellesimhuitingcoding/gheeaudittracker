@@ -27,9 +27,12 @@ import {
   secretarialSeesJob,
 } from "@/lib/clients/permissions";
 import { ManagersCardBody } from "./managers-card";
-import { activeTermWhere } from "@/lib/clients/manager-of";
+import { FeesSection, SalesSection } from "./commercial-card";
+import { loadCommercial } from "@/lib/commercial/card";
+import { defaultPeriod } from "@/lib/commercial/defaults";
+import { activeTermWhere, withJoint } from "@/lib/clients/manager-of";
 import { loadManagerCard } from "@/lib/clients/manager-card";
-import { addJointManagerAction, endJointManagerAction } from "../actions";
+import { addJointManagerAction, endJointManagerAction, recordSalesAction, reviseFeeAction } from "../actions";
 import { BookkeepingCard } from "./bookkeeping-card";
 import { SsmCard } from "./client-batch";
 import { PaymentHistory } from "./payment-history";
@@ -161,6 +164,8 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
   const editable = canEditClient(viewer, client);
   const managerCard = await loadManagerCard(viewer, client);
   const endActions = Object.fromEntries(managerCard.terms.filter((term) => term.state !== "ended").map((term) => [term.staffId, endJointManagerAction.bind(null, client.id, term.staffId)]));
+  const commercial = await loadCommercial(viewer, { ...withJoint(client), assignedStaffIds });
+  const period = defaultPeriod(client.fyeDay, client.fyeMonth);
   const people = editable ? await clientPeopleOptions({ ...client, signingPartnerIds, assignedStaffIds }) : null;
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -296,6 +301,26 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <ManagersCardBody card={managerCard} today={todayInMyt()} addAction={addJointManagerAction.bind(null, client.id)} endActions={endActions} />
         </Card>
       </div>
+      {(commercial.canViewSales || commercial.canViewFees) && (
+        <div id="commercial" className="scroll-mt-20">
+          <Card title="Annual sales and fees">
+            <div className="flex flex-col gap-5">
+              {commercial.canViewSales && (
+                <section className="flex flex-col gap-2">
+                  <h3 className="text-sm font-semibold text-navy">Annual sales</h3>
+                  <SalesSection card={commercial} action={recordSalesAction.bind(null, client.id)} defaults={period} />
+                </section>
+              )}
+              {commercial.canViewFees && (
+                <section className="flex flex-col gap-2">
+                  <h3 className="text-sm font-semibold text-navy">Agreed annual fees</h3>
+                  <FeesSection card={commercial} action={reviseFeeAction.bind(null, client.id)} defaultEnd={period.end} />
+                </section>
+              )}
+            </div>
+          </Card>
+        </div>
+      )}
       <Card title="Form E (employer’s return)">
         <p className="mb-3 text-sm text-navy/80">
           Enter the E number and Form E is ours: its job opens by itself each year from 1 February (due 30 April). Choose
