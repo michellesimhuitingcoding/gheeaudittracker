@@ -6,6 +6,7 @@ import { raiseDeadlineReminders } from "@/lib/notifications/deadlines";
 import { raiseNoUpdateAlerts } from "@/lib/notifications/service";
 import { raiseTaxQuietAlerts } from "@/lib/notifications/tax-quiet";
 import { syncAllRetainedAccess } from "@/lib/periods/access";
+import { runRollover } from "@/lib/planning/run";
 import { deactivateLeavers } from "@/lib/resignation/service";
 import { openDueFormEJobs, raiseRevisionReminders } from "@/lib/tax/service";
 
@@ -33,6 +34,14 @@ export async function runDailyTasks() {
   });
   const formE = await openDueFormEJobs();
   const revisions = await raiseRevisionReminders();
+  // Automatic annual rollover. It does nothing unless the Master Admin has set a start date (switched off by default), it opens only what
+  // is due and ready, and a failure never stops the rest of the day's tasks.
+  const rollover = await runRollover({ startedById: null })
+    .then((result) => (result.ok ? { opened: result.run.opened, held: result.run.held, failed: result.run.failed, stopped: result.run.stopped } : null))
+    .catch((error) => {
+      process.emitWarning(`Automatic rollover failed. ${error}`);
+      return null;
+    });
   // Last, and never stopping the rest: the office computer's daily copy of the database. A failed one
   // shows on the Master Admin's Backup page. Hosted deployments use their database's own backups.
   const backedUp = process.env.VERCEL || !settings.dailyBackup
@@ -41,5 +50,5 @@ export async function runDailyTasks() {
         process.emitWarning(`Backup failed. ${error}`);
         return false;
       });
-  return { raised, deactivated, retained, formE, revisions, backedUp };
+  return { raised, deactivated, retained, formE, revisions, rollover, backedUp };
 }

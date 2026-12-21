@@ -450,3 +450,18 @@ describe("manual opening meets a Ready plan (database)", { timeout: 60000 }, () 
     expect((await db.auditLog.findFirstOrThrow({ where: { action: "JOB_PLAN_ACTIVATED", entityId: id } })).changes).toMatchObject({ manual: true, planTeamUsed: false });
   });
 });
+
+describe("daily scheduler runs rollover (sandbox, database)", { timeout: 120000 }, () => {
+  it("OFF: the daily tasks open nothing, start no run and report no rollover", async () => {
+    const { runDailyTasks } = await import("@/lib/daily/tasks");
+    await setSettings({ dailyBackup: false, rolloverActivationDate: "" });
+    const id = await company();
+    expect(await save(manager, id, "2026-12-31", senior2.id)).toMatchObject({ ok: true });
+    const runsBefore = await db.rolloverRun.count();
+    const off = await runDailyTasks();
+    expect(off.rollover).toBeNull();
+    expect(await audits(id)).toHaveLength(0);
+    expect(await db.rolloverRun.count()).toBe(runsBefore);
+    await setSettings({ rolloverActivationDate: "" });
+  });
+});
