@@ -73,7 +73,7 @@ export const timesheetEntrySchema = z
     if (entry.jobId && entry.taxJobId) {
       ctx.addIssue({ code: "custom", path: ["jobId"], message: "Choose one job." });
     }
-    if (["WORK", "OT", "INTERNAL_AI_OPS"].includes(entry.category) && !entry.note) {
+    if (["WORK", "OT", "INTERNAL_AI_OPS", "ADMIN_OT"].includes(entry.category) && !entry.note) {
       ctx.addIssue({ code: "custom", path: ["note"], message: "Describe what you did." });
     }
   })

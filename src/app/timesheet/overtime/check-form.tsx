@@ -7,7 +7,7 @@ import type { FormState } from "@/lib/form-state";
 
 type Action = (state: FormState, formData: FormData) => Promise<FormState>;
 
-export function OtCheckForm({ action, fingerprint, total }: { action: Action; fingerprint: string; total: number }) {
+export function OtCheckForm({ action, fingerprint, total, revising }: { action: Action; fingerprint: string; total: number; revising: boolean }) {
   const [state, onSubmit, pending] = useFormAction(action);
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-3">
@@ -20,6 +20,12 @@ export function OtCheckForm({ action, fingerprint, total }: { action: Action; fi
         Claim reference (optional)
         <input name="claimRef" maxLength={80} className={inputClass + " !w-64"} />
       </label>
+      {revising && (
+        <label className={labelClass}>
+          Why is this check being revised? (required)
+          <input name="revisionReason" required minLength={3} maxLength={300} className={inputClass} />
+        </label>
+      )}
       <label className={labelClass}>
         Note (optional)
         <input name="note" maxLength={500} className={inputClass} />

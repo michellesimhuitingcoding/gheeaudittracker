@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { createClient } from "@/lib/clients/service";
 import { createAuditJob } from "@/lib/jobs/service";
 import { createTaxJob } from "@/lib/tax/service";
+import { addTimesheetEntry } from "@/lib/timesheet/service";
 import { overtimeSummary, recordOtClaimCheck } from "@/lib/timesheet/overtime";
 
 type Person = { id: string; role: Role };
@@ -40,7 +41,8 @@ describe("monthly overtime check (database)", { timeout: 60000 }, () => {
     const s = (await overtimeSummary(manager, junior.id, "2026-11"))!;
     expect(s).toMatchObject({ audit: 2.5, tax: 1, admin: 0, total: 3.5, last: null, canCheck: true });
     expect(await recordOtClaimCheck(manager, junior.id, "2026-11", { claimedHours: "3.5", fingerprint: s.fingerprint, claimRef: "CL-1" })).toMatchObject({ ok: true, message: expect.stringContaining("They match") });
-    expect(await recordOtClaimCheck(manager, junior.id, "2026-11", { claimedHours: "4", fingerprint: s.fingerprint })).toMatchObject({ ok: true, message: expect.stringContaining("Difference +0.5") });
+    expect(await recordOtClaimCheck(manager, junior.id, "2026-11", { claimedHours: "4", fingerprint: s.fingerprint })).toMatchObject({ ok: false, error: expect.stringContaining("say why") });
+    expect(await recordOtClaimCheck(manager, junior.id, "2026-11", { claimedHours: "4", fingerprint: s.fingerprint, revisionReason: "Staff corrected the claim" })).toMatchObject({ ok: true, message: expect.stringContaining("Difference +0.5") });
     const after = (await overtimeSummary(manager, junior.id, "2026-11"))!;
     expect(after.last).toMatchObject({ status: "MISMATCH", claimed: 4, logged: 3.5, difference: 0.5, outOfDate: false });
     // Editing an entry afterwards makes the check out of date. The entry itself was never touched by the check.
@@ -71,5 +73,38 @@ describe("monthly overtime check (database)", { timeout: 60000 }, () => {
     const temp = await staff("MANAGER", "OT Temp");
     await db.staff.update({ where: { id: temp.id }, data: { role: "SENIOR_1" } });
     expect(await recordOtClaimCheck(temp, junior.id, "2026-11", { claimedHours: "1" })).toMatchObject({ ok: false });
+  });
+
+  it("FI-04 revision controls: an identical check is refused, a revision needs a reason and keeps history, a claim reference cannot be reused for another month", async () => {
+    const who = await staff("JUNIOR_1", "OT Revise");
+    await db.timesheetEntry.create({ data: { staffId: who.id, jobId: auditJobId, date: new Date("2026-09-03T00:00:00Z"), hours: 2, category: "OT", note: "x" } });
+    await db.timesheetEntry.create({ data: { staffId: who.id, jobId: auditJobId, date: new Date("2026-08-03T00:00:00Z"), hours: 2, category: "OT", note: "x" } });
+    const s = (await overtimeSummary(manager, who.id, "2026-09"))!;
+    expect(await recordOtClaimCheck(manager, who.id, "2026-09", { claimedHours: "2", claimRef: "CL-9", fingerprint: s.fingerprint })).toMatchObject({ ok: true });
+    expect(await recordOtClaimCheck(manager, who.id, "2026-09", { claimedHours: "2", claimRef: "CL-9", fingerprint: s.fingerprint })).toMatchObject({ ok: false, error: expect.stringContaining("already checked") });
+    const aug = (await overtimeSummary(manager, who.id, "2026-08"))!;
+    expect(await recordOtClaimCheck(manager, who.id, "2026-08", { claimedHours: "2", claimRef: "cl-9", fingerprint: aug.fingerprint })).toMatchObject({ ok: false, error: expect.stringContaining("another month") });
+    expect(await recordOtClaimCheck(manager, who.id, "2026-09", { claimedHours: "3", claimRef: "CL-9", fingerprint: s.fingerprint, revisionReason: "Claim form amended" })).toMatchObject({ ok: true });
+    const after = (await overtimeSummary(manager, who.id, "2026-09"))!;
+    expect(after.history.map((h) => h.revision)).toEqual([2, 1]);
+    expect(after.history[0].reason).toBe("Claim form amended");
+    expect(await db.otClaimCheck.count({ where: { staffId: who.id } })).toBe(2);
+  });
+
+  it("FI-04 administrative overtime: an authorised person logs it with no client, it joins the monthly check, and billing and client time cost never see it", async () => {
+    const who = await staff("SENIOR_1", "OT Admin");
+    const added = await addTimesheetEntry(who, { date: "2026-12-02", category: "ADMIN_OT", hours: "1.5", note: "Month-end filing, outside hours" });
+    expect(added).toMatchObject({ ok: true });
+    const row = await db.timesheetEntry.findFirstOrThrow({ where: { staffId: who.id, category: "ADMIN_OT" } });
+    expect(row).toMatchObject({ jobId: null, taxJobId: null });
+    expect(await addTimesheetEntry(who, { date: "2026-12-03", category: "ADMIN_OT", hours: "1", note: "" })).toMatchObject({ ok: false });
+    const s = (await overtimeSummary(manager, who.id, "2026-12"))!;
+    expect(s).toMatchObject({ audit: 0, tax: 0, admin: 1.5, total: 1.5 });
+    expect(s.entries[0]).toMatchObject({ service: "Admin", jobHref: null });
+    const { BILLABLE_CATEGORIES } = await import("@/lib/timecost/utilisation");
+    expect(BILLABLE_CATEGORIES).not.toContain("ADMIN_OT");
+    // Roles with no timesheet cannot log it.
+    for (const bad of [secretarial, intake]) expect(await addTimesheetEntry(bad, { date: "2026-12-04", category: "ADMIN_OT", hours: "1", note: "x" })).toMatchObject({ ok: false });
+    expect(await db.timesheetEntry.count({ where: { staffId: { in: [secretarial.id, intake.id] } } })).toBe(0);
   });
 });

@@ -51,7 +51,7 @@ async function Overtime({ searchParams }: { searchParams: Promise<Raw> }) {
         <div className="mb-3 grid gap-2 text-sm sm:grid-cols-4">
           <div><span className="text-navy/80">Audit overtime</span><div className="text-lg font-semibold">{summary.audit} h</div></div>
           <div><span className="text-navy/80">Tax overtime</span><div className="text-lg font-semibold">{summary.tax} h</div></div>
-          <div><span className="text-navy/80">Administrative overtime</span><div className="text-lg font-semibold">{summary.admin} h</div><div className="text-xs text-navy/80">Not recorded on the timesheet</div></div>
+          <div><span className="text-navy/80">Administrative overtime</span><div className="text-lg font-semibold">{summary.admin} h</div><div className="text-xs text-navy/80">No client; never billed</div></div>
           <div><span className="text-navy/80">Total logged</span><div className="text-lg font-semibold">{summary.total} h</div></div>
         </div>
         <table className="w-full text-sm">
@@ -61,7 +61,7 @@ async function Overtime({ searchParams }: { searchParams: Promise<Raw> }) {
               <tr key={e.id} className="border-t border-line">
                 <td className="py-1 pr-2">{dmy(e.date)}</td>
                 <td className="pr-2">{e.service}</td>
-                <td className="pr-2"><Link href={e.jobHref} className="text-cobalt hover:underline">{e.client}</Link> <span className="text-xs text-navy/80">{e.period}</span></td>
+                <td className="pr-2">{e.jobHref ? <Link href={e.jobHref} className="text-cobalt hover:underline">{e.client}</Link> : e.client} <span className="text-xs text-navy/80">{e.period}</span></td>
                 <td className="pr-2">{e.hours}</td>
                 <td className="text-xs text-navy/80">{e.note}</td>
               </tr>
@@ -80,9 +80,18 @@ async function Overtime({ searchParams }: { searchParams: Promise<Raw> }) {
           {summary.last.outOfDate && <p className="mt-1 text-sm font-medium text-red-700">An overtime entry was edited, deleted or added after this check. Check again.</p>}
         </Card>
       )}
+      {summary.history.length > 1 && (
+        <Card title="Earlier checks of this month">
+          <ul className="flex flex-col gap-1 text-sm">
+            {summary.history.slice(1).map((h) => (
+              <li key={h.revision}>Revision {h.revision}: {h.logged} h logged, {h.claimed} h claimed · {h.by} on {new Date(h.at).toLocaleDateString("en-GB", { timeZone: "Asia/Kuala_Lumpur" })}{h.reason ? ` · ${h.reason}` : ""}</li>
+            ))}
+          </ul>
+        </Card>
+      )}
       {summary.canCheck && (
         <Card title="Check against the manual claim">
-          <OtCheckForm action={checkOtClaimAction.bind(null, summary.subject.id, month)} fingerprint={summary.fingerprint} total={summary.total} />
+          <OtCheckForm action={checkOtClaimAction.bind(null, summary.subject.id, month)} fingerprint={summary.fingerprint} total={summary.total} revising={summary.history.length > 0} />
         </Card>
       )}
     </div>

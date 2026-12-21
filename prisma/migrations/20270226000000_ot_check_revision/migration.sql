@@ -1,0 +1,1 @@
+ALTER TABLE "OtClaimCheck" ADD COLUMN "revision" INTEGER NOT NULL DEFAULT 1, ADD COLUMN "revisionReason" TEXT;

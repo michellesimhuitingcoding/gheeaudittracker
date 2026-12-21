@@ -38,7 +38,7 @@ const ADMIN_STARTERS = [
 const COUNT_CATEGORIES = ["STOCK_COUNT", "CASH_COUNT", "PPE_SIGHTING"];
 
 // Work and Overtime are charged to a job; these two never are.
-const NO_JOB = ["INTERNAL_AI_OPS", "TRAINING_CPD"];
+const NO_JOB = ["INTERNAL_AI_OPS", "ADMIN_OT", "TRAINING_CPD"];
 
 export function EntryForm({
   action,
@@ -203,7 +203,7 @@ export function EntryForm({
       </div>
       <label className={labelClass}>
         {isAdmin ? "Work Description" : "Note"}
-        <input name="note" defaultValue={defaults?.note} required={isAdmin || category === "WORK" || category === "OT"} className={inputClass} />
+        <input name="note" defaultValue={defaults?.note} required={isAdmin || category === "ADMIN_OT" || category === "WORK" || category === "OT"} className={inputClass} />
         <FieldError state={state} name="note" />
         {isAdmin && (
           <span className="flex flex-wrap gap-1.5 font-normal" aria-label="Admin categories">

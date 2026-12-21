@@ -927,6 +927,8 @@ enum TimesheetCategory {
   TRAINING_CPD
   // AI and internal operations: never charged to a job.
   INTERNAL_AI_OPS
+  // Occasional overtime on administrative work for no client. Never charged to a job, billing or client time cost.
+  ADMIN_OT
   // No longer used: bookkeeping is outsourced and keeps no timesheet. A Postgres enum value cannot be dropped easily.
   ACCOUNTING
 }
@@ -1584,6 +1586,9 @@ model OtClaimCheck {
   checkedById   String
   checkedBy     Staff         @relation("OtClaimChecker", fields: [checkedById], references: [id], onDelete: Restrict)
   checkedAt     DateTime      @default(now())
+  // 1 for the first check of a month; a later check of the same month is a revision and must say why. Earlier checks are kept.
+  revision      Int           @default(1)
+  revisionReason String?
 
   @@index([staffId, month, checkedAt])
 }
