@@ -766,6 +766,10 @@ model TaxJob {
   basisConfirmedAt      DateTime?
   basisConfirmedById    String?
   basisConfirmedNote    String?
+  // The confirmed tax basis period and YA, when an authorised person set them (for example a combined period). Null means the accounting period is the basis period.
+  basisStart            DateTime?     @db.Date
+  basisEnd              DateTime?     @db.Date
+  basisYa               Int?
   mitrsUploadedAt       DateTime?     @db.Date
   mitrsUploadedById     String?
   mitrsUploadedBy       Staff?        @relation("TaxJobMitrsBy", fields: [mitrsUploadedById], references: [id], onDelete: SetNull)

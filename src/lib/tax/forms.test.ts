@@ -193,9 +193,22 @@ describe("tax stages", () => {
 
 describe("CP204 estimate due date", () => {
   it("is 30 days before the basis period starts", () => {
-    expect(calculateDueDate("CP204", "2026-12-31")).toBe("2025-12-02");
-    expect(calculateDueDate("CP204", "2027-06-30")).toBe("2026-06-01");
-    expect(calculateDueDate("CP204", "2028-02-29")).toBe("2027-01-30");
+    // Corrected 21/12/2026 to LHDN's published examples (the old calculation was one day later).
+    expect(calculateDueDate("CP204", "2026-12-31")).toBe("2025-12-01");
+    expect(calculateDueDate("CP204", "2027-06-30")).toBe("2026-05-31");
+    expect(calculateDueDate("CP204", "2028-02-29")).toBe("2027-01-29");
+  });
+  it("matches LHDN's four published examples (basis period start, then deadline)", () => {
+    // Start 01/01/2023 -> 01/12/2022; 01/03/2023 -> 29/01/2023; 01/07/2023 -> 31/05/2023; 01/10/2023 -> 31/08/2023.
+    expect(calculateDueDate("CP204", "2023-12-31")).toBe("2022-12-01");
+    expect(calculateDueDate("CP204", "2024-02-29")).toBe("2023-01-29");
+    expect(calculateDueDate("CP204", "2024-06-30")).toBe("2023-05-31");
+    expect(calculateDueDate("CP204", "2024-09-30")).toBe("2023-08-31");
+  });
+  it("works CP204B one month before the closing date it relates to (PR 6/2021 examples 6 and 7)", () => {
+    expect(calculateDueDate("CP204B", "2021-09-30")).toBe("2021-08-30");
+    expect(calculateDueDate("CP204B", "2021-03-31")).toBe("2021-02-28");
+    expect(calculateDueDate("CP204B", "2024-03-31")).toBe("2024-02-29");
   });
 });
 

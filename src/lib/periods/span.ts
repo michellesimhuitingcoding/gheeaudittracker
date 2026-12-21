@@ -18,7 +18,7 @@ export type Span = {
 export const LONGEST_PERIOD_MONTHS = 18;
 
 const dayAfter = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-const lengthInMonths = (start: string, end: string): number => {
+export const lengthInMonths = (start: string, end: string): number => {
   // Inclusive of both days: 1 Jan to 31 Dec is 12 months.
   const next = dayAfter(end);
   const [sy, sm, sd] = start.split("-").map(Number);

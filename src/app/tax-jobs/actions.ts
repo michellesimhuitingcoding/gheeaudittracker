@@ -172,7 +172,8 @@ export async function reconcileFormCAction(jobId: string, _prev: FormState, form
 
 export async function confirmBasisPeriodAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  const result = await confirmBasisPeriod(actor, jobId, formData.get("note"));
+  const field = (name: string) => (typeof formData.get(name) === "string" ? (formData.get(name) as string) : "");
+  const result = await confirmBasisPeriod(actor, jobId, { note: field("note"), start: field("start"), end: field("end"), ya: field("ya") });
   if (result.ok) refresh();
   return result;
 }

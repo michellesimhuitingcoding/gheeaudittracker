@@ -1,0 +1,44 @@
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>Mock-up: Advance Allocation and annual rollover (fictional, not built)</title>
+<style>
+body{font-family:system-ui,Arial,sans-serif;background:#f4f5f8;color:#12214a;margin:0;padding:24px;max-width:1050px}
+h1{font-size:20px}h2{font-size:15px;margin:26px 0 8px}.note{background:#fff8e1;border:1px solid #e3c86b;padding:8px 12px;border-radius:8px;font-size:13px}
+.card{background:#fff;border:1px solid #d9dce6;border-radius:10px;padding:14px;margin:8px 0;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e6e8ef;vertical-align:top}th{background:#12214a;color:#fff}
+.pill{display:inline-block;border:1px solid #9aa3c0;border-radius:999px;padding:2px 10px;font-size:12px;background:#eef1fb}.red{background:#fde8e8;border-color:#e08a8a}.amber{background:#fff3d6;border-color:#e3c86b}
+.btn{display:inline-block;background:#12214a;color:#fff;border-radius:6px;padding:6px 14px}.btn2{display:inline-block;border:1px solid #12214a;border-radius:6px;padding:6px 14px}
+details{margin-top:6px}summary{cursor:pointer;color:#2a4cc9;font-weight:600}.warn{color:#9a6700;font-size:12px}
+</style></head><body>
+<h1>Mock-up: Advance Allocation, linked to automatic annual rollover</h1>
+<p class="note">Picture only. Nothing here is built, and nothing opens a job by itself. Names, companies and dates are fictional. Automatic job creation stays off or in preview until you approve it separately.</p>
+
+<h2>Screen 1. Advance Allocation plan (summary first)</h2>
+<div class="card"><b>Year ending 2027</b> &nbsp; Filters: Service [All v] · Manager [All v] · Year end [All v] · Status [Needs a decision v]
+<p><span class="pill red">3 need a decision this week</span> <span class="pill amber">8 plan not set</span> <span class="pill">24 planned</span> <span class="pill">2 not applicable</span></p>
+<table><tr><th>Company</th><th>Next period</th><th>Planned team (Audit / Tax)</th><th>Status</th><th></th></tr>
+<tr><td>Seaview Trading Sdn Bhd</td><td>YE 31/12/2026 · jobs due to open 01/01/2027</td><td>Senior D, Junior E / Senior I <span class="warn">(separate Tax team)</span></td><td><span class="pill red">Senior D away 04/01 to 15/01</span></td><td><span class="btn2">Review</span></td></tr>
+<tr><td>Twin Year Co Sdn Bhd</td><td>YE 30/06/2027 (changed year end: confirm period)</td><td>Not set</td><td><span class="pill amber">Plan not set</span></td><td><span class="btn2">Plan</span></td></tr>
+<tr><td>Quick Co Sdn Bhd</td><td>YE 31/12/2026</td><td>Senior D, Junior E (shared team)</td><td><span class="pill">Planned</span></td><td><span class="btn2">View</span></td></tr></table>
+<p class="warn">25 rows per page. Urgent rows stay at the top. Expanding a row shows history and notes.</p></div>
+
+<h2>Screen 2. Planning one company (opens when chosen)</h2>
+<div class="card"><b>Seaview Trading Sdn Bhd · period ending 31/12/2026</b>
+<table><tr><th></th><th>Audit</th><th>Tax</th></tr>
+<tr><td>Manager</td><td>Manager B</td><td>Manager G</td></tr>
+<tr><td>Person in charge</td><td>[ Senior D v ] <span class="warn">away 04/01 to 15/01</span></td><td>[ Senior I v ]</td></tr>
+<tr><td>Assisting staff</td><td>[ Junior E ]</td><td>[ Junior J, Junior K ]</td></tr>
+<tr><td>Target dates (proposed only)</td><td>Documents 15/01 · Pre-Audit 31/01</td><td>Form C draft after Final review</td></tr></table>
+<p>These are plans. They change no live job, deadline, timesheet or access until the job opens. &nbsp; <span class="btn">Save plan</span> <span class="btn2">Cancel</span></p>
+<details><summary>Workload check for the people chosen</summary>Senior D: 4 open audits, 1 more planned. Junior E: 6 open, 2 planned. Away dates and leave shown beside each name.</details></div>
+
+<h2>Screen 3. Connection to annual rollover (preview only)</h2>
+<div class="card">On the first day after a year end, the system could <b>list</b> the jobs that would open, using the plan above:
+<table><tr><th>Would open</th><th>Company</th><th>Team used</th></tr>
+<tr><td>Audit FY 2026</td><td>Seaview Trading Sdn Bhd</td><td>Planned Audit team</td></tr>
+<tr><td>Form C (after Final review)</td><td>Seaview Trading Sdn Bhd</td><td>Planned Tax team</td></tr>
+<tr><td>CP204 (YA 2027)</td><td>Seaview Trading Sdn Bhd</td><td>Planned Tax team</td></tr></table>
+<p><span class="btn2">Preview this list</span> &nbsp; <span class="btn" style="opacity:.5">Open these jobs (off until you approve)</span></p>
+<p class="warn">Opening stays a manual click by the client's Manager. A job never opens by itself in this design. Earlier periods and their teams are never changed. CP204 and Form E keep their own rules. A company whose year end changed shows "confirm period" and is not opened until confirmed.</p></div>
+
+<h2>What stays the same</h2>
+<div class="card"><ul><li>Manager handover, joint Managers (maximum three), signing authority and delegation controls.</li><li>Existing staff allocation functions, including bulk assign, keep working.</li><li>The shared team stays the default; separate Audit and Tax teams are used only where set.</li></ul></div>
+</body></html>

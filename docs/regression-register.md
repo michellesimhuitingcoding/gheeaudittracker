@@ -69,3 +69,14 @@ Run on 21/12/2026: tsc and ESLint clean; unit 397 pass; DB 275 pass; build OK; f
 | MN1 | Manifest reconciled: 1,123 data rows plus one header line = 1,124 lines. Per-kind counts add up to 1,123 (587+145+116+98+71+38+30+22+7+5+2+1+1). | counted from the baseline CSV |
 
 Known gaps: CP204 short-period dates; CP204B absent; Fees on the review screen not browser-checked as Junior or Senior.
+
+## Round 3 (21/12/2026): tax basis period and Monitor accuracy
+
+| ID | Behaviour | Evidence |
+|---|---|---|
+| TX1 | CP204 deadline matches LHDN's four published examples; CP204B matches PR 6/2021 examples 6 and 7 | `forms.test.ts` |
+| TX2 | CP204 on a short, long or combined period follows the confirmed basis start; a hand-changed date is kept; no extra return is created | `basis.db.test.ts` |
+| TX3 | Individual and Enterprise Form B both run to printing, billing and despatch | `all-forms.db.test.ts` |
+| MF2 | An old closed job does not complete the latest period; filters need one job to meet all of them | `engagement.test.ts` |
+
+Deliberate changes to existing tests: CP204 expected dates moved one day earlier (forms, basis, to-open, calendar, tax tests); one Monitor filter expectation corrected because it asserted the old bug; the form-code count is 26; one slow test given a longer timeout.

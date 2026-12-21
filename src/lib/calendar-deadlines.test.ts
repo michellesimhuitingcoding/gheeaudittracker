@@ -33,7 +33,7 @@ describe("statutoryDeadlines", () => {
 
   it("works out CP204 submission 30 days before the basis period", () => {
     expect(find(in2026([client({ fyeDay: 31, fyeMonth: 12 })]), "CP204 submission")).toEqual([
-      { date: "2026-12-02", kind: "CP204", label: "CP204 submission", yearEnd: "2027-12-31" },
+      { date: "2026-12-01", kind: "CP204", label: "CP204 submission", yearEnd: "2027-12-31" },
     ]);
   });
 

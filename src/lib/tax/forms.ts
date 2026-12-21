@@ -343,7 +343,8 @@ function endOfMonthAfter(date: string, months: number): string {
 //  - Form BE, M, TA, TC, TF and TP: 30 April after the year end (30 June if there is business income: edit it).
 //  - Form E: 30 April after the calendar year (the firm's rule); Form EA: end of February; CP58: 31 March.
 //  - Form Q (appeal): 30 days after the date of the assessment notice.
-//  - CP204 (estimate of tax payable): 30 days before the basis period starts.
+//  - CP204 (estimate of tax payable): 31 days before the first day of the basis period (30 days before the last day of the period before).
+//  - CP204B (notification of a change in accounting period): one month before the closing date it relates to.
 export function calculateDueDate(form: TaxForm, periodEnd: string, noticeDate?: string | null): string | null {
   const year = Number(periodEnd.slice(0, 4));
   if (form === "FORM_C" || form === "FORM_PT") return endOfMonthAfter(periodEnd, 7);
@@ -352,9 +353,30 @@ export function calculateDueDate(form: TaxForm, periodEnd: string, noticeDate?: 
   if (form === "FORM_EA") return `${year + 1}-02-${pad(lastDay(year + 1, 2))}`;
   if (form === "CP58") return `${year + 1}-03-31`;
   if (form === "FORM_Q") return noticeDate ? addDays(noticeDate, 30) : null;
-  // CP204 is filed 30 days before the basis period (the 12 months ending on the year end) begins.
-  if (form === "CP204") return addDays(endOfMonthAfter(periodEnd, -12), -29);
+  // CP204: 30 days before the day the basis period begins is counted from the last day of the period before it. LHDN's published
+  // examples: a basis period starting 01/01/2023 is due 01/12/2022, 01/03/2023 is 29/01/2023, 01/07/2023 is 31/05/2023.
+  if (form === "CP204") return cp204DeadlineFromStart(addDays(sameDayLastYear(periodEnd), 1));
+  // CP204B: one month before the closing date it relates to (LHDN PR 6/2021 examples 6 and 7: 30/09/2021 gives 30/08/2021, and 31/03/2021 gives 28/02/2021).
+  if (form === "CP204B") return oneMonthBefore(periodEnd);
   return null;
+}
+
+// The deadline for a CP204 whose basis period begins on `start`: 31 days before it (30 days before the last day of the period before).
+export const cp204DeadlineFromStart = (start: string): string => addDays(start, -31);
+
+// The same date one year earlier, kept inside the month (29 February becomes 28 February).
+function sameDayLastYear(date: string): string {
+  const year = Number(date.slice(0, 4)) - 1;
+  const month = Number(date.slice(5, 7));
+  return `${year}-${pad(month)}-${pad(Math.min(Number(date.slice(8, 10)), lastDay(year, month)))}`;
+}
+
+// The same day of the month before, or the last day of that month when it is shorter.
+export function oneMonthBefore(date: string): string {
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  const [y, m] = month === 1 ? [year - 1, 12] : [year, month - 1];
+  return `${y}-${pad(m)}-${pad(Math.min(Number(date.slice(8, 10)), lastDay(y, m)))}`;
 }
 
 export function addDays(date: string, days: number): string {

@@ -23,11 +23,11 @@ beforeAll(async () => {
 });
 
 describe("CP204 follows the real basis period (database)", () => {
-  it("keeps a normal 12-month period exactly as before", async () => {
+  it("works a normal 12-month period to LHDN's example method (31 days before the first day)", async () => {
     const co = await company();
     expect(await createTaxJob(manager, co.id, { form: "CP204", year: 2027 })).toMatchObject({ ok: true });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: co.id, form: "CP204" } });
-    expect(day(job.dueDate)).toBe("2026-12-02");
+    expect(day(job.dueDate)).toBe("2026-12-01");
     const reminders = await db.taxRevisionReminder.findMany({ where: { taxJobId: job.id }, orderBy: { month: "asc" } });
     expect(reminders.map((r) => [r.month, day(r.dueOn)])).toEqual([[6, "2027-06-15"], [9, "2027-09-15"], [11, "2027-11-15"]]);
   });
@@ -40,7 +40,7 @@ describe("CP204 follows the real basis period (database)", () => {
     expect(await createTaxJob(manager, co.id, { form: "CP204", year: 2026, periodEnd: "2026-12-31" })).toMatchObject({ ok: true });
     const job = await db.taxJob.findFirstOrThrow({ where: { clientId: co.id, form: "CP204", periodEnd: new Date("2026-12-31T00:00:00Z") } });
     // 30 days before 01/07/2026, not 30 days before 01/01/2026.
-    expect(day(job.dueDate)).toBe("2026-06-01");
+    expect(day(job.dueDate)).toBe("2026-05-31");
     const reminders = await db.taxRevisionReminder.findMany({ where: { taxJobId: job.id }, orderBy: { month: "asc" } });
     expect(reminders.map((r) => [r.month, day(r.dueOn)])).toEqual([[6, "2026-12-15"]]);
     // Authorised confirmation only; a note is required; the dates do not change.
@@ -49,17 +49,48 @@ describe("CP204 follows the real basis period (database)", () => {
     expect(await confirmBasisPeriod(manager, job.id, "")).toMatchObject({ ok: false });
     expect(await confirmBasisPeriod(manager, job.id, "Checked against LHDN letter")).toMatchObject({ ok: true });
     const after = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
-    expect([after.basisConfirmedById, day(after.dueDate)]).toEqual([manager.id, "2026-06-01"]);
+    expect([after.basisConfirmedById, day(after.dueDate)]).toEqual([manager.id, "2026-05-31"]);
     // A normal period has nothing to confirm.
     const normal = await db.taxJob.findFirstOrThrow({ where: { clientId: co.id, form: "FORM_C", periodEnd: new Date("2026-06-30T00:00:00Z") } });
     expect(await confirmBasisPeriod(manager, normal.id, "x y z")).toMatchObject({ ok: false });
   });
 
-  it("tracks CP204B as its own job with no invented due date", async () => {
+  it("tracks CP204B as its own job, due one month before the closing date it relates to (PR 6/2021 examples 6 and 7)", async () => {
     const co = await company();
-    expect(await createTaxJob(manager, co.id, { form: "CP204B", year: 2026 })).toMatchObject({ ok: true });
-    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: co.id, form: "CP204B" } });
-    expect(job.dueDate).toBeNull();
-    expect(await db.taxRevisionReminder.count({ where: { taxJobId: job.id } })).toBe(0);
+    // Shortened period ending 30/09/2021, and an extended period originally ending 31/03/2021.
+    expect(await createTaxJob(manager, co.id, { form: "CP204B", year: 2021, periodEnd: "2021-09-30" })).toMatchObject({ ok: true });
+    expect(await createTaxJob(manager, co.id, { form: "CP204B", year: 2021, periodEnd: "2021-03-31" })).toMatchObject({ ok: true });
+    const jobs = await db.taxJob.findMany({ where: { clientId: co.id, form: "CP204B" }, orderBy: { periodEnd: "asc" } });
+    expect(jobs.map((j) => day(j.dueDate))).toEqual(["2021-02-28", "2021-08-30"]);
+    expect(await db.taxRevisionReminder.count({ where: { taxJobId: { in: jobs.map((j) => j.id) } } })).toBe(0);
+  });
+
+  it("records a confirmed combined basis period and YA (PR 8/2014 example 6) without making another return", async () => {
+    const co = await company();
+    // Accounting periods 01/03/2014 to 31/12/2014 and 01/01/2015 to 31/12/2015 form one 22-month basis period for YA 2015.
+    expect(await createTaxJob(manager, co.id, { form: "CP204", year: 2015, periodEnd: "2015-12-31" })).toMatchObject({ ok: true });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: co.id, form: "CP204" } });
+    const before = await db.taxJob.count({ where: { clientId: co.id } });
+    expect(await confirmBasisPeriod(other, job.id, { note: "PR 8/2014 example 6", start: "2014-03-01", end: "2015-12-31", ya: "2015" })).toMatchObject({ ok: false });
+    expect(await confirmBasisPeriod(manager, job.id, { note: "PR 8/2014 example 6", start: "2015-12-31", end: "2014-03-01" })).toMatchObject({ ok: false });
+    expect(await confirmBasisPeriod(manager, job.id, { note: "PR 8/2014 example 6", start: "2014-03-01", end: "2015-12-31", ya: "2015" })).toMatchObject({ ok: true });
+    const after = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
+    expect([day(after.basisStart), day(after.basisEnd), after.basisYa]).toEqual(["2014-03-01", "2015-12-31", 2015]);
+    // The deadline and the unanswered revision reminders now follow the confirmed start, 31 days before 01/03/2014 and the 6th, 9th, 11th months from it.
+    expect(day(after.dueDate)).toBe("2014-01-29");
+    const reminders = await db.taxRevisionReminder.findMany({ where: { taxJobId: job.id }, orderBy: { month: "asc" } });
+    expect(reminders.map((r) => [r.month, day(r.dueOn)])).toEqual([[6, "2014-08-15"], [9, "2014-11-15"], [11, "2015-01-15"]]);
+    // Nothing else was created or changed.
+    expect(await db.taxJob.count({ where: { clientId: co.id } })).toBe(before);
+  });
+
+  it("leaves a due date that was changed by hand alone when the basis is confirmed", async () => {
+    const co = await company();
+    expect(await createTaxJob(manager, co.id, { form: "CP204", year: 2026, periodEnd: "2026-12-31" })).toMatchObject({ ok: true });
+    const job = await db.taxJob.findFirstOrThrow({ where: { clientId: co.id, form: "CP204" } });
+    await db.taxJob.update({ where: { id: job.id }, data: { dueDate: new Date("2026-02-15T00:00:00Z"), dueDateEditedAt: new Date(), dueDateReason: "Announced extension" } });
+    expect(await confirmBasisPeriod(partner, job.id, { note: "Checked with LHDN letter", start: "2026-03-01", end: "2026-12-31" })).toMatchObject({ ok: true });
+    const after = await db.taxJob.findUniqueOrThrow({ where: { id: job.id } });
+    expect([day(after.dueDate), day(after.calculatedDueDate)]).toEqual(["2026-02-15", "2026-01-29"]);
   });
 });

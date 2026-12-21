@@ -191,7 +191,7 @@ describe("tax jobs (database)", () => {
     // CP204 is due 30 days before its basis period starts.
     await createTaxJob(manager, sdn.id, { form: "CP204", year: 2026 });
     expect((await db.taxJob.findFirstOrThrow({ where: { clientId: sdn.id, form: "CP204" } })).dueDate?.toISOString().slice(0, 10)).toBe(
-      "2025-12-02",
+      "2025-12-01",
     );
 
     // A form the system cannot calculate starts blank and staff set it.

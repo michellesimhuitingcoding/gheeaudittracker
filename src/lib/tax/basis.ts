@@ -1,4 +1,4 @@
-import { addDays, calculateDueDate, endOfMonthOf, revisionWindows } from "@/lib/tax/forms";
+import { calculateDueDate, cp204DeadlineFromStart, endOfMonthOf, revisionWindows } from "@/lib/tax/forms";
 
 // The basis period and year of assessment (YA) of a company tax job.
 //  - The YA is the calendar year in which the basis period (the company's accounting period) ends.
@@ -26,9 +26,9 @@ export function basisOf(end: string, start: string | null, months: number | null
   return { start, end, months, kind, ya: Number(end.slice(0, 4)), exceptional: kind === "short" || kind === "long", reasons };
 }
 
-// CP204 is due 30 days before the basis period begins. For a normal period this is the existing calculation, unchanged.
+// CP204 is due 31 days before the first day of the basis period (LHDN's published examples). A normal period uses the same single calculation as calculateDueDate.
 export function cp204DueFor(basis: BasisPeriod): string | null {
-  if (basis.kind === "short" || basis.kind === "long") return basis.start ? addDays(basis.start, -30) : null;
+  if (basis.kind === "short" || basis.kind === "long") return basis.start ? cp204DeadlineFromStart(basis.start) : null;
   return calculateDueDate("CP204", basis.end);
 }
 

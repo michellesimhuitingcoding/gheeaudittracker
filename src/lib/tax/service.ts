@@ -36,7 +36,7 @@ import { auditPeriodEnd } from "@/lib/periods/dates";
 import { CALENDAR_YEAR_FORMS, ensurePeriod } from "@/lib/periods/service";
 import { snapshotTeam } from "@/lib/periods/team";
 import { basisOf, cp204DueFor, revisionWindowsFor, type BasisPeriod } from "@/lib/tax/basis";
-import { spansOf } from "@/lib/periods/span";
+import { lengthInMonths, spansOf } from "@/lib/periods/span";
 import { EARLY_AUDIT_STAGES, readSourceFacts, reconciliationBlock, reconciliationState, RECONCILED_BEFORE_LEAVING, needsPrepReconciliation, stampOf } from "@/lib/tax/reconcile";
 import { JOINT_NOW, isManagerOf, withJoint } from "@/lib/clients/manager-of";
 import { OPERATIONAL_ROLES, isManagerRole } from "@/lib/roles";
@@ -159,7 +159,7 @@ async function insertJob(
 ) {
   const periodEnd = periodEndOverride ?? periodEndFor(form, year, client);
   const periodId = (CALENDAR_YEAR_FORMS as readonly string[]).includes(form) ? null : await ensurePeriod(tx, client.id, periodEnd, "CREATED");
-  // CP204 is due 30 days before its real basis period begins. For a normal period this is the same date as before.
+  // CP204 is due 31 days before the first day of its real basis period (LHDN's published examples).
   const cp204Due = form === "CP204" ? cp204DueFor(await basisFor(tx, client.id, periodEnd)) : null;
   const job = await tx.taxJob.create({
     data: {
@@ -916,23 +916,63 @@ export async function reconcileFormC(actor: Actor, jobId: string, note: unknown)
 }
 
 
-// ---- Basis period confirmation (short or long periods) ----
+// ---- Basis period confirmation (short, long or combined periods) ----
 
-// An authorised person confirms the dates of a CP204, CP204A, CP204B or Form C job whose basis period is short or long.
-// It records who checked and what they relied on. It changes no date and blocks nothing: it only clears the flag.
-export async function confirmBasisPeriod(actor: Actor, jobId: string, note: unknown): Promise<Result> {
-  const text = typeof note === "string" ? note.trim().slice(0, 500) : "";
-  if (text.length < 3) return { ok: false, fieldErrors: { note: ["Say what you relied on, for example the ruling or the LHDN letter (at least 3 characters)."] } };
+// The basis period a job really uses: the one an authorised person confirmed, or else the company's accounting period.
+export async function effectiveBasis(tx: Tx, job: { clientId: string; periodEnd: Date; basisStart: Date | null; basisEnd: Date | null; basisYa: number | null }): Promise<BasisPeriod> {
+  if (job.basisStart && job.basisEnd) {
+    const start = isoDate(job.basisStart);
+    const end = isoDate(job.basisEnd);
+    const months = lengthInMonths(start, end);
+    const base = basisOf(end, start, months, months < 12 ? "short" : months > 12 ? "long" : "normal");
+    return { ...base, ya: job.basisYa ?? base.ya, exceptional: true, reasons: [`Confirmed by an authorised person: ${months} months from ${start} to ${end}.`] };
+  }
+  return basisFor(tx, job.clientId, isoDate(job.periodEnd));
+}
+
+const confirmSchema = z.object({
+  note: z.string().trim().min(3, { error: "Say what you relied on, for example the ruling or the LHDN letter (at least 3 characters)." }).max(500),
+  start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")).transform((v) => v || null),
+  end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")).transform((v) => v || null),
+  ya: z.coerce.number().int().min(2000).max(2100).optional().or(z.literal("").transform(() => undefined)),
+});
+
+// An authorised person confirms the dates of a CP204, CP204A, CP204B or Form C job whose basis period is short, long or combined with
+// another accounting period. They may record the actual tax basis period and YA. The system does not decide the tax treatment, creates
+// no other return, and stores no amounts. For CP204 the deadline and the unanswered revision reminders follow the confirmed start.
+export async function confirmBasisPeriod(actor: Actor, jobId: string, input: unknown): Promise<Result> {
+  const parsed = confirmSchema.safeParse(typeof input === "string" ? { note: input } : input);
+  if (!parsed.success) return invalid(parsed.error);
+  const { note, start, end, ya } = parsed.data;
+  if ((start && !end) || (!start && end)) return { ok: false, fieldErrors: { start: ["Give both the start and the end of the basis period, or neither."] } };
+  if (start && end && (start >= end || lengthInMonths(start, end) > 36)) return { ok: false, fieldErrors: { start: ["The start must be before the end, and the period no longer than 36 months."] } };
   return db.$transaction(async (tx) => {
     const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
     if (!job || !["FORM_C", "CP204", "CP204A", "CP204B"].includes(job.form)) return { ok: false, error: "This job has no basis period to confirm." };
     const people = withJoint(job.client);
     const allowed = actor.role === "MASTER_ADMIN" || actor.role === "PARTNER" || (isManagerRole(actor.role) && isManagerOf(actor.id, people));
     if (!allowed) return { ok: false, error: "Only the client's Manager, a Partner or the Master Admin confirms a basis period." };
-    const basis = await basisFor(tx, job.clientId, isoDate(job.periodEnd));
-    if (!basis.exceptional) return { ok: false, error: "The basis period is a normal 12 months. Nothing to confirm." };
-    await tx.taxJob.update({ where: { id: jobId }, data: { basisConfirmedAt: new Date(), basisConfirmedById: actor.id, basisConfirmedNote: text } });
-    await recordAudit(tx, { action: "TAX_BASIS_CONFIRMED", actorId: actor.id, entityType: "TaxJob", entityId: jobId, changes: { ya: basis.ya, start: basis.start, end: basis.end, months: basis.months, note: text } });
+    const current = await effectiveBasis(tx, job);
+    if (!current.exceptional && !start) return { ok: false, error: "The basis period is a normal 12 months. Nothing to confirm." };
+    const data: Prisma.TaxJobUpdateInput = { basisConfirmedAt: new Date(), basisConfirmedById: actor.id, basisConfirmedNote: note };
+    if (start && end) Object.assign(data, { basisStart: asDate(start), basisEnd: asDate(end), basisYa: ya ?? Number(end.slice(0, 4)) });
+    else if (ya) Object.assign(data, { basisYa: ya });
+    await tx.taxJob.update({ where: { id: jobId }, data });
+    const after = await tx.taxJob.findUniqueOrThrow({ where: { id: jobId } });
+    const basis = await effectiveBasis(tx, after);
+    // CP204 follows the confirmed start. A date someone changed by hand, or an announced extension, is left alone.
+    if (after.form === "CP204" && start && basis.start) {
+      const calculated = cp204DueFor(basis);
+      if (calculated) await tx.taxJob.update({ where: { id: jobId }, data: { calculatedDueDate: asDate(calculated), ...(after.dueDateEditedAt ? {} : { dueDate: asDate(calculated) }) } });
+      const reminders = await tx.taxRevisionReminder.findMany({ where: { taxJobId: jobId } });
+      const windows = revisionWindowsFor(basis);
+      for (const row of reminders) {
+        const w = windows.find((x) => x.month === row.month);
+        if (row.status === "OPEN" && w && row.dueOn.getTime() === row.calculatedDueOn.getTime()) await tx.taxRevisionReminder.update({ where: { id: row.id }, data: { opensOn: asDate(w.opensOn), calculatedDueOn: asDate(w.dueOn), dueOn: asDate(w.dueOn) } });
+      }
+      await tx.taxRevisionReminder.createMany({ data: windows.filter((w) => !reminders.some((r) => r.month === w.month)).map((w) => ({ taxJobId: jobId, month: w.month, opensOn: asDate(w.opensOn), calculatedDueOn: asDate(w.dueOn), dueOn: asDate(w.dueOn) })), skipDuplicates: true });
+    }
+    await recordAudit(tx, { action: "TAX_BASIS_CONFIRMED", actorId: actor.id, entityType: "TaxJob", entityId: jobId, changes: { ya: basis.ya, start: basis.start, end: basis.end, months: basis.months, note } });
     return { ok: true, message: "Basis period confirmed." };
   }, serializable);
 }

@@ -36,7 +36,7 @@ describe("jobs to open", () => {
   it("lists the main return of a company with no audit, and CP204 by its own date", () => {
     const rows = jobsToOpen([{ ...client, entityType: "PLT", services: ["TAX"] }], "2026-12-18", rules);
     expect(find(rows, "Form PT 2026")).toMatchObject({ status: "plan", due: "2027-07-31" });
-    expect(find(rows, "CP204 2027")).toMatchObject({ status: "overdue", due: "2026-12-02" });
+    expect(find(rows, "CP204 2027")).toMatchObject({ status: "overdue", due: "2026-12-01" });
     expect(urgentCount(rows)).toBeGreaterThan(0);
   });
 });
