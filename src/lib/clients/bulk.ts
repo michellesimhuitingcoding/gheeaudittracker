@@ -1,3 +1,4 @@
+import { freezeOpenPeriods } from "@/lib/periods/team";
 import { z } from "zod";
 import { MANAGER_CHANGE_REASON_ERROR, managerChangeReasonOf, recordManagerChange } from "@/lib/clients/managers";
 import { JOINT_NOW } from "@/lib/clients/manager-of";
@@ -83,6 +84,7 @@ export async function bulkAssignClients(actor: Actor, input: unknown): Promise<R
           ? {}
           : { seniorAllocatedById: data.seniorId ? actor.id : null, seniorAllocatedAt: data.seniorId ? new Date() : null };
       if (data.managerId !== undefined && managerReason) await recordManagerChange(tx, actor.id, client.id, client.managerId, data.managerId, managerReason);
+      await freezeOpenPeriods(tx, client.id, actor.id);
       await tx.client.update({ where: { id: client.id }, data: { ...data, ...allocation } });
       if (data.managerId) await endJointTermIfNowPrimary(tx, client.id, data.managerId, actor.id);
       if (data.seniorId) await tx.clientAssignedStaff.deleteMany({ where: { clientId: client.id, staffId: data.seniorId } });

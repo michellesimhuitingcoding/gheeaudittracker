@@ -18,7 +18,25 @@ export type DeadlineClient = {
   closing: boolean;
   // Later dates SSM has given this client.
   extensions?: { kind: SsmKindName; forDate: Date; newDue: Date }[];
+  // The year ends of the company's recorded financial periods (ISO dates). Without them every year end follows the
+  // current year end, as before.
+  periods?: readonly string[];
 };
+
+// The year ends to work dates from. Recorded periods are always used. A year end worked out from today's year end is
+// added unless the company has changed its year end and the date falls before its latest recorded period: those
+// older dates would be guesses, so they are not made up.
+export function periodEnds(client: Pick<DeadlineClient, "fyeDay" | "fyeMonth" | "periods">, firstYear: number, lastYear: number): string[] {
+  const recorded = client.periods ?? [];
+  const latest = recorded.reduce((max, end) => (end > max ? end : max), "");
+  const unchanged = recorded.every((end) => end === periodEndFor("FORM_C", Number(end.slice(0, 4)), client));
+  const ends = new Set<string>(recorded);
+  for (let year = firstYear; year <= lastYear; year++) {
+    const derived = periodEndFor("FORM_C", year, client);
+    if (recorded.length === 0 || unchanged || derived > latest) ends.add(derived);
+  }
+  return [...ends].sort();
+}
 
 export type DeadlineTaxJob = {
   clientId: string;
@@ -65,14 +83,9 @@ export function statutoryDeadlines(
       const extended = client.extensions?.find((row) => row.kind === kind && isoDate(row.forDate) === forDate);
       add(extended ? isoDate(extended.newDue) : ssmDue(kind, forDate, rules), "SSM", extended ? `${label} (extended)` : label, yearEnd);
     };
-    for (let year = firstYear; year <= lastYear; year++) {
-      const yearEnd = periodEndFor("FORM_C", year, client);
+    for (const yearEnd of periodEnds(client, firstYear, lastYear)) {
       if (company && client.services.includes("AUDIT")) add(circulationDate(yearEnd, rules.ssmCircularMonths), "AUDIT", "Audit", yearEnd);
       if (company) ssm("FINANCIAL_STATEMENTS", yearEnd, "SSM financial statements", yearEnd);
-      if (company && client.incorporationDate && year > client.incorporationDate.getUTCFullYear()) {
-        const month = client.incorporationDate.getUTCMonth();
-        ssm("ANNUAL_RETURN", anniversaryIn(client.incorporationDate, year), `SSM annual return (incorporated in ${MONTHS[month]})`, null);
-      }
       if (!taxed) continue;
       const form: TaxForm = client.entityType === "PLT" ? "FORM_PT" : "FORM_C";
       // A job that exists shows its own due date below (it may have been extended).
@@ -91,6 +104,12 @@ export function statutoryDeadlines(
         ? estimate.revisions.map((row) => ({ month: row.month, dueOn: isoDate(row.dueOn) }))
         : revisionWindows(yearEnd);
       for (const revision of revisions) add(revision.dueOn, "CP204", `CP204 revision, ${ORDINAL[revision.month]} month`, yearEnd);
+    }
+    for (let year = firstYear; year <= lastYear; year++) {
+      if (company && client.incorporationDate && year > client.incorporationDate.getUTCFullYear()) {
+        const month = client.incorporationDate.getUTCMonth();
+        ssm("ANNUAL_RETURN", anniversaryIn(client.incorporationDate, year), `SSM annual return (incorporated in ${MONTHS[month]})`, null);
+      }
     }
   }
   for (const job of jobs) {

@@ -225,7 +225,8 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
   const years = [...new Set(rows.map((row) => row.year))];
   const overviews = mayListFees(viewer.role) ? new Map(await Promise.all(years.map(async (y) => [y, await commercialOverview(viewer, y)] as const))) : null;
   const openRows: OpenRow[] = rows.map((row) => ({
-    key: `${row.clientId}|${row.year}|${row.form ?? ""}`,
+    key: `${row.clientId}|${row.year}|${row.yearEnd}|${row.form ?? ""}`,
+    yearEnd: row.yearEnd,
     clientId: row.clientId,
     client: row.client,
     year: row.year,

@@ -11,15 +11,16 @@ export async function openJobs(
   actor: { id: string; role: Role },
   clientId: string,
   // `title` names an "Other tax service"; `noticeDate` is for an appeal. `counts` are the ones the new audit job needs.
-  input: { year: unknown; audit: boolean; forms: string[]; title?: string; noticeDate?: string; counts?: string[]; team?: Team },
+  input: { year: unknown; periodEnd?: string; audit: boolean; forms: string[]; title?: string; noticeDate?: string; counts?: string[]; team?: Team },
 ): Promise<NonNullable<FormState>> {
   const forms = [...new Set(input.forms)];
   if (!input.audit && forms.length === 0) return { ok: false, error: "Tick at least one job to open." };
   const team = input.team ? { team: input.team } : {};
   const results = [];
-  if (input.audit) results.push(await createAuditJob(actor, clientId, { year: input.year, ...team, counts: input.counts }));
+  if (input.audit) results.push(await createAuditJob(actor, clientId, { year: input.year, ...(input.periodEnd && { periodEnd: input.periodEnd }), ...team, counts: input.counts }));
   for (const form of forms) {
     const extra = {
+      ...(input.periodEnd && { periodEnd: input.periodEnd }),
       ...(form === "OTHER" && { title: input.title }),
       ...((form === "FORM_Q" || form === "FORM_N") && { noticeDate: input.noticeDate }),
     };

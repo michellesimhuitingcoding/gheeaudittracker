@@ -39,7 +39,9 @@ describe("stage change gate", () => {
 
 describe("create job", () => {
   it("needs a sensible year", () => {
-    expect(createJobSchema.parse({ year: "2026" })).toEqual({ year: 2026 });
+    expect(createJobSchema.parse({ year: "2026" })).toEqual({ year: 2026, periodEnd: null });
+    expect(createJobSchema.parse({ year: "2026", periodEnd: "2026-06-30" })).toEqual({ year: 2026, periodEnd: "2026-06-30" });
+    expect(createJobSchema.safeParse({ year: "2026", periodEnd: "30/06/2026" }).success).toBe(false);
     expect(createJobSchema.safeParse({ year: "1999" }).success).toBe(false);
     expect(createJobSchema.safeParse({ year: "2026.5" }).success).toBe(false);
   });

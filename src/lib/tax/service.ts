@@ -35,6 +35,7 @@ import { settleBillingGroup } from "@/lib/timesheet/billing";
 import { formatDate } from "@/lib/deadlines";
 import { auditPeriodEnd } from "@/lib/periods/dates";
 import { CALENDAR_YEAR_FORMS, ensurePeriod } from "@/lib/periods/service";
+import { snapshotTeam } from "@/lib/periods/team";
 import { JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
 import { newJobBlocked, stillOurClient } from "@/lib/clients/working";
 import { canAnswerRevision, canCreateTaxJob, canOpenFormEJobs } from "@/lib/tax/permissions";
@@ -179,7 +180,8 @@ async function insertJob(
 export async function createTaxJob(actor: Actor, clientId: string, input: unknown): Promise<Result> {
   const parsed = createTaxJobSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const { form, year, title, noticeDate } = parsed.data;
+  const { form, title, noticeDate, periodEnd: givenEnd } = parsed.data;
+  const year = givenEnd ? Number(givenEnd.slice(0, 4)) : parsed.data.year;
 
   try {
     return await db.$transaction(async (tx) => {
@@ -194,7 +196,10 @@ export async function createTaxJob(actor: Actor, clientId: string, input: unknow
       const blocked = newJobBlocked(client);
       if (blocked) return { ok: false, error: blocked };
       if (form === "FORM_C") {
-        const audit = await tx.auditJob.findUnique({ where: { clientId_year: { clientId, year } }, select: { stage: true } });
+        // The audit for the same financial period: the one that ends on the Form C's period end, or else the only one for that year.
+        const audits = await tx.auditJob.findMany({ where: { clientId, year }, select: { stage: true, period: { select: { endsOn: true } } } });
+        const formCEnd = periodEndFor("FORM_C", year, client);
+        const audit = audits.find((row) => row.period && row.period.endsOn.toISOString().slice(0, 10) === formCEnd) ?? (audits.length === 1 ? audits[0] : null);
         if (audit && audit.stage !== "PRINTING" && audit.stage !== "DESPATCH") {
           return { ok: false, error: "The Form C job opens by itself when the audit's final review and finalisation is done." };
         }
@@ -204,11 +209,12 @@ export async function createTaxJob(actor: Actor, clientId: string, input: unknow
         const problem = await teamProblem(tx, team.data, client);
         if (problem) return { ok: false, error: problem };
       }
-      const made = await insertJob(tx, actor, client, form, year, title, noticeDate);
-      if (team.success) await saveTeam(tx, actor.id, clientId, team.data, client);
+      const made = await insertJob(tx, actor, client, form, year, title, noticeDate, givenEnd && !(CALENDAR_YEAR_FORMS as readonly string[]).includes(form) ? givenEnd : null);
+      const older = team.success ? await saveTeam(tx, actor.id, clientId, team.data, client, made.periodId) : [];
+      if (made.periodId) await snapshotTeam(tx, clientId, made.periodId, "OPENED", actor.id);
       const people = await tx.client.findUniqueOrThrow({ where: { id: clientId }, select: teamSelect });
       await notifyTaxJobCreated(tx, actor.id, { ...taxJobRef(made), name: `${client.name}, ${taxJobRef(made).name}` }, teamOf(people));
-      return { ok: true, message: `${TAX_FORM_LABELS[form]} for ${year} created.` };
+      return { ok: true, message: `${TAX_FORM_LABELS[form]} for ${year} created.${older.length > 0 ? ` The team was changed for the company. The previous team stays recorded for the older unfinished period${older.length === 1 ? "" : "s"} (year end ${older.map((d) => d.split("-").reverse().join("/")).join(", ")}).` : ""}` };
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -534,17 +540,18 @@ async function createFormEJobs(tx: Tx, year: number, only: { clientId?: string; 
 
 // A completed audit opens the Form C job for the same year end, so nobody has to remember it. Only for a
 // Sdn Bhd we do tax for, with no closure case, and never a second one. Returns true when a job was opened.
-export async function openFormCForAudit(tx: Tx, actorId: string, clientId: string, year: number): Promise<boolean> {
+export async function openFormCForAudit(tx: Tx, actorId: string, clientId: string, year: number, auditJobId?: string): Promise<boolean> {
   const client = await tx.client.findFirst({
     where: { id: clientId, entityType: "SDN_BHD", services: { has: "TAX" }, closureCase: { isNot: { withdrawnAt: null } } },
     select: teamSelect,
   });
   if (!client) return false;
-  const audit = await tx.auditJob.findUnique({ where: { clientId_year: { clientId, year } }, select: { year: true, period: { select: { endsOn: true, basis: true } } } });
+  const audit = await tx.auditJob.findFirst({ where: auditJobId ? { id: auditJobId } : { clientId, year }, orderBy: { createdAt: "desc" }, select: { year: true, period: { select: { endsOn: true, basis: true } } } });
   const periodIso = audit ? auditPeriodEnd(audit, client).endsOn : periodEndFor("FORM_C", year, client);
   const periodEnd = asDate(periodIso);
   if (await tx.taxJob.findFirst({ where: { clientId, form: "FORM_C", periodEnd }, select: { id: true } })) return false;
   const made = await insertJob(tx, { id: actorId }, client, "FORM_C", year, "", null, periodIso);
+  if (made.periodId) await snapshotTeam(tx, clientId, made.periodId, "OPENED", actorId);
   await notifyTaxJobCreated(tx, actorId, { ...taxJobRef(made), name: `${client.name}, ${taxJobRef(made).name}` }, teamOf(client));
   return true;
 }

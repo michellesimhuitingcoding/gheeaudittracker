@@ -85,6 +85,7 @@ model Staff {
   closuresInitiated     ClosureCase[]          @relation("ClosureInitiatedBy")
   closuresUpdated       ClosureCase[]          @relation("ClosureUpdatedBy")
   periodsConfirmed      FinancialPeriod[]
+  periodChanges         FinancialPeriodChange[]
   closureUpdates        ClosureUpdate[]
   taxDocsReceived       TaxJob[]               @relation("TaxDocsReceivedBy")
   taxTimesheetsReviewed TaxJob[]               @relation("TaxTimesheetReviewedBy")
@@ -583,7 +584,9 @@ model AuditJob {
   notifications    Notification[]
   internalNotes    InternalNote[]
 
-  @@unique([clientId, year])
+  // One audit per financial period. The year is only a label now, so a short period and the next period can share a calendar year.
+  @@unique([periodId])
+  @@index([clientId, year])
   @@index([stage])
   @@index([preAuditDeadline])
   preAuditExtensions PreAuditExtension[]
@@ -1298,6 +1301,8 @@ model FinancialPeriod {
   clientId    String
   client      Client      @relation(fields: [clientId], references: [id], onDelete: Restrict)
   endsOn      DateTime    @db.Date
+  // The first day of the period, only when someone recorded it. Otherwise it is read from the period before (see periods/span.ts).
+  startsOn    DateTime?   @db.Date
   basis       PeriodBasis
   confirmedById String?
   confirmedBy   Staff?    @relation(fields: [confirmedById], references: [id], onDelete: SetNull)
@@ -1306,7 +1311,59 @@ model FinancialPeriod {
 
   auditJobs AuditJob[]
   taxJobs   TaxJob[]
+  changes   FinancialPeriodChange[]
+  teams     PeriodTeam[]
 
   @@unique([clientId, endsOn])
   @@index([clientId])
+}
+
+enum PeriodSource {
+  SIGNED_FINANCIAL_STATEMENTS
+  SSM_RECORD
+  TAX_RETURN
+  ENGAGEMENT_LETTER
+  CLIENT_CONFIRMATION
+  OTHER
+}
+
+// Every correction of a period's dates: what it was, what it became, the source, the reason and who. Append only.
+model FinancialPeriodChange {
+  id          String       @id @default(cuid())
+  periodId    String
+  period      FinancialPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  field       String
+  fromDate    DateTime?    @db.Date
+  toDate      DateTime?    @db.Date
+  source      PeriodSource
+  sourceNote  String?
+  reason      String
+  changedById String
+  changedBy   Staff        @relation(fields: [changedById], references: [id], onDelete: Restrict)
+  changedAt   DateTime     @default(now())
+
+  @@index([periodId, changedAt])
+}
+
+enum TeamOrigin {
+  OPENED
+  FROZEN
+}
+
+// Who worked a period: written when its job is opened, and again just before the company's standing team changes
+// while the period still has unfinished work, so a new team never rewrites who an older job was done by. The newest
+// record is the one that counts; earlier ones stay as history.
+model PeriodTeam {
+  id               String          @id @default(cuid())
+  periodId         String
+  period           FinancialPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  managerId        String?
+  seniorId         String?
+  jointManagerIds  String[]
+  assignedStaffIds String[]
+  origin           TeamOrigin
+  recordedAt       DateTime        @default(now())
+  recordedById     String?
+
+  @@index([periodId, recordedAt])
 }

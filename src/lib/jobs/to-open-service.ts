@@ -27,7 +27,7 @@ export async function companiesToOpenFor(viewer: { id: string; role: Role }) {
       managerId: true,
       manager: { select: { name: true } },
       jointManagers: JOINT_NAMED,
-      auditJobs: { select: { year: true, needsStockCount: true, needsCashCount: true, needsPpeSighting: true } },
+      auditJobs: { select: { year: true, period: { select: { endsOn: true } }, needsStockCount: true, needsCashCount: true, needsPpeSighting: true } },
       taxJobs: { select: { form: true, periodEnd: true } },
     },
   });
@@ -35,5 +35,6 @@ export async function companiesToOpenFor(viewer: { id: string; role: Role }) {
 
 export async function toOpenFor(viewer: { id: string; role: Role }) {
   const [companies, settings] = await Promise.all([companiesToOpenFor(viewer), getSettings()]);
-  return { companies, rows: jobsToOpen(companies, todayInMyt(), settings) };
+  const toOpenClients = companies.map((company) => ({ ...company, auditJobs: company.auditJobs.map((job) => ({ ...job, endsOn: job.period?.endsOn.toISOString().slice(0, 10) })) }));
+  return { companies, rows: jobsToOpen(toOpenClients, todayInMyt(), settings) };
 }

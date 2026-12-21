@@ -67,7 +67,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
     db.firmDeadline.findMany({ where: { date: { gte: from, lte: to } }, orderBy: [{ date: "asc" }, { title: "asc" }] }),
     db.client.findMany({
       where: { status: "ACTIVE" },
-      select: { id: true, entityType: true, services: true, fyeDay: true, fyeMonth: true, incorporationDate: true, ssmExtensions: { select: { kind: true, forDate: true, newDue: true } }, closureCase: { where: { withdrawnAt: null }, select: { id: true } } },
+      select: { id: true, entityType: true, services: true, fyeDay: true, fyeMonth: true, incorporationDate: true, financialPeriods: { select: { endsOn: true } }, ssmExtensions: { select: { kind: true, forDate: true, newDue: true } }, closureCase: { where: { withdrawnAt: null }, select: { id: true } } },
     }),
     db.taxJob.findMany({
       where: { client: { AND: [{ status: "ACTIVE" }, stillOurClient] } },
@@ -93,7 +93,7 @@ async function Calendar({ searchParams }: { searchParams: Promise<Record<string,
   ]);
 
   const due = statutoryDeadlines(
-    clients.map((client) => ({ ...client, closing: client.closureCase !== null, extensions: client.ssmExtensions })),
+    clients.map((client) => ({ ...client, closing: client.closureCase !== null, extensions: client.ssmExtensions, periods: client.financialPeriods.map((row) => isoDate(row.endsOn)) })),
     taxJobs.map((job) => ({ ...job, finished: isTaxJobFinished(job), revisions: job.revisionReminders })),
     isoDate(from),
     isoDate(to),

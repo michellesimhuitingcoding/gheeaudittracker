@@ -37,17 +37,30 @@ export async function adminBills(clientId: string) {
   return { bills, waiting: bills.find((bill) => !bill.billedAt) ?? null };
 }
 
-// Each financial year's audit job and tax services, with budget, time logged and what has been billed.
+const iso = (date: Date) => date.toISOString().slice(0, 10);
+const dmy = (value: string) => value.split("-").reverse().join("/");
+
+// Each financial period's audit job and tax services, with budget, time logged and what has been billed. A period is
+// keyed by its year end, so two periods in one calendar year (after a change of year end) stay apart. Returns that
+// follow the calendar year have no period of their own and sit with the latest period that ends in that year.
 export async function companyBudget(clientId: string) {
   const [audits, taxes] = await Promise.all([
-    db.auditJob.findMany({ where: { clientId }, select: { ...jobSelect, year: true } }),
-    db.taxJob.findMany({ where: { clientId }, orderBy: { createdAt: "asc" }, select: { ...jobSelect, form: true, title: true, periodEnd: true } }),
+    db.auditJob.findMany({ where: { clientId }, select: { ...jobSelect, year: true, period: { select: { endsOn: true } } } }),
+    db.taxJob.findMany({ where: { clientId }, orderBy: { createdAt: "asc" }, select: { ...jobSelect, form: true, title: true, periodEnd: true, period: { select: { endsOn: true } } } }),
   ]);
-  const years = [...new Set([...audits.map((job) => job.year), ...taxes.map((job) => job.periodEnd.getUTCFullYear())])].sort((a, b) => b - a);
+  const keyOfAudit = (job: (typeof audits)[number]) => (job.period ? iso(job.period.endsOn) : `${job.year}-12-31`);
+  const keys = new Set<string>([...audits.map(keyOfAudit), ...taxes.flatMap((job) => (job.period ? [iso(job.period.endsOn)] : []))]);
+  const latestInYear = (year: number) => [...keys].filter((key) => Number(key.slice(0, 4)) === year).sort().pop();
+  const keyOfTax = (job: (typeof taxes)[number]) => (job.period ? iso(job.period.endsOn) : (latestInYear(job.periodEnd.getUTCFullYear()) ?? iso(job.periodEnd)));
+  for (const job of taxes) keys.add(keyOfTax(job));
+  const buckets = [...keys].sort().reverse();
 
-  return years.map((year) => {
-    const audit = audits.filter((job) => job.year === year);
-    const tax = taxes.filter((job) => job.periodEnd.getUTCFullYear() === year);
+  return buckets.map((periodEnd) => {
+    const year = Number(periodEnd.slice(0, 4));
+    const several = buckets.filter((key) => Number(key.slice(0, 4)) === year).length > 1;
+    const suffix = several ? ` (year end ${dmy(periodEnd)})` : "";
+    const audit = audits.filter((job) => keyOfAudit(job) === periodEnd);
+    const tax = taxes.filter((job) => keyOfTax(job) === periodEnd);
     const line = (kind: "audit" | "tax", jobs: typeof audit | typeof tax) => {
       const entries = jobs.flatMap((job) => job.timesheetEntries).sort((a, b) => a.date.getTime() - b.date.getTime());
       const bills = jobs.flatMap((job) => job.timeBillings);
@@ -63,13 +76,16 @@ export async function companyBudget(clientId: string) {
     const forms = tax.map((job) => job.title || TAX_FORM_LABELS[job.form]);
     return {
       year,
+      periodEnd,
+      // What the cards show: the year, with the year end when the company has more than one period in it.
+      title: `${year}${suffix}`,
       lines: [
-        ...(audit.length > 0 ? [{ ...line("audit", audit), label: `Audit FY ${year}`, detail: "" }] : []),
-        ...(tax.length > 0 ? [{ ...line("tax", tax), label: `Tax services ${year}`, detail: forms.join(", ") }] : []),
+        ...(audit.length > 0 ? [{ ...line("audit", audit), label: `Audit FY ${year}${suffix}`, detail: "" }] : []),
+        ...(tax.length > 0 ? [{ ...line("tax", tax), label: `Tax services ${year}${suffix}`, detail: forms.join(", ") }] : []),
       ],
       // Budgets are set job by job.
       budgets: [
-        ...audit.map((job) => ({ kind: "audit" as const, id: job.id, label: `Audit FY ${year}`, hours: job.budgetHours, cost: job.budgetCost })),
+        ...audit.map((job) => ({ kind: "audit" as const, id: job.id, label: `Audit FY ${year}${suffix}`, hours: job.budgetHours, cost: job.budgetCost })),
         ...tax.map((job) => ({ kind: "tax" as const, id: job.id, label: job.title || TAX_FORM_LABELS[job.form], hours: job.budgetHours, cost: job.budgetCost })),
       ],
     };

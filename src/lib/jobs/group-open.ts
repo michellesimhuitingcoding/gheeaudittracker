@@ -13,13 +13,13 @@ type Result = Exclude<FormState, null>;
 
 // One company's job in a group. `form` is null for the audit job. `seniorId` is the person in charge for that row;
 // empty keeps whoever the company has now.
-export type GroupItem = { clientId: string; year: number; form: TaxForm | null; seniorId: string };
+export type GroupItem = { clientId: string; year: number; periodEnd?: string; form: TaxForm | null; seniorId: string };
 export const GROUP_MAX = 100;
 
 // Opens the ticked jobs together. The same assisting staff are added to every company (those it already has stay),
 // and each company keeps its own job, so its timesheet and bill stay separate. A job that already exists is skipped.
 export async function openGroup(actor: Actor, input: { items: GroupItem[]; assignedStaffIds: string[]; counts: string[] }): Promise<Result> {
-  const items = input.items.filter((item, index, all) => all.findIndex((other) => other.clientId === item.clientId && other.year === item.year && other.form === item.form) === index);
+  const items = input.items.filter((item, index, all) => all.findIndex((other) => other.clientId === item.clientId && other.year === item.year && other.periodEnd === item.periodEnd && other.form === item.form) === index);
   if (items.length === 0) return { ok: false, error: "Tick at least one job to open." };
   if (items.length > GROUP_MAX) return { ok: false, error: `Open up to ${GROUP_MAX} jobs at a time.` };
 
@@ -49,6 +49,7 @@ export async function openGroup(actor: Actor, input: { items: GroupItem[]; assig
     const assigned = [...new Set([...current.assignedStaff.map((row) => row.staffId), ...input.assignedStaffIds])].filter((id) => id !== seniorId);
     const result = await openJobs(actor, client.id, {
       year: item.year,
+      ...(item.periodEnd && { periodEnd: item.periodEnd }),
       audit: item.form === null,
       forms: item.form ? [item.form] : [],
       ...(item.form === null && { counts: input.counts }),

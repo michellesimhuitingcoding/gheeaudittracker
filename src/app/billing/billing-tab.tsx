@@ -58,7 +58,7 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
   return (
     <div className="flex flex-col gap-6">
       {settles && (
-        <Card title={`Budget and profit, ${year.year}`}>
+        <Card title={`Budget and profit, ${year.title}`}>
           <DataTable>
             <thead>
               <tr>
@@ -155,7 +155,7 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
         </Card>
       )}
 
-      <Card title={`Bill, ${year.year}`}>
+      <Card title={`Bill, ${year.title}`}>
         {bills.size > 0 && (
           <ul className="flex flex-col divide-y divide-line text-sm text-navy">
             {[...bills.values()].map((bill) => (
@@ -190,7 +190,7 @@ function YearFigures({ year, viewer, client }: { year: Year; viewer: Viewer; cli
         )}
         {settles ? (
           <CompanyBillForm
-            action={sendCompanyBillAction.bind(null, client.id, year.year)}
+            action={sendCompanyBillAction.bind(null, client.id, year.periodEnd)}
             parts={year.lines.map((line) => ({
               name: line.kind,
               label: line.label,
@@ -264,8 +264,8 @@ export async function BillingTab({ viewer, client, closed }: { viewer: Viewer; c
     <div className="flex flex-col gap-6">
       {latest ? <YearFigures year={latest} viewer={viewer} client={client} /> : <p className="text-sm text-navy/80">No jobs have been opened yet.</p>}
       {earlier.map((year) => (
-        <details key={year.year}>
-          <summary className="cursor-pointer text-sm font-semibold text-cobalt">{year.year}</summary>
+        <details key={year.periodEnd}>
+          <summary className="cursor-pointer text-sm font-semibold text-cobalt">{year.title}</summary>
           <div className="mt-3">
             <YearFigures year={year} viewer={viewer} client={client} />
           </div>

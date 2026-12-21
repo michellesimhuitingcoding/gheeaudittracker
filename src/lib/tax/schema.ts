@@ -23,6 +23,12 @@ export const createTaxJobSchema = z
       .min(2000, { error: "Enter a year from 2000." })
       .max(2100, { error: "Enter a year up to 2100." }),
     title: z.string().trim().max(120, { error: "Title is too long." }).optional().transform((v) => v ?? ""),
+    // The financial period's year end, for a period the company's current year end does not give.
+    periodEnd: z
+      .string()
+      .optional()
+      .transform((value) => (value ? value : null))
+      .refine((value) => value === null || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))), { error: "Choose a date." }),
     noticeDate: z
       .string()
       .optional()

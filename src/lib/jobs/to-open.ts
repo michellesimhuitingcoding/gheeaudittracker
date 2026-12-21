@@ -11,7 +11,8 @@ export type ToOpenClient = {
   fyeDay: number;
   fyeMonth: number;
   // The counts last year's job needed are a hint for this year's.
-  auditJobs: { year: number; needsStockCount?: boolean; needsCashCount?: boolean; needsPpeSighting?: boolean }[];
+  // `endsOn` is the period's year end, when the job is linked to a financial period.
+  auditJobs: { year: number; endsOn?: string; needsStockCount?: boolean; needsCashCount?: boolean; needsPpeSighting?: boolean }[];
   taxJobs: { form: TaxForm; periodEnd: Date }[];
 };
 export type ToOpenStatus = "plan" | "now" | "overdue";
@@ -86,7 +87,8 @@ export function jobsToOpen(clients: ToOpenClient[], today: string, rules: SsmRul
         });
       };
 
-      if (inRange && audited && !client.auditJobs.some((job) => job.year === year)) {
+      // An audit is already opened for this period when a job ends on this date; a job without a period is matched by its year.
+      if (inRange && audited && !client.auditJobs.some((job) => (job.endsOn ? job.endsOn === yearEnd : job.year === year))) {
         add(null, `Audit FY ${year}`, yearEnd, ssmDue("FINANCIAL_STATEMENTS", yearEnd, rules));
       }
       if (!client.services.includes("TAX")) continue;

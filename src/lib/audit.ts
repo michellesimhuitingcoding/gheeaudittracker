@@ -60,6 +60,8 @@ export const AUDIT_ACTIONS = {
   SALES_RECORDED: "Recorded annual sales",
   PERIODS_PINNED: "Kept existing jobs on their old period dates before a year end change",
   PERIOD_CONFIRMED: "Confirmed a financial period date",
+  PERIOD_TEAM_RECORDED: "Recorded the team of unfinished periods before a team change",
+  PERIOD_CORRECTED: "Corrected a financial period date",
   FEE_REVISED: "Recorded an agreed annual fee",
   REMARK_REQUESTED: "Asked for an update",
   REMARK_ADDED: "Wrote a remark",

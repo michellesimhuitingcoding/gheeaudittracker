@@ -1,3 +1,4 @@
+import type { PeriodSource } from "@/generated/prisma/enums";
 import { periodEndFor } from "@/lib/tax/forms";
 
 export type PeriodRef = { endsOn: Date; basis: "RECORDED" | "CREATED" | "DERIVED" | "CONFIRMED" };
@@ -27,3 +28,13 @@ export function monthsBetween(previous: string | null, end: string): number | nu
   const [ey, em] = end.split("-").map(Number);
   return (ey - py) * 12 + (em - pm);
 }
+
+export const PERIOD_SOURCES: PeriodSource[] = ["SIGNED_FINANCIAL_STATEMENTS", "SSM_RECORD", "TAX_RETURN", "ENGAGEMENT_LETTER", "CLIENT_CONFIRMATION", "OTHER"];
+export const PERIOD_SOURCE_LABELS: Record<PeriodSource, string> = {
+  SIGNED_FINANCIAL_STATEMENTS: "Signed financial statements",
+  SSM_RECORD: "SSM record",
+  TAX_RETURN: "Tax return or computation",
+  ENGAGEMENT_LETTER: "Engagement letter",
+  CLIENT_CONFIRMATION: "Client's written confirmation",
+  OTHER: "Other (explain below)",
+};

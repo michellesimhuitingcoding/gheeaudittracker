@@ -28,6 +28,13 @@ export const createJobSchema = z.object({
     .int({ error: "Enter the financial year." })
     .min(2000, { error: "Enter a year from 2000." })
     .max(2100, { error: "Enter a year up to 2100." }),
+  // The financial period's year end, when it is not the one the company's current year end gives (a short period, or one
+  // from before a change of year end).
+  periodEnd: z
+      .string()
+      .optional()
+      .transform((value) => (value ? value : null))
+      .refine((value) => value === null || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))), { error: "Choose a date." }),
 });
 
 export function stageChangeFormValues(formData: FormData) {

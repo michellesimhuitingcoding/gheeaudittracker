@@ -295,6 +295,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           viewer={viewer}
           client={{ ...withJoint(job.client), assignedStaffIds, fyeDay: job.client.fyeDay, fyeMonth: job.client.fyeMonth }}
           year={job.year}
+          periodEnd={auditPeriodEnd(job, job.client).endsOn}
         />
       )}
 

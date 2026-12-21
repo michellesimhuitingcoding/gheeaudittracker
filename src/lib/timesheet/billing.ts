@@ -108,10 +108,13 @@ export const INVOICE_PATTERN = /^[\w\-/. #]{1,40}$/;
 export async function sendCompanyBill(
   actor: Actor,
   clientId: string,
-  year: number,
+  // A year, or a financial period's year end (YYYY-MM-DD) when the company has more than one period in a year.
+  periodKey: number | string,
   input: { audit?: unknown; tax?: unknown; auditNoCharge?: unknown; auditReason?: unknown; taxNoCharge?: unknown; taxReason?: unknown },
   now = new Date(),
 ): Promise<Result> {
+  const periodEnd = typeof periodKey === "string" ? periodKey : null;
+  const year = typeof periodKey === "string" ? Number(periodKey.slice(0, 4)) : periodKey;
   const auditFree = noCharge(input.auditNoCharge, input.auditReason);
   const taxFree = noCharge(input.taxNoCharge, input.taxReason);
   if (auditFree === "missing") return { ok: false, fieldErrors: { auditReason: ["Give a reason for no charge (at least 3 characters)."] } };
@@ -131,9 +134,11 @@ export async function sendCompanyBill(
         managerId: true,
         jointManagers: JOINT_NOW,
         partnerId: true,
-        auditJobs: { where: { year }, select: { id: true } },
+        auditJobs: { where: periodEnd ? { period: { endsOn: new Date(`${periodEnd}T00:00:00Z`) } } : { year }, select: { id: true } },
         taxJobs: {
-          where: { periodEnd: { gte: new Date(`${year}-01-01`), lte: new Date(`${year}-12-31`) } },
+          where: periodEnd
+            ? { OR: [{ period: { endsOn: new Date(`${periodEnd}T00:00:00Z`) } }, { periodId: null, periodEnd: { gte: new Date(`${year}-01-01`), lte: new Date(`${year}-12-31`) } }] }
+            : { periodEnd: { gte: new Date(`${year}-01-01`), lte: new Date(`${year}-12-31`) } },
           orderBy: { createdAt: "asc" },
           select: { id: true, form: true },
         },

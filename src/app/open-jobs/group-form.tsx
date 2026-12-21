@@ -12,6 +12,7 @@ export type OpenRow = {
   clientId: string;
   client: string;
   year: number;
+  yearEnd: string;
   form: string | null;
   label: string;
   detail: string;
@@ -58,7 +59,7 @@ export function OpenList({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const items = chosen.map((row) => ({ clientId: row.clientId, year: row.year, form: row.form, seniorId: picFor(row) }));
+    const items = chosen.map((row) => ({ clientId: row.clientId, year: row.year, periodEnd: row.yearEnd, form: row.form, seniorId: picFor(row) }));
     data.set("payload", JSON.stringify({ items, assignedStaffIds: data.getAll("assignedStaffIds").map(String), counts: anyAudit ? data.getAll("counts").map(String) : [] }));
     startTransition(() => {
       dispatch(data);

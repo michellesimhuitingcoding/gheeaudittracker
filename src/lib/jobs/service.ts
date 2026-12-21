@@ -18,6 +18,7 @@ import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingSte
 import type { JobPeople } from "@/lib/notifications/rules";
 import { recordWork } from "@/lib/checkin/auto";
 import { ensurePeriod } from "@/lib/periods/service";
+import { snapshotTeam } from "@/lib/periods/team";
 import { periodEndFor } from "@/lib/tax/forms";
 import { openFormCForAudit } from "@/lib/tax/service";
 import { settleBillingGroup } from "@/lib/timesheet/billing";
@@ -61,7 +62,8 @@ export function isAuditable(client: { entityType: string; services: string[] }):
 export async function createAuditJob(actor: Actor, clientId: string, input: unknown): Promise<Result> {
   const parsed = createJobSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  const { year } = parsed.data;
+  const given = parsed.data.periodEnd;
+  const year = given ? Number(given.slice(0, 4)) : parsed.data.year;
 
   try {
     return await db.$transaction(async (tx) => {
@@ -99,7 +101,15 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
       }
 
       const counts = countFlags(Array.isArray((input as { counts?: unknown }).counts) ? ((input as { counts: unknown[] }).counts.map(String)) : []);
-      const periodId = await ensurePeriod(tx, clientId, periodEndFor("FORM_C", year, client), "CREATED");
+      const endsOn = given ?? periodEndFor("FORM_C", year, client);
+      // Without a stated year end, a second audit in a year that already has one needs the year end named, so nobody opens it twice by accident.
+      if (!given) {
+        const sameYear = await tx.auditJob.findFirst({ where: { clientId, year, period: { endsOn: { not: new Date(`${endsOn}T00:00:00Z`) } } }, select: { period: { select: { endsOn: true } } } });
+        if (sameYear?.period) {
+          return { ok: false, fieldErrors: { year: [`There is already an audit for ${year} (year end ${sameYear.period.endsOn.toISOString().slice(0, 10).split("-").reverse().join("/")}). To open another period in ${year}, choose its year end.`] } };
+        }
+      }
+      const periodId = await ensurePeriod(tx, clientId, endsOn, "CREATED");
       const job = await tx.auditJob.create({ data: { clientId, year, periodId, createdById: actor.id, ...counts } });
       const needed = COUNTS.filter((count) => counts[count.flag]).map((count) => count.label);
       await recordAudit(tx, {
@@ -109,7 +119,8 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
         entityId: job.id,
         changes: needed.length > 0 ? { year, counts: needed.join(", ") } : { year },
       });
-      if (team.success) await saveTeam(tx, actor.id, clientId, team.data, client);
+      const older = team.success ? await saveTeam(tx, actor.id, clientId, team.data, client, periodId) : [];
+      await snapshotTeam(tx, clientId, periodId, "OPENED", actor.id);
       const people = await tx.client.findUniqueOrThrow({
         where: { id: clientId },
         select: {
@@ -122,7 +133,7 @@ export async function createAuditJob(actor: Actor, clientId: string, input: unkn
         },
       });
       await notifyJobCreated(tx, actor.id, { id: job.id, year, clientId, clientName: client.name }, jobPeople(people));
-      return { ok: true, message: `Audit for ${year} created.` };
+      return { ok: true, message: `Audit for ${year} created.${older.length > 0 ? ` The team was changed for the company. The previous team stays recorded for the older unfinished period${older.length === 1 ? "" : "s"} (year end ${older.map((d) => d.split("-").reverse().join("/")).join(", ")}).` : ""}` };
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -180,7 +191,7 @@ async function recordClosingStep(tx: Prisma.TransactionClient, actor: Actor, job
   });
   await recordWork(tx, actor, { auditJobId: jobId });
   const ref = { id: jobId, year: job.year, clientId: job.clientId, clientName: job.client.name };
-  const openedFormC = finished && (await openFormCForAudit(tx, actor.id, job.clientId, job.year));
+  const openedFormC = finished && (await openFormCForAudit(tx, actor.id, job.clientId, job.year, job.id));
   if (finished) {
     await notifyStageChange(tx, actor.id, ref, jobPeople(job.client), "PRINTING", "DESPATCH");
   } else {
@@ -335,7 +346,7 @@ async function applyStageMove(actor: Actor, jobId: string, change: StageChange):
         check.to,
       );
       // Final review and finalisation is done: the tax work for the year starts.
-      const openedFormC = check.to === "PRINTING" && (await openFormCForAudit(tx, actor.id, job.clientId, job.year));
+      const openedFormC = check.to === "PRINTING" && (await openFormCForAudit(tx, actor.id, job.clientId, job.year, job.id));
       return { ok: true, message: `Moved to ${stageLabel(check.to)}.${openedFormC ? " The Form C job has been opened." : ""}${time.warning}` };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },

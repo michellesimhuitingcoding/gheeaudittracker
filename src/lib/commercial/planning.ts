@@ -7,7 +7,8 @@ import type { Role } from "@/generated/prisma/enums";
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 
-export type PlanningClient = { id: string; fyeDay: number; fyeMonth: number; team: CommercialTeam };
+// `periodEnd` names the exact period when it is not the one the company's current year end gives for `year`.
+export type PlanningClient = { id: string; fyeDay: number; fyeMonth: number; team: CommercialTeam; periodEnd?: string };
 
 // The commercial baseline of each company for the financial period ending in `year`: one row per company, however many
 // people it appears under. Figures the viewer may not see come back as null (never as "Not recorded" or zero).
@@ -40,7 +41,7 @@ export async function baselineRows(viewer: { id: string; role: Role }, clients: 
   for (const client of clients) {
     if (seen.has(client.id)) continue;
     seen.add(client.id);
-    const target = iso(fyeDate(client.fyeDay, client.fyeMonth, year));
+    const target = client.periodEnd ?? iso(fyeDate(client.fyeDay, client.fyeMonth, year));
 
     let salesFigure: Figure | null = null;
     if (seeSales.has(client.id)) {

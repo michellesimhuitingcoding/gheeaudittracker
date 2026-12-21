@@ -1,3 +1,4 @@
+import { freezeOpenPeriods } from "@/lib/periods/team";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { recordAudit } from "@/lib/audit";
@@ -44,13 +45,16 @@ export async function saveTeam(
   clientId: string,
   team: z.infer<typeof teamSchema>,
   current: { seniorId: string | null; assignedStaff: { staffId: string }[] },
-) {
+  // The period just opened (it has no team record yet and takes the new team). Returns the year ends of older periods with unfinished work when the team changed.
+  exceptPeriodId: string | null = null,
+): Promise<string[]> {
   const seniorId = team.seniorId || null;
   const assigned = [...new Set(team.assignedStaffIds)].filter((id) => id !== seniorId);
   const before = current.assignedStaff.map((row) => row.staffId);
   const seniorChanged = seniorId !== current.seniorId;
   const assignedChanged = assigned.length !== before.length || assigned.some((id) => !before.includes(id));
-  if (!seniorChanged && !assignedChanged) return;
+  if (!seniorChanged && !assignedChanged) return [];
+  const older = await freezeOpenPeriods(tx, clientId, actorId, exceptPeriodId);
 
   await tx.client.update({
     where: { id: clientId },
@@ -75,4 +79,5 @@ export async function saveTeam(
       ...(assignedChanged && { assignedStaff: { from: list(before), to: list(assigned) } }),
     },
   });
+  return older;
 }

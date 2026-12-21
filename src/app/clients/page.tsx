@@ -130,9 +130,10 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
           select: { form: true, title: true, dueDate: true, stage: true },
         },
         auditJobs: {
-          orderBy: { year: "desc" },
+          orderBy: [{ period: { endsOn: "desc" } }, { year: "desc" }],
           select: {
             year: true,
+            period: { select: { endsOn: true } },
             stage: true,
             createdAt: true,
             stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true, by: { select: { name: true } } } },
@@ -160,7 +161,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   const shown = clients.filter(
     (client) =>
       (!search.letter || letterOf(client.name) === search.letter) &&
-      (search.state !== "backlog" || backlogYears(client, client.auditJobs, today).length > 0),
+      (search.state !== "backlog" || backlogYears(client, client.auditJobs.map((row) => ({ ...row, endsOn: row.period?.endsOn.toISOString().slice(0, 10) })), today).length > 0),
   );
   const rows: ClientRow[] = withLetterStarts(shown).map((client) => {
     const job = client.auditJobs[0];
@@ -172,7 +173,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       startsLetter: client.startsLetter,
       closure: client.closureCase,
       dormant,
-      backlog: client.closureCase ? [] : backlogYears(client, client.auditJobs, today),
+      backlog: client.closureCase ? [] : backlogYears(client, client.auditJobs.map((row) => ({ ...row, endsOn: row.period?.endsOn.toISOString().slice(0, 10) })), today),
       drawerHref: drawerHref("/clients", rawParams, { clientId: client.id }),
       entity: ENTITY_TYPE_LABELS[client.entityType],
       regNo: client.regNo,

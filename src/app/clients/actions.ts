@@ -10,7 +10,7 @@ import { sendAdminWorkBill, sendCompanyBill } from "@/lib/timesheet/billing";
 import { bulkAssignClients } from "@/lib/clients/bulk";
 import { addJointManager, endJointManager } from "@/lib/clients/managers";
 import { recordSales, reviseFee } from "@/lib/commercial/service";
-import { confirmPeriod } from "@/lib/periods/service";
+import { confirmPeriod, correctPeriod } from "@/lib/periods/service";
 import { clientFormValues, externalAuditorFormValues } from "@/lib/clients/schema";
 import {
   addExternalAuditor,
@@ -85,7 +85,7 @@ export async function setClientRemovedAction(clientId: string, removed: boolean)
   return result;
 }
 
-export async function sendCompanyBillAction(clientId: string, year: number, _prev: FormState, formData: FormData): Promise<FormState> {
+export async function sendCompanyBillAction(clientId: string, year: number | string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   const result = await sendCompanyBill(actor, clientId, year, {
     audit: formData.get("audit") ?? undefined,
@@ -161,6 +161,13 @@ export async function recordSalesAction(clientId: string, _prev: FormState, form
 export async function confirmPeriodAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   const result = await confirmPeriod(actor, String(formData.get("periodId") ?? ""));
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function correctPeriodAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await correctPeriod(actor, String(formData.get("periodId") ?? ""), sectionFields(formData, ["startsOn", "endsOn", "source", "sourceNote", "reason", "expectedEndsOn", "expectedStartsOn", "shownStartsOn"]));
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }
