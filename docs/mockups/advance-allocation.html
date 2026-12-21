@@ -1,44 +1,63 @@
-<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>Mock-up: Advance Allocation and annual rollover (fictional, not built)</title>
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>Mock-up v2: Advance Allocation and automatic annual rollover (fictional, not built)</title>
 <style>
-body{font-family:system-ui,Arial,sans-serif;background:#f4f5f8;color:#12214a;margin:0;padding:24px;max-width:1050px}
-h1{font-size:20px}h2{font-size:15px;margin:26px 0 8px}.note{background:#fff8e1;border:1px solid #e3c86b;padding:8px 12px;border-radius:8px;font-size:13px}
+body{font-family:system-ui,Arial,sans-serif;background:#f4f5f8;color:#12214a;margin:0;padding:24px;max-width:1120px}
+h1{font-size:20px}h2{font-size:15px;margin:28px 0 8px}.note{background:#fff8e1;border:1px solid #e3c86b;padding:8px 12px;border-radius:8px;font-size:13px}
 .card{background:#fff;border:1px solid #d9dce6;border-radius:10px;padding:14px;margin:8px 0;font-size:13px}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e6e8ef;vertical-align:top}th{background:#12214a;color:#fff}
-.pill{display:inline-block;border:1px solid #9aa3c0;border-radius:999px;padding:2px 10px;font-size:12px;background:#eef1fb}.red{background:#fde8e8;border-color:#e08a8a}.amber{background:#fff3d6;border-color:#e3c86b}
-.btn{display:inline-block;background:#12214a;color:#fff;border-radius:6px;padding:6px 14px}.btn2{display:inline-block;border:1px solid #12214a;border-radius:6px;padding:6px 14px}
-details{margin-top:6px}summary{cursor:pointer;color:#2a4cc9;font-weight:600}.warn{color:#9a6700;font-size:12px}
+.pill{display:inline-block;border:1px solid #9aa3c0;border-radius:999px;padding:2px 10px;font-size:12px;background:#eef1fb;margin:1px}.red{background:#fde8e8;border-color:#e08a8a}.amber{background:#fff3d6;border-color:#e3c86b}.green{background:#e6f5ea;border-color:#8cc59b}
+.btn{display:inline-block;background:#12214a;color:#fff;border-radius:6px;padding:6px 14px}.btn2{display:inline-block;border:1px solid #12214a;border-radius:6px;padding:6px 14px}.off{opacity:.5}
+details{margin-top:6px}summary{cursor:pointer;color:#2a4cc9;font-weight:600}.warn{color:#9a6700;font-size:12px}.kpi{display:inline-block;background:#eef1fb;border-radius:8px;padding:8px 14px;margin:4px 6px 4px 0}.kpi b{font-size:18px;display:block}
+.tabs span{display:inline-block;padding:6px 14px;border:1px solid #9aa3c0;border-radius:6px 6px 0 0;margin-right:2px;background:#fff}.tabs .on{background:#12214a;color:#fff}
 </style></head><body>
-<h1>Mock-up: Advance Allocation, linked to automatic annual rollover</h1>
-<p class="note">Picture only. Nothing here is built, and nothing opens a job by itself. Names, companies and dates are fictional. Automatic job creation stays off or in preview until you approve it separately.</p>
+<h1>Mock-up v2: Advance Allocation and automatic annual rollover</h1>
+<p class="note">Picture only. Nothing is built or switched on. Fictional names, companies and figures. <b>Not shown anywhere:</b> salaries, hourly rates, commission, payment status. Fees and sales are visible only to people who may see them today (the same permission as Client Details).</p>
 
-<h2>Screen 1. Advance Allocation plan (summary first)</h2>
-<div class="card"><b>Year ending 2027</b> &nbsp; Filters: Service [All v] · Manager [All v] · Year end [All v] · Status [Needs a decision v]
-<p><span class="pill red">3 need a decision this week</span> <span class="pill amber">8 plan not set</span> <span class="pill">24 planned</span> <span class="pill">2 not applicable</span></p>
-<table><tr><th>Company</th><th>Next period</th><th>Planned team (Audit / Tax)</th><th>Status</th><th></th></tr>
-<tr><td>Seaview Trading Sdn Bhd</td><td>YE 31/12/2026 · jobs due to open 01/01/2027</td><td>Senior D, Junior E / Senior I <span class="warn">(separate Tax team)</span></td><td><span class="pill red">Senior D away 04/01 to 15/01</span></td><td><span class="btn2">Review</span></td></tr>
-<tr><td>Twin Year Co Sdn Bhd</td><td>YE 30/06/2027 (changed year end: confirm period)</td><td>Not set</td><td><span class="pill amber">Plan not set</span></td><td><span class="btn2">Plan</span></td></tr>
-<tr><td>Quick Co Sdn Bhd</td><td>YE 31/12/2026</td><td>Senior D, Junior E (shared team)</td><td><span class="pill">Planned</span></td><td><span class="btn2">View</span></td></tr></table>
-<p class="warn">25 rows per page. Urgent rows stay at the top. Expanding a row shows history and notes.</p></div>
+<h2>Screen 1. Portfolio summary (summary first, details expand)</h2>
+<div class="card">
+<div class="tabs"><span class="on">Current portfolio (today)</span><span>Planned for next period (from 01/01/2027)</span></div>
+<p>Filters: Service [All v] · Manager [All v] · Staff [All v] · Year end [All v] · Status [Needs a decision v] &nbsp; <small>(owner view: Partners and Managers. Staff see only their own row.)</small></p>
+<span class="kpi"><b>212</b>companies</span><span class="kpi"><b>171 / 29 / 12</b>active / dormant / investment holding*</span><span class="kpi"><b>RM 48.2m</b>annual sales recorded (140 of 212 recorded)</span><span class="kpi"><b>RM 612k / RM 187k</b>Audit fee / Tax fee agreed (separate)</span><span class="kpi"><b>17</b>jobs in backlog</span>
+<p class="warn">* "Investment holding" is not recorded in the system today. It needs one new optional field on the company (for your approval). Until it is filled in, the count shows "not recorded".</p>
+<p>Counts never double-count a company with joint Managers, several staff, several services or two periods in one year.</p>
 
-<h2>Screen 2. Planning one company (opens when chosen)</h2>
-<div class="card"><b>Seaview Trading Sdn Bhd · period ending 31/12/2026</b>
-<table><tr><th></th><th>Audit</th><th>Tax</th></tr>
-<tr><td>Manager</td><td>Manager B</td><td>Manager G</td></tr>
-<tr><td>Person in charge</td><td>[ Senior D v ] <span class="warn">away 04/01 to 15/01</span></td><td>[ Senior I v ]</td></tr>
-<tr><td>Assisting staff</td><td>[ Junior E ]</td><td>[ Junior J, Junior K ]</td></tr>
-<tr><td>Target dates (proposed only)</td><td>Documents 15/01 · Pre-Audit 31/01</td><td>Form C draft after Final review</td></tr></table>
-<p>These are plans. They change no live job, deadline, timesheet or access until the job opens. &nbsp; <span class="btn">Save plan</span> <span class="btn2">Cancel</span></p>
-<details><summary>Workload check for the people chosen</summary>Senior D: 4 open audits, 1 more planned. Junior E: 6 open, 2 planned. Away dates and leave shown beside each name.</details></div>
+<table><tr><th>Staff</th><th>Role</th><th>Companies</th><th>Active / dormant / inv. holding</th><th>Sales (recorded)</th><th>Audit / Tax fee</th><th>Open + backlog</th><th>Away (confirmed)</th></tr>
+<tr><td>Senior D</td><td>PIC</td><td>18</td><td>14 / 3 / 1</td><td>RM 3.9m</td><td>RM 61k / RM 12k</td><td>9 open, <span class="pill red">4 backlog</span></td><td><span class="pill amber">04/01 to 15/01/2027 · leave</span></td></tr>
+<tr><td>Senior I</td><td>PIC (Tax)</td><td>11</td><td>9 / 2 / 0</td><td>RM 2.1m</td><td>– / RM 27k</td><td>5 open, 0 backlog</td><td>none</td></tr>
+<tr><td>Junior E</td><td>Assistant</td><td>22</td><td>19 / 2 / 1</td><td>RM 5.0m</td><td>RM 74k / RM 9k</td><td>12 open, <span class="pill amber">2 backlog</span></td><td>none</td></tr>
+<tr><td>Junior K <span class="pill red">leaving 31/01/2027</span></td><td>Assistant</td><td>14</td><td>12 / 2 / 0</td><td>RM 2.6m</td><td>RM 40k / RM 8k</td><td>7 open, 1 backlog</td><td>handover needed</td></tr></table>
+<p class="warn">25 rows per page. Rows needing a decision (away, leaving, backlog, no plan) stay at the top. A figure not recorded shows "not recorded", never zero.</p>
+<details><summary>Backlog definition</summary>An older financial period that is still open after a newer one has been opened for the same company, or an audit past its Pre-Audit deadline. Each backlog job keeps the person who is working it (retained access), shown separately from the standing team.</details></div>
 
-<h2>Screen 3. Connection to annual rollover (preview only)</h2>
-<div class="card">On the first day after a year end, the system could <b>list</b> the jobs that would open, using the plan above:
-<table><tr><th>Would open</th><th>Company</th><th>Team used</th></tr>
-<tr><td>Audit FY 2026</td><td>Seaview Trading Sdn Bhd</td><td>Planned Audit team</td></tr>
-<tr><td>Form C (after Final review)</td><td>Seaview Trading Sdn Bhd</td><td>Planned Tax team</td></tr>
-<tr><td>CP204 (YA 2027)</td><td>Seaview Trading Sdn Bhd</td><td>Planned Tax team</td></tr></table>
-<p><span class="btn2">Preview this list</span> &nbsp; <span class="btn" style="opacity:.5">Open these jobs (off until you approve)</span></p>
-<p class="warn">Opening stays a manual click by the client's Manager. A job never opens by itself in this design. Earlier periods and their teams are never changed. CP204 and Form E keep their own rules. A company whose year end changed shows "confirm period" and is not opened until confirmed.</p></div>
+<h2>Screen 2. Planning one company for the next period</h2>
+<div class="card"><b>Seaview Trading Sdn Bhd</b> <span class="pill">Active</span> <span class="pill">Shared team</span> <span class="pill">Next period: YE 31/12/2026</span>
+<table><tr><th></th><th>Now (current period)</th><th>Planned for the next period</th></tr>
+<tr><td>Manager</td><td>Manager B</td><td>Manager B (no change)</td></tr>
+<tr><td>Person in charge</td><td>Senior D</td><td>[ Senior I v ] <span class="pill amber">Senior D away 04/01 to 15/01</span></td></tr>
+<tr><td>Assisting staff</td><td>Junior E</td><td>[ Junior E ] [ Junior L ]</td></tr>
+<tr><td>Separate Tax team?</td><td colspan="2">( ) Same as Audit &nbsp; ( ) Separate Tax team from [ DD/MM/YYYY ] (optional; same company record, same jobs)</td></tr>
+<tr><td>Sales / fees (authorised only)</td><td colspan="2">Sales RM 2.2m (finalised FY2025) · Audit fee RM 6,500 · Tax fee RM 1,800 · both separate and confirmed</td></tr></table>
+<p>The plan is a note for the future. It changes no live team, job, access or deadline until that period's jobs open. The current team and older jobs stay exactly as they are. <span class="btn">Save plan</span> <span class="btn2">Cancel</span></p>
+<details><summary>Workload check for the people chosen</summary>Open jobs, backlog and confirmed Away dates only. No salary, rate or commission is used or shown.</details></div>
+
+<h2>Screen 3. Resignation or leaving handover</h2>
+<div class="card"><b>Junior K · last day 31/01/2027</b> <span class="pill red">14 companies, 7 open jobs to hand over</span>
+<table><tr><th>Company</th><th>Open jobs</th><th>Suggested receiver (a suggestion only)</th><th>Receiver's load</th></tr>
+<tr><td>Seaview Trading Sdn Bhd</td><td>Audit FY2026 at Pre-Audit</td><td>[ Junior L v ]</td><td>8 open · away none</td></tr>
+<tr><td>Quick Co Sdn Bhd</td><td>Form C draft</td><td>[ Junior E v ]</td><td>12 open · away none</td></tr></table>
+<p>Uses the <b>existing</b> bulk assign and team change functions, so permissions, joint Managers (maximum three), signing authority and history are the same as today. Jobs already unfinished keep the person who was on them until the job finishes, unless the Manager moves them, and each move is recorded. <span class="btn">Hand over selected</span></p>
+<p class="warn">Until a handover is done the company is listed under "needs a decision" in the Data check and Monitor.</p></div>
+
+<h2>Screen 4. Automatic annual rollover (mandatory; shown OFF until you approve activation)</h2>
+<div class="card"><b>Automatic rollover: <span class="pill red">OFF (preview only)</span></b> &nbsp; <small>Only you can approve switching it on.</small>
+<p><b>How it works when approved.</b> A daily background task (the same kind as the Form E opener) looks at every active company. When a financial period has ended and no job exists for it, it opens that period's jobs by itself. <b>No year-end processing, no button to press, no manual list.</b> Manual opening stays available during testing and afterwards.</p>
+<table><tr><th>Rule</th><th>What happens</th></tr>
+<tr><td>Which team</td><td>The plan for that period if one was saved. Otherwise the team in force on the day, copied into a <b>new</b> team record for the new period. Existing teams and older periods' records are never overwritten.</td></tr>
+<tr><td>Unfinished older jobs</td><td>Left exactly as they are. They keep their own team and retained access. The new period opens beside them.</td></tr>
+<tr><td>Which jobs</td><td>Only what each company already has by rule: Audit (if it has the service), Form C or PT after the audit's Final review (or early draft), CP204 and Form E under their own existing rules. Nothing is invented.</td></tr>
+<tr><td>Exceptions, never opened silently</td><td>Changed or unconfirmed year end · short or long period · dormant or struck-off or closure case · no active Manager · PIC away or left (opens, but flagged to the Manager). These appear in the list "Needs a decision".</td></tr>
+<tr><td>Safety</td><td>Opens each job once (the existing duplicate protection), is logged in the audit log, and can be switched off at once. A preview shows exactly what the next run would open before it is allowed to open anything.</td></tr></table>
+<p>Preview for the next run: <span class="pill green">31 would open</span> <span class="pill amber">6 need a decision</span> <span class="pill">9 not applicable</span> &nbsp; <span class="btn2">Show the list</span> &nbsp; <span class="btn off">Switch on automatic rollover (needs owner approval)</span></p></div>
 
 <h2>What stays the same</h2>
-<div class="card"><ul><li>Manager handover, joint Managers (maximum three), signing authority and delegation controls.</li><li>Existing staff allocation functions, including bulk assign, keep working.</li><li>The shared team stays the default; separate Audit and Tax teams are used only where set.</li></ul></div>
+<div class="card"><ul><li>One company record, one set of jobs, one staff allocation function. Separate Audit and Tax teams are an optional layer on the same system; the shared team is the default.</li><li>Manager handover, joint Managers (maximum three), signing authority, delegation and existing permissions.</li><li>Historical records and unfinished older jobs are never changed by planning or rollover.</li></ul></div>
 </body></html>
