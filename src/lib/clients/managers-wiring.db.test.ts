@@ -8,7 +8,8 @@ import { canChangeClientLeads, canChangeOwner, canChangePaymentStatus, canEditId
 import { dataQualityReport } from "@/lib/data-quality/service";
 import { addAuditDocument } from "@/lib/jobs/documents";
 import { moveAuditStage } from "@/lib/jobs/service";
-import { delegatePreAudit } from "@/lib/jobs/preaudit-delegation";
+import { approvePreAudit, delegatePreAuditApproval, readPreAudit, savePreAuditReview, sendToPartner } from "@/lib/preaudit/service";
+import { fillAndSubmit, validReview } from "@/lib/preaudit/fixtures";
 import { confirmPreAuditDeadline } from "@/lib/jobs/deadline";
 import { setJobCounts } from "@/lib/counts/service";
 import { saveBookkeeper } from "@/lib/bookkeeping/service";
@@ -66,15 +67,23 @@ describe("joint Managers across the modules (database)", () => {
     expect(await confirmPreAuditDeadline(joint, job.id, { preAuditDeadline: "2027-03-01" })).toMatchObject({ ok: true });
   });
 
-  it("lets the joint Manager approve a pre-audit the Partner handed over, and tells both Managers", async () => {
+  it("lets the joint Manager approve a pre-audit the Partner handed to them by name, and tells both Managers it is ready to review", async () => {
     const co = await company();
     const job = await db.auditJob.create({ data: { clientId: co.id, year: 2025, stage: "PRE_AUDIT", createdById: primary.id } });
     const move = { fromStage: "PRE_AUDIT", hours: "0", progressNote: "ok", nextAction: "Fieldwork" };
     expect(await moveAuditStage(joint, job.id, move)).toMatchObject({ ok: false });
-    expect(await delegatePreAudit(partner, job.id)).toMatchObject({ ok: true });
-    for (const manager of [primary, joint]) expect(await db.notification.count({ where: { recipientId: manager.id, jobId: job.id, kind: "YOUR_TURN" } })).toBe(1);
-    expect(await moveAuditStage(other, job.id, move)).toMatchObject({ ok: false });
-    expect(await moveAuditStage(joint, job.id, move)).toMatchObject({ ok: true });
+    await readPreAudit(senior.id, job.id);
+    expect(await fillAndSubmit(senior.id, job.id)).toMatchObject({ ok: true });
+    for (const manager of [primary, joint]) expect(await db.notification.count({ where: { recipientId: manager.id, jobId: job.id, kind: "MANAGER_REVIEW" } })).toBe(1);
+    expect(await savePreAuditReview(other.id, job.id, 1, validReview())).toMatchObject({ ok: false });
+    expect(await savePreAuditReview(joint.id, job.id, 1, validReview())).toMatchObject({ ok: true });
+    expect(await sendToPartner(joint.id, job.id, 1)).toMatchObject({ ok: true });
+    expect(await delegatePreAuditApproval(partner.id, job.id, 1, other.id)).toMatchObject({ ok: false });
+    expect(await delegatePreAuditApproval(partner.id, job.id, 1, joint.id)).toMatchObject({ ok: true });
+    expect(await approvePreAudit(other.id, job.id, 1, { checklistConfirmed: true })).toMatchObject({ ok: false });
+    expect(await approvePreAudit(primary.id, job.id, 1, { checklistConfirmed: true })).toMatchObject({ ok: false });
+    expect(await moveAuditStage(joint, job.id, move)).toMatchObject({ ok: false });
+    expect(await approvePreAudit(joint.id, job.id, 1, { checklistConfirmed: true })).toMatchObject({ ok: true });
     expect((await db.auditJob.findUniqueOrThrow({ where: { id: job.id } })).stage).toBe("READY");
   });
 

@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { delegatePreAudit } from "@/lib/jobs/preaudit-delegation";
+import { approvePreAudit, delegatePreAuditApproval, readPreAudit, savePreAuditReview, sendToPartner } from "@/lib/preaudit/service";
+import { driveToApproval, fillAndSubmit, validReview } from "@/lib/preaudit/fixtures";
 import { createAuditJob, moveAuditStage } from "@/lib/jobs/service";
 
 type Person = { id: string; role: Role };
@@ -76,24 +77,28 @@ describe("audit jobs (database)", () => {
     expect(await moveAuditStage(auditAdmin, job.id, gate(""))).toMatchObject({ ok: true });
     expect(await moveAuditStage(outsider, job.id, gate("DOCUMENTS_RECEIVED"))).toMatchObject({ ok: false });
     expect(await moveAuditStage(senior, job.id, gate("DOCUMENTS_RECEIVED"))).toMatchObject({ ok: true });
-    // The Partner signs off the pre-audit. Staff and Managers cannot, unless the Partner hands it over.
-    expect(await moveAuditStage(senior, job.id, gate("PRE_AUDIT"))).toMatchObject({ ok: false });
-    expect(await moveAuditStage(manager, job.id, gate("PRE_AUDIT"))).toMatchObject({ ok: false });
-    expect(await moveAuditStage(otherManager, job.id, gate("PRE_AUDIT"))).toMatchObject({ ok: false });
-    expect(await moveAuditStage(partner, job.id, gate("PRE_AUDIT"))).toMatchObject({ ok: true });
+    // Nobody can move a job out of Pre-audit with the stage form, not even the Partner: only the Pre-Audit approval does.
+    for (const who of [senior, manager, otherManager, partner]) expect(await moveAuditStage(who, job.id, gate("PRE_AUDIT"))).toMatchObject({ ok: false });
+    expect(await driveToApproval({ picId: senior.id, managerId: manager.id, partnerId: partner.id }, job.id)).toMatchObject({ ok: true });
 
-    // When the Partner would rather not look at one job, they hand it to the client's Manager, who approves it.
+    // When the Partner would rather not look at one job, they hand that reviewed version to a named Manager, who approves it.
     await createAuditJob(manager, clientId, { year: 2023 });
     const second = await db.auditJob.findFirstOrThrow({ where: { clientId, year: 2023 } });
     await db.auditJob.update({ where: { id: second.id }, data: { stage: "PRE_AUDIT" } });
-    expect(await delegatePreAudit(manager, second.id)).toMatchObject({ ok: false });
-    expect(await delegatePreAudit(senior, second.id)).toMatchObject({ ok: false });
+    await readPreAudit(senior.id, second.id);
+    expect(await fillAndSubmit(senior.id, second.id)).toMatchObject({ ok: true });
+    // Delegation before the Manager has reviewed and sent it is refused: delegation is not approval and not a shortcut.
+    expect(await delegatePreAuditApproval(partner.id, second.id, 1, manager.id)).toMatchObject({ ok: false });
+    expect(await savePreAuditReview(manager.id, second.id, 1, validReview())).toMatchObject({ ok: true });
+    expect(await sendToPartner(manager.id, second.id, 1)).toMatchObject({ ok: true });
+    expect(await delegatePreAuditApproval(manager.id, second.id, 1, manager.id)).toMatchObject({ ok: false });
+    expect(await delegatePreAuditApproval(senior.id, second.id, 1, manager.id)).toMatchObject({ ok: false });
     expect(await moveAuditStage(manager, second.id, gate("PRE_AUDIT"))).toMatchObject({ ok: false });
-    expect(await delegatePreAudit(partner, second.id)).toMatchObject({ ok: true, message: "The Manager can now approve this pre-audit." });
-    expect(await delegatePreAudit(partner, second.id)).toMatchObject({ ok: false, error: "The approval is already with the Manager." });
-    expect(await db.notification.count({ where: { jobId: second.id, recipientId: manager.id, kind: "YOUR_TURN", message: { contains: "asked you to approve" } } })).toBe(1);
-    expect(await moveAuditStage(otherManager, second.id, gate("PRE_AUDIT"))).toMatchObject({ ok: false });
-    expect(await moveAuditStage(manager, second.id, gate("PRE_AUDIT"))).toMatchObject({ ok: true });
+    expect(await approvePreAudit(manager.id, second.id, 1, { checklistConfirmed: true })).toMatchObject({ ok: false });
+    expect(await delegatePreAuditApproval(partner.id, second.id, 1, manager.id)).toMatchObject({ ok: true });
+    expect(await db.notification.count({ where: { jobId: second.id, recipientId: manager.id, message: { contains: "asked you to approve" } } })).toBe(1);
+    expect(await approvePreAudit(otherManager.id, second.id, 1, { checklistConfirmed: true })).toMatchObject({ ok: false });
+    expect(await approvePreAudit(manager.id, second.id, 1, { checklistConfirmed: true })).toMatchObject({ ok: true });
     expect((await db.auditJob.findUniqueOrThrow({ where: { id: second.id } })).stage).toBe("READY");
     expect(
       await db.notification.count({ where: { jobId: second.id, recipientId: partner.id, kind: "STAGE_CHANGED", message: { contains: "approved by the Manager" } } }),
@@ -115,7 +120,8 @@ describe("audit jobs (database)", () => {
     const updated = await db.auditJob.findUniqueOrThrow({ where: { id: job.id }, include: { stageChanges: true } });
     expect(updated.stage).toBe("PARTNER_REVIEW");
     expect(updated.stageChanges).toHaveLength(6);
-    expect(updated.stageChanges.every((change) => change.hours.toString() === "2")).toBe(true);
+    // The approval is written by the Pre-Audit with no hours; every other move carries the 2 hours logged with it.
+    expect(updated.stageChanges.filter((change) => change.fromStage !== "PRE_AUDIT").every((change) => change.hours.toString() === "2")).toBe(true);
 
     const entry = await db.auditLog.findFirstOrThrow({
       where: { entityType: "AuditJob", entityId: job.id },

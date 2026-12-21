@@ -141,6 +141,12 @@ export function checkStageMove(viewer: Viewer, current: AuditStage | null, peopl
   const to = nextStage(current);
   if (!to) return { ok: false, reason: "This audit is at the last stage." };
 
+  // The Pre-audit stage is left only through the Pre-Audit approval (Manager review, then the Partner or the Manager the Partner
+  // named). That is one transition, written together with the move to Ready, so no generic move form or direct request can skip it.
+  if (current === "PRE_AUDIT") {
+    return { ok: false, reason: "A job leaves Pre-audit only when its Pre-Audit is approved. Open the Pre-Audit page." };
+  }
+
   // Printing and billing are finished one by one (Audit Admin, Admin); the job moves on by itself.
   if (current === "PRINTING") {
     return { ok: false, reason: "Audit Admin finishes the printing and Admin the billing. The job moves on when both are done." };
@@ -161,18 +167,10 @@ export function checkStageMove(viewer: Viewer, current: AuditStage | null, peopl
   ) {
     return { ok: false, reason: "You can only move this audit on if you are assigned to the client." };
   }
-  // The Manager may sign off the pre-audit only when the Partner has handed that job over.
-  if (current === "PRE_AUDIT" && MANAGER_ROLES.includes(viewer.role)) {
-    if (!isManagerOf(viewer.id, people)) return { ok: false, reason };
-    if (!people.preAuditDelegated) {
-      return { ok: false, reason: "The Partner signs off the pre-audit. The Partner can hand it to the Manager for this job." };
-    }
-  }
   if (current === "MANAGER_REVIEW" || current === "FINAL_REVIEW") {
     if (!isManagerOf(viewer.id, people)) return { ok: false, reason };
   }
-  // The pre-audit is approved by the Partner or, when the Partner prefers not to look, the client's Manager.
-  if (current === "PARTNER_REVIEW" || (current === "PRE_AUDIT" && viewer.role === "PARTNER")) {
+  if (current === "PARTNER_REVIEW") {
     if (people.partnerId !== viewer.id && !people.signingPartnerIds.includes(viewer.id)) return { ok: false, reason };
   }
   return { ok: true, to };

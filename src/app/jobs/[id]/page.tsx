@@ -14,7 +14,7 @@ import { db } from "@/lib/db";
 import { taxStageName } from "@/lib/tax/forms";
 import { formatDate, isoDate } from "@/lib/deadlines";
 import { formatDateTime, todayInMyt } from "@/lib/format";
-import { canConfirmPreAuditDeadline, canSetPreAuditDeadline } from "@/lib/jobs/deadline";
+import { canSetPreAuditDeadline } from "@/lib/jobs/deadline";
 import { clientPeopleOptions } from "@/lib/clients/queries";
 import { canCreateAuditJob } from "@/lib/jobs/service";
 import { picLine } from "@/lib/clients/pic-line";
@@ -26,6 +26,7 @@ import { canRecordDespatch } from "@/lib/jobs/despatch";
 import { canRecordSecretarialFor } from "@/lib/jobs/secretarial";
 import { auditPeriodEnd } from "@/lib/periods/dates";
 import { archiveBlockers, canArchive, canRecordXbrl } from "@/lib/jobs/completion";
+import { PRE_AUDIT_STATE_LABELS } from "@/lib/preaudit/labels";
 import { canRecordDocuments } from "@/lib/jobs/documents";
 import { primaryButtonClass } from "@/components/ui";
 import { canAnswerQuery, canCloseQuery, canRaiseQuery } from "@/lib/jobs/queries";
@@ -58,7 +59,6 @@ import {
   removeAuditDocumentAction,
   completeAdminStepAction,
   completeSecretarialStepAction,
-  delegatePreAuditAction,
   recordDespatchAction,
   recordNoDespatchAction,
   confirmPreAuditDeadlineAction,
@@ -73,7 +73,7 @@ import { CountsCard, ExtensionRequests } from "./job-batch";
 import { DespatchFlag } from "@/components/despatch-flag";
 import { despatchPending } from "@/lib/jobs/despatch-flag";
 import { daysSince } from "@/lib/checkin/activity";
-import { AdminStepButton, DespatchForm, NoDespatchForm, PreAuditDeadlineForm, StageMoveForm, TimesheetLockButton } from "../job-forms";
+import { AdminStepButton, DespatchForm, NoDespatchForm, PreAuditDeadlineForm, StageMoveForm } from "../job-forms";
 
 import { ScrollToHash } from "@/components/scroll-to-hash";
 
@@ -97,6 +97,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       },
       preAuditDeadlineConfirmedBy: { select: { name: true } },
       preAuditDelegatedBy: { select: { name: true } },
+      preAudit: { select: { state: true, currentNumber: true } },
       despatchedBy: { select: { name: true } },
       reportAcknowledgedBy: { select: { name: true } },
       mbrsSubmittedBy: { select: { name: true } },
@@ -348,27 +349,15 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       </Card>
       </div>
 
-      {job.stage === "PRE_AUDIT" && (
-        <Card title="Pre-audit sign-off">
-          {job.preAuditDelegatedAt ? (
-            <p className="text-sm text-navy">
-              The Partner has handed this approval to the Manager
-              {job.preAuditDelegatedBy && <span className="text-navy/80"> · by {job.preAuditDelegatedBy.name}</span>}. The Manager can now
-              approve it.
-            </p>
-          ) : (
-            <p className="text-sm text-navy">
-              The Partner signs off the pre-audit. When the Partner would rather not look at this one, they can hand the approval to the
-              Manager.
-            </p>
-          )}
-          {!job.preAuditDelegatedAt &&
-            canConfirmPreAuditDeadline(viewer, { partnerId: job.client.partnerId, signingPartnerIds }) && (
-              <TimesheetLockButton
-                action={delegatePreAuditAction.bind(null, job.id)}
-                label="Let the Manager approve this one"
-              />
-            )}
+      {(job.stage === "PRE_AUDIT" || job.preAudit) && (
+        <Card title="Pre-Audit">
+          <p className="text-sm text-navy">
+            {job.preAudit ? `${PRE_AUDIT_STATE_LABELS[job.preAudit.state]} · version ${job.preAudit.currentNumber}. ` : "Not started. "}
+            The Pre-Audit is filled in by the person in charge, reviewed by the Manager and approved by the Partner. Approval moves the job to Ready.
+          </p>
+          <Link href={`/jobs/${job.id}/pre-audit`} className={primaryButtonClass}>
+            Open the Pre-Audit
+          </Link>
         </Card>
       )}
 

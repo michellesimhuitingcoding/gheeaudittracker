@@ -573,6 +573,7 @@ model AuditJob {
   mbrsSubmittedById             String?
   mbrsSubmittedBy               Staff?        @relation("AuditJobMbrsSubmittedBy", fields: [mbrsSubmittedById], references: [id], onDelete: SetNull)
   documents                     AuditDocument[]
+  preAudit                      PreAudit?
   xbrlGeneratedAt               DateTime?     @db.Date
   xbrlGeneratedById             String?
   xbrlGeneratedBy               Staff?        @relation("AuditJobXbrlBy", fields: [xbrlGeneratedById], references: [id], onDelete: SetNull)
@@ -1374,4 +1375,68 @@ model PeriodTeam {
   recordedById     String?
 
   @@index([periodId, recordedAt])
+}
+
+// Pre-Audit: one record per audit job (so per financial period). The content lives in versions; a version is never overwritten
+// once it has left DRAFT. People are kept as ids (staff are never deleted) and the audit log names them.
+enum PreAuditState {
+  DRAFT
+  SUBMITTED
+  SENT_TO_PARTNER
+  APPROVED
+}
+
+enum PreAuditVersionState {
+  DRAFT
+  SUBMITTED
+  SENT_TO_PARTNER
+  APPROVED
+  RETURNED_TO_PIC
+  RETURNED_TO_MANAGER
+}
+
+model PreAudit {
+  id               String            @id @default(cuid())
+  auditJobId       String            @unique
+  auditJob         AuditJob          @relation(fields: [auditJobId], references: [id], onDelete: Restrict)
+  state            PreAuditState     @default(DRAFT)
+  currentNumber    Int               @default(1)
+  // The Partner handed approval of one reviewed version to one named Manager. It lapses if that version is returned.
+  delegatedToId    String?
+  delegatedById    String?
+  delegatedAt      DateTime?
+  delegatedVersion Int?
+  approvedAt       DateTime?
+  approvedById     String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  versions         PreAuditVersion[]
+}
+
+model PreAuditVersion {
+  id                        String               @id @default(cuid())
+  preAuditId                String
+  preAudit                  PreAudit             @relation(fields: [preAuditId], references: [id], onDelete: Restrict)
+  number                    Int
+  state                     PreAuditVersionState @default(DRAFT)
+  // The staff form (documents, findings, proposed work, readiness) and the Manager's review. Validated before saving.
+  content                   Json
+  review                    Json?
+  createdById               String?
+  createdAt                 DateTime             @default(now())
+  savedById                 String?
+  savedAt                   DateTime             @default(now())
+  submittedById             String?
+  submittedAt               DateTime?
+  reviewedById              String?
+  sentAt                    DateTime?
+  decidedById               String?
+  decidedAt                 DateTime?
+  // Why a Manager or Partner returned it.
+  returnReason              String?
+  // The Partner (or delegated Manager) confirmed the mandatory checklist and commencement blockers when approving.
+  checklistConfirmed        Boolean              @default(false)
+  decisionNote              String?
+
+  @@unique([preAuditId, number])
 }

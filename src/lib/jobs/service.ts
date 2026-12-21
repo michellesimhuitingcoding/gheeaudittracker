@@ -21,6 +21,7 @@ import { ensurePeriod } from "@/lib/periods/service";
 import { snapshotTeam } from "@/lib/periods/team";
 import { periodEndFor } from "@/lib/tax/forms";
 import { openFormCForAudit } from "@/lib/tax/service";
+import { onEnterPreAudit } from "@/lib/preaudit/service";
 import { settleBillingGroup } from "@/lib/timesheet/billing";
 import { logTimeWithMove } from "@/lib/timesheet/service";
 import { closeClosingTurns, notifyJobCreated, notifySecretarial, notifyXbrlWaiting, notifyStageChange } from "@/lib/notifications/service";
@@ -345,6 +346,8 @@ async function applyStageMove(actor: Actor, jobId: string, change: StageChange):
         job.stage,
         check.to,
       );
+      // The job has reached Pre-audit: its Pre-Audit form is opened and the people who prepare it are told.
+      if (check.to === "PRE_AUDIT") await onEnterPreAudit(tx, jobId, actor.id);
       // Final review and finalisation is done: the tax work for the year starts.
       const openedFormC = check.to === "PRINTING" && (await openFormCForAudit(tx, actor.id, job.clientId, job.year, job.id));
       return { ok: true, message: `Moved to ${stageLabel(check.to)}.${openedFormC ? " The Form C job has been opened." : ""}${time.warning}` };

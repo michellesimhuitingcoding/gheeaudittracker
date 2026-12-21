@@ -5,6 +5,8 @@ import { saveTeam, teamProblem, teamSchema } from "@/lib/clients/team";
 import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { canCreateAuditJob } from "@/lib/jobs/service";
+import { syncRetainedAccess } from "@/lib/periods/access";
+import { snapshotTeam } from "@/lib/periods/team";
 import { notifyAssignedTeam } from "@/lib/notifications/service";
 
 type Actor = { id: string; role: Role };
@@ -51,7 +53,13 @@ export async function assignJobTeam(actor: Actor, target: { jobId: string } | { 
       const problem = await teamProblem(tx, team, job.client);
       if (problem) return { ok: false, error: problem };
 
-      await saveTeam(tx, actor.id, job.clientId, team, job.client);
+      // Changing the team from a job page is a deliberate change for that job: its own period takes the new team (written down as a
+      // handover), while the company's other unfinished periods keep theirs so nobody loses an older job by mistake.
+      await saveTeam(tx, actor.id, job.clientId, team, job.client, job.periodId);
+      if (job.periodId) {
+        await snapshotTeam(tx, job.clientId, job.periodId, "HANDOVER", actor.id);
+        await syncRetainedAccess(tx, job.clientId, actor.id);
+      }
       const before = new Set([job.client.seniorId, ...kept]);
       const added = [team.seniorId, ...team.assignedStaffIds].filter((id) => id && !before.has(id));
       await notifyAssignedTeam(tx, actor.id, job.client, added);

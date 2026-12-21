@@ -37,20 +37,14 @@ describe("checkStageMove", () => {
     }
   });
 
-  it("has the Partner or a signing partner sign off the pre-audit; the Manager only after the Partner hands it over", () => {
-    expect(canMove("PARTNER", "PRE_AUDIT", "ptr")).toBe(true);
-    expect(canMove("PARTNER", "PRE_AUDIT", "sp")).toBe(true);
-    expect(canMove("PARTNER", "PRE_AUDIT", "other")).toBe(false);
-    // The client's Manager cannot, until the Partner hands this job over.
-    expect(canMove("MANAGER", "PRE_AUDIT", "mgr")).toBe(false);
-    expect(checkStageMove(as("MANAGER", "mgr"), "PRE_AUDIT", people)).toEqual({
-      ok: false,
-      reason: "The Partner signs off the pre-audit. The Partner can hand it to the Manager for this job.",
-    });
-    const handedOver = { ...people, preAuditDelegated: true };
-    expect(checkStageMove(as("MANAGER", "mgr"), "PRE_AUDIT", handedOver)).toEqual({ ok: true, to: "READY" });
-    expect(checkStageMove(as("MANAGER", "other"), "PRE_AUDIT", handedOver).ok).toBe(false);
-    for (const role of ["JUNIOR_1", "SENIOR_1", "AUDIT_ADMIN_ASSISTANT", "ADMIN"] as Role[]) expect(canMove(role, "PRE_AUDIT")).toBe(false);
+  it("lets nobody move a job out of Pre-audit with the generic stage move: only the Pre-Audit approval does", () => {
+    const reason = "A job leaves Pre-audit only when its Pre-Audit is approved. Open the Pre-Audit page.";
+    for (const role of ["PARTNER", "MANAGER", "SENIOR_MANAGER", "JUNIOR_1", "SENIOR_1", "AUDIT_ADMIN_ASSISTANT", "ADMIN", "MASTER_ADMIN"] as Role[]) {
+      expect(canMove(role, "PRE_AUDIT", "ptr")).toBe(false);
+      expect(canMove(role, "PRE_AUDIT", "mgr")).toBe(false);
+    }
+    expect(checkStageMove(as("PARTNER", "ptr"), "PRE_AUDIT", people)).toEqual({ ok: false, reason });
+    expect(checkStageMove(as("MANAGER", "mgr"), "PRE_AUDIT", { ...people, preAuditDelegated: true })).toEqual({ ok: false, reason });
   });
 
   it("gives stages 5 and 8 to the client's own Manager", () => {

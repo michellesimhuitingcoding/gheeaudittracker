@@ -1,3 +1,4 @@
+import { driveToApproval } from "@/lib/preaudit/fixtures";
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
@@ -66,8 +67,9 @@ describe("notifications (database)", () => {
 
     let stage = "";
     for (const next of ["DOCUMENTS_RECEIVED", "PRE_AUDIT", "READY", "IN_PROGRESS"]) {
-      // The Partner approves the pre-audit; staff do the other stages.
-      expect(await move(stage === "PRE_AUDIT" ? partner : senior, job.id, stage)).toMatchObject({ ok: true });
+      // The Pre-Audit is approved through its own page (staff form, Manager review, Partner); staff do the other stages.
+      if (stage === "PRE_AUDIT") expect(await driveToApproval({ picId: senior.id, managerId: manager.id, partnerId: partner.id }, job.id)).toMatchObject({ ok: true });
+      else expect(await move(senior, job.id, stage)).toMatchObject({ ok: true });
       stage = next;
     }
     expect(await move(senior, job.id, "IN_PROGRESS")).toMatchObject({ ok: true });
