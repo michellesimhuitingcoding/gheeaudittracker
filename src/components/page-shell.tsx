@@ -4,6 +4,7 @@ import { AppNav } from "@/components/app-nav";
 import { BackButton } from "@/components/back-button";
 import { HeaderAvailability } from "@/components/header-availability";
 import { NotificationBell } from "@/components/notification-bell";
+import { PilotFeedbackMount } from "@/components/pilot-feedback-mount";
 import { DrawerButton, ShellProvider, SidebarPlaceholder } from "@/components/shell-state";
 
 // The signed-in workspace: navy sidebar (minimisable; a drawer below 768px),
@@ -53,6 +54,9 @@ export function PageShell({
           </main>
         </div>
       </div>
+      <Suspense fallback={null}>
+        <PilotFeedbackMount />
+      </Suspense>
     </ShellProvider>
   );
 }

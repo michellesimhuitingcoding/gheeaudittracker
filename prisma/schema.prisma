@@ -1615,3 +1615,32 @@ model ServiceTeam {
 
   @@index([clientId, service, effectiveFrom])
 }
+
+// Pilot Feedback Centre (sandbox trial only; switched on by the Master Admin, off by default). Isolated: no links to business records.
+// Page paths are stored with identifiers removed, and testers are told not to type client data.
+model PilotFeedback {
+  id             String   @id @default(cuid())
+  clientKey      String   @unique
+  staffRowId     String
+  testerId       String
+  testerName     String
+  role           String
+  page           String
+  module         String
+  buildVersion   String
+  category       String
+  impact         String
+  whatHappened   String
+  expected       String
+  rating         Int
+  status         String   @default("OPEN")
+  resolutionNote String?
+  fixReference   String?
+  updatedById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([staffRowId, createdAt])
+  @@index([status])
+  @@index([module])
+}

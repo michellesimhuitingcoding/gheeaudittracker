@@ -120,6 +120,8 @@ export const AUDIT_ACTIONS = {
   BOOKKEEPING_BILL_UPDATED: "Changed a bookkeeping bill",
   BOOKKEEPING_BILL_REMOVED: "Removed a bookkeeping bill",
   NOTICE_POSTED: "Posted a notice",
+  PILOT_MODE_CHANGED: "Switched pilot feedback on or off",
+  PILOT_FEEDBACK_UPDATED: "Updated pilot feedback status",
   NOTICE_REMOVED: "Removed a notice",
   AUDIT_COUNT_DONE: "Recorded a count",
   FIRM_DEADLINE_ADDED: "Added firm deadline",
