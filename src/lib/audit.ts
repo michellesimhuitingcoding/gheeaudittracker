@@ -71,6 +71,8 @@ export const AUDIT_ACTIONS = {
   PERIOD_CONFIRMED: "Confirmed a financial period date",
   PERIOD_TEAM_RECORDED: "Recorded the team of unfinished periods before a team change",
   PERIOD_ACCESS_SYNCED: "Kept or ended access for staff working an older unfinished period",
+  JOB_PLAN_SAVED: "Saved the team planned for a company's next period",
+  JOB_PLAN_WITHDRAWN: "Withdrew a planned team (the standing team will be carried forward)",
   PERIOD_CORRECTED: "Corrected a financial period date",
   FEE_REVISED: "Recorded an agreed annual fee",
   REMARK_REQUESTED: "Asked for an update",

@@ -159,3 +159,19 @@ Not changed, by design: viewing. People kept on for an older period may still op
 
 Full run: 427 unit, 316 database, ESLint clean, build OK. No schema change. Monitor browser check 12 of 12.
 Kept: company-level viewing for kept-on staff; fee and Away-reason restrictions unchanged.
+
+## Job Planning foundation: saved plans and rollover preview (21/12/2026)
+
+| ID | Behaviour | Evidence |
+|---|---|---|
+| JPL1 | A plan is a note for the future: saving it changes no live team, job, assigned staff, access or period team record. Every save and withdrawal is kept and audit-logged. | `plans.db.test.ts` (before/after snapshot) |
+| JPL2 | Only the company's own Manager (primary or joint) saves or withdraws a plan. Partner and Master Admin read the whole firm, read-only. Another Manager, Senior, Admin and Secretarial cannot. | `plans.db.test.ts`; browser check |
+| JPL3 | Preview: the saved plan for the period is used; with none, the standing team is carried forward with no approval step. | `rollover.test.ts`, `plans.db.test.ts` |
+| JPL4 | Inactive, resigned or leaving staff are never given work: dropped from the proposal, flagged "needs a decision", and no replacement is chosen. A plan naming one is refused. | `rollover.test.ts`, `plans.db.test.ts` |
+| JPL5 | Away dates are a warning only; they never block or change the proposal. Missing person in charge or Manager stays visible. | `rollover.test.ts` |
+| JPL6 | A period that already has a team record is never overwritten; older unfinished periods are listed as staying with their recorded team. | `rollover.test.ts`, `plans.db.test.ts` |
+| JPL7 | The preview is read-only: viewing it creates no job, period or team record. Rollover is off; nothing activates it. | `plans.db.test.ts` |
+
+New table `JobPlan` (migration `20270219000000_job_plan`): applied to the test and walk databases only; fresh-migration drift check "No difference detected". Not applied to any production database.
+UI: Job Planning tab, new view "Next-period plans (preview)", 25 per page, "needs a decision" first, expandable rows. The Jobs to open view, bulk assignment, manual opening and Undo are unchanged.
+Full run: 436 unit, 323 database, ESLint clean, build OK. Browser: Manager, Partner, Senior, Secretarial (10 of 10).

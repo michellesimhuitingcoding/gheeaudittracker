@@ -9,6 +9,7 @@ import { Suspense } from "react";
 import { FilterForm } from "@/app/clients/filter-form";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
+import { PlansView } from "./plans-view";
 import { PlanningTabsBar } from "@/components/planning-tabs";
 import { Card, DataTable, StatusPill, ViewOnly, inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import type { Role, TaxForm } from "@/generated/prisma/enums";
@@ -32,7 +33,7 @@ import { UndoButton } from "./undo-button";
 
 export const metadata: Metadata = { title: "Job Planning & Allocation" };
 
-type Search = Promise<{ manager?: string | string[]; client?: string | string[]; year?: string | string[]; month?: string | string[]; overdue?: string | string[] }>;
+type Search = Promise<{ manager?: string | string[]; client?: string | string[]; year?: string | string[]; month?: string | string[]; overdue?: string | string[]; view?: string | string[]; page?: string | string[]; filter?: string | string[] }>;
 
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 const day = (date: string) => formatDate(new Date(`${date}T00:00:00Z`));
@@ -199,6 +200,25 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
   const viewer = await requireStaff();
   if (!canUseOpenJobs(viewer.role)) return <NoPermission />;
   const search = await searchParams;
+  const view = one(search.view) === "plans" ? "plans" : "open";
+  const switcher = (
+    <nav aria-label="Job Planning views" className="flex flex-wrap gap-2 text-sm">
+      {[["open", "Jobs to open", "/open-jobs"], ["plans", "Next-period plans (preview)", "/open-jobs?view=plans"]].map(([key, label, link]) => (
+        <Link key={key} href={link} aria-current={key === view ? "page" : undefined} className={`rounded-full border px-3 py-1 ${key === view ? "border-navy bg-navy text-white" : "border-line text-navy hover:border-cobalt"}`}>
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+  if (view === "plans") {
+    const pageNo = Math.max(1, Math.min(500, Number.parseInt(one(search.page) ?? "1", 10) || 1));
+    return (
+      <div className="flex flex-col gap-4">
+        {switcher}
+        <PlansView viewer={viewer} page={pageNo} filter={one(search.filter) === "decide" ? "decide" : ""} />
+      </div>
+    );
+  }
   const { companies, rows: everyRow } = await toOpenFor(viewer);
   const canOpen = canOpenJobs(viewer.role);
   // Partners and the Master Admin read every Manager's list and can narrow it to one Manager.
@@ -251,6 +271,7 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
 
   return (
     <div className="flex flex-col gap-6">
+      {switcher}
       <div className="flex max-w-6xl flex-col gap-4">
         <div className="flex min-w-0 flex-col gap-4">
           <Card title={`To open · ${count("overdue")} overdue, ${count("now")} to open now, ${count("plan")} to plan ahead`}>

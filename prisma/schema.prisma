@@ -131,6 +131,8 @@ model Staff {
   taxDocumentsRemoved  TaxDocument[] @relation("TaxDocumentRemovedBy")
   clientRemarks  ClientRemark[]  @relation("ClientRemarkAuthor")
   remarkRequests RemarkRequest[] @relation("RemarkRequester")
+  jobPlansAuthorised    JobPlan[]              @relation("JobPlanAuthorisedBy")
+  jobPlansWithdrawn     JobPlan[]              @relation("JobPlanWithdrawnBy")
 }
 
 // "Forgot password?" asks the Master Admin for a reset. Closed when the
@@ -299,6 +301,7 @@ model Client {
   ssmExtensions    SsmExtension[]
   remarks        ClientRemark[]
   remarkRequests RemarkRequest[]
+  jobPlans         JobPlan[]
 }
 
 // Firms that audit clients ("Audit by"). The firm's own practice is marked
@@ -1460,4 +1463,26 @@ model PreAuditVersion {
   sourceStamp               String?
 
   @@unique([preAuditId, number])
+}
+
+// Job Planning: the team a Manager plans for a company's next financial period. A note for the future: it changes no live
+// team, job, access or deadline. Every save is kept (append-only); the newest one not withdrawn is the plan. Rollover (when
+// approved) will use it for that period, or carry the standing team forward when there is none.
+model JobPlan {
+  id               String    @id @default(cuid())
+  clientId         String
+  client           Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  // The year end of the period planned for.
+  periodEnd        DateTime  @db.Date
+  seniorId         String?
+  assignedStaffIds String[]
+  note             String?
+  authorisedById   String
+  authorisedBy     Staff     @relation("JobPlanAuthorisedBy", fields: [authorisedById], references: [id], onDelete: Restrict)
+  authorisedAt     DateTime  @default(now())
+  withdrawnAt      DateTime?
+  withdrawnById    String?
+  withdrawnBy      Staff?    @relation("JobPlanWithdrawnBy", fields: [withdrawnById], references: [id], onDelete: SetNull)
+
+  @@index([clientId, periodEnd, authorisedAt])
 }

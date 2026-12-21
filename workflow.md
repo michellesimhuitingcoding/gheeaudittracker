@@ -823,3 +823,10 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - Rights on an older job end when that job's period is finished. For tax, that means despatch recorded or marked not needed, not only Done. Company viewing ends when the last one finishes.
 - Older jobs move to a new team only when the company's Manager or Partner chooses to, and the move is recorded. Opening a job or a Form C never re-records an older period's team.
 - Monitor urgency counts every older open period (red once past its due date). MBRS and MITRS still owed after filing are shown under "After filing".
+
+## Job Planning foundation (built on branch, 21/12/2026)
+
+- **Saved plan** per company and period (`JobPlan`): the person in charge and assisting staff the company's Manager plans for its next period, with an optional note. Append-only: each save is a new version, the newest not withdrawn is the plan. It changes no live team, job or access.
+- **Rollover preview** (Job Planning tab, "Next-period plans"): shows, per company, the team now and what the next period would take. No plan means the standing team is carried forward, with no approval step. Leavers and inactive staff are left out and flagged, never replaced by the system. Away is a warning. Older unfinished periods and recorded teams are not touched.
+- **Automatic rollover is not built and is off.** It needs separate approval to activate.
+- Shared Audit and Tax team only. Separate Audit and Tax teams are not built yet.
