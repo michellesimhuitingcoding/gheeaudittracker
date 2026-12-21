@@ -2,6 +2,7 @@ import type { Role, TaxForm } from "@/generated/prisma/enums";
 import type { FormState } from "@/lib/form-state";
 import { createAuditJob } from "@/lib/jobs/service";
 import { createTaxJob } from "@/lib/tax/service";
+import { readyPlanAdopter } from "@/lib/planning/plans";
 
 type Team = { seniorId: string; assignedStaffIds: string[] };
 
@@ -17,14 +18,14 @@ export async function openJobs(
   if (!input.audit && forms.length === 0) return { ok: false, error: "Tick at least one job to open." };
   const team = input.team ? { team: input.team } : {};
   const results = [];
-  if (input.audit) results.push(await createAuditJob(actor, clientId, { year: input.year, ...(input.periodEnd && { periodEnd: input.periodEnd }), ...team, counts: input.counts }));
+  if (input.audit) results.push(await createAuditJob(actor, clientId, { year: input.year, ...(input.periodEnd && { periodEnd: input.periodEnd }), ...team, counts: input.counts }, readyPlanAdopter(actor, clientId, "AUDIT")));
   for (const form of forms) {
     const extra = {
       ...(input.periodEnd && { periodEnd: input.periodEnd }),
       ...(form === "OTHER" && { title: input.title }),
       ...((form === "FORM_Q" || form === "FORM_N") && { noticeDate: input.noticeDate }),
     };
-    results.push(await createTaxJob(actor, clientId, { form: form as TaxForm, year: input.year, ...extra, ...team }));
+    results.push(await createTaxJob(actor, clientId, { form: form as TaxForm, year: input.year, ...extra, ...team }, readyPlanAdopter(actor, clientId, "TAX", form)));
   }
   const done: string[] = [];
   const failed: string[] = [];

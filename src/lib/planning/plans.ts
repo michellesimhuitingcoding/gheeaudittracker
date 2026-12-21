@@ -8,7 +8,7 @@ import { recordAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { todayInMyt } from "@/lib/format";
 import type { FormState } from "@/lib/form-state";
-import { isAuditable } from "@/lib/jobs/service";
+import { isAuditable, type PlanAdopter } from "@/lib/jobs/service";
 import { unfinishedPeriodWhere } from "@/lib/periods/team";
 import { periodEndFor, mainFormFor } from "@/lib/tax/forms";
 import { plannedLoad, planProblem, plansOf, pendingPeriods, previewRows, replacementFor, unsuitable, withdrawalEffect, type PlanCompany, type PlanStaff, type PlannedLoad, type PreviewRow, type SavedPlan, type Service } from "@/lib/planning/rollover";
@@ -346,4 +346,42 @@ export { lockClient };
 export async function rolloverCandidates(now = new Date()): Promise<{ clientId: string; periodEnd: string; missing: Service[] }[]> {
   const { preview } = await loadPreview({}, now);
   return preview.filter((row) => row.bucket === "FUTURE" || row.bucket === "CURRENT").map((row) => ({ clientId: row.company.id, periodEnd: row.periodEnd, missing: row.missing }));
+}
+
+
+// Manual opening meets a READY plan (RO-01/PL-02). When a Manager opens the main job of a period that has a current READY plan:
+//  - if they chose no team, the plan's team is used (after the same eligibility check rollover makes, so a plan naming someone who has
+//    since left is not used and the standing team applies);
+//  - if they chose a team, theirs is used;
+//  - either way the plan is then marked ACTIVATED in the same transaction, so rollover does not treat it as still waiting and it is
+//    not left behind as a ready plan for a job that already exists. A DRAFT plan is never used and never marked.
+export function readyPlanAdopter(actor: { id: string }, clientId: string, kind: "AUDIT" | "TAX", form?: string): PlanAdopter {
+  let used: { id: string; periodEnd: string; teamUsed: boolean } | null = null;
+  return {
+    async prepare(tx, input) {
+      used = null;
+      await lockClient(tx, clientId);
+      const raw = (input ?? {}) as { year?: unknown; periodEnd?: unknown; team?: unknown };
+      const client = await tx.client.findUnique({ where: { id: clientId }, select: { entityType: true, services: true } });
+      if (!client) return input;
+      // Only the job that carries the period: the audit of an auditable company, else the company's main return.
+      if (kind === "AUDIT" ? !isAuditable(client) : isAuditable(client) || form !== mainFormFor(client.entityType)) return input;
+      const saved = await plansFor(tx, [clientId]);
+      const year = Number(raw.year);
+      const ends = typeof raw.periodEnd === "string" && raw.periodEnd ? [raw.periodEnd] : [...new Set(saved.map((p) => p.periodEnd))].filter((pe) => Number(pe.slice(0, 4)) === year);
+      if (ends.length !== 1) return input;
+      const plan = plansOf(saved, ends[0])[0];
+      if (!plan || plan.status !== "READY") return input;
+      const hasTeam = typeof raw.team === "object" && raw.team !== null && typeof (raw.team as { seniorId?: unknown }).seniorId === "string";
+      if (hasTeam) { used = { id: plan.id, periodEnd: plan.periodEnd, teamUsed: false }; return input; }
+      if (planProblem({ seniorId: plan.seniorId, assignedStaffIds: plan.assignedStaffIds }, await staffMap(tx), PIC_ROLES, ASSISTANT_ROLES)) { used = { id: plan.id, periodEnd: plan.periodEnd, teamUsed: false }; return input; }
+      used = { id: plan.id, periodEnd: plan.periodEnd, teamUsed: true };
+      return { ...raw, team: { seniorId: plan.seniorId ?? "", assignedStaffIds: plan.assignedStaffIds } };
+    },
+    async done(tx, result) {
+      if (!result.ok || !used) return;
+      const marked = await tx.jobPlan.updateMany({ where: { id: used.id, status: "READY", withdrawnAt: null }, data: { status: "ACTIVATED", activatedAt: new Date() } });
+      if (marked.count === 1) await recordAudit(tx, { action: "JOB_PLAN_ACTIVATED", actorId: actor.id, entityType: "Client", entityId: clientId, changes: { planId: used.id, periodEnd: used.periodEnd, manual: true, planTeamUsed: used.teamUsed } });
+    },
+  };
 }

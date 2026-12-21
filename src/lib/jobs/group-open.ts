@@ -53,7 +53,8 @@ export async function openGroup(actor: Actor, input: { items: GroupItem[]; assig
       audit: item.form === null,
       forms: item.form ? [item.form] : [],
       ...(item.form === null && { counts: input.counts }),
-      team: { seniorId, assignedStaffIds: assigned },
+      // "Keep current PIC" with nobody added: no team is sent, so a READY plan for the period (if there is one) supplies it, else the standing team applies.
+      ...(item.seniorId || input.assignedStaffIds.length > 0 ? { team: { seniorId, assignedStaffIds: assigned } } : {}),
     });
     const label = `${client.name}${item.form ? ` ${item.form}` : ""} ${item.year}`;
     if (result.ok) {

@@ -61,12 +61,21 @@ export function isAuditable(client: { entityType: string; services: string[] }):
   return client.entityType === "SDN_BHD" && client.services.includes("AUDIT");
 }
 
-export async function createAuditJob(actor: Actor, clientId: string, input: unknown): Promise<Result> {
+// A manual opening may adopt a saved plan for the period it opens: `prepare` returns the input to open with (the plan's team when the
+// Manager chose none), `done` marks the plan used in the same transaction. Rollover has its own path and does not use this.
+export type PlanAdopter = { prepare: (tx: Prisma.TransactionClient, input: unknown) => Promise<unknown>; done: (tx: Prisma.TransactionClient, result: Result) => Promise<void> };
+
+export async function createAuditJob(actor: Actor, clientId: string, input: unknown, adopter?: PlanAdopter): Promise<Result> {
   const parsed = createJobSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const year = parsed.data.periodEnd ? Number(parsed.data.periodEnd.slice(0, 4)) : parsed.data.year;
   try {
-    return await db.$transaction((tx) => openAuditJobIn(tx, actor, clientId, input));
+    return await db.$transaction(async (tx) => {
+      const effective = adopter ? await adopter.prepare(tx, input) : input;
+      const result = await openAuditJobIn(tx, actor, clientId, effective);
+      if (adopter) await adopter.done(tx, result);
+      return result;
+    });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return { ok: false, fieldErrors: { year: [`An audit for ${year} already exists for this client.`] } };

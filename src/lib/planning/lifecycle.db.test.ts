@@ -405,3 +405,48 @@ describe("switching rollover off stops further openings (database)", { timeout: 
     expect(countAfter).toBeLessThanOrEqual(2);
   });
 });
+
+describe("manual opening meets a Ready plan (database)", { timeout: 60000 }, () => {
+  it("Keep-current opening uses the READY plan's team and marks the plan used; rollover then finds nothing left to do", async () => {
+    const { openJobs } = await import("@/lib/jobs/open");
+    const id = await company();
+    expect(await save(manager, id, "2026-12-31", senior2.id)).toMatchObject({ ok: true });
+    const result = await openJobs(manager, id, { year: 2026, periodEnd: "2026-12-31", audit: true, forms: [] });
+    expect(result).toMatchObject({ ok: true });
+    const team = await db.periodTeam.findFirstOrThrow({ where: { period: { clientId: id } }, orderBy: { recordedAt: "desc" } });
+    expect(team.seniorId).toBe(senior2.id);
+    const plan = await db.jobPlan.findFirstOrThrow({ where: { clientId: id } });
+    expect(plan.status).toBe("ACTIVATED");
+    expect(await db.auditLog.count({ where: { action: "JOB_PLAN_ACTIVATED", entityId: id } })).toBe(1);
+    await setSettings({ rolloverActivationDate: "2026-01-01" });
+    const r = await run([id]);
+    expect(r).toMatchObject({ ok: true });
+    expect(await audits(id)).toHaveLength(1);
+    expect(await db.rolloverItem.count({ where: { clientId: id, outcome: "OPENED" } })).toBe(0);
+  });
+
+  it("a Manager's own choice wins over the plan, and the plan is still marked used; a DRAFT plan is never used or marked", async () => {
+    const { openJobs } = await import("@/lib/jobs/open");
+    const a = await company();
+    expect(await save(manager, a, "2026-12-31", senior2.id)).toMatchObject({ ok: true });
+    expect(await openJobs(manager, a, { year: 2026, periodEnd: "2026-12-31", audit: true, forms: [], team: { seniorId: junior.id, assignedStaffIds: [] } })).toMatchObject({ ok: true });
+    expect((await db.periodTeam.findFirstOrThrow({ where: { period: { clientId: a } }, orderBy: { recordedAt: "desc" } })).seniorId).toBe(junior.id);
+    expect((await db.jobPlan.findFirstOrThrow({ where: { clientId: a } })).status).toBe("ACTIVATED");
+    const b = await company();
+    expect(await save(manager, b, "2026-12-31", senior2.id, "", { status: "DRAFT" })).toMatchObject({ ok: true });
+    expect(await openJobs(manager, b, { year: 2026, periodEnd: "2026-12-31", audit: true, forms: [] })).toMatchObject({ ok: true });
+    expect((await db.periodTeam.findFirstOrThrow({ where: { period: { clientId: b } }, orderBy: { recordedAt: "desc" } })).seniorId).toBe(senior.id);
+    expect((await db.jobPlan.findFirstOrThrow({ where: { clientId: b } })).status).toBe("DRAFT");
+  });
+
+  it("a plan naming someone who has since left is not used: the standing team applies, the job still opens, the plan is marked used", async () => {
+    const { openJobs } = await import("@/lib/jobs/open");
+    const gone = await staff("SENIOR_1", "LC Later Gone");
+    const id = await company();
+    expect(await save(manager, id, "2026-12-31", gone.id)).toMatchObject({ ok: true });
+    await db.staff.update({ where: { id: gone.id }, data: { active: false } });
+    expect(await openJobs(manager, id, { year: 2026, periodEnd: "2026-12-31", audit: true, forms: [] })).toMatchObject({ ok: true });
+    expect((await db.periodTeam.findFirstOrThrow({ where: { period: { clientId: id } }, orderBy: { recordedAt: "desc" } })).seniorId).toBe(senior.id);
+    expect((await db.auditLog.findFirstOrThrow({ where: { action: "JOB_PLAN_ACTIVATED", entityId: id } })).changes).toMatchObject({ manual: true, planTeamUsed: false });
+  });
+});

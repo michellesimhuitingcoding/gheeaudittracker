@@ -196,13 +196,18 @@ async function insertJob(
   return job;
 }
 
-export async function createTaxJob(actor: Actor, clientId: string, input: unknown): Promise<Result> {
+export async function createTaxJob(actor: Actor, clientId: string, input: unknown, adopter?: import("@/lib/jobs/service").PlanAdopter): Promise<Result> {
   const parsed = createTaxJobSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const { form, periodEnd: givenEnd } = parsed.data;
   const year = givenEnd ? Number(givenEnd.slice(0, 4)) : parsed.data.year;
   try {
-    return await db.$transaction((tx) => openTaxJobIn(tx, actor, clientId, input));
+    return await db.$transaction(async (tx) => {
+      const effective = adopter ? await adopter.prepare(tx, input) : input;
+      const result = await openTaxJobIn(tx, actor, clientId, effective);
+      if (adopter) await adopter.done(tx, result);
+      return result;
+    });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return { ok: false, fieldErrors: { year: [`${TAX_FORM_LABELS[form]} for ${year} already exists for this client.`] } };
