@@ -18,6 +18,8 @@ import {
   completeTaxAdminStep,
   moveTaxStage,
   openFormEJobs,
+  reconcileFormC,
+  startEarlyFormC,
   resetTaxDueDate,
   setFormEFields,
   setSubmittedDate,
@@ -148,6 +150,20 @@ export async function setSubmittedDateAction(jobId: string, _prev: FormState, fo
 export async function setTaxPaidDateAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
   const result = await setTaxPaidDate(actor, jobId, formData.get("date"));
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function startEarlyFormCAction(auditJobId: string, _prev: FormState, _formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await startEarlyFormC(actor, auditJobId);
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function reconcileFormCAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await reconcileFormC(actor, jobId, formData.get("note"));
   if (result.ok) refresh();
   return result;
 }

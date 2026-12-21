@@ -1,0 +1,42 @@
+"use client";
+
+import { FormMessage } from "@/components/form-message";
+import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
+import { useFormAction } from "@/components/use-form-action";
+import type { FormState } from "@/lib/form-state";
+
+type Action = (state: FormState, formData: FormData) => Promise<FormState>;
+
+// Starts the Form C draft while the audit is in final review. Opens the same Form C job the audit would open later.
+export function StartEarlyFormC({ action }: { action: Action }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-2">
+      <p className="text-sm text-navy/80">Optional. You can start the Form C draft now on provisional information. It is the same Form C job, so nothing is duplicated when the audit is finalised. It cannot be approved or submitted until it is reconciled to the final audit.</p>
+      <div>
+        <button type="submit" disabled={pending} className={primaryButtonClass}>
+          {pending ? "Starting…" : "Start Form C draft now"}
+        </button>
+      </div>
+      <FormMessage state={state} />
+    </form>
+  );
+}
+
+export function ReconcileForm({ action, label }: { action: Action; label: string }) {
+  const [state, onSubmit, pending] = useFormAction(action);
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-2">
+      <label className={labelClass}>
+        What you checked (optional): for example, taxable profit and schedules agree to the signed accounts
+        <input name="note" maxLength={500} className={inputClass} />
+      </label>
+      <div>
+        <button type="submit" disabled={pending} className={primaryButtonClass}>
+          {pending ? "Saving…" : label}
+        </button>
+      </div>
+      <FormMessage state={state} />
+    </form>
+  );
+}

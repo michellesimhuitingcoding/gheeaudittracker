@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
-import { JOINT_NAMED, managerLabel, withJoint } from "@/lib/clients/manager-of";
+import { JOINT_NAMED, isManagerOf, managerLabel, withJoint } from "@/lib/clients/manager-of";
 import { PreAuditFinancials } from "./pre-audit-financials";
 import Link from "next/link";
+import { EARLY_AUDIT_STAGES } from "@/lib/tax/reconcile";
+import { OPERATIONAL_ROLES, isManagerRole } from "@/lib/roles";
+import { StartEarlyFormC } from "../../tax-jobs/early-form";
+import { startEarlyFormCAction } from "../../tax-jobs/actions";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageShell } from "@/components/page-shell";
@@ -154,6 +158,16 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   const currentIndex = job.stage ? STAGES.indexOf(job.stage) : -1;
   const last = job.stageChanges[0];
 
+
+  // Optional early Form C drafting: only during the audit's final review, for a Sdn Bhd with the Tax service, and only for the people who may do it.
+  const earlyFormC = await (async () => {
+    if (!job.stage || !EARLY_AUDIT_STAGES.includes(job.stage) || job.client.entityType !== "SDN_BHD" || !job.client.services.includes("TAX")) return null;
+    const onTeam = job.client.seniorId === viewer.id || job.client.assignedStaff.some((row) => row.staffId === viewer.id);
+    const mayStart = isManagerRole(viewer.role) ? isManagerOf(viewer.id, withJoint(job.client)) : OPERATIONAL_ROLES.includes(viewer.role) && onTeam;
+    const end = auditPeriodEnd(job, job.client).endsOn;
+    const existing = await db.taxJob.findFirst({ where: { clientId: job.clientId, form: "FORM_C", periodEnd: new Date(`${end}T00:00:00Z`) }, select: { id: true } });
+    return mayStart || existing ? { existingId: existing?.id ?? null } : null;
+  })();
 
   return (
     <div className="flex flex-col gap-8">
@@ -348,6 +362,21 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         <ExtensionRequests job={job} viewer={viewer} />
       </Card>
       </div>
+
+      {earlyFormC && (
+        <Card title="Form C draft (optional, early)">
+          {earlyFormC.existingId ? (
+            <p className="text-sm text-navy">
+              The Form C for this period is already open.{" "}
+              <Link href={`/tax-jobs/${earlyFormC.existingId}`} className="underline">
+                Open the Form C
+              </Link>
+            </p>
+          ) : (
+            <StartEarlyFormC action={startEarlyFormCAction.bind(null, job.id)} />
+          )}
+        </Card>
+      )}
 
       {(job.stage === "PRE_AUDIT" || job.preAudit) && (
         <Card title="Pre-Audit">

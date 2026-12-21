@@ -36,7 +36,9 @@ import { formatDate } from "@/lib/deadlines";
 import { auditPeriodEnd } from "@/lib/periods/dates";
 import { CALENDAR_YEAR_FORMS, ensurePeriod } from "@/lib/periods/service";
 import { snapshotTeam } from "@/lib/periods/team";
-import { JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
+import { EARLY_AUDIT_STAGES, isAuditFinal, readSourceFacts, reconciliationBlock, reconciliationState, RECONCILED_BEFORE_LEAVING, stampOf } from "@/lib/tax/reconcile";
+import { JOINT_NOW, isManagerOf, withJoint } from "@/lib/clients/manager-of";
+import { OPERATIONAL_ROLES, isManagerRole } from "@/lib/roles";
 import { newJobBlocked, stillOurClient } from "@/lib/clients/working";
 import { canAnswerRevision, canCreateTaxJob, canOpenFormEJobs } from "@/lib/tax/permissions";
 import {
@@ -338,6 +340,12 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
     const skip = skipsPartnerReview(job.form, job.client.entityType);
     const check = checkTaxMove(actor, job.stage, team, skip, hasClosingSteps(job.form, job.client.entityType), job.form === "FORM_C", needsMitrs(job.form));
     if (!check.ok) return { ok: false, error: check.reason };
+    // A Form C drafted early cannot be approved or submitted until it is reconciled to the final audit. Master Admin is not exempt.
+    if (job.earlyDraftAt && RECONCILED_BEFORE_LEAVING.includes(job.stage)) {
+      const facts = await readSourceFacts(tx, job);
+      const blocked = reconciliationBlock(reconciliationState(job, facts), facts.final);
+      if (blocked) return { ok: false, error: blocked };
+    }
     // Master Admin moving the job for the staff who normally would must say why. It goes on the job and the audit log.
     const rescue = isTaxStageRescue(actor.role, job.stage);
     const rescueReason = rescue ? rescueReasonSchema.safeParse(change.rescueReason) : null;
@@ -540,7 +548,7 @@ async function createFormEJobs(tx: Tx, year: number, only: { clientId?: string; 
 
 // A completed audit opens the Form C job for the same year end, so nobody has to remember it. Only for a
 // Sdn Bhd we do tax for, with no closure case, and never a second one. Returns true when a job was opened.
-export async function openFormCForAudit(tx: Tx, actorId: string, clientId: string, year: number, auditJobId?: string): Promise<boolean> {
+export async function openFormCForAudit(tx: Tx, actorId: string, clientId: string, year: number, auditJobId?: string, early = false): Promise<boolean> {
   const client = await tx.client.findFirst({
     where: { id: clientId, entityType: "SDN_BHD", services: { has: "TAX" }, closureCase: { isNot: { withdrawnAt: null } } },
     select: teamSelect,
@@ -551,6 +559,7 @@ export async function openFormCForAudit(tx: Tx, actorId: string, clientId: strin
   const periodEnd = asDate(periodIso);
   if (await tx.taxJob.findFirst({ where: { clientId, form: "FORM_C", periodEnd }, select: { id: true } })) return false;
   const made = await insertJob(tx, { id: actorId }, client, "FORM_C", year, "", null, periodIso);
+  if (early) await tx.taxJob.update({ where: { id: made.id }, data: { earlyDraftAt: new Date(), earlyDraftById: actorId } });
   if (made.periodId) await snapshotTeam(tx, clientId, made.periodId, "OPENED", actorId);
   await notifyTaxJobCreated(tx, actorId, { ...taxJobRef(made), name: `${client.name}, ${taxJobRef(made).name}` }, teamOf(client));
   return true;
@@ -830,5 +839,56 @@ export async function setTaxPaidDate(actor: Actor, jobId: string, date: unknown)
       changes: { taxPaidOn: { from: job.taxPaidOn ? isoDate(job.taxPaidOn) : null, to: value || null } },
     });
     return { ok: true, message: value ? "Tax paid date saved." : "Tax paid date cleared." };
+  }, serializable);
+}
+
+
+// ---- Early Form C drafting, and the reconciliation to the final audit ----
+
+const formCPeople = (client: TeamClient) => ({ ...withJoint(client), assignedStaffIds: client.assignedStaff.map((row) => row.staffId) });
+// Who may start or reconcile an early Form C: the client's Managers, the person in charge, and the assigned staff.
+const mayDraftFormC = (actor: Actor, client: TeamClient): boolean => {
+  const people = formCPeople(client);
+  if (isManagerRole(actor.role)) return isManagerOf(actor.id, people);
+  return OPERATIONAL_ROLES.includes(actor.role) && (people.seniorId === actor.id || people.assignedStaffIds.includes(actor.id));
+};
+
+export async function startEarlyFormC(actor: Actor, auditJobId: string): Promise<Result> {
+  try {
+    return await db.$transaction(async (tx) => {
+      const audit = await tx.auditJob.findUnique({ where: { id: auditJobId }, select: { id: true, clientId: true, year: true, stage: true, period: { select: { endsOn: true, basis: true } }, client: { select: teamSelect } } });
+      if (!audit) return { ok: false, error: "Audit job not found." };
+      if (!mayDraftFormC(actor, audit.client)) return { ok: false, error: "Only the client's Manager, the person in charge or the assigned staff can start the Form C draft." };
+      if (!audit.stage || !EARLY_AUDIT_STAGES.includes(audit.stage)) return { ok: false, error: "A Form C draft can be started early only while the audit is in final review or finalisation. Otherwise it opens by itself when the audit is final." };
+      const client = audit.client;
+      if (client.entityType !== "SDN_BHD" || !client.services.includes("TAX")) return { ok: false, error: "Only a Sdn Bhd client with the Tax service has a Form C." };
+      const periodIso = auditPeriodEnd(audit, client).endsOn;
+      const existing = await tx.taxJob.findFirst({ where: { clientId: audit.clientId, form: "FORM_C", periodEnd: asDate(periodIso) }, select: { id: true } });
+      if (existing) return { ok: true, message: "The Form C for this period is already open. Nothing was created.", id: existing.id } as Result;
+      const made = await openFormCForAudit(tx, actor.id, audit.clientId, audit.year, audit.id, true);
+      if (!made) return { ok: false, error: "The Form C could not be opened for this client (check the Tax service and any closure case)." };
+      const job = await tx.taxJob.findFirstOrThrow({ where: { clientId: audit.clientId, form: "FORM_C", periodEnd: asDate(periodIso) }, select: { id: true } });
+      await recordAudit(tx, { action: "TAX_FORM_C_EARLY_OPENED", actorId: actor.id, entityType: "TaxJob", entityId: job.id, changes: { auditJobId: audit.id, auditStage: audit.stage, periodEnd: periodIso } });
+      return { ok: true, message: "Form C draft started on provisional information. It must be reconciled to the final audit before it is approved or submitted.", id: job.id } as Result;
+    }, serializable);
+  } catch (error) {
+    // Two people pressing at once: one job exists, whoever came second sees it.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === "P2002" || error.code === "P2034")) return { ok: true, message: "The Form C for this period is already open. Nothing was created." };
+    throw error;
+  }
+}
+
+export async function reconcileFormC(actor: Actor, jobId: string, note: unknown): Promise<Result> {
+  const text = typeof note === "string" ? note.trim().slice(0, 500) : "";
+  return db.$transaction(async (tx) => {
+    const job = await tx.taxJob.findUnique({ where: { id: jobId }, include: { client: { select: teamSelect } } });
+    if (!job || job.form !== "FORM_C") return { ok: false, error: "Form C job not found." };
+    if (!mayDraftFormC(actor, job.client)) return { ok: false, error: "Only the client's Manager, the person in charge or the assigned staff can reconcile the Form C." };
+    if (!job.earlyDraftAt) return { ok: false, error: "This Form C was opened after the audit was final, so no reconciliation is needed." };
+    const facts = await readSourceFacts(tx, job);
+    if (!facts.final) return { ok: false, error: "The audit is not final yet (it must have passed finalisation). Reconcile once the audit reaches printing." };
+    await tx.taxJob.update({ where: { id: jobId }, data: { reconciledAt: new Date(), reconciledById: actor.id, reconciledStamp: stampOf(facts), reconciledNote: text || null } });
+    await recordAudit(tx, { action: "TAX_FORM_C_RECONCILED", actorId: actor.id, entityType: "TaxJob", entityId: jobId, changes: { note: text || null, wasStale: reconciliationState(job, facts) === "STALE" } });
+    return { ok: true, message: "Reconciled to the final audit. If the audit or its sales figure changes, this will need doing again." };
   }, serializable);
 }

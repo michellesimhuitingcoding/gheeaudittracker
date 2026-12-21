@@ -753,6 +753,14 @@ model TaxJob {
   despatchMethod        DespatchMethod?
   noDespatch            Boolean       @default(false)
   noDespatchNote        String?
+  // Early drafting during the audit's Final review: set when the job was opened before the audit was final. Null for every job opened the usual way.
+  earlyDraftAt          DateTime?
+  earlyDraftById        String?
+  // The preparer or Manager says the draft agrees to the final audit. The stamp is the fingerprint of the source facts at that moment.
+  reconciledAt          DateTime?
+  reconciledById        String?
+  reconciledStamp       String?
+  reconciledNote        String?
   mitrsUploadedAt       DateTime?     @db.Date
   mitrsUploadedById     String?
   mitrsUploadedBy       Staff?        @relation("TaxJobMitrsBy", fields: [mitrsUploadedById], references: [id], onDelete: SetNull)

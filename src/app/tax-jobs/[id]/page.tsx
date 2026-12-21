@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { JOINT_NAMED, managerLabel, withJoint } from "@/lib/clients/manager-of";
+import { JOINT_NAMED, isManagerOf, managerLabel, withJoint } from "@/lib/clients/manager-of";
 import Link from "next/link";
 import { recordMitrsAction } from "../../jobs/actions";
 import { MITRS_STAGES, canRecordMitrs } from "@/lib/jobs/completion";
@@ -22,6 +22,10 @@ import {
 } from "@/lib/tax/forms";
 import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, needsMitrs, mitrsDueDate, MITRS_DAYS, recordsTaxPaid, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { teamOf } from "@/lib/tax/service";
+import { RECON_LABELS, readSourceFacts, reconciliationState } from "@/lib/tax/reconcile";
+import { OPERATIONAL_ROLES, isManagerRole } from "@/lib/roles";
+import { ReconcileForm } from "../early-form";
+import { reconcileFormCAction } from "../actions";
 import { NoPermission } from "@/components/no-permission";
 import { canViewClient } from "@/lib/clients/permissions";
 import { isSecretarialRole } from "@/lib/roles";
@@ -137,6 +141,14 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
   const edited = Boolean(job.dueDateEditedAt);
   const formName = job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : TAX_FORM_LABELS[job.form];
 
+
+  const recon = await (async () => {
+    const facts = job.earlyDraftAt ? await db.$transaction((tx) => readSourceFacts(tx, job)) : { auditId: null, final: false, backwardMoves: 0, periodStart: "", periodEnd: "", salesRevisionId: null };
+    const state = reconciliationState(job, facts);
+    const onTeam = job.client.seniorId === viewer.id || job.client.assignedStaff.some((row) => row.staffId === viewer.id);
+    const mayReconcile = isManagerRole(viewer.role) ? isManagerOf(viewer.id, withJoint(job.client)) : OPERATIONAL_ROLES.includes(viewer.role) && onTeam;
+    return { facts, state, mayReconcile };
+  })();
 
   return (
     <div className="flex flex-col gap-8">
@@ -311,6 +323,19 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             </ul>
           </Card>
         )
+      )}
+
+      {job.earlyDraftAt && (
+        <Card title="Reconciliation to the final audit" className="border-2 !border-gold">
+          <p className="text-sm text-navy" role="status">
+            <span className="font-semibold">Status: </span>
+            {RECON_LABELS[recon.state]}. Started early on {formatDateTime(job.earlyDraftAt)}.
+            {job.reconciledAt && recon.state === "VALID" && <> Reconciled on {formatDateTime(job.reconciledAt)}{job.reconciledNote ? `: ${job.reconciledNote}` : ""}.</>}
+          </p>
+          {!recon.facts.final && <p className="text-sm text-navy/80">The audit is not final yet. This draft uses provisional figures. It can be prepared and reviewed, but not approved at Manager or Partner review, nor submitted, until the audit is final and this is reconciled.</p>}
+          {recon.facts.final && recon.state !== "VALID" && recon.mayReconcile && <ReconcileForm action={reconcileFormCAction.bind(null, job.id)} label={recon.state === "STALE" ? "Reconcile again" : "Reconcile to the final audit"} />}
+          {recon.facts.final && recon.state !== "VALID" && !recon.mayReconcile && <p className="text-sm text-navy/80">The Manager, the person in charge or the assigned staff reconcile this.</p>}
+        </Card>
       )}
 
       {job.stage !== "PRINTING" && (
