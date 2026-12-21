@@ -152,7 +152,8 @@ describe("seed sandbox firm", () => {
     }
     // O. Optional separate teams: Tax Partner, Manager and PIC differ from Audit for four companies (set by a Partner, as in life).
     const { setServiceTeam } = await import("@/lib/teams/service-team");
-    const sep = await db.client.findMany({ where: { name: { startsWith: "Sandbox 01" }, status: "ACTIVE" }, select: { id: true }, take: 4, orderBy: { name: "asc" } });
+    // Companies with a calendar-year tax job (Form C), so the Tax team shows on the Tax filter of the Partner Monitor.
+    const sep = await db.client.findMany({ where: { status: "ACTIVE", taxJobs: { some: { form: "FORM_C" } } }, select: { id: true }, take: 4, orderBy: { name: "asc" } });
     for (const c of sep) {
       const r = await setServiceTeam({ id: S.partner, role: "PARTNER" }, { clientId: c.id, service: "TAX", effectiveFrom: "2026-01-01", reason: "Sandbox: Tax handled by a different team", partnerId: S.partner2, managerId: S.manager2, jointManagerIds: [], seniorId: S.senior_2, assignedStaffIds: [S.junior_2], includesOpenJobs: true });
       if (!r.ok) throw new Error(`service team failed ${JSON.stringify(r)}`);
@@ -184,6 +185,24 @@ describe("seed sandbox firm", () => {
     const cp = await db.taxJob.findFirst({ where: { form: "CP204" }, select: { id: true } });
     if (cp) await db.taxRevisionReminder.updateMany({ where: { taxJobId: cp.id, month: 6 }, data: { status: "OPEN", opensOn: new Date("2026-12-01T00:00:00Z") } });
     await db.firmDeadline.create({ data: { date: new Date("2027-01-10T00:00:00Z"), title: "Sandbox firm deadline", createdById: S.master_admin } });
+    // S. Portfolio for performance testing: 480 more fictional companies (about 606 in all) in a realistic mix.
+    const NAMES = ["Trading", "Holdings", "Logistics", "Foods", "Timber", "Builders", "Digital", "Marine"];
+    for (let i = 0; i < 480; i++) {
+      const kind = i % 10;
+      const fye = [12, 12, 12, 12, 3, 6, 9, 12, 12, 12][kind];
+      const fyeDay = fye === 12 || fye === 3 ? "31" : "30";
+      if (kind === 9) {
+        const id = await mk({ entityType: "ENTERPRISE", services: ["TAX"], regNo: `ENT${String(n).padStart(6, "0")}` });
+        await createTaxJob(await managerOf(id), id, { form: "FORM_B", year: 2025 }).catch(() => undefined);
+      } else if (kind === 8) {
+        const id = await mk({ services: ["TAX", "SECRETARIAL"], fyeMonth: String(fye), fyeDay });
+        await createTaxJob(await managerOf(id), id, { form: "FORM_C", year: 2025 }).catch(() => undefined);
+      } else {
+        const id = await mk({ fyeMonth: String(fye), fyeDay });
+        await audit(id, 2025, STAGES[(i * 7) % STAGES.length], fye === 12 ? {} : { periodEnd: `${fye === 3 ? 2026 : 2026}-${String(fye).padStart(2, "0")}-${fyeDay}` }).catch(() => undefined);
+      }
+    }
+    void NAMES;
     void NOW;
   });
 });

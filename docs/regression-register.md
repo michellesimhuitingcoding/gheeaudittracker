@@ -217,3 +217,6 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Admin overtime logged with no client; no hours reach any job; Secretarial still has no timesheet.
 - Overtime claim: identical re-check refused, revised check with reason recorded.
 - Separate Tax team: Manager cannot set it; Partner sets and returns it; both audit-logged.
+
+## Pilot Feedback Centre
+- Off: no button, no access, nothing stored. On: submit, double-click stored once, own-only view for staff, all for management and reviewers, status update, filter, rating averages, CSV, switch-off keeps records.

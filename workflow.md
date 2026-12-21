@@ -867,3 +867,10 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - **Sandbox scheduler.** The daily task calls automatic rollover. It does nothing unless the Master Admin sets a start date (off by default).
 - **Information-exposure fix found in the consolidated test.** The Resignation handover page (who is on notice, their last days) was open to Junior, Senior, Account Assistant and Audit Admin Assistant. It is now limited to Managers, Partners and the Master Admin, and the link is hidden for other roles.
 - **Final regression (21/12/2026):** ESLint and type check clean; 453 unit tests and 383 database tests pass; build clean; a fresh database built from the migrations shows no drift. Unit tests for client visibility and timesheet categories were updated for the approved service-team and admin-overtime changes.
+
+## Pilot Feedback Centre (sandbox trial only)
+- Off by default. The Master Admin switches pilot mode on at `/pilot-feedback` and may name read-only reviewers. While on, every page shows "Give Feedback".
+- Captures tester ID, role, page (identifiers removed), date/time and build; category, impact, what happened, expected result and ease of use (1 to 5). The same form sent twice is stored once.
+- Management (Partners, Master Admin) see all feedback, the summary, filters and a private CSV, and may set status (Open, Under review, Resolved, Retested) with a note and fix reference. Named reviewers read and export only. Everyone else sees only their own.
+- One additive table (`PilotFeedback`) and one settings row. No business record, permission or historical data is changed. Nothing is sent outside the system. Feedback text is not written to the audit log.
+- Switch it off before live use. Tests: 8 database tests and 17 browser checks pass in the sandbox.
