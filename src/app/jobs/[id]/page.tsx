@@ -81,6 +81,7 @@ import { daysSince } from "@/lib/checkin/activity";
 import { AdminStepButton, DespatchForm, NoDespatchForm, PreAuditDeadlineForm, StageMoveForm } from "../job-forms";
 
 import { ScrollToHash } from "@/components/scroll-to-hash";
+import { JobPanel, JobTabBar, JobTabs } from "./job-tabs";
 
 export const metadata: Metadata = { title: "Audit job" };
 
@@ -172,6 +173,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
   })();
 
   return (
+    <JobTabs showAll={secretarial}>
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-4 rounded-lg border border-t-4 border-line border-t-cobalt bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -265,14 +267,16 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </Card>
         </div>
       ) : (
-        (job.printedAt || job.billedAt) && (
+        <JobPanel tab="tax">
+        {(job.printedAt || job.billedAt) && (
           <Card title="Printing and billing">
             <ul className="flex flex-col gap-1 text-sm text-navy">
               {job.printedAt && <li>Printed on {formatDate(job.printedAt)}</li>}
               {job.billedAt && <li>Billed on {formatDate(job.billedAt)}</li>}
             </ul>
           </Card>
-        )
+        )}
+        </JobPanel>
       )}
 
       {job.stage !== "PRINTING" && (
@@ -297,17 +301,36 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
       </div>
       )}
 
+      <JobTabBar />
+
+      <JobPanel tab="overview">
+        <Card title="Job overview">
+          <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div><dt className="text-navy/80">Audit stage</dt><dd className="font-semibold text-navy">{stageLabel(job.stage)}</dd></div>
+            <div><dt className="text-navy/80">Pre-Audit</dt><dd className="font-semibold text-navy">{job.preAudit ? `${PRE_AUDIT_STATE_LABELS[job.preAudit.state]} · version ${job.preAudit.currentNumber}` : "Not started"}</dd></div>
+            <div><dt className="text-navy/80">Documents received</dt><dd className="font-semibold text-navy">{job.documents.length}</dd></div>
+            <div><dt className="text-navy/80">Partner queries open</dt><dd className="font-semibold text-navy">{job.queries.filter((row) => !row.closedAt).length}</dd></div>
+          </dl>
+          <p className="text-sm text-navy/80">Use the sections above for the Pre-Audit, documents, notes, timesheet, tax and closing steps and history. The next action is always shown first.</p>
+        </Card>
+      </JobPanel>
+
+      <JobPanel tab="progress">
       <div id="notes" className="scroll-mt-20">
         <NotesSection clientId={job.client.id} jobId={job.id} canAdd={canWork} />
       </div>
+      </JobPanel>
 
+<JobPanel tab="progress">
       <TeamCard
         action={assignJobTeamAction.bind(null, job.id)}
         choice={teamChoice}
         senior={job.client.senior?.name ?? null}
         assigned={job.client.assignedStaff.map((row) => row.staff.name)}
       />
+      </JobPanel>
 
+<JobPanel tab="preaudit">
       {!secretarial && (
         <PreAuditFinancials
           viewer={viewer}
@@ -316,7 +339,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           periodEnd={auditPeriodEnd(job, job.client).endsOn}
         />
       )}
+      </JobPanel>
 
+<JobPanel tab="documents">
       <div id="documents" className="scroll-mt-20">
       <Card title="Documents received">
         {(!job.stage || job.stage === "DOCUMENTS_RECEIVED" || job.stage === "PRE_AUDIT") && !job.documents.some((row) => row.isAccounts) && (
@@ -342,7 +367,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         {canRecordDocuments(viewer, job.client) && <AddDocumentForm action={addAuditDocumentAction.bind(null, job.id)} today={todayInMyt()} />}
       </Card>
       </div>
+      </JobPanel>
 
+<JobPanel tab="preaudit">
       <div id="pre-audit" className="scroll-mt-20">
       <Card title="Pre-audit deadline">
         {job.preAuditDeadline ? (
@@ -364,7 +391,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         <ExtensionRequests job={job} viewer={viewer} />
       </Card>
       </div>
+      </JobPanel>
 
+<JobPanel tab="tax">
       {earlyFormC && (
         <Card title="Form C draft (optional, early)">
           {earlyFormC.existingId ? (
@@ -379,7 +408,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           )}
         </Card>
       )}
+      </JobPanel>
 
+<JobPanel tab="preaudit">
       {(job.stage === "PRE_AUDIT" || job.preAudit) && (
         <Card title="Pre-Audit">
           <p className="text-sm text-navy">
@@ -391,7 +422,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           </Link>
         </Card>
       )}
+      </JobPanel>
 
+<JobPanel tab="timesheet">
       <TimesheetCard
         viewer={viewer}
         client={job.client}
@@ -400,7 +433,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         target={{ jobId: job.id }}
         lockedTo={job.timeLockedTo}
       />
+      </JobPanel>
 
+<JobPanel tab="tax">
       {formC && (
         <div id="tax-job">
         <Card title="Tax job">
@@ -417,7 +452,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </Card>
         </div>
       )}
+      </JobPanel>
 
+<JobPanel tab="progress">
       {(job.queries.length > 0 || canRaiseQuery(viewer.id, job.stage, job.client)) && (
         <div id="queries" className="scroll-mt-20">
         <Card title="Partner queries">
@@ -451,10 +488,12 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </Card>
         </div>
       )}
+      </JobPanel>
 
       </>
       )}
 
+<JobPanel tab="tax">
       {job.stage && SECRETARIAL_STAGES.includes(job.stage) && (
         <div id="secretarial" className="scroll-mt-20">
         <Card title="Secretarial">
@@ -510,9 +549,11 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </Card>
         </div>
       )}
+      </JobPanel>
 
       {!secretarial && (
       <>
+<JobPanel tab="tax">
       {job.stage === "DESPATCH" && (
         <div id="despatch" className="scroll-mt-20">
         <Card title="Despatch">
@@ -539,7 +580,9 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
         </Card>
         </div>
       )}
+      </JobPanel>
 
+<JobPanel tab="tax">
       {job.stage === "DESPATCH" && (
         <Card title="Archive">
           {job.archivedAt ? (
@@ -556,11 +599,15 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           )}
         </Card>
       )}
+      </JobPanel>
 
+<JobPanel tab="documents">
       <CountsCard job={job} viewer={viewer} />
+      </JobPanel>
 
       <ScrollToHash />
 
+<JobPanel tab="history">
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/80">History</h2>
         <DataTable>
@@ -599,9 +646,11 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           </tbody>
         </DataTable>
       </section>
+      </JobPanel>
       </>
       )}
     </div>
+    </JobTabs>
   );
 }
 

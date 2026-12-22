@@ -46,6 +46,9 @@ export function PageShell({
               <HeaderAvailability />
             </Suspense>
             <Suspense fallback={null}>
+              <PilotFeedbackMount />
+            </Suspense>
+            <Suspense fallback={null}>
               <NotificationBell />
             </Suspense>
           </header>
@@ -54,9 +57,6 @@ export function PageShell({
           </main>
         </div>
       </div>
-      <Suspense fallback={null}>
-        <PilotFeedbackMount />
-      </Suspense>
     </ShellProvider>
   );
 }

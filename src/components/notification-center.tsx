@@ -153,7 +153,7 @@ export function NotificationCenter({ initial }: { initial: Counts }) {
       </Link>
 
       {toasts.length > 0 && (
-        <div aria-live="polite" className="fixed bottom-4 right-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-3">
+        <div aria-live="polite" className="pointer-events-none fixed right-4 top-16 z-50 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 [&>*]:pointer-events-auto">
           {toasts.map((toast) => (
             <div key={toast.id} role="status" className="overflow-hidden rounded-md border border-l-4 border-line border-l-gold bg-white shadow-lg">
               <div className="flex items-center justify-between gap-2 bg-navy px-3 py-2 text-xs font-bold uppercase tracking-wider text-white">

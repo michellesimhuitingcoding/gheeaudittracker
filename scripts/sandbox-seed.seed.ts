@@ -185,9 +185,9 @@ describe("seed sandbox firm", () => {
     const cp = await db.taxJob.findFirst({ where: { form: "CP204" }, select: { id: true } });
     if (cp) await db.taxRevisionReminder.updateMany({ where: { taxJobId: cp.id, month: 6 }, data: { status: "OPEN", opensOn: new Date("2026-12-01T00:00:00Z") } });
     await db.firmDeadline.create({ data: { date: new Date("2027-01-10T00:00:00Z"), title: "Sandbox firm deadline", createdById: S.master_admin } });
-    // S. Portfolio for performance testing: 480 more fictional companies (about 606 in all) in a realistic mix.
+    // S. Portfolio for performance testing (SEED_EXTRA, default 480; the pilot trial database uses 0): 480 more fictional companies (about 606 in all) in a realistic mix.
     const NAMES = ["Trading", "Holdings", "Logistics", "Foods", "Timber", "Builders", "Digital", "Marine"];
-    for (let i = 0; i < 480; i++) {
+    for (let i = 0; i < Number(process.env.SEED_EXTRA ?? 480); i++) {
       const kind = i % 10;
       const fye = [12, 12, 12, 12, 3, 6, 9, 12, 12, 12][kind];
       const fyeDay = fye === 12 || fye === 3 ? "31" : "30";

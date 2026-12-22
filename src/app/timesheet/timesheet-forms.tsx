@@ -116,8 +116,8 @@ export function EntryForm({
     <form ref={ref} onSubmit={onSubmit} className="flex max-w-3xl flex-col gap-4">
       <input type="hidden" name="date" value={date} />
       {!defaults && <input type="hidden" name="submissionId" value={token} />}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr_1fr]">
-        <div className={labelClass}>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_2fr_1fr]">
+        <div className={`${labelClass} order-2`}>
           <label htmlFor={jobFieldId}>Job</label>
           <select
             id={jobFieldId}
@@ -163,8 +163,8 @@ export function EntryForm({
             </label>
           )}
         </div>
-        <label className={labelClass}>
-          Category
+        <label className={`${labelClass} order-1`}>
+          Activity
           <select
             name="category"
             value={category}
@@ -179,7 +179,7 @@ export function EntryForm({
           </select>
           <FieldError state={state} name="category" />
         </label>
-        <label className={labelClass}>
+        <label className={`${labelClass} order-3`}>
           Hours
           <input
             name="hours"

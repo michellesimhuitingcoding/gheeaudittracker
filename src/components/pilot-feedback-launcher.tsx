@@ -12,13 +12,11 @@ import { CATEGORY_OPTIONS, IMPACT_OPTIONS } from "@/lib/pilot/options";
 export function PilotFeedbackLauncher({ viewAll }: { viewAll: boolean }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2 print:hidden">
+    <div className="shrink-0 print:hidden">
       {open && <FeedbackForm viewAll={viewAll} close={() => setOpen(false)} />}
-      {!open && (
-        <button type="button" onClick={() => setOpen(true)} className="rounded-full bg-gold px-4 py-2 text-sm font-semibold text-navy shadow-lg hover:brightness-95">
-          Give Feedback
-        </button>
-      )}
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="rounded-md bg-gold px-3 py-1.5 text-sm font-semibold text-navy hover:brightness-95">
+        Give Feedback
+      </button>
     </div>
   );
 }
@@ -31,7 +29,7 @@ function FeedbackForm({ viewAll, close }: { viewAll: boolean; close: () => void 
   const id = useId();
   const sent = state?.ok === true;
   return (
-        <form onSubmit={onSubmit} aria-labelledby={`${id}-t`} className="flex max-h-[80vh] w-[min(26rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto rounded-lg border border-line bg-white p-4 shadow-lg">
+        <form onSubmit={onSubmit} aria-labelledby={`${id}-t`} className="fixed right-4 top-16 z-40 flex max-h-[calc(100vh-5rem)] w-[min(26rem,calc(100vw-2rem))] flex-col gap-3 overflow-y-auto rounded-lg border border-line bg-white p-4 shadow-lg">
           <h2 id={`${id}-t`} className="text-sm font-semibold text-navy">Give feedback</h2>
           <p className="text-xs text-navy/80">Do not type client names, figures or any real client data.</p>
           <input type="hidden" name="clientKey" value={key} />

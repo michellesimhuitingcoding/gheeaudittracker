@@ -71,6 +71,11 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   // Company year end by month (1 to 12): the month the actual financial periods of its open jobs end in (see periodMonths below).
   const fyeRaw = Number.parseInt(first(raw.fye) ?? "", 10);
   const fye = fyeRaw >= 1 && fyeRaw <= 12 ? fyeRaw : 0;
+  // Financial year (the year the actual period ends in) and quarter of the year end (1 = Jan to Mar ... 4 = Oct to Dec).
+  const fyRaw = Number.parseInt(first(raw.fy) ?? "", 10);
+  const fyYear = fyRaw >= 2000 && fyRaw <= 2100 ? fyRaw : 0;
+  const fqRaw = Number.parseInt(first(raw.fq) ?? "", 10);
+  const fq = fqRaw >= 1 && fqRaw <= 4 ? fqRaw : 0;
   // Managers and Partners see their own portfolio. Admin and Master Admin have none, so they see all.
   // C4: every Partner monitors the whole firm. "Own portfolio" narrows it to the Partner's own clients.
   const ownOnly = viewer.role === "PARTNER" && first(raw.own) === "1";
@@ -190,7 +195,8 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
     const months = [...row.facts.audits.map((a) => a.periodEnd), ...row.facts.taxes.map((t) => t.periodEnd)].filter((d): d is string => Boolean(d)).map((d) => Number(d.slice(5, 7)));
     return months.length > 0 ? [...new Set(months)] : [row.client.fyeMonth];
   };
-  const inPic = all.filter((row) => (!pic || row.client.seniorId === pic) && (!fye || periodMonths(row).includes(fye)) && matchesDetail(detail, row.facts));
+  const periodEndsOf = (row: (typeof all)[number]): string[] => [...row.facts.audits.map((a) => a.periodEnd), ...row.facts.taxes.map((t) => t.periodEnd)].filter((d): d is string => Boolean(d));
+  const inPic = all.filter((row) => (!pic || row.client.seniorId === pic) && (!fye || periodMonths(row).includes(fye)) && (!fq || periodMonths(row).some((m) => Math.ceil(m / 3) === fq)) && (!fyYear || periodEndsOf(row).some((d) => d.startsWith(String(fyYear)))) && matchesDetail(detail, row.facts));
   const rows = inPic
     .filter((row) => matchesMonitorFilter(filter, row))
     .sort((a, b) => byUrgency({ ...a, name: a.client.name, daysInStage: a.audit?.daysInStage ?? 0 }, { ...b, name: b.client.name, daysInStage: b.audit?.daysInStage ?? 0 }));
@@ -209,11 +215,12 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const urgent = rows.filter((row) => row.flag === "red").length;
   const detailQuery = (over: Partial<typeof detail> = {}) => {
     const merged = { ...detail, ...over };
-    return (["service", "period", "stage", "preaudit", "form", "secretarial"] as const).filter((k) => merged[k] && !(k === "service" && merged[k] === "all")).map((k) => `&${k}=${merged[k]}`).join("") + (fye ? `&fye=${fye}` : "");
+    return (["service", "period", "stage", "preaudit", "form", "secretarial"] as const).filter((k) => merged[k] && !(k === "service" && merged[k] === "all")).map((k) => `&${k}=${merged[k]}`).join("") + (fye ? `&fye=${fye}` : "") + (fq ? `&fq=${fq}` : "") + (fyYear ? `&fy=${fyYear}` : "");
   };
   const href = (key: string) => `/monitor?filter=${key}${pic ? `&pic=${pic}` : ""}${ownOnly ? "&own=1" : ""}${detailQuery()}`;
   // Options for the period filter come from the jobs listed, so a company with two periods in one year shows both.
   const periodOptions = [...new Set(all.flatMap((row) => [...row.facts.audits.map((a) => a.periodEnd), ...row.facts.taxes.map((t) => t.periodEnd)]).filter((x): x is string => !!x))].sort().reverse();
+  const yearOptions = [...new Set(all.flatMap((row) => periodEndsOf(row).map((d) => Number(d.slice(0, 4)))))].sort((a, b) => b - a);
   const fyeOptions = [...new Set(all.flatMap((row) => periodMonths(row)))].sort((a, b) => a - b);
   const formOptions = [...new Set(all.flatMap((row) => row.facts.taxes.map((t) => t.form)))].sort();
   const stageOptions = [...new Set(all.flatMap((row) => row.facts.audits.map((a) => a.stage)).filter((x): x is NonNullable<typeof x> => !!x))];
@@ -266,6 +273,27 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
         <input type="hidden" name="filter" value={filter} />
         {ownOnly && <input type="hidden" name="own" value="1" />}
         {detail.service !== "all" && <input type="hidden" name="service" value={detail.service} />}
+        <label className="flex flex-col gap-1 text-navy">
+          Financial year
+          <select name="fy" defaultValue={fyYear ? String(fyYear) : ""} className={`${inputClass} !w-32`}>
+            <option value="">All years</option>
+            {yearOptions.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-navy">
+          Year-end quarter
+          <select name="fq" defaultValue={fq ? String(fq) : ""} className={`${inputClass} !w-44`}>
+            <option value="">All quarters</option>
+            <option value="1">January – March</option>
+            <option value="2">April – June</option>
+            <option value="3">July – September</option>
+            <option value="4">October – December</option>
+          </select>
+        </label>
         <label className="flex flex-col gap-1 text-navy">
           Company year end
           <select name="fye" defaultValue={fye ? String(fye) : ""} className={`${inputClass} !w-44`}>
@@ -350,7 +378,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
         <p>
           <span className="font-semibold">{totals.companies}</span> {totals.companies === 1 ? "company" : "companies"} listed, each counted once ({totals.auditPeriods} open audit {totals.auditPeriods === 1 ? "period" : "periods"}, {totals.taxObligations} open tax{" "}
           {totals.taxObligations === 1 ? "obligation" : "obligations"}). {urgent > 0 && <strong className="text-alert">{urgent} need{urgent === 1 ? "s" : ""} attention (listed first). </strong>}{totals.complete} complete · {totals.outstanding} with obligations outstanding · {totals.notRecorded} with information not recorded.
-          {(hasDetailFilters(detail) || fye > 0) && (
+          {(hasDetailFilters(detail) || fye > 0 || fq > 0 || fyYear > 0) && (
             <>
               {" "}
               <Link href={`/monitor?filter=${filter}${pic ? `&pic=${pic}` : ""}${ownOnly ? "&own=1" : ""}`} className="font-semibold text-cobalt underline">
