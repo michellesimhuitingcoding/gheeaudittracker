@@ -2,7 +2,7 @@ import { ambiguousYears, fyLabel } from "@/lib/periods/label";
 import { commercialOverview } from "@/lib/commercial/portfolio";
 import { mayListFees } from "@/lib/commercial/permissions";
 import { figureText } from "@/lib/commercial/rules";
-import { managerLabel, managerIdsOf } from "@/lib/clients/manager-of";
+import { managerLabel, managerIdsOf, JOINT_NOW, withJoint } from "@/lib/clients/manager-of";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -28,6 +28,7 @@ import { taxFormName } from "@/lib/tax/summary";
 import { openJobsAction } from "../clients/actions";
 import { OpenList, type OpenRow } from "./group-form";
 import { openGroupAction, undoOpenedAction } from "./group-actions";
+import { isJointOnly } from "@/lib/jobs/joint-decision";
 import { OpenJobsForm } from "./open-jobs-form";
 import { UndoButton } from "./undo-button";
 
@@ -119,14 +120,16 @@ async function OpenFor({ viewer, clientId, year, rows }: { viewer: { id: string;
   const client = await db.client.findUnique({
     where: { id: clientId },
     include: {
+      jointManagers: JOINT_NOW,
       signingPartners: { select: { partnerId: true } },
       assignedStaff: { select: { staffId: true, retainedForPeriodId: true } },
       auditJobs: { orderBy: [{ year: "desc" }, { period: { endsOn: "desc" } }], select: { id: true, year: true, clientId: true, period: { select: { endsOn: true } }, stage: true } },
       taxJobs: { orderBy: [{ periodEnd: "desc" }, { form: "asc" }], select: { id: true, form: true, title: true, periodEnd: true, stage: true } },
     },
   });
-  if (!client || !canCreateAuditJob(viewer, client)) return null;
+  if (!client || !canCreateAuditJob(viewer, withJoint(client))) return null;
 
+  const jointOnly = await isJointOnly(viewer, clientId);
   const ambiguous = await ambiguousYears();
   const assignedStaffIds = client.assignedStaff.filter((row) => !row.retainedForPeriodId).map((row) => row.staffId);
   const people = await clientPeopleOptions({ ...client, signingPartnerIds: client.signingPartners.map((row) => row.partnerId), assignedStaffIds });
@@ -162,6 +165,7 @@ async function OpenFor({ viewer, clientId, year, rows }: { viewer: { id: string;
             }
             counts={audited ? COUNTS.map((count) => ({ value: count.kind, label: count.label, needed: false })) : undefined}
             team={{ seniors: people.seniors, assignable: people.assignable, seniorId: client.seniorId, assignedStaffIds }}
+            joint={jointOnly ? { yearEnd: [...new Set(waiting.map((row) => row.yearEnd))].length === 1 ? waiting[0]?.yearEnd : undefined } : undefined}
           />
         ) : (
           <p className="text-sm text-navy/80">This company has no audit or tax service.</p>

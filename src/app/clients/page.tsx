@@ -92,10 +92,10 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   const viewer = await requireStaff();
   const rawParams = await searchParams;
   const parsed = parseClientListSearch(rawParams);
-  // Secretarial read company details only: no filters on payment, people or progress.
+  // Secretarial read company details only. They may filter by Manager and by person in charge (to find who handles a company), but not by payment, Partner or who sourced it, and the Manager and person in charge are not shown in the list.
   const secretarial = isSecretarialRole(viewer.role);
   const search = secretarial
-    ? { ...parsed, payment: undefined, managerId: undefined, partnerId: undefined, picId: undefined, ownerId: undefined, state: parsed.state === "backlog" ? "all" as const : parsed.state }
+    ? { ...parsed, payment: undefined, partnerId: undefined, ownerId: undefined, state: parsed.state === "backlog" ? "all" as const : parsed.state }
     : parsed;
   // Everyone sees every client, and starts on all of them. Secretarial read every company's ordinary details too, and nothing of its jobs, notes or payment.
   const removedHidden = search.state === "removed" && !canRemoveClient(viewer.role);
@@ -265,16 +265,20 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
               value={search.entityType}
               options={ENTITY_TYPES.map((type) => ({ value: type, label: ENTITY_TYPE_LABELS[type] }))}
             />
-            {!secretarial && (
-              <>
             <Select
               name="managerId"
               label="Manager"
               value={search.managerId}
               options={[{ value: NO_MANAGER, label: "No Manager yet" }, ...personOptions(managers)]}
             />
+            {!secretarial && (
+              <>
             <Select name="partnerId" label="Partner" value={search.partnerId} options={personOptions(partners)} />
+            </>
+            )}
             <Select name="picId" label="PIC / assisting" value={search.picId} options={personOptions(handlers)} />
+            {!secretarial && (
+              <>
             <Select
               name="payment"
               label="Payment"

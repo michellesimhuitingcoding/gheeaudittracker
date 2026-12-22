@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { CLIENT_CREATE_ROLES } from "@/lib/clients/permissions";
 import { setClientRemoved } from "@/lib/clients/remove";
 import { teamFormValues } from "@/lib/clients/team";
+import { declineJointOpening, isJointOnly, readDecision, recordJointAccepted } from "@/lib/jobs/joint-decision";
 import { openJobs } from "@/lib/jobs/open";
 import { sendAdminWorkBill, sendCompanyBill } from "@/lib/timesheet/billing";
 import { bulkAssignClients } from "@/lib/clients/bulk";
@@ -112,6 +113,18 @@ export async function sendAdminWorkBillAction(clientId: string, _prev: FormState
 
 export async function openJobsAction(clientId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
+  // A joint Manager answers Accept or Decline for the year. The primary Manager is not asked, and nothing else about who may open jobs changes.
+  const jointOnly = await isJointOnly(actor, clientId);
+  const yearEnd = typeof formData.get("yearEnd") === "string" && /^\d{4}-\d{2}-\d{2}$/.test(String(formData.get("yearEnd"))) ? String(formData.get("yearEnd")) : undefined;
+  if (jointOnly) {
+    const decision = readDecision(formData.get("decision"));
+    if (!decision) return { ok: false, error: "As a joint Manager, choose Accept and open, or Decline." };
+    if (decision === "decline") {
+      const declined = await declineJointOpening(actor, clientId, { year: Number(formData.get("year")), yearEnd, reason: formData.get("reason") });
+      if (declined.ok) revalidatePath("/", "layout");
+      return declined;
+    }
+  }
   const result = await openJobs(actor, clientId, {
     year: formData.get("year"),
     audit: formData.get("audit") === "on",
@@ -121,7 +134,10 @@ export async function openJobsAction(clientId: string, _prev: FormState, formDat
     ...(formData.has("askCounts") && { counts: formData.getAll("counts").map(String) }),
     ...teamFormValues(formData),
   });
-  if (result.ok) revalidatePath("/", "layout");
+  if (result.ok) {
+    if (jointOnly) await recordJointAccepted(actor, clientId, { year: Number(formData.get("year")), yearEnd, opened: result.message ?? "Jobs opened" });
+    revalidatePath("/", "layout");
+  }
   return result;
 }
 

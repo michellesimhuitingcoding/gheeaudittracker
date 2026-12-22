@@ -22,6 +22,7 @@ export function OpenJobsForm({
   tax,
   counts,
   team,
+  joint,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   year: number;
@@ -30,6 +31,8 @@ export function OpenJobsForm({
   tax?: Tax;
   counts?: Count[];
   team?: TeamChoice;
+  // Set for a joint Manager, who accepts or declines the year instead of just opening it.
+  joint?: { yearEnd?: string };
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
   // The forms ticked from the full list, to ask for what some of them need.
@@ -41,6 +44,7 @@ export function OpenJobsForm({
     setExtra(next);
   };
   const listId = useId();
+  const [decision, setDecision] = useState<"accept" | "decline">("accept");
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col items-start gap-4 text-sm text-navy">
@@ -113,10 +117,33 @@ export function OpenJobsForm({
           ))}
         </div>
       )}
-      {team && <TeamFields team={team} open />}
-      <button type="submit" disabled={pending} className={primaryButtonClass}>
-        {pending ? "Opening…" : "Open jobs"}
-      </button>
+      {team && <TeamFields team={joint ? { ...team, readOnly: true } : team} open />}
+      {joint ? (
+        <>
+          <input type="hidden" name="decision" value={decision} />
+          {joint.yearEnd && <input type="hidden" name="yearEnd" value={joint.yearEnd} />}
+          <p className="w-full text-xs text-navy/80">You are a joint Manager of this company. Accept to open these jobs, or decline and tell the Partner why.</p>
+          <div className="flex flex-wrap items-start gap-3">
+            <button type="submit" disabled={pending} onClick={() => setDecision("accept")} className={primaryButtonClass}>
+              {pending && decision === "accept" ? "Opening…" : "Accept and open jobs"}
+            </button>
+          </div>
+          <details className="w-full rounded-md border border-line p-3">
+            <summary className="cursor-pointer font-medium text-navy">Decline instead</summary>
+            <label className={`${labelClass} mt-2`}>
+              Reason for the Partner (at least 10 characters)
+              <textarea name="reason" rows={3} maxLength={300} className={inputClass} />
+            </label>
+            <button type="submit" disabled={pending} onClick={() => setDecision("decline")} className="mt-2 rounded-md border border-navy px-3 py-2 text-sm font-semibold text-navy hover:bg-alabaster">
+              {pending && decision === "decline" ? "Sending…" : "Decline and tell the Partner"}
+            </button>
+          </details>
+        </>
+      ) : (
+        <button type="submit" disabled={pending} className={primaryButtonClass}>
+          {pending ? "Opening…" : "Open jobs"}
+        </button>
+      )}
       <FormMessage state={state} />
     </form>
   );

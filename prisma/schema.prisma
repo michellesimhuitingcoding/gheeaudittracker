@@ -1017,6 +1017,7 @@ enum NotificationKind {
   OUTSTANDING_BILL
   MBRS_SUBMITTED
   REPORT_ACKNOWLEDGED
+  JOINT_MANAGER_DECLINED
 }
 
 model Notification {

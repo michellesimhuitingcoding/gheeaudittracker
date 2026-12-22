@@ -6,13 +6,21 @@ import type { PersonOption } from "@/lib/clients/queries";
 import { StaffPicker } from "../clients/staff-picker";
 
 // `assistOnly` is for the person in charge, who may add assisting staff but not change who is in charge.
-export type TeamChoice = { seniors: PersonOption[]; assignable: PersonOption[]; seniorId: string | null; assignedStaffIds: string[]; assistOnly?: boolean };
+export type TeamChoice = { seniors: PersonOption[]; assignable: PersonOption[]; seniorId: string | null; assignedStaffIds: string[]; assistOnly?: boolean; readOnly?: boolean };
 
 // Who does the work, on the form that opens a job. Starts open while nobody is in charge.
 export function TeamFields({ team, open = false }: { team: TeamChoice; open?: boolean }) {
   const [pic, setPic] = useState(team.seniorId ?? "");
   const named = [...team.seniors, ...team.assignable].filter((person) => person.id === team.seniorId || team.assignedStaffIds.includes(person.id));
   const names = [...new Set(named.map((person) => person.name))].join(", ");
+  // A team that is already set is shown, not asked for again. Nothing is sent, so the company's team is left exactly as it is.
+  if (team.readOnly && team.seniorId) {
+    return (
+      <p className="w-full rounded-md border border-line bg-alabaster p-3 text-sm text-navy">
+        <span className="font-semibold">Team already assigned (read only):</span> {names || "nobody yet"}
+      </p>
+    );
+  }
   return (
     <details open={open || !team.seniorId} className="w-full rounded-md border border-line bg-alabaster p-3">
       <summary className="cursor-pointer text-sm font-semibold text-navy">Who handles it: {names || "nobody yet"}</summary>

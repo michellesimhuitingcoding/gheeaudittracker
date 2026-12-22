@@ -17,7 +17,7 @@ export function HomeHeader({ viewer, todo, festive, now = new Date() }: { viewer
     <section aria-label="Welcome">
       <div>
         <h2 className="text-2xl font-bold text-navy">
-          {greeting(hourInMyt(now))}, {viewer.name.split(" ")[0]}
+          {greeting(hourInMyt(now))}, {viewer.name}
         </h2>
         <p className="text-base text-navy/80">
           {dateLabel(now)} · {dayLine(todo)}

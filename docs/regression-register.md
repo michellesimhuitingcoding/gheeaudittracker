@@ -239,3 +239,8 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - T01.08 Partner One cannot act on a Partner Two job: pass (fixture P08M).
 - Sign-in burst vs daily work reported separately: pass in container.
 - Backup/restore round trip: pass. Popup in real Chrome: pass except the human Allow click.
+
+## 22/12/2026 Round 4 (joint Manager Accept/Decline)
+- DB tests `joint-decision.db.test.ts`: joint-only detection from the database; decline needs a reason; decline changes no job, period, joint term, team or plan; Partner and Manager notified; every active Partner when none named; accept opens once and logs; two Managers opening at the same moment give one job; group opening skips joint-only companies.
+- Browser (trial DB, Chrome): primary Manager screen unchanged; joint Manager sees read-only team, Accept, Decline; short reason refused; decline reaches Partner One; accept opens one audit job and keeps the joint term.
+- Secretarial Manager and PIC filters: counts match the database (PIC 99 of 99). Manager B shows 87 against 83 where B is primary, because joint-Manager companies are included.

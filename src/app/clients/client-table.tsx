@@ -41,7 +41,7 @@ export function ClientTable({ rows, showPayment, limited = false }: { rows: Clie
 
   return (
       // No fixed width: the columns share the page, so there is no sideways scroll. Headings wrap and the padding is tighter.
-      <div className="max-h-[calc(100vh-22rem)] min-h-64 w-full overflow-y-auto overflow-x-auto rounded-lg border border-line bg-white [&_td]:!px-1.5 [&_td]:!py-2 [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:!whitespace-normal [&_thead_th]:!px-1.5 [&_thead_th]:!py-2">
+      <div className="w-full overflow-x-auto rounded-lg border border-line bg-white [&_td]:!px-1.5 [&_td]:!py-2 [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:!whitespace-normal [&_thead_th]:!px-1.5 [&_thead_th]:!py-2">
         <table className="data-table text-[0.8rem]">
           <thead>
             <tr>

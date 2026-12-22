@@ -910,3 +910,13 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - Backup and restore of the trial database checked (pg_dump then pg_restore; 13 table counts identical).
 - Real Chrome 158: pop-up button offered at default permission; with permission granted the in-page toast and the app's native test pop-up work. The Chrome Allow prompt (B111) still needs one human click.
 - No application code, schema or permission change.
+
+## 22/12/2026 Trial round 4: Joint Manager Accept/Decline and display refinements
+Approved scope only. No change to who may open jobs, Partner approval, rollover (stays off) or any live data.
+- Open job (single company page): a joint Manager (not the primary Manager) sees the existing team read-only and chooses **Accept and open jobs** or **Decline**. Decline needs a reason of at least 10 characters, opens no job, removes nobody, moves no staff, cancels no work and leaves plans alone. It writes an audit entry (JOINT_MANAGER_DECLINED) and tells the company's Partner(s) and primary Manager (every active Partner if none is named). Accept opens the year with the existing job code (company lock and unique period key prevent duplicates) and writes JOINT_MANAGER_ACCEPTED. The server decides who is a joint Manager; the form cannot claim it.
+- Group opening skips a company where the person is only a joint Manager (open it from the company page to Accept or Decline).
+- The company page for opening jobs now loads the joint Managers, so a current joint Manager is shown the form (before, only the primary Manager was).
+- Migration `20270228000000_joint_manager_declined`: one new value `JOINT_MANAGER_DECLINED` in the NotificationKind list. Additive. Checked on a fresh database and on a copy of the populated sandbox (610 companies, 2,418 notifications): all rows kept, no drift.
+- Home greeting shows the full name. Master Listing table uses the full page height.
+- Secretarial roles may filter the Master Listing by Manager and PIC. Partner, payment and Sourced-by filters stay hidden. The list already shows the Sourced-by name (the Manager in most cases), so the filter adds no new information.
+- Not built (needs approval and a scheduled job): the 2-working-day reminder.

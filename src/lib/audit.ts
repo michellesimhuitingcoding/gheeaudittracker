@@ -17,6 +17,8 @@ export const AUDIT_ACTIONS = {
   CLIENT_UPDATED: "Changed client details",
   JOINT_MANAGER_ADDED: "Added a joint Manager",
   JOINT_MANAGER_ENDED: "Ended a joint Manager",
+  JOINT_MANAGER_ACCEPTED: "A joint Manager accepted a company's job for a period",
+  JOINT_MANAGER_DECLINED: "A joint Manager declined a company's job for a period",
   EXTERNAL_AUDITOR_ADDED: "Added external auditor",
   EXTERNAL_AUDITOR_UPDATED: "Changed external auditor",
   EXTERNAL_AUDITOR_REMOVED: "Removed external auditor",

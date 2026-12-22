@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import type { FormState } from "@/lib/form-state";
 import { todayInMyt } from "@/lib/format";
 import { openJobs } from "@/lib/jobs/open";
+import { isJointOnly } from "@/lib/jobs/joint-decision";
 import { canCreateAuditJob } from "@/lib/jobs/service";
 
 type Actor = { id: string; role: Role };
@@ -41,6 +42,11 @@ export async function openGroup(actor: Actor, input: { items: GroupItem[]; assig
     }
     if (!canCreateAuditJob(actor, withJoint(client))) {
       failed.push(`${client.name}: only the client's Manager can open its jobs.`);
+      continue;
+    }
+    // A joint Manager accepts or declines a company's year from its own page, so a group cannot open it for them.
+    if (await isJointOnly(actor, client.id)) {
+      failed.push(`${client.name}: as a joint Manager, open it from the company's own page so you can Accept or Decline.`);
       continue;
     }
     // Re-read the team each time: an earlier row for the same company may have changed it.
