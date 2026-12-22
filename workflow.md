@@ -903,3 +903,10 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - Secretarial Jobs lists each period by exact year end; MBRS still needs the report and XBRL acknowledgement first and has no Form C gate (approved wording is a normal sequence, not a hard dependency).
 - Ten-people test: `scripts/load/mixed-10-users.cjs`, `scripts/load/integrity-check.sql`, `docs/windows-10-user-test-guide.md`.
 - Findings: Admin and Audit Admin Assistant roles keep no timesheet (existing rule). The slow first page after a burst of sign-ins is the password check (about 0.35 s of the single server core per sign-in), not the Home page.
+
+## 22/12/2026 Trial readiness round 3
+- Added fixture P08M (Partner Two is the audit Partner; Partner One can watch only) for T01.08.
+- Load script now reports the sign-in burst separately from daily work. Container, 10 users, 3 rounds: sign-in median 4.1 s; daily reads p95 0.86 s; 21/21 timesheet and 27/27 note saves seen; 0 errors.
+- Backup and restore of the trial database checked (pg_dump then pg_restore; 13 table counts identical).
+- Real Chrome 158: pop-up button offered at default permission; with permission granted the in-page toast and the app's native test pop-up work. The Chrome Allow prompt (B111) still needs one human click.
+- No application code, schema or permission change.

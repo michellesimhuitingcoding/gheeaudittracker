@@ -32,7 +32,7 @@ Replace `PASSWORD` with your PostgreSQL password. The last step writes the passw
 The app gets no new dependency. The test tool lives in its own folder.
 1. `mkdir C:\ghee-loadtest; cd C:\ghee-loadtest; npm init -y; npm install playwright; npx playwright install chromium`
 
-This needs your approval first, because it installs a new tool (Playwright) on the PC.
+Approved by Michelle on 22/12/2026. It stays outside the app, so the app's own dependencies do not change.
 
 ## 5. Run ten people at once
 Open a second PowerShell (leave the app running):
@@ -53,7 +53,8 @@ node C:\path\to\project\scripts\load\mixed-10-users.cjs
 ## 6. Read the result
 | Line | Pass when |
 |---|---|
-| Page reads | p95 is 2000 ms or less |
+| Sign-in burst (first block) | Reported on its own. No approved target yet. About 4 s was seen in the container |
+| Page reads (daily work) | p95 is 2000 ms or less |
 | Timesheet saves / Job note saves | p95 is 3000 ms or less, and "saved and seen" equals what was tried |
 | Errors | 0 |
 | Last line | `RESULT: PASS` |

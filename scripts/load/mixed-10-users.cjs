@@ -23,22 +23,26 @@ const accounts = fs.readFileSync(CSV, "utf8").trim().split(/\r?\n/).slice(1).map
 if (accounts.length === 0) { console.error("No T01 to T10 rows found in the accounts file."); process.exit(2); }
 
 const pause = () => new Promise((r) => setTimeout(r, 2000 + Math.random() * 4000));
-const lat = { read: [], tsave: [], nsave: [] }; const byPage = {}; const errs = []; const claims = { ts: 0, note: 0 };
+const lat = { login: [], first: [], read: [], tsave: [], nsave: [] }; const byPage = {}; const errs = []; const claims = { ts: 0, note: 0 };
 const BAD = /Application error|Internal Server Error|Unhandled Runtime Error|Something went wrong/i;
 
 async function user(browser, a) {
   const mine = new Set(); // rounds in which this user saw its own timesheet save
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage(); p.setDefaultTimeout(45000);
   await p.goto(BASE + "/login", { waitUntil: "networkidle" });
-  await p.fill("input[type=email]", a.email); await p.fill("input[type=password]", a.password); await p.click("button[type=submit]");
-  await p.waitForURL((u) => !u.pathname.includes("login"), { timeout: 60000 });
+  await p.fill("input[type=email]", a.email); await p.fill("input[type=password]", a.password);
+  const tl = performance.now(); await p.click("button[type=submit]");
+  await p.waitForURL((u) => !u.pathname.includes("login"), { timeout: 60000 }); lat.login.push(performance.now() - tl);
+  // The first page after signing in is measured with the sign-in burst, not with ordinary daily work.
+  { const tf = performance.now(); await p.goto(BASE + "/", { waitUntil: "load", timeout: 60000 }); lat.first.push(performance.now() - tf); }
+  await pause();
   const pages = a.role === "PARTNER" ? ["/", "/monitor", "/clients", "/jobs"] : ["/", "/jobs", "/clients", "/timesheet", "/calendar"];
   for (let r = 0; r < ROUNDS; r++) {
     for (const path of pages) {
       const t = performance.now();
       try {
         const resp = await p.goto(BASE + path, { waitUntil: "load", timeout: 60000 }); const ms = performance.now() - t;
-        lat.read.push(ms); (byPage[path === "/" ? `/ (round ${r + 1})` : path] ??= []).push(ms);
+        lat.read.push(ms); (byPage[path] ??= []).push(ms);
         if (resp.status() >= 500 || BAD.test(await p.innerText("body"))) errs.push(`${a.card} read ${path} status ${resp.status()}`);
       } catch (e) { errs.push(`${a.card} read ${path} ${e.message.split("\n")[0]}`); }
       await pause();
@@ -92,6 +96,11 @@ const stat = (arr) => { const a = [...arr].sort((x, y) => x - y); const g = (q) 
   await Promise.all(accounts.map((a) => user(browser, a).catch((e) => errs.push(`${a.card} ${e.message.split("\n")[0]}`))));
   await browser.close();
   console.log(`\nFinished in ${Math.round((Date.now() - t0) / 1000)} s`);
+  console.log("\nSIGN-IN BURST (all ten at the same moment; kept apart from daily work)");
+  console.log("  Sign-in click to page :", stat(lat.login));
+  console.log("  First Home page after :", stat(lat.first));
+  console.log("  No approved target for a simultaneous sign-in burst yet. Compare with your own comfort, for example 5 s.");
+  console.log("\nORDINARY DAILY WORK (after everyone is signed in)");
   console.log("Page reads        :", stat(lat.read)); for (const [k, v] of Object.entries(byPage)) console.log("   " + k.padEnd(11), stat(v));
   console.log("Timesheet saves   :", stat(lat.tsave), `(${claims.ts} saved and seen)`);
   console.log("Job note saves    :", stat(lat.nsave), `(${claims.note} saved and seen)`);

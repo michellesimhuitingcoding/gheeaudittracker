@@ -234,3 +234,8 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Secretarial: printing-first, XBRL-first and missing-XBRL notices; acknowledgement, MBRS (gate, once only, audit-logged), separate MITRS; two periods in one year; external-service client.
 - Monitor: filter counts agree with the database for exact period, stage, form and Secretarial filters; page 2 has no repeats; Partner Two own portfolio shows the 4 separate-Tax-team companies.
 - Mixed 10-user run (reads, timesheet saves, job notes): no errors, no lost or duplicate saves.
+
+## 22/12/2026 Round 3 (test tools and fixture only)
+- T01.08 Partner One cannot act on a Partner Two job: pass (fixture P08M).
+- Sign-in burst vs daily work reported separately: pass in container.
+- Backup/restore round trip: pass. Popup in real Chrome: pass except the human Allow click.

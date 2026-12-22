@@ -221,4 +221,23 @@ describe("trial fixtures for the staff checklists", () => {
       appendFileSync(out!, `"${code}","Fixture ${code} Coming Up Sdn Bhd","31/12/2025","manager2","partner","senior_1","junior_2","secretarial","Audit at ${stage}: shows under Secretarial Coming up"\n`);
     }
   });
+
+  it("creates the monitoring-only case for Partner One", async () => {
+    const { db } = await import("@/lib/db");
+    const { createClient } = await import("@/lib/clients/service");
+    const { createAuditJob } = await import("@/lib/jobs/service");
+    const login: Record<string, string> = { manager2: "pilot.manager.b", partner: "pilot.partner", partner2: "ctl.partner2", senior_1: "pilot.senior", junior_2: "pilot.junior.b", audit_administrative: "pilot.auditadmin" };
+    const id = async (key: string) => (await db.staff.findFirstOrThrow({ where: { email: { in: [`${key}@walk.test`, `${login[key]}@walk.test`] } } })).id;
+    const [manager2, partner2, senior, junior2, audadmin] = await Promise.all(["manager2", "partner2", "senior_1", "junior_2", "audit_administrative"].map(id));
+    // Partner Two is the Partner of this company and signs its audit. Partner One watches the whole firm but has no rights here.
+    const res = await createClient({ id: audadmin, role: "AUDIT_ADMINISTRATIVE" }, {
+      name: "Fixture P08M Partner Two Company Sdn Bhd", entityType: "SDN_BHD", regNo: "FXP08M", tin: "", fyeDay: "31", fyeMonth: "12", ownerId: manager2, managerId: manager2, partnerId: partner2, seniorId: senior,
+      assignedStaffIds: [junior2], services: ["AUDIT", "TAX"], dormant: false, status: "ACTIVE", prepareFormEA: false, auditFirmId: "audit_firm_internal", signingPartnerIds: [partner2],
+    });
+    if (!res.ok) throw new Error(`monitoring-only client: ${JSON.stringify(res)}`);
+    const r = await createAuditJob({ id: manager2, role: "MANAGER" }, res.clientId!, { year: 2025, periodEnd: "2025-12-31" });
+    if (!r.ok) throw new Error(`monitoring-only job: ${JSON.stringify(r)}`);
+    await db.auditJob.updateMany({ where: { clientId: res.clientId! }, data: { stage: "PARTNER_REVIEW" } });
+    appendFileSync(out!, `"P08M","Fixture P08M Partner Two Company Sdn Bhd","31/12/2025","manager2","partner2","senior_1","junior_2","","Audit at Partner review with Partner Two as Partner: Partner One may watch but not sign or edit"\n`);
+  });
 });
