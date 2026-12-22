@@ -886,3 +886,11 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - **Timesheet** form shows Activity first, then Job, then Hours.
 - **Give Feedback** now sits in the header. Notification pop-ups show top-right below the header.
 - `scripts/pilot-accounts.seed.ts` prepares the 10 pilot accounts on a sandbox database; passwords are written to a private file, not the repository. `docs/runbook-50-user-test.md` lists the 50-user test steps.
+
+## Partner Monitor period connections (22/12/2026)
+- Monitor filters now read every audit and tax job of a company (open, finished or archived) and the periods that have ended with no job opened, each by its own financial period. Year, quarter, month, exact date, stage, form and secretarial filters all use that period, not the standing year end.
+- New stage choices: Completed (archived) and Not opened. Selecting an exact period shows that period's own status lines (Audit, MBRS, Form C, MITRS) in the Obligations box.
+- Header counts of audit periods and tax obligations still count open work only, so nothing is counted twice.
+- Secretarial Jobs listing names each job by its period ("FY 2025 (year end 30/06/2025)") when a company has two periods ending in the same year.
+- MBRS rule unchanged: the report and XBRL acknowledgement is recorded first; Form C filing is not a hard prerequisite (matches PA-08 and the approved workflow note).
+- 10-user read and write test (sandbox): timesheet entries and notes on one shared job, counts in the database matched what the screens saved, no duplicates.

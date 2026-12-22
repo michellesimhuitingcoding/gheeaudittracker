@@ -162,11 +162,18 @@ export function parseDetailFilters(raw: Record<string, string | undefined>): Det
 }
 export const hasDetailFilters = (f: DetailFilters) => f.service !== "all" || !!(f.period || f.stage || f.preaudit || f.form || f.secretarial);
 
+// Every audit and tax job of the company, open or finished, each with its own period, plus the periods recorded but not yet opened.
 export type FilterFacts = {
   services: string[];
-  audits: { periodEnd: string | null; stage: string | null; preAudit: string | null; reportAcknowledged: boolean; mbrsDone: boolean; hasXbrl: boolean }[];
-  taxes: { form: string; periodEnd: string }[];
+  audits: { periodEnd: string | null; stage: string | null; preAudit: string | null; reportAcknowledged: boolean; mbrsDone: boolean; hasXbrl: boolean; open: boolean; archived: boolean }[];
+  taxes: { form: string; periodEnd: string; open: boolean; filed: boolean; mitrsDone: boolean }[];
+  unopened: { end: string; audit: boolean; tax: boolean }[];
 };
+// Pseudo stages for the stage filter: an audit finished and archived, and a period with no audit job opened yet.
+export const STAGE_COMPLETED = "COMPLETED";
+export const STAGE_NOT_OPENED = "NOT_OPENED";
+// All the period ends a company has, from every job and every recorded or expected period.
+export const periodEndsOfFacts = (facts: FilterFacts): string[] => [...new Set([...facts.audits.map((a) => a.periodEnd), ...facts.taxes.map((t) => t.periodEnd), ...facts.unopened.map((u) => u.end)].filter((d): d is string => !!d))];
 
 // A company is listed once if it matches. Filters that describe one job (audit stage, Pre-Audit, secretarial status) must all be
 // met by the SAME audit job, and the tax form by one tax job, so two different periods can never satisfy different halves of a filter.
@@ -175,19 +182,21 @@ export function matchesDetail(f: DetailFilters, facts: FilterFacts): boolean {
   if (f.service !== "all" && !facts.services.includes(SERVICE_KEY[f.service])) return false;
   const auditFilter = !!(f.stage || f.preaudit || f.secretarial);
   const taxFilter = !!f.form;
+  const notOpened = f.stage === STAGE_NOT_OPENED;
   const auditOk = (a: FilterFacts["audits"][number]) =>
-    (!f.stage || a.stage === f.stage) &&
+    (!f.stage || (f.stage === STAGE_COMPLETED ? a.archived : a.stage === f.stage)) &&
     (!f.preaudit || (a.stage === "PRE_AUDIT" && (f.preaudit === "NONE" ? a.preAudit === null : a.preAudit === f.preaudit))) &&
     (!f.secretarial || (f.secretarial === "ack_pending" ? a.hasXbrl && !a.reportAcknowledged : f.secretarial === "mbrs_pending" ? a.hasXbrl && !a.mbrsDone : a.mbrsDone)) &&
     (!f.period || a.periodEnd === f.period);
   const taxOk = (t: FilterFacts["taxes"][number]) => (!f.form || t.form === f.form) && (!f.period || t.periodEnd === f.period);
+  if (notOpened) return facts.unopened.some((u) => u.audit && (!f.period || u.end === f.period)) && !f.preaudit && !f.secretarial;
   if (auditFilter && !facts.audits.some(auditOk)) return false;
   if (taxFilter && !facts.taxes.some(taxOk)) return false;
   // A period on its own follows the service chosen: Audit and Secretarial look at audit jobs, Tax at tax jobs, All at either.
   if (f.period && !auditFilter && !taxFilter) {
-    if (f.service === "tax") return facts.taxes.some(taxOk);
-    if (f.service === "audit" || f.service === "secretarial") return facts.audits.some(auditOk);
-    return facts.audits.some(auditOk) || facts.taxes.some(taxOk);
+    if (f.service === "tax") return facts.taxes.some(taxOk) || facts.unopened.some((u) => u.tax && u.end === f.period);
+    if (f.service === "audit" || f.service === "secretarial") return facts.audits.some(auditOk) || facts.unopened.some((u) => u.audit && u.end === f.period);
+    return facts.audits.some(auditOk) || facts.taxes.some(taxOk) || facts.unopened.some((u) => u.end === f.period);
   }
   return true;
 }

@@ -93,4 +93,33 @@ describe("Monitor obligations (database)", () => {
     expect(row.afterFiling).toEqual(["MBRS outstanding after audit completion (FYE 31/12/2025)", "MITRS outstanding after Form C filing (31/12/2025)"]);
     expect(row.backlog).toEqual([]);
   });
+
+  it("Period facts: a finished period, an older unfinished one and an unopened 31/12/2026 stay separate and are not double counted", async () => {
+    const c = await company("SDN_BHD", ["AUDIT", "TAX", "SECRETARIAL"], { day: 31, month: 12 });
+    const p24 = await period(c.id, "2024-06-30", "2023-07-01");
+    const p25 = await period(c.id, "2025-12-31", "2025-01-01");
+    await period(c.id, "2026-12-31", "2026-01-01");
+    await db.auditJob.create({ data: { clientId: c.id, year: 2024, periodId: p24.id, stage: "IN_PROGRESS", createdById: manager.id } });
+    const done = await db.auditJob.create({ data: { clientId: c.id, year: 2025, periodId: p25.id, stage: "DESPATCH", archivedAt: d("2026-09-01"), reportAcknowledgedAt: d("2026-08-01"), createdById: manager.id } });
+    await db.taxJob.create({ data: { clientId: c.id, form: "FORM_C", periodEnd: d("2025-12-31"), periodId: p25.id, stage: "FILED", submittedOn: d("2026-07-20"), createdById: manager.id } });
+    const facts = (await engagementsFor([c], TODAY)).get(c.id)!.periodFacts;
+    expect(facts.audits).toHaveLength(2);
+    expect(facts.audits.find((a) => a.periodEnd === "2025-12-31")).toMatchObject({ open: false, archived: true, reportAcknowledged: true, mbrsDone: false });
+    expect(facts.audits.find((a) => a.periodEnd === "2024-06-30")).toMatchObject({ open: true, archived: false });
+    expect(facts.taxes).toEqual([{ form: "FORM_C", periodEnd: "2025-12-31", open: expect.any(Boolean), filed: true, mitrsDone: false }]);
+    // 31/12/2026 has not ended yet, so it is not "not opened"; it is planned and listed only once it has ended.
+    expect(facts.unopened.map((u) => u.end)).not.toContain("2026-12-31");
+    expect(facts.unopened.map((u) => u.end)).not.toContain("2025-12-31");
+    expect(done.id).toBeTruthy();
+  });
+
+  it("Period facts: a period that has ended with no job is listed as not opened for each applicable service", async () => {
+    const c = await company("SDN_BHD", ["AUDIT", "TAX"]);
+    const p = await period(c.id, "2025-12-31", "2025-01-01");
+    await db.auditJob.create({ data: { clientId: c.id, year: 2025, periodId: p.id, stage: "IN_PROGRESS", createdById: manager.id } });
+    await period(c.id, "2026-06-30", "2026-01-01");
+    const facts = (await engagementsFor([c], TODAY)).get(c.id)!.periodFacts;
+    // 2025 has an audit but no return opened (tax only); 2026-06-30 has neither.
+    expect(facts.unopened).toEqual([{ end: "2025-12-31", audit: false, tax: true }, { end: "2026-06-30", audit: true, tax: true }]);
+  });
 });

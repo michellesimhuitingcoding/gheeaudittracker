@@ -220,3 +220,9 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 
 ## Pilot Feedback Centre
 - Off: no button, no access, nothing stored. On: submit, double-click stored once, own-only view for staff, all for management and reviewers, status update, filter, rating averages, CSV, switch-off keeps records.
+
+## Partner Monitor period connections (22/12/2026)
+- Unit: completed, archived, not-opened and per-period form filters (engagement.test.ts).
+- Database: period facts for a finished period, an older unfinished period and a period with no job (obligations.db.test.ts).
+- Browser: Monitor stage filters Completed and Not opened, exact period with per-period status lines, year and quarter, page 2 keeps the filter. Secretarial listing separates two periods ending in the same year (checked with a temporary change to sandbox data, then restored).
+- 10 users, reads and writes: all timesheet and note saves stored exactly once.

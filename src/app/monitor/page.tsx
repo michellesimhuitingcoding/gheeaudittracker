@@ -45,7 +45,7 @@ import {
   type Flag,
   type TaxItem,
 } from "@/lib/monitor/monitor";
-import { ITEM_LABELS, OVERALL_LABELS, SERVICES, SERVICE_LABELS, hasDetailFilters, matchesDetail, parseDetailFilters, type FilterFacts } from "@/lib/monitor/engagement";
+import { ITEM_LABELS, OVERALL_LABELS, STAGE_COMPLETED, STAGE_NOT_OPENED, periodEndsOfFacts, SERVICES, SERVICE_LABELS, hasDetailFilters, matchesDetail, parseDetailFilters, type FilterFacts } from "@/lib/monitor/engagement";
 import { TAX_FORM_LABELS } from "@/lib/tax/forms";
 import { taxQuietDays } from "@/lib/tax/quiet";
 import { nextTaxDue } from "@/lib/tax/summary";
@@ -150,10 +150,17 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const engagements = await engagementsFor(clients, today);
   const all = clients.map((client) => {
     const engagement = engagements.get(client.id)!;
+    // Every job the company has (open or finished) and the periods not yet opened, so each filter reads the right financial period.
+    const pf = engagement.periodFacts;
+    const openByPeriod = new Map(client.auditJobs.map((job) => [iso(job.period?.endsOn ?? null), job]));
     const facts: FilterFacts = {
       services: client.services,
-      audits: client.auditJobs.map((job) => ({ periodEnd: iso(job.period?.endsOn ?? null), stage: job.stage, preAudit: job.stage === "PRE_AUDIT" ? (preAudits.get(job.id)?.state ?? null) : null, reportAcknowledged: job.reportAcknowledgedAt !== null, mbrsDone: job.mbrsSubmittedAt !== null, hasXbrl: job.xbrlGeneratedAt !== null })),
-      taxes: client.taxJobs.map((job) => ({ form: job.form, periodEnd: job.periodEnd.toISOString().slice(0, 10) })),
+      audits: pf.audits.map((a) => {
+        const live = openByPeriod.get(a.periodEnd);
+        return { ...a, preAudit: a.open && live?.stage === "PRE_AUDIT" ? (preAudits.get(live.id)?.state ?? null) : null };
+      }),
+      taxes: pf.taxes,
+      unopened: pf.unopened,
     };
     const job = isAuditable(client) ? client.auditJobs[0] : undefined;
     const audit: AuditItem | null = job
@@ -192,10 +199,10 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   const separate = await separateTeamsToday(all.map((row) => row.client.id));
   // Year-end month = the month the actual financial periods of its open jobs end in (a company that changed year end shows under both months while both periods are open). A company with no open job uses its current year-end month.
   const periodMonths = (row: (typeof all)[number]): number[] => {
-    const months = [...row.facts.audits.map((a) => a.periodEnd), ...row.facts.taxes.map((t) => t.periodEnd)].filter((d): d is string => Boolean(d)).map((d) => Number(d.slice(5, 7)));
+    const months = periodEndsOfFacts(row.facts).map((d) => Number(d.slice(5, 7)));
     return months.length > 0 ? [...new Set(months)] : [row.client.fyeMonth];
   };
-  const periodEndsOf = (row: (typeof all)[number]): string[] => [...row.facts.audits.map((a) => a.periodEnd), ...row.facts.taxes.map((t) => t.periodEnd)].filter((d): d is string => Boolean(d));
+  const periodEndsOf = (row: (typeof all)[number]): string[] => periodEndsOfFacts(row.facts);
   const inPic = all.filter((row) => (!pic || row.client.seniorId === pic) && (!fye || periodMonths(row).includes(fye)) && (!fq || periodMonths(row).some((m) => Math.ceil(m / 3) === fq)) && (!fyYear || periodEndsOf(row).some((d) => d.startsWith(String(fyYear)))) && matchesDetail(detail, row.facts));
   const rows = inPic
     .filter((row) => matchesMonitorFilter(filter, row))
@@ -219,16 +226,33 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
   };
   const href = (key: string) => `/monitor?filter=${key}${pic ? `&pic=${pic}` : ""}${ownOnly ? "&own=1" : ""}${detailQuery()}`;
   // Options for the period filter come from the jobs listed, so a company with two periods in one year shows both.
-  const periodOptions = [...new Set(all.flatMap((row) => [...row.facts.audits.map((a) => a.periodEnd), ...row.facts.taxes.map((t) => t.periodEnd)]).filter((x): x is string => !!x))].sort().reverse();
+  const periodOptions = [...new Set(all.flatMap((row) => periodEndsOfFacts(row.facts)))].sort().reverse();
   const yearOptions = [...new Set(all.flatMap((row) => periodEndsOf(row).map((d) => Number(d.slice(0, 4)))))].sort((a, b) => b - a);
   const fyeOptions = [...new Set(all.flatMap((row) => periodMonths(row)))].sort((a, b) => a - b);
   const formOptions = [...new Set(all.flatMap((row) => row.facts.taxes.map((t) => t.form)))].sort();
+  // The status of each obligation for ONE financial period, read from that period's own jobs (not the latest period).
+  const periodLines = (facts: FilterFacts, end: string): string[] => {
+    const d = (x: string) => x.split("-").reverse().join("/");
+    const a = facts.audits.filter((job) => job.periodEnd === end);
+    const t = facts.taxes.filter((job) => job.periodEnd === end);
+    const un = facts.unopened.find((u) => u.end === end);
+    const lines: string[] = [];
+    for (const job of a) lines.push(`Audit ${d(end)}: ${job.archived ? "completed" : job.stage ? stageLabel(job.stage as Parameters<typeof stageLabel>[0]) : "not started"}`);
+    if (un?.audit) lines.push(`Audit ${d(end)}: not opened`);
+    if (facts.services.includes("SECRETARIAL") && a.length > 0) lines.push(...a.map((job) => `MBRS ${d(end)}: ${job.mbrsDone ? "submitted" : job.reportAcknowledged ? "to submit" : "waiting for report acknowledgement"}`));
+    for (const job of t.filter((x) => x.form === "FORM_C" || x.form === "FORM_PT")) {
+      lines.push(`${job.form === "FORM_C" ? "Form C" : "Form PT"} ${d(end)}: ${job.filed ? "filed" : "not yet filed"}`);
+      lines.push(`MITRS ${d(end)}: ${job.mitrsDone ? "submitted" : job.filed ? "to submit" : "after filing"}`);
+    }
+    if (un?.tax && t.length === 0) lines.push(`Tax return ${d(end)}: not opened`);
+    return lines;
+  };
   const stageOptions = [...new Set(all.flatMap((row) => row.facts.audits.map((a) => a.stage)).filter((x): x is NonNullable<typeof x> => !!x))];
   // Each company counts once, whatever its periods, services, Managers or staff.
   const totals = {
     companies: rows.length,
-    auditPeriods: rows.reduce((sum, row) => sum + row.facts.audits.length, 0),
-    taxObligations: rows.reduce((sum, row) => sum + row.facts.taxes.length, 0),
+    auditPeriods: rows.reduce((sum, row) => sum + row.facts.audits.filter((a) => a.open).length, 0),
+    taxObligations: rows.reduce((sum, row) => sum + row.facts.taxes.filter((t) => t.open).length, 0),
     complete: rows.filter((row) => row.engagement.overall === "COMPLETE").length,
     outstanding: rows.filter((row) => row.engagement.overall === "OUTSTANDING").length,
     notRecorded: rows.filter((row) => row.engagement.overall === "NOT_RECORDED").length,
@@ -320,6 +344,8 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
           Audit stage
           <select name="stage" defaultValue={detail.stage} className={`${inputClass} !w-44`}>
             <option value="">Any stage</option>
+            <option value={STAGE_COMPLETED}>Completed (archived)</option>
+            <option value={STAGE_NOT_OPENED}>Not opened</option>
             {stageOptions.map((stage) => (
               <option key={stage} value={stage}>
                 {stageLabel(stage as Parameters<typeof stageLabel>[0])}
@@ -478,6 +504,11 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
                       <span key={item.key} className="text-xs text-navy/80">
                         {item.label}: {ITEM_LABELS[item.status]}
                         {item.status !== "NOT_APPLICABLE" && item.detail ? ` (${item.detail})` : ""}
+                      </span>
+                    ))}
+                    {detail.period && periodLines(row.facts, detail.period).map((line) => (
+                      <span key={line} className="text-xs font-semibold text-navy">
+                        {line}
                       </span>
                     ))}
                   </details>

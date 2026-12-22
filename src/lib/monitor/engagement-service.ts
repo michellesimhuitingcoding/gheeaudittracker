@@ -20,7 +20,7 @@ const iso = (date: Date | null | undefined) => (date ? date.toISOString().slice(
 export async function engagementsFor(clients: readonly EngagementClient[], today: string) {
   const clientIds = clients.map((client) => client.id);
   const [everyAudit, everyTax, everyPeriod, openAudit, openTax] = await Promise.all([
-    db.auditJob.findMany({ where: { clientId: { in: clientIds } }, select: { id: true, clientId: true, year: true, stage: true, archivedAt: true, mbrsSubmittedAt: true, period: { select: { endsOn: true } } } }),
+    db.auditJob.findMany({ where: { clientId: { in: clientIds } }, select: { id: true, clientId: true, year: true, stage: true, archivedAt: true, mbrsSubmittedAt: true, reportAcknowledgedAt: true, xbrlGeneratedAt: true, period: { select: { endsOn: true } } } }),
     db.taxJob.findMany({ where: { clientId: { in: clientIds } }, select: { id: true, clientId: true, form: true, periodEnd: true, mitrsUploadedAt: true, stage: true, submittedOn: true } }),
     db.financialPeriod.findMany({ where: { clientId: { in: clientIds } }, select: { clientId: true, endsOn: true } }),
     db.auditJob.findMany({ where: { AND: [{ clientId: { in: clientIds } }, openAuditJobWhere] }, select: { id: true } }),
@@ -60,9 +60,23 @@ export async function engagementsFor(clients: readonly EngagementClient[], today
           : []),
         ...taxes.filter((job) => (job.form === "FORM_C" || job.form === "FORM_PT") && filedOf(job) && !job.mitrsUploadedAt).map((job) => `MITRS outstanding after ${TAX_FORM_LABELS[job.form]} filing (${dmy(iso(job.periodEnd)!)})`),
       ];
+      // Every period the company has (open, finished, or recorded and not yet opened), so filters and the period detail judge the
+      // right financial period. A period with no job for an applicable service is "not opened": it is shown, never assumed done.
+      const auditApplies = client.services.includes("AUDIT") && isAuditable(client);
+      const taxApplies = client.services.includes("TAX");
+      const returnEnds = new Set(taxes.filter((job) => job.form === "FORM_C" || job.form === "FORM_PT" || job.form === main).map((job) => iso(job.periodEnd)!));
+      const auditEnds = new Set(audits.map((job) => iso(job.period?.endsOn)).filter((d): d is string => !!d));
+      const unopened = [...new Set([...recorded, ...(expectedEnd ? [expectedEnd] : [])])]
+        .filter((end) => end <= today && ((auditApplies && !auditEnds.has(end)) || (taxApplies && main !== "FORM_BE" && !returnEnds.has(end))))
+        .map((end) => ({ end, audit: auditApplies && !auditEnds.has(end), tax: taxApplies && !returnEnds.has(end) }));
+      const periodFacts = {
+        audits: audits.map((job) => ({ periodEnd: iso(job.period?.endsOn), stage: job.stage, open: openAuditIds.has(job.id), archived: job.archivedAt !== null, reportAcknowledged: job.reportAcknowledgedAt !== null, hasXbrl: job.xbrlGeneratedAt !== null, mbrsDone: job.mbrsSubmittedAt !== null })),
+        taxes: taxes.map((job) => ({ form: job.form, periodEnd: iso(job.periodEnd)!, open: openTaxIds.has(job.id), filed: filedOf(job), mitrsDone: job.mitrsUploadedAt !== null })),
+        unopened,
+      };
       return [
         client.id,
-        { backlog, afterFiling, ...engagementOf({
+        { backlog, afterFiling, periodFacts, ...engagementOf({
           expectedEnd,
           services: client.services,
           entityType: client.entityType,

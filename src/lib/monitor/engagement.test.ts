@@ -30,10 +30,11 @@ describe("overall engagement status", () => {
 const facts: FilterFacts = {
   services: ["AUDIT", "TAX"],
   audits: [
-    { periodEnd: "2026-06-30", stage: "PRE_AUDIT", preAudit: "SUBMITTED", reportAcknowledged: false, mbrsDone: false, hasXbrl: false },
-    { periodEnd: "2026-12-31", stage: "IN_PROGRESS", preAudit: "APPROVED", reportAcknowledged: false, mbrsDone: false, hasXbrl: false },
+    { periodEnd: "2026-06-30", stage: "PRE_AUDIT", preAudit: "SUBMITTED", reportAcknowledged: false, mbrsDone: false, hasXbrl: false, open: true, archived: false },
+    { periodEnd: "2026-12-31", stage: "IN_PROGRESS", preAudit: "APPROVED", reportAcknowledged: false, mbrsDone: false, hasXbrl: false, open: true, archived: false },
   ],
-  taxes: [{ form: "CP204", periodEnd: "2026-12-31" }],
+  taxes: [{ form: "CP204", periodEnd: "2026-12-31", open: true, filed: false, mitrsDone: false }],
+  unopened: [],
 };
 describe("an old closed job does not stand in for a period nobody has opened", () => {
   it("is not recorded, not completed, when the latest ended period has no job", () => {
@@ -75,8 +76,9 @@ describe("service and detail filters", () => {
 describe("service and period filters together", () => {
   const both: FilterFacts = {
     services: ["AUDIT", "TAX", "SECRETARIAL"],
-    audits: [{ periodEnd: "2025-12-31", stage: "FIELDWORK", preAudit: null, reportAcknowledged: false, mbrsDone: false, hasXbrl: false }],
-    taxes: [{ form: "CP204", periodEnd: "2026-12-31" }],
+    audits: [{ periodEnd: "2025-12-31", stage: "FIELDWORK", preAudit: null, reportAcknowledged: false, mbrsDone: false, hasXbrl: false, open: true, archived: false }],
+    taxes: [{ form: "CP204", periodEnd: "2026-12-31", open: true, filed: false, mitrsDone: false }],
+  unopened: [],
   };
   const f = (service: string, period: string) => parseDetailFilters({ service, period });
   it("matches the period against the chosen service's jobs only", () => {
@@ -130,5 +132,35 @@ describe("urgency over every open period", () => {
     expect(after.flag).toBe("amber");
     expect(after.afterFiling).toEqual(["MITRS outstanding after Form C filing (31/12/2025)"]);
     expect(after.reasons).toEqual([]);
+  });
+});
+
+describe("completed and not-yet-opened periods", () => {
+  const f: FilterFacts = {
+    services: ["AUDIT", "TAX", "SECRETARIAL"],
+    audits: [
+      { periodEnd: "2025-06-30", stage: "DESPATCH", preAudit: null, reportAcknowledged: true, mbrsDone: false, hasXbrl: true, open: false, archived: true },
+      { periodEnd: "2025-12-31", stage: "IN_PROGRESS", preAudit: null, reportAcknowledged: false, mbrsDone: false, hasXbrl: false, open: true, archived: false },
+    ],
+    taxes: [{ form: "FORM_C", periodEnd: "2025-06-30", open: false, filed: true, mitrsDone: false }],
+    unopened: [{ end: "2026-12-31", audit: true, tax: true }],
+  };
+  it("finds a finished (archived) audit by its own period", () => {
+    expect(matchesDetail(parseDetailFilters({ stage: "COMPLETED", period: "2025-06-30" }), f)).toBe(true);
+    expect(matchesDetail(parseDetailFilters({ stage: "COMPLETED", period: "2025-12-31" }), f)).toBe(false);
+  });
+  it("keeps MBRS owed after the audit is finished visible, for that period only", () => {
+    expect(matchesDetail(parseDetailFilters({ secretarial: "mbrs_pending", period: "2025-06-30" }), f)).toBe(true);
+    expect(matchesDetail(parseDetailFilters({ secretarial: "mbrs_pending", period: "2025-12-31" }), f)).toBe(false);
+  });
+  it("lists a period nobody has opened, under Not opened, for its own period", () => {
+    expect(matchesDetail(parseDetailFilters({ stage: "NOT_OPENED" }), f)).toBe(true);
+    expect(matchesDetail(parseDetailFilters({ stage: "NOT_OPENED", period: "2026-12-31" }), f)).toBe(true);
+    expect(matchesDetail(parseDetailFilters({ stage: "NOT_OPENED", period: "2025-06-30" }), f)).toBe(false);
+    expect(matchesDetail(parseDetailFilters({ service: "audit", period: "2026-12-31" }), f)).toBe(true);
+  });
+  it("a filed Form C for one period does not satisfy another period", () => {
+    expect(matchesDetail(parseDetailFilters({ form: "FORM_C", period: "2025-06-30" }), f)).toBe(true);
+    expect(matchesDetail(parseDetailFilters({ form: "FORM_C", period: "2025-12-31" }), f)).toBe(false);
   });
 });

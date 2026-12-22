@@ -7,6 +7,7 @@ import { stillOurClient } from "@/lib/clients/working";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/deadlines";
 import { todayInMyt } from "@/lib/format";
+import { ambiguousYears, fyLabel } from "@/lib/periods/label";
 import { canRecordSecretarial } from "@/lib/jobs/secretarial";
 import { SECRETARIAL_STAGES, SECRETARIAL_STEP_LABELS, STAGE_LABELS, secretarialStepDone } from "@/lib/jobs/stages";
 import type { Role } from "@/generated/prisma/enums";
@@ -14,12 +15,15 @@ import type { Role } from "@/generated/prisma/enums";
 // What Secretarial need and nothing more: the companies at finalisation, and two dates for each.
 // The date the report and XBRL were acknowledged, and the date the MBRS was submitted.
 export async function SecretarialJobs({ viewer, filter }: { viewer: { id: string; role: Role }; filter: string }) {
+  const ambiguous = await ambiguousYears();
   const [jobs, headsUp, secretaries] = await Promise.all([
     db.auditJob.findMany({
       where: { archivedAt: null, client: { AND: [stillOurClient, { services: { has: "SECRETARIAL" } }] }, stage: { in: [...SECRETARIAL_JOB_STAGES] } },
       select: {
         id: true,
+        clientId: true,
         year: true,
+        period: { select: { endsOn: true } },
         stage: true,
         xbrlGeneratedAt: true,
         reportAcknowledgedAt: true,
@@ -38,7 +42,7 @@ export async function SecretarialJobs({ viewer, filter }: { viewer: { id: string
     db.auditJob.findMany({
       where: { archivedAt: null, client: { AND: [stillOurClient, { services: { has: "SECRETARIAL" } }] }, stage: { in: [...SECRETARIAL_HEADS_UP_STAGES] } },
       orderBy: [{ year: "desc" }, { createdAt: "asc" }],
-      select: { id: true, year: true, stage: true, client: { select: { name: true } } },
+      select: { id: true, clientId: true, year: true, period: { select: { endsOn: true } }, stage: true, client: { select: { name: true } } },
     }),
     db.staff.findMany({ where: { active: true, role: "SECRETARIAL" }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
@@ -49,7 +53,7 @@ export async function SecretarialJobs({ viewer, filter }: { viewer: { id: string
   // Everyone sees every company. The list can be narrowed to one Secretarial's companies, or to those with nobody assigned.
   const shown = filter === "none" ? jobs.filter((job) => !job.client.secretarialId) : filter ? jobs.filter((job) => job.client.secretarialId === filter) : jobs;
   const rows = [...shown].sort(
-    (a, b) => Number(finished(a)) - Number(finished(b)) || a.client.name.localeCompare(b.client.name) || b.year - a.year,
+    (a, b) => Number(finished(a)) - Number(finished(b)) || a.client.name.localeCompare(b.client.name) || b.year - a.year || (b.period?.endsOn.getTime() ?? 0) - (a.period?.endsOn.getTime() ?? 0),
   );
   const waiting = rows.filter((job) => !finished(job)).length;
 
@@ -135,7 +139,7 @@ export async function SecretarialJobs({ viewer, filter }: { viewer: { id: string
                           {job.client.name}
                         </Link>
                         <span className="block text-xs text-navy/80">
-                          FY {job.year} · {job.stage ? STAGE_LABELS[job.stage] : ""}
+                          {fyLabel(job, ambiguous)} · {job.stage ? STAGE_LABELS[job.stage] : ""}
                         </span>
                       </td>
                       <td>
@@ -160,7 +164,7 @@ export async function SecretarialJobs({ viewer, filter }: { viewer: { id: string
             {headsUp.map((job) => (
               <li key={job.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                 <span>
-                  {job.client.name} <span className="text-navy/80">· FY {job.year}</span>
+                  {job.client.name} <span className="text-navy/80">· {fyLabel(job, ambiguous)}</span>
                 </span>
                 <span className="text-xs text-navy/80">{job.stage ? STAGE_LABELS[job.stage] : ""}</span>
               </li>
