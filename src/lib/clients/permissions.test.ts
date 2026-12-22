@@ -106,7 +106,7 @@ describe("client permissions", () => {
   it("narrows Partners to their own clients only when asked", () => {
     expect(clientListFilter(as("PARTNER", "ptr"))).toEqual({});
     expect(clientListFilter(as("PARTNER", "ptr"), { mine: true })).toEqual({
-      OR: [{ partnerId: "ptr" }, { ownerId: "ptr" }],
+      OR: [{ partnerId: "ptr" }, { ownerId: "ptr" }, onServiceTeamWhere("ptr")],
     });
     expect(clientListFilter(as("ADMIN"), { mine: true })).toEqual({});
   });

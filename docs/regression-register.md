@@ -226,3 +226,11 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Database: period facts for a finished period, an older unfinished period and a period with no job (obligations.db.test.ts).
 - Browser: Monitor stage filters Completed and Not opened, exact period with per-period status lines, year and quarter, page 2 keeps the filter. Secretarial listing separates two periods ending in the same year (checked with a temporary change to sandbox data, then restored).
 - 10 users, reads and writes: all timesheet and note saves stored exactly once.
+
+## Staff trial preparation (22/12/2026)
+- Permission unit test: Partner "own portfolio" includes separate-team companies (permissions.test.ts).
+- Trial accounts: all 23 logins checked (20 sign in; the locked, switched-off and former Secretarial accounts are refused as intended).
+- Checklist cross-check (private): 118 checks, 64 passed in the real roles, 3 blocked by existing rules or open decisions, 51 not run by Claude (need the staff testers). No failures.
+- Secretarial: printing-first, XBRL-first and missing-XBRL notices; acknowledgement, MBRS (gate, once only, audit-logged), separate MITRS; two periods in one year; external-service client.
+- Monitor: filter counts agree with the database for exact period, stage, form and Secretarial filters; page 2 has no repeats; Partner Two own portfolio shows the 4 separate-Tax-team companies.
+- Mixed 10-user run (reads, timesheet saves, job notes): no errors, no lost or duplicate saves.

@@ -894,3 +894,12 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - Secretarial Jobs listing names each job by its period ("FY 2025 (year end 30/06/2025)") when a company has two periods ending in the same year.
 - MBRS rule unchanged: the report and XBRL acknowledgement is recorded first; Form C filing is not a hard prerequisite (matches PA-08 and the approved workflow note).
 - 10-user read and write test (sandbox): timesheet entries and notes on one shared job, counts in the database matched what the screens saved, no duplicates.
+
+## Staff trial preparation (22/12/2026)
+- Trial logins follow the staff checklist pack (T01 to T10, `pilot.<role>@walk.test`). The trial Master Admin is `trial.master@walk.test`. Every password is random and written to a private file outside the repository.
+- Controlled extra accounts (`ctl.*`): Senior B, Account Assistant, Senior Manager, Assistant Manager, Partner Two (separate Tax team), Secretarial Assistant, spare Junior, away Junior, resigned Senior (works to 31/01/2027), locked Junior (stays locked), switched-off Junior, former Secretarial (switched off). Resigned, locked and switched-off states are kept so those scenarios still work.
+- `scripts/pilot-fixtures.seed.ts` adds named fictional records for the checklist groups A, T, P, F, S and X. `scripts/pilot-accounts.seed.ts` sets the logins and passwords.
+- Partner "own portfolio" in the Portfolio monitor now includes companies where the Partner is the Partner of a separate Audit or Tax team (it used to miss them). Same rule as Managers and staff already had.
+- Secretarial Jobs lists each period by exact year end; MBRS still needs the report and XBRL acknowledgement first and has no Form C gate (approved wording is a normal sequence, not a hard dependency).
+- Ten-people test: `scripts/load/mixed-10-users.cjs`, `scripts/load/integrity-check.sql`, `docs/windows-10-user-test-guide.md`.
+- Findings: Admin and Audit Admin Assistant roles keep no timesheet (existing rule). The slow first page after a burst of sign-ins is the password check (about 0.35 s of the single server core per sign-in), not the Home page.

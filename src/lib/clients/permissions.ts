@@ -94,7 +94,8 @@ export function canChangePaymentStatus(viewer: Viewer): boolean {
 // `mine` narrows a Partner to clients they partner or sourced.
 export function clientListFilter(viewer: Viewer, options: { mine?: boolean } = {}): Prisma.ClientWhereInput | null {
   if (viewer.role === "PARTNER" && options.mine) {
-    return { OR: [{ partnerId: viewer.id }, { ownerId: viewer.id }] };
+    // A Partner who is the Partner of a separate Audit or Tax team is part of that company's portfolio too.
+    return { OR: [{ partnerId: viewer.id }, { ownerId: viewer.id }, onServiceTeamWhere(viewer.id)] };
   }
   if (SEE_ALL_CLIENTS.includes(viewer.role)) return {};
   if (isSecretarialRole(viewer.role)) return secretarialClientWhere;
