@@ -879,3 +879,10 @@ A company with Change of auditor, being struck off or wound up, or removed from 
 - Job pages (audit and tax) now show and check the separate Audit or Tax team in force, matching the actions behind them. The bulk Assign bar no longer sits under the sidebar on 1280px screens.
 - Sandbox now holds about 610 fictional companies. Single-user pages load in under 0.5 s. A realistic 50-user read pattern (think time 4 to 12 s, 1,200 requests) gave median 0.4 s, p95 1.8 s, no errors. A harsher pattern (no think time) gave p95 11.8 s on a 4-core shared test machine. Writes and the real server are not yet tested.
 - Final regression: ESLint and type check clean; 453 unit and 392 database tests pass; build clean; fresh-database migration check shows no difference.
+
+## Pilot preparation (22/12/2026)
+- **Audit Job** page now has seven sections (Overview, Pre-Audit, Documents & counts, Progress & queries, Timesheet, Tax & closing, History). The next action (Move stage or Printing and billing) is always at the top. Same forms and permissions; links such as "Documents received" open the right section.
+- **Partner Monitor** has Financial year and Year-end quarter filters beside the existing month and exact-period filters. They use the actual period ends of open jobs. Completed and not-yet-opened periods are not yet part of the match (open item).
+- **Timesheet** form shows Activity first, then Job, then Hours.
+- **Give Feedback** now sits in the header. Notification pop-ups show top-right below the header.
+- `scripts/pilot-accounts.seed.ts` prepares the 10 pilot accounts on a sandbox database; passwords are written to a private file, not the repository. `docs/runbook-50-user-test.md` lists the 50-user test steps.
