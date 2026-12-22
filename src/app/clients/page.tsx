@@ -92,7 +92,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
   const viewer = await requireStaff();
   const rawParams = await searchParams;
   const parsed = parseClientListSearch(rawParams);
-  // Secretarial read company details only. They may filter by Manager and by person in charge (to find who handles a company), but not by payment, Partner or who sourced it, and the Manager and person in charge are not shown in the list.
+  // Approved access rule (22/12/2026): Secretarial and Secretarial Assistant read company details, the Payment status and the Sourced-by name, read-only. They may filter by Manager and PIC. No payment filter, no Partner or Sourced-by filter, no financial amounts, and no editing.
   const secretarial = isSecretarialRole(viewer.role);
   const search = secretarial
     ? { ...parsed, payment: undefined, partnerId: undefined, ownerId: undefined, state: parsed.state === "backlog" ? "all" as const : parsed.state }

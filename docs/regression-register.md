@@ -244,3 +244,5 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - DB tests `joint-decision.db.test.ts`: joint-only detection from the database; decline needs a reason; decline changes no job, period, joint term, team or plan; Partner and Manager notified; every active Partner when none named; accept opens once and logs; two Managers opening at the same moment give one job; group opening skips joint-only companies.
 - Browser (trial DB, Chrome): primary Manager screen unchanged; joint Manager sees read-only team, Accept, Decline; short reason refused; decline reaches Partner One; accept opens one audit job and keeps the joint term.
 - Secretarial Manager and PIC filters: counts match the database (PIC 99 of 99). Manager B shows 87 against 83 where B is primary, because joint-Manager companies are included.
+
+- Access rule recorded: Secretarial roles see Payment status and Sourced-by (read-only) and filter by Manager and PIC; no amounts.

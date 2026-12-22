@@ -920,3 +920,6 @@ Approved scope only. No change to who may open jobs, Partner approval, rollover 
 - Home greeting shows the full name. Master Listing table uses the full page height.
 - Secretarial roles may filter the Master Listing by Manager and PIC. Partner, payment and Sourced-by filters stay hidden. The list already shows the Sourced-by name (the Manager in most cases), so the filter adds no new information.
 - Not built (needs approval and a scheduled job): the 2-working-day reminder.
+
+### Latest approved access rule (22/12/2026, supersedes earlier contradictory notes)
+Secretarial and Secretarial Assistant may view the Payment status and Sourced-by columns on the Master Listing, read-only, and may filter by Manager and PIC. No other editing permission is widened and no financial amount is shown to them.
