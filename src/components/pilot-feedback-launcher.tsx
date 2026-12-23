@@ -1,5 +1,6 @@
 "use client";
 
+import { clientId } from "@/lib/client-id";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -24,7 +25,7 @@ export function PilotFeedbackLauncher({ viewAll }: { viewAll: boolean }) {
 // A new form gets a new key each time it opens; the same form sent twice (double click, retry) is stored once.
 function FeedbackForm({ viewAll, close }: { viewAll: boolean; close: () => void }) {
   const path = usePathname();
-  const [key] = useState(() => crypto.randomUUID());
+  const [key] = useState(() => clientId());
   const [state, onSubmit, pending] = useFormAction(submitFeedbackAction);
   const id = useId();
   const sent = state?.ok === true;

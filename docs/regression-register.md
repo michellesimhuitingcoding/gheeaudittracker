@@ -246,3 +246,7 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Secretarial Manager and PIC filters: counts match the database (PIC 99 of 99). Manager B shows 87 against 83 where B is primary, because joint-Manager companies are included.
 
 - Access rule recorded: Secretarial roles see Payment status and Sourced-by (read-only) and filter by Manager and PIC; no amounts.
+
+## 23/12/2026 Defect fixed: pages crashed over http on the office network
+- `crypto.randomUUID` exists only on https and localhost. On `http://<office address>` the Timesheet entry page crashed for every role that logs time, and the Give Feedback form would have crashed once pilot mode was on. Replaced with `clientId()` (uses `getRandomValues`).
+- Verified over a non-secure network address: five roles open Timesheet, 7 of 7 timesheet and 9 of 9 note saves seen, feedback saved, 0 errors. Earlier tests ran on localhost only, which hid it.

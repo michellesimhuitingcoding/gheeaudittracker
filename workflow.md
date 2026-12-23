@@ -923,3 +923,6 @@ Approved scope only. No change to who may open jobs, Partner approval, rollover 
 
 ### Latest approved access rule (22/12/2026, supersedes earlier contradictory notes)
 Secretarial and Secretarial Assistant may view the Payment status and Sourced-by columns on the Master Listing, read-only, and may filter by Manager and PIC. No other editing permission is widened and no financial amount is shown to them.
+
+## 23/12/2026
+- Fixed: Timesheet and Give Feedback crashed when the app was opened over http on the office network. No database or permission change.

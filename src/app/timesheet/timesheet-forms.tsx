@@ -1,5 +1,6 @@
 "use client";
 
+import { clientId } from "@/lib/client-id";
 import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
 import { FieldError, FormMessage } from "@/components/form-message";
 import { useFormAction } from "@/components/use-form-action";
@@ -75,11 +76,11 @@ export function EntryForm({
   const covering = Boolean(initialJobId && !ownJobs.some((job) => job.value === initialJobId) && firmJobs?.some((job) => job.value === initialJobId));
   const [includeAll, setIncludeAll] = useState(Boolean(defaults?.includeAllFirm) || covering);
   // Each new entry has its own token, so a double click or retry saves once while two real entries both save.
-  const [token, setToken] = useState(() => crypto.randomUUID());
+  const [token, setToken] = useState(() => clientId());
   const [seen, setSeen] = useState(state);
   if (state !== seen) {
     setSeen(state);
-    if (state?.ok && !defaults) setToken(crypto.randomUUID());
+    if (state?.ok && !defaults) setToken(clientId());
   }
   useEffect(() => {
     if (state?.ok && !defaults) ref.current?.reset();
