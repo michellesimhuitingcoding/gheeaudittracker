@@ -115,9 +115,9 @@ describe("periods and forms", () => {
 });
 
 describe("tax stages", () => {
-  it("keeps Partner Review for companies and skips it for Enterprise, Individual and small services", () => {
+  it("keeps Partner Review for companies and skips it for sole proprietorship, partnership, Individual and small services", () => {
     expect(skipsPartnerReview("FORM_C", "SDN_BHD")).toBe(false);
-    expect(skipsPartnerReview("FORM_P", "PARTNERSHIP")).toBe(false);
+    expect(skipsPartnerReview("FORM_P", "PARTNERSHIP")).toBe(true);
     expect(skipsPartnerReview("FORM_B", "ENTERPRISE")).toBe(true);
     expect(skipsPartnerReview("FORM_BE", "INDIVIDUAL")).toBe(true);
     expect(skipsPartnerReview("CP204", "SDN_BHD")).toBe(true);

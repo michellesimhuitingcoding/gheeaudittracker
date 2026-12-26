@@ -926,3 +926,8 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 
 ## 23/12/2026
 - Fixed: Timesheet and Give Feedback crashed when the app was opened over http on the office network. No database or permission change.
+
+## 26/12/2026 Trial feedback: quick fixes (approved)
+- Entity label "Enterprise" is now "Sole proprietorship" (wording only; stored value unchanged).
+- Annual sales form closes after a successful save; the button then reads "Add another period".
+- Firm rule approved: Partnership tax jobs skip Partner Review, as sole proprietorship and Individual already do. Sdn Bhd and PLT are unchanged. A Partnership job already at Partner Review still needs the Partner to move it.

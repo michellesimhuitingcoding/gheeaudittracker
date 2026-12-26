@@ -37,7 +37,7 @@ export const TAX_FORM_LABELS: Record<TaxForm, string> = {
 export const TAX_FORM_NAMES: Record<TaxForm, string> = {
   FORM_C: "Company (Sdn Bhd)",
   FORM_PT: "Limited liability partnership (PLT)",
-  FORM_B: "Individual with business income (Enterprise)",
+  FORM_B: "Individual with business income (sole proprietorship)",
   FORM_BE: "Individual with no business income",
   FORM_M: "Non-resident individual",
   FORM_P: "Partnership",
@@ -105,7 +105,7 @@ export const TAX_FILTER_LABELS: Record<TaxFilter, string> = {
   all: "All",
   sdn: "Sdn Bhd (Form C)",
   plt: "PLT (Form PT)",
-  enterprise: "Enterprise (Form B)",
+  enterprise: "Sole proprietorship (Form B)",
   appeals: "Appeals",
   other: "Other",
 };
@@ -221,10 +221,10 @@ const NO_PARTNER_REVIEW: readonly TaxForm[] = [
   "FORM_EA", "CP58", "CP22", "CP22A", "CP21", "CP204", "CP204A", "CP204B", "CP500", "CP37", "CP37A", "CP37D", "OTHER",
 ];
 
-// Enterprise and individual clients skip Partner Review, and so do routine filings:
+// Sole proprietorship, partnership and individual clients skip Partner Review (firm rule approved 26/12/2026), and so do routine filings:
 // Manager Review goes straight to Client OK.
 export function skipsPartnerReview(form: TaxForm, entityType: EntityType): boolean {
-  return entityType === "ENTERPRISE" || entityType === "INDIVIDUAL" || NO_PARTNER_REVIEW.includes(form);
+  return entityType === "ENTERPRISE" || entityType === "PARTNERSHIP" || entityType === "INDIVIDUAL" || NO_PARTNER_REVIEW.includes(form);
 }
 
 export function nextTaxStage(current: TaxStage, skipPartner: boolean, closing = false, formC = false): TaxStage | null {

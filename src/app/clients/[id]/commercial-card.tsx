@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FieldError, FormMessage } from "@/components/form-message";
 import { inputClass, labelClass, primaryButtonClass, secondaryButtonClass, StatusPill } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
@@ -34,6 +34,12 @@ const money = (cents: number) => fromCents(cents);
 function SalesForm({ action, card, existing, defaults, onDone }: { action: Action; card: CommercialCard; existing: SalesPeriod | null; defaults: { start: string; end: string }; onDone: () => void }) {
   const [state, onSubmit, pending] = useFormAction(action);
   const [source, setSource] = useState(existing?.current.source ?? "CLIENT_PROVIDED");
+  // A saved form closes, so it does not look as if the figure is still wanted.
+  useEffect(() => {
+    if (state?.ok) onDone();
+    // Only a new result closes the form; `onDone` is a new function on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
   const current = existing?.current ?? null;
   const settled = current !== null && current.status !== "PRELIMINARY";
   const statuses = SALES_STATUSES.filter((status) => status === "PRELIMINARY" || card.canConfirmSales);
@@ -233,7 +239,7 @@ export function SalesSection({ card, action, defaults }: { card: CommercialCard;
       )}
       {card.canEnterSales && (adding ? <SalesForm action={action} card={card} existing={null} defaults={defaults} onDone={() => setAdding(false)} /> : (
         <button type="button" onClick={() => setAdding(true)} className={`${secondaryButtonClass} self-start`}>
-          Add a period
+          {card.sales.some((row) => row.periodEnd === defaults.end) ? "Add another period" : "Add a period"}
         </button>
       ))}
       {card.sales.length > 0 && <SalesHistory periods={card.sales} />}

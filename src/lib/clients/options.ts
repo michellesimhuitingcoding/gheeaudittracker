@@ -3,7 +3,7 @@ import { ClientStatus, EntityType, PaymentStatus, Service } from "@/generated/pr
 export const ENTITY_TYPE_LABELS: Record<EntityType, string> = {
   SDN_BHD: "Sdn Bhd",
   PLT: "PLT",
-  ENTERPRISE: "Enterprise",
+  ENTERPRISE: "Sole proprietorship",
   PARTNERSHIP: "Partnership",
   INDIVIDUAL: "Individual",
   ASSOCIATION: "Association",

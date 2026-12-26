@@ -250,3 +250,7 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 ## 23/12/2026 Defect fixed: pages crashed over http on the office network
 - `crypto.randomUUID` exists only on https and localhost. On `http://<office address>` the Timesheet entry page crashed for every role that logs time, and the Give Feedback form would have crashed once pilot mode was on. Replaced with `clientId()` (uses `getRandomValues`).
 - Verified over a non-secure network address: five roles open Timesheet, 7 of 7 timesheet and 9 of 9 note saves seen, feedback saved, 0 errors. Earlier tests ran on localhost only, which hid it.
+
+## 26/12/2026 Trial feedback quick fixes
+- Unit: 458 passed. Database: 398 passed, 1 five-second timeout in settings.db.test.ts that passed when rerun alone. Build clean.
+- Browser: entity list shows Sole proprietorship; sales form closes after save and the figure shows. Partnership skip is covered by the unit test only (no Partnership company in the trial data).
