@@ -954,3 +954,6 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 
 ## 26/12/2026 Several documents in one save (audit jobs)
 - Tick the usual documents, optionally one acknowledgement/ABOT reference (kept in the entry name, no new column). Same permission as before; all saved together or none. Tax jobs unchanged.
+
+## 26/12/2026 Request update on a Pre-Audit
+- On the job (Pre-Audit section) the client Partner, a signing partner or its Manager can ask the person in charge why it has not moved. Once a day per job; in the audit log; no stage or approval change; nothing automatic. Answers go in internal notes.

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
 import { JOINT_NOW, managerIdsOf } from "@/lib/clients/manager-of";
@@ -35,6 +36,7 @@ import {
   isSigningPartner,
   submittersOf,
 } from "@/lib/preaudit/permissions";
+import { UPDATE_REQUEST_MARK, canRequestUpdate, updateRequestSchema, updateStillWanted } from "@/lib/preaudit/update-request";
 
 type Tx = Prisma.TransactionClient;
 type Result = Exclude<FormState, null>;
@@ -115,6 +117,31 @@ async function tell(tx: Tx, job: Job, recipientIds: string[], kind: "YOUR_TURN" 
 // One open turn at a time: a new action closes the previous turn notices for this job.
 const closeTurns = (tx: Tx, jobId: string) =>
   tx.notification.updateMany({ where: { jobId, kind: { in: ["YOUR_TURN", "MANAGER_REVIEW", "PARTNER_REVIEW"] }, closedAt: null, recipient: { role: { notIn: ["SECRETARIAL", "SECRETARIAL_ASSISTANT"] } } }, data: { closedAt: new Date() } });
+
+// ---- asking for an update ----
+
+export async function requestPreAuditUpdate(actorId: string, jobId: string, input: unknown): Promise<Result> {
+  const parsed = updateRequestSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  return run(async (tx) => {
+    const actor = await liveActor(tx, actorId);
+    const ctx = await load(tx, jobId);
+    if (!actor || !ctx) return { ok: false, error: NOT_ALLOWED };
+    const { job, people } = ctx;
+    if (!canRequestUpdate(actor, people)) return { ok: false, error: "Only the client's Partner, a signing partner or its Manager can ask for an update." };
+    if (!updateStillWanted(job.stage) || (job.preAudit && job.preAudit.state !== "DRAFT")) return { ok: false, error: "This Pre-Audit is already with a reviewer, or done." };
+    const asked = [...new Set(people.submitterIds)].filter((id) => id !== actor.id);
+    if (asked.length === 0) return { ok: false, error: "There is no person in charge to ask. Name one first." };
+    const since = new Date(`${todayInMyt()}T00:00:00+08:00`);
+    if (await tx.notification.count({ where: { jobId, createdAt: { gte: since }, message: { contains: UPDATE_REQUEST_MARK } } })) {
+      return { ok: false, error: "An update was already asked for today." };
+    }
+    const name = (await tx.staff.findUniqueOrThrow({ where: { id: actor.id }, select: { name: true } })).name;
+    await tell(tx, job, asked, "YOUR_TURN", `${name} ${UPDATE_REQUEST_MARK}: ${parsed.data.question}`, actor.id);
+    await recordAudit(tx, { action: "PRE_AUDIT_UPDATE_REQUESTED", actorId: actor.id, entityType: "AuditJob", entityId: jobId, changes: { note: parsed.data.question } });
+    return { ok: true, message: "Sent to the person in charge." };
+  });
+}
 
 // ---- starting ----
 

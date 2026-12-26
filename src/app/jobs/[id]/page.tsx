@@ -74,7 +74,7 @@ import { CloseQueryButton, QueryTextForm } from "../query-forms";
 import { ArchiveButton, DatedForm } from "../completion-forms";
 import { NotesSection } from "../../notes/notes-section";
 import { timesheetCategories } from "@/lib/timesheet/permissions";
-import { CountsCard, ExtensionRequests } from "./job-batch";
+import { CountsCard, ExtensionRequests, PreAuditUpdateRequests } from "./job-batch";
 import { DespatchFlag } from "@/components/despatch-flag";
 import { despatchPending } from "@/lib/jobs/despatch-flag";
 import { daysSince } from "@/lib/checkin/activity";
@@ -390,6 +390,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
           />
         )}
         <ExtensionRequests job={job} viewer={viewer} />
+        <PreAuditUpdateRequests job={job} viewer={viewer} />
       </Card>
       </div>
       </JobPanel>

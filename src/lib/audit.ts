@@ -52,6 +52,7 @@ export const AUDIT_ACTIONS = {
   AUDIT_DOCUMENT_REMOVED: "Removed a document received entry",
   PRE_AUDIT_DELEGATED: "Handed pre-audit approval to the Manager",
   PRE_AUDIT_STARTED: "Pre-Audit form opened",
+  PRE_AUDIT_UPDATE_REQUESTED: "Pre-Audit update asked for",
   PRE_AUDIT_SUBMITTED: "Pre-Audit submitted for Manager review",
   PRE_AUDIT_RETURNED_TO_PIC: "Pre-Audit returned to the person in charge",
   PRE_AUDIT_SENT_TO_PARTNER: "Pre-Audit sent to the Partner",

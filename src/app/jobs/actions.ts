@@ -9,6 +9,7 @@ import { stageChangeFormValues } from "@/lib/jobs/schema";
 import { recordDespatch, recordNoDespatch } from "@/lib/jobs/despatch";
 import { answerQuery, closeQuery, raiseQuery } from "@/lib/jobs/queries";
 import { archiveAudit, recordMitrs, recordXbrl } from "@/lib/jobs/completion";
+import { requestPreAuditUpdate } from "@/lib/preaudit/service";
 import { addAuditDocuments, removeAuditDocument } from "@/lib/jobs/documents";
 import { completeSecretarialStep } from "@/lib/jobs/secretarial";
 import { completeAdminStep, moveAuditStage } from "@/lib/jobs/service";
@@ -115,6 +116,13 @@ export async function addAuditDocumentAction(jobId: string, _prev: FormState, fo
     receivedOn: formText(formData, "receivedOn"),
     isAccounts: formData.get("isAccounts") !== null,
   });
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function requestPreAuditUpdateAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const actor = await requireStaff();
+  const result = await requestPreAuditUpdate(actor.id, jobId, { question: formText(formData, "question") });
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

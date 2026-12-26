@@ -1,3 +1,7 @@
+import { QueryTextForm } from "../query-forms";
+import { requestPreAuditUpdateAction } from "../actions";
+import { formatDateTime } from "@/lib/format";
+import { UPDATE_REQUEST_MARK, canRequestUpdate, updateStillWanted } from "@/lib/preaudit/update-request";
 import { decideExtensionAction, recordCountAction, requestExtensionAction, setJobCountsAction } from "@/app/batch-actions";
 import { CountDoneForm, CountsNeededForm, ExtensionDecisionForm, ExtensionRequestForm } from "@/components/batch-forms";
 import { Card } from "@/components/ui";
@@ -117,5 +121,34 @@ export async function ExtensionRequests({ job, viewer }: { job: Job; viewer: Vie
         <ExtensionRequestForm action={requestExtensionAction.bind(null, job.id)} />
       )}
     </>
+  );
+}
+
+// "Why has this not started?" Asked by the Partner or Manager; the person in charge is told, and what was asked stays visible.
+export async function PreAuditUpdateRequests({ job, viewer }: { job: Job & { client: { jointManagers: { staffId: string }[] } }; viewer: Viewer }) {
+  const people = {
+    managerId: job.client.managerId,
+    jointManagerIds: job.client.jointManagers.map((row) => row.staffId),
+    partnerId: job.client.partnerId,
+    signingPartnerIds: job.client.signingPartners.map((row) => row.partnerId),
+  };
+  if (!canRequestUpdate(viewer, people) || !updateStillWanted(job.stage)) return null;
+  const sent = await db.notification.findMany({
+    where: { jobId: job.id, message: { contains: UPDATE_REQUEST_MARK } },
+    orderBy: { createdAt: "desc" },
+    take: 5,
+    select: { id: true, createdAt: true, message: true, closedAt: true, recipient: { select: { name: true } } },
+  });
+  return (
+    <div className="flex flex-col gap-2">
+      {sent.map((row) => (
+        <p key={row.id} className="rounded-md border border-line bg-alabaster p-2 text-sm text-navy">
+          {formatDateTime(row.createdAt)}, to {row.recipient.name}: {row.message.split(`${UPDATE_REQUEST_MARK}: `)[1]}
+          <span className="text-navy/80"> · {row.closedAt ? "acted on" : "waiting"}</span>
+        </p>
+      ))}
+      <QueryTextForm action={requestPreAuditUpdateAction.bind(null, job.id)} name="question" label="Ask the person in charge for an update (why not started?)" button="Request update" />
+      <p className="text-xs text-navy/80">Their answer goes in the internal notes on this job.</p>
+    </div>
   );
 }
