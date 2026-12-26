@@ -81,7 +81,8 @@ describe("closing steps", () => {
   });
 
   it("waits on the Partner at pre-audit, and on the Manager once the Partner hands the job over", () => {
-    expect(auditWaiting("PRE_AUDIT", people)).toEqual({ who: "Partner", ids: ["p", "sp"] });
+    // Without a Pre-Audit form there is nothing for the Partner to approve: it is the team's turn.
+    expect(auditWaiting("PRE_AUDIT", people)).toEqual({ who: "Staff", ids: ["s"] });
     expect(auditWaiting("PRE_AUDIT", people, true)).toEqual({ who: "Manager", ids: ["m"] });
   });
 

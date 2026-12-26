@@ -57,6 +57,31 @@ const docEntry = z.object({
 });
 export type DocEntry = z.infer<typeof docEntry>;
 
+// ---- the Manager's marked checklist (paper checklist of 02/09/2025, ticked items only; added 26/12/2026) ----
+// All optional: none of these blocks submission or approval. Tax comparison holds references only, never amounts.
+const statement = z.object({ status: z.enum(DOC_STATUSES).default("NOT_CHECKED"), note: text(), evidenceRef: text(300) });
+const YES = ["", "YES"] as const;
+const confirmation = z.object({ applies: z.enum(["", "YES", "NOT_APPLICABLE"]).default(""), reason: text(), prepared: z.enum(YES).default(""), reply: z.enum(YES).default(""), ref: text(300) });
+export const CONFIRMATIONS = [
+  { key: "bankNew", label: "Bank confirmation letter, new account (update AXP master data)", refLabel: "Reference, including the AXP master data update" },
+  { key: "bankExisting", label: "Bank confirmation letter, existing account", refLabel: "Reference" },
+  { key: "hirePurchase", label: "Hire purchase confirmation letter", refLabel: "Reference" },
+] as const;
+export const TAX_COMPARISON_ROWS = ["Profit before tax", "Estimated income tax", "CP204/CP204A chargeable income", "CP204/CP204A actual tax paid"] as const;
+const blankStatement = () => ({ status: "NOT_CHECKED" as const, note: "", evidenceRef: "" });
+const blankConfirmation = () => ({ applies: "" as const, reason: "", prepared: "" as const, reply: "" as const, ref: "" });
+const checklistSchema = z.object({
+  profitLoss: statement.default(blankStatement),
+  balanceSheet: statement.default(blankStatement),
+  bankNew: confirmation.default(blankConfirmation),
+  bankExisting: confirmation.default(blankConfirmation),
+  hirePurchase: confirmation.default(blankConfirmation),
+  taxSource: text(300),
+  taxRef: text(300),
+  taxNote: text(),
+});
+const emptyChecklist = () => checklistSchema.parse({});
+
 const docsShape = Object.fromEntries(DOC_KEYS.map((key) => [key, docEntry.default({ status: "NOT_CHECKED", note: "", followUp: "", evidenceRef: "", owner: "" })])) as Record<DocKey, z.ZodDefault<typeof docEntry>>;
 
 export const contentSchema = z.object({
@@ -100,10 +125,11 @@ export const contentSchema = z.object({
     reviewerMatters: text(),
     blockers: text(),
   }).default({ readiness: "", reviewerMatters: "", blockers: "" }),
+  checklist: checklistSchema.default(emptyChecklist),
 });
 export type PreAuditContent = z.infer<typeof contentSchema>;
-export type Section = "documents" | "sales" | "findings" | "work" | "submit";
-export const SECTIONS: readonly Section[] = ["documents", "sales", "findings", "work", "submit"];
+export type Section = "documents" | "sales" | "findings" | "work" | "submit" | "checklist";
+export const SECTIONS: readonly Section[] = ["documents", "sales", "findings", "work", "submit", "checklist"];
 
 export function emptyContent(): PreAuditContent {
   const empty = { status: "NOT_CHECKED" as const, note: "", followUp: "", evidenceRef: "", owner: "" };
@@ -114,6 +140,7 @@ export function emptyContent(): PreAuditContent {
     findings: { opening: "NOT_CHECKED", openingNote: "", priorIssues: "", observations: "", stockCount: "", cashCount: "", ppeSighting: "" },
     work: { procedures: "", questions: "", evidenceRef: "", proposedCompletion: "", proposedManagerReview: "", proposedPartnerReview: "", staffFit: "", estimatedHours: "", budgetRef: "", enteredByManagerId: "" },
     submit: { readiness: "", reviewerMatters: "", blockers: "" },
+    checklist: emptyChecklist(),
   };
 }
 
@@ -210,3 +237,16 @@ export function commencementBlockers(content: PreAuditContent, review: PreAuditR
 }
 
 export const reasonSchema = z.string().trim().min(3, { error: "Give a reason of 3 to 500 characters." }).max(500, { error: "Give a reason of 3 to 500 characters." });
+
+// The six marked management account items. Debtors and creditors share the existing ageing evidence.
+export function accountItems(content: PreAuditContent): { label: string; status: DocStatus }[] {
+  const { documents, checklist } = content;
+  return [
+    { label: "Trial balance", status: documents.trialBalance.status },
+    { label: "Profit and loss", status: checklist.profitLoss.status },
+    { label: "Balance sheet", status: checklist.balanceSheet.status },
+    { label: "Bank reconciliations and statements", status: documents.bank.status },
+    { label: "Debtors listing", status: documents.ageing.status },
+    { label: "Creditors listing", status: documents.ageing.status },
+  ];
+}

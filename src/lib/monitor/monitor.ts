@@ -176,6 +176,8 @@ export function preAuditWaiting(preAudit: PreAuditWait, people: People): { who: 
 export function auditWaiting(stage: AuditStage | null, people: People, delegated = false, closing?: ClosingDone, preAudit?: PreAuditWait | null): { who: Waiting; ids: string[]; exact?: boolean } {
   if (stage === "PRINTING") return closingWaiting(closing);
   if (stage === "PRE_AUDIT" && preAudit) return preAuditWaiting(preAudit, people);
+  // No Pre-Audit form yet: the team has to prepare it before any Partner or Manager can decide anything.
+  if (stage === "PRE_AUDIT" && !delegated) return { who: "Staff", ids: staffOf(people) };
   const worker = stageWorker(stage);
   if (stage === "PRE_AUDIT" && delegated) {
     return { who: "Manager", ids: managersOf(people) };

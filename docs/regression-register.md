@@ -266,3 +266,8 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 ## 26/12/2026 No review points on tax reviews
 - Unit 459 passed; database (tax, jobs) 74 passed; lint, types, build clean. Full database suite not rerun for this step.
 - Browser: a Manager review on a Form C job cleared with the tick and recorded "No review points".
+
+## 26/12/2026 Consolidated refinements, first batch
+- Unit 461 and database 399 passed; lint, types, build clean. No migration.
+- Browser: Junior saved the marked checklist and it reloaded; Partner sees the summary at 1366x768. One expectation in monitor.test.ts changed for the no-form case.
+- Not yet tested: Manager send and Partner approve on screen with checklist data; SSM extension date on screen.

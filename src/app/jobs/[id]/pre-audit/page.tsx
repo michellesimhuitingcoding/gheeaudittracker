@@ -45,7 +45,9 @@ import {
   sendToPartnerAction,
   submitPreAuditAction,
 } from "./actions";
+import { ChecklistFields } from "./checklist";
 import { DecisionForm, SectionForm } from "./forms";
+import { PreAuditSummary } from "./summary";
 
 export const metadata: Metadata = { title: "Pre-Audit" };
 
@@ -178,6 +180,7 @@ async function PreAuditDetails({ params, searchParams }: { params: Promise<{ id:
                 {head.state === "APPROVED" && head.decidedAt && <> on {formatDateTime(head.decidedAt)} by {name(head.decidedById)}.</>}
               </p>
             </Card>
+            <PreAuditSummary viewer={viewer} client={{ ...withJoint(job.client), assignedStaffIds: [people.picId, ...people.assistantIds].filter((x): x is string => !!x), fyeDay: job.client.fyeDay, fyeMonth: job.client.fyeMonth }} entityType={job.client.entityType} periodEnd={periodEnd} deadline={job.preAuditDeadline} content={content} />
             {awayNotes.length > 0 && (
               <Card>
                 <p className="text-sm text-navy" role="status">
@@ -215,6 +218,7 @@ async function PreAuditDetails({ params, searchParams }: { params: Promise<{ id:
             )}
 
             {screen === "documents" && (
+              <>
               <Card title="2. Documents">
                 <p className="text-sm text-navy/80">
                   The office recorded {job.documents.length} document{job.documents.length === 1 ? "" : "s"} as received on the job page{job.documents.length > 0 ? `: ${job.documents.map((row) => row.name).join(", ")}` : ""}. Say below, for each category, what you have actually checked. Nothing is
@@ -234,6 +238,12 @@ async function PreAuditDetails({ params, searchParams }: { params: Promise<{ id:
                   </div>
                 </SectionForm>
               </Card>
+              <Card title="Manager's marked checklist">
+                <SectionForm action={savePreAuditSectionAction.bind(null, id, "checklist")} version={v} stamp={content.stamps["checklist"] ?? ""} editable={mayEdit}>
+                  <ChecklistFields content={content} readOnly={!mayEdit} />
+                </SectionForm>
+              </Card>
+              </>
             )}
 
             {screen === "findings" && (
