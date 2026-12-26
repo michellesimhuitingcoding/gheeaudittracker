@@ -258,3 +258,7 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 ## 26/12/2026 Folded review details and next-step line
 - Unit 459 passed; database (preaudit, dashboard, home, jobs) 65 passed; lint, types and build clean. Full database suite not rerun.
 - Browser: Partner and Manager see the fold closed; next-step lines checked for draft, submitted and sent-to-Partner.
+
+## 26/12/2026 No review points and extension requests
+- Unit 459 passed; full database suite 399 passed; lint, types, build clean. No migration.
+- Browser: Partner sees the extension heading and Decide opens the decision; the tick moved a Partner review to Clear review and recorded "No review points".

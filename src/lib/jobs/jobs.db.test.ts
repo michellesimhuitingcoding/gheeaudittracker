@@ -111,11 +111,17 @@ describe("audit jobs (database)", () => {
     });
     expect(await moveAuditStage(manager, job.id, gate("MANAGER_REVIEW"))).toMatchObject({
       ok: false,
-      fieldErrors: { reviewNote: ["A review note is required to complete a review stage."] },
+      fieldErrors: { reviewNote: ["Write a review note, or tick No review points."] },
     });
     expect(await moveAuditStage(manager, job.id, gate("MANAGER_REVIEW", { reviewNote: "Looks fine" }))).toMatchObject({
       ok: true,
     });
+
+    // The Partner has nothing to raise: the tick clears the review and is recorded as the note, under their name.
+    expect(await moveAuditStage(partner, job.id, gate("PARTNER_REVIEW", { noReviewPoints: "on" }))).toMatchObject({ ok: true });
+    expect(await db.auditStageChange.findFirstOrThrow({ where: { jobId: job.id, toStage: "CLEAR_REVIEW" } })).toMatchObject({ byId: partner.id, reviewNote: "No review points" });
+    await db.auditStageChange.deleteMany({ where: { jobId: job.id, toStage: "CLEAR_REVIEW" } });
+    await db.auditJob.update({ where: { id: job.id }, data: { stage: "PARTNER_REVIEW" } });
 
     const updated = await db.auditJob.findUniqueOrThrow({ where: { id: job.id }, include: { stageChanges: true } });
     expect(updated.stage).toBe("PARTNER_REVIEW");
@@ -124,7 +130,7 @@ describe("audit jobs (database)", () => {
     expect(updated.stageChanges.filter((change) => change.fromStage !== "PRE_AUDIT").every((change) => change.hours.toString() === "2")).toBe(true);
 
     const entry = await db.auditLog.findFirstOrThrow({
-      where: { entityType: "AuditJob", entityId: job.id },
+      where: { entityType: "AuditJob", entityId: job.id, actorId: manager.id },
       orderBy: [{ at: "desc" }, { id: "desc" }],
     });
     expect(entry).toMatchObject({

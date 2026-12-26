@@ -28,7 +28,7 @@ export function DayPlan({ plan }: { plan: Plan }) {
       <h2 className="text-lg font-bold text-navy">Your plan for today</h2>
       {plan.lines.length === 0 ? (
         <p className="rounded-xl border-2 border-dashed border-gold bg-white p-6 text-center text-base font-medium text-navy">
-          {plan.noWork ? "No jobs are assigned to you yet. Ask your Manager." : "All clear. Nothing is waiting on you today. Go and get a coffee."}
+          {plan.noWork ? "No jobs are assigned to you yet. Ask your Manager." : plan.extensions.length > 0 ? "Nothing else is waiting. Please decide the extension requests above." : "All clear. Nothing is waiting on you today. Go and get a coffee."}
         </p>
       ) : (
         <div className="overflow-hidden rounded-xl border border-line bg-white shadow-sm">

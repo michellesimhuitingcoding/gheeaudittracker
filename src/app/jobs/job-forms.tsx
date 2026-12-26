@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FieldError, FormMessage } from "@/components/form-message";
 import { inputClass, labelClass, primaryButtonClass } from "@/components/ui";
 import { useFormAction } from "@/components/use-form-action";
@@ -23,6 +23,7 @@ export function StageMoveForm({
   fromStage,
   toLabel,
   needsReviewNote,
+  allowNoPoints,
   submission,
   rescue,
   reconcile,
@@ -31,6 +32,8 @@ export function StageMoveForm({
   fromStage: string;
   toLabel: string;
   needsReviewNote: boolean;
+  // Offers "No review points" in place of a typed note.
+  allowNoPoints?: boolean;
   // Given when this move is the submission of a tax form: its date is recorded.
   submission?: { today: string };
   // Master Admin moving the job for the staff who normally would: a reason is needed and goes in the audit log.
@@ -41,11 +44,13 @@ export function StageMoveForm({
   const [state, onSubmit, pending] = useFormAction(action);
   const ref = useResetOnSuccess(state);
   const span = "md:col-span-2";
+  const [noPoints, setNoPoints] = useState(false);
 
   return (
     <form
       ref={ref}
       onSubmit={onSubmit}
+      onReset={() => setNoPoints(false)}
       className="grid max-w-4xl grid-cols-1 gap-4 md:grid-cols-2"
     >
       <input type="hidden" name="fromStage" value={fromStage} />
@@ -83,11 +88,19 @@ export function StageMoveForm({
         </label>
       )}
       {needsReviewNote && (
-        <label className={`${labelClass} ${span}`}>
-          Review note (required)
-          <textarea name="reviewNote" rows={3} required className={inputClass} />
-          <FieldError state={state} name="reviewNote" />
-        </label>
+        <div className={`flex flex-col gap-2 ${span}`}>
+          {allowNoPoints && (
+            <label className="flex items-center gap-2 text-sm text-navy">
+              <input type="checkbox" name="noReviewPoints" checked={noPoints} onChange={(event) => setNoPoints(event.target.checked)} className="h-4 w-4" />
+              No review points
+            </label>
+          )}
+          <label className={labelClass}>
+            {noPoints ? "Review note (not needed)" : "Review note (required)"}
+            <textarea name="reviewNote" rows={3} required={!noPoints} disabled={noPoints} className={inputClass} />
+            <FieldError state={state} name="reviewNote" />
+          </label>
+        </div>
       )}
       {reconcile && (
         <div className={span}>

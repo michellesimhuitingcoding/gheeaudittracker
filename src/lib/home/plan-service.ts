@@ -6,6 +6,7 @@ import { managerDashboard } from "@/lib/dashboard/service";
 import { db } from "@/lib/db";
 import { todayDate } from "@/lib/deadlines";
 import { buildPlan, type PlanInput, type PlanLine } from "@/lib/home/plan";
+import { extensionRequestsFor, type ExtensionItem } from "@/lib/home/extensions";
 import { waitingOnMe, type WaitingItem } from "@/lib/home/waiting";
 import { jobsToOpen, needsCountPlan, urgentCount } from "@/lib/jobs/to-open";
 import { canOpenJobs, toOpenFor } from "@/lib/jobs/to-open-service";
@@ -23,6 +24,8 @@ export type DayPlan = {
   updates: number;
   // Shown instead of an empty plan to someone with no work: "No jobs are assigned to you."
   noWork: boolean;
+  // Requests for more Pre-Audit time for this Partner to decide, shown under their own heading.
+  extensions: ExtensionItem[];
   overdueDeadlines: number;
   overBudget: number;
 };
@@ -50,13 +53,17 @@ async function countPlansFor(viewer: Viewer, now: Date): Promise<PlanInput["coun
 // deadlines coming up, alerts and, for a Manager, jobs waiting to be opened.
 export async function dayPlanFor(viewer: Viewer, now = new Date()): Promise<DayPlan> {
   const leader = isLeadershipRole(viewer.role);
-  const [waiting, counts, dashboard, toOpen, countPlans] = await Promise.all([
+  const [allWaiting, counts, dashboard, toOpen, countPlans, extensions] = await Promise.all([
     waitingOnMe(viewer, now),
     openCounts(viewer.id),
     leader ? managerDashboard(viewer, now) : null,
     canOpenJobs(viewer.role) ? toOpenFor(viewer).then((result) => urgentCount(result.rows)) : 0,
     countPlansFor(viewer, now),
+    extensionRequestsFor(viewer),
   ]);
+  // A job listed as an extension request is not repeated as ordinary waiting work, unless its Pre-Audit also waits for approval.
+  const listedApart = new Set(extensions.filter((item) => !item.alsoApproval).map((item) => `a-${item.jobId}`));
+  const waiting = allWaiting.filter((item) => !listedApart.has(item.key));
   const lines = buildPlan({
     today: todayDate(now),
     overdue: dashboard?.overdue ?? [],
@@ -75,6 +82,7 @@ export async function dayPlanFor(viewer: Viewer, now = new Date()): Promise<DayP
     actionAlerts: counts.ACTION_REQUIRED,
     updates: counts.FYI,
     noWork,
+    extensions,
     overdueDeadlines: dashboard?.overdue.length ?? 0,
     overBudget: dashboard?.overBudget.length ?? 0,
   };

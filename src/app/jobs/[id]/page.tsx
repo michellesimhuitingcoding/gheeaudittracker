@@ -292,6 +292,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             fromStage={job.stage ?? ""}
             toLabel={STAGE_LABELS[move.to]}
             needsReviewNote={needsReviewNote(job.stage)}
+            allowNoPoints
             rescue={isStageRescue(viewer.role, job.stage)}
           />
         ) : (

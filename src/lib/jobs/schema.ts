@@ -18,6 +18,8 @@ export const stageChangeSchema = z.object({
     .max(2000, { error: "Review note is too long." })
     .optional()
     .transform((value) => (value ? value : null)),
+  // A reviewer with nothing to raise ticks this instead of typing a note (audit jobs, approved 26/12/2026).
+  noReviewPoints: z.string().optional().transform((value) => value === "on"),
   // A Master Admin moving the job for the staff who normally would says why.
   rescueReason: z.string().trim().max(200, { error: "Keep the reason under 200 characters." }).optional().transform((value) => (value ? value : null)),
 });
@@ -48,6 +50,7 @@ export function stageChangeFormValues(formData: FormData) {
     hours: text("hours"),
     nextAction: text("nextAction"),
     reviewNote: text("reviewNote"),
+    noReviewPoints: text("noReviewPoints"),
     rescueReason: text("rescueReason"),
   };
 }

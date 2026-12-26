@@ -1,3 +1,4 @@
+import { ExtensionRequestList } from "./extension-requests";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { ClientDrawer } from "@/app/drawer/client-drawer";
@@ -50,6 +51,7 @@ async function Home({ searchParams }: { searchParams: Promise<RawSearch> }) {
     <div className="flex flex-col gap-6">
       <HomeHeader viewer={staff} todo={plan.lines.length} festive={festive} />
       <Notices viewer={staff} />
+      <ExtensionRequestList items={plan.extensions} />
       <DayPlan plan={plan} />
       <div className="flex flex-col gap-3">
         <TimesheetReminder viewer={staff} />

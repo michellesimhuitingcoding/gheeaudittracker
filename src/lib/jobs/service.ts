@@ -65,6 +65,8 @@ export function isAuditable(client: { entityType: string; services: string[] }):
 // Manager chose none), `done` marks the plan used in the same transaction. Rollover has its own path and does not use this.
 export type PlanAdopter = { prepare: (tx: Prisma.TransactionClient, input: unknown) => Promise<unknown>; done: (tx: Prisma.TransactionClient, result: Result) => Promise<void> };
 
+const NO_REVIEW_POINTS = "No review points";
+
 export async function createAuditJob(actor: Actor, clientId: string, input: unknown, adopter?: PlanAdopter): Promise<Result> {
   const parsed = createJobSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
@@ -326,8 +328,10 @@ async function applyStageMove(actor: Actor, jobId: string, change: StageChange):
       const rescueReason = rescue ? rescueReasonSchema.safeParse(change.rescueReason) : null;
       if (rescue && rescueReason && !rescueReason.success) return { ok: false, fieldErrors: { rescueReason: [rescueReason.error.issues[0].message] } };
       const rescueText = rescueReason?.success ? rescueReason.data : undefined;
-      if (needsReviewNote(job.stage) && !change.reviewNote) {
-        return { ok: false, fieldErrors: { reviewNote: ["A review note is required to complete a review stage."] } };
+      // The tick is recorded as the note, so the history shows who cleared the review, and when.
+      const reviewNote = change.reviewNote ?? (needsReviewNote(job.stage) && change.noReviewPoints ? NO_REVIEW_POINTS : null);
+      if (needsReviewNote(job.stage) && !reviewNote) {
+        return { ok: false, fieldErrors: { reviewNote: ["Write a review note, or tick No review points."] } };
       }
 
       const progressNote = `${change.progressNote ?? `Moved to ${stageLabel(check.to)}.`}${rescueText ? ` Moved by Master Admin for the staff responsible: ${rescueText}` : ""}`;
@@ -343,7 +347,7 @@ async function applyStageMove(actor: Actor, jobId: string, change: StageChange):
           progressNote,
           hours: change.hours,
           nextAction,
-          reviewNote: change.reviewNote,
+          reviewNote,
         },
       });
       await tx.auditJob.update({ where: { id: jobId }, data: { stage: check.to } });
@@ -357,7 +361,7 @@ async function applyStageMove(actor: Actor, jobId: string, change: StageChange):
           hours: change.hours,
           progressNote,
           nextAction,
-          ...(change.reviewNote ? { reviewNote: change.reviewNote } : {}),
+          ...(reviewNote ? { reviewNote } : {}),
           ...(rescueText ? { masterAdminRescue: rescueText } : {}),
         },
       });

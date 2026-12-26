@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import { recordCount, setJobCounts } from "@/lib/counts/service";
 import { db } from "@/lib/db";
+import { extensionRequestsFor } from "@/lib/home/extensions";
+import { dayPlanFor } from "@/lib/home/plan-service";
 import { decideExtension, requestExtension } from "@/lib/jobs/extension";
 import { removeSsmExtension, saveSsmExtension } from "@/lib/ssm/service";
 
@@ -72,6 +74,13 @@ describe("pre-audit extension (database)", () => {
     expect(await requestExtension(junior, jobId, input)).toMatchObject({ ok: true });
     expect(await requestExtension(manager, jobId, input)).toMatchObject({ ok: false });
     expect(await db.notification.count({ where: { jobId, kind: "EXTENSION_REQUESTED", recipientId: partner.id, closedAt: null } })).toBe(1);
+
+    // Listed under its own heading for the client's Partner only, and not repeated as ordinary waiting work.
+    expect(await extensionRequestsFor(partner)).toMatchObject([{ jobId, times: 1, alsoApproval: false }]);
+    expect(await extensionRequestsFor(manager)).toEqual([]);
+    const plan = await dayPlanFor(partner);
+    expect(plan.extensions.map((item) => item.jobId)).toEqual([jobId]);
+    expect(plan.waiting.map((item) => item.key)).not.toContain(`a-${jobId}`);
 
     const { id } = await db.preAuditExtension.findFirstOrThrow({ where: { jobId } });
     expect(await decideExtension(manager, id, true)).toMatchObject({ ok: false });

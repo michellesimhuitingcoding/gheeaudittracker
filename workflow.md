@@ -935,3 +935,7 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 ## 26/12/2026 Trial feedback: Partner comments (during trial)
 - Pre-Audit Manager review: evidence reference, materiality, risk response and reviewer note are folded under "Audit file details". Still recorded and required; the fold opens while one of the first three is empty and editable.
 - Home: an overdue or nearly due Pre-Audit line now says who acts next, naming the person in charge for a draft.
+
+## 26/12/2026 "No review points" and extension request heading (approved)
+- Audit jobs: at Manager review and Partner review, ticking "No review points" replaces the typed note. It is recorded as the review note with the reviewer and time. Tax job reviews are unchanged.
+- Home: a Partner sees pending Pre-Audit extension requests under their own heading (deadline, date asked for, request number, reason, link to decide). Such a job is not repeated under "waiting on you" unless its Pre-Audit also waits for approval.
