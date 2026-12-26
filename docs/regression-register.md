@@ -285,3 +285,10 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 ## 26/12/2026 Jobs summary by Manager / year end
 - Unit 463 passed; types, lint, build clean. Browser: both groupings, a figure opening the matching count (112), Manager does not see the summary.
 - Trial data has December year ends only. Database suite not rerun since the Partner checklist change; due before staff retest.
+
+## 26/12/2026 Full regression before staff retest (code at 4a35ca0)
+- Lint and types clean. Unit 463 passed. Build clean.
+- Database: 401 passed on an empty database. On the long-used test database one reminder test exceeds the 5 s limit (thousands of leftover rows); it passes with more time.
+- Migrations: fresh install (95) and upgrade of a copy from 93 applied; client, audit job and staff counts unchanged; no schema drift.
+- Browser: 14 main pages for each account that can log in, no server or script errors; locked, inactive and former accounts could not log in. A Partner approval from the Home checklist moved the job to Ready and removed the line.
+- Not tested: Windows office server, other-device access, 10-user load, the retest sheet with real staff.
