@@ -281,3 +281,7 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 ## 26/12/2026 Partner Home checklist
 - Unit 462 passed; database (home, counts, dashboard) 10 passed; lint, types, build clean. Full database suite last run before this change (401 passed).
 - Browser at 1366x768: counts shown, approval link opens the review screen, Manager Home unchanged. Not checked on screen: a line disappearing after approval.
+
+## 26/12/2026 Jobs summary by Manager / year end
+- Unit 463 passed; types, lint, build clean. Browser: both groupings, a figure opening the matching count (112), Manager does not see the summary.
+- Trial data has December year ends only. Database suite not rerun since the Partner checklist change; due before staff retest.

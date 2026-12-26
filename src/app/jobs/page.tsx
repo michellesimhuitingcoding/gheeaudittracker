@@ -6,6 +6,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { picLine } from "@/lib/clients/pic-line";
 import { stillOurClient } from "@/lib/clients/working";
+import { todayDate } from "@/lib/deadlines";
+import { todayInMyt } from "@/lib/format";
+import { backlogYears } from "@/lib/jobs/backlog";
+import { PORTFOLIO_LABELS, PORTFOLIO_SHOW, parseShow, portfolioFlags } from "@/lib/jobs/portfolio";
 import { SecretarialJobs } from "@/app/jobs/secretarial-jobs";
 import { BoardColumns, type BoardColumnData } from "@/app/jobs/board-columns";
 import { NoPermission } from "@/components/no-permission";
@@ -41,11 +45,75 @@ type RawSearch = Record<string, string | string[] | undefined>;
 const COLUMN_LABELS: Record<BoardColumnKey, string> = { NOT_STARTED: "Not started", ...STAGE_LABELS };
 const selectClass = "rounded-md border border-line bg-white px-3 py-2 text-sm text-navy";
 
-function boardHref(view: BoardView, managerId?: string, year?: number) {
+function boardHref(view: BoardView, managerId?: string, year?: number, group?: string, fye?: number) {
   const params = new URLSearchParams({ view });
+  if (group) params.set("group", group);
+  if (fye) params.set("fye", String(fye));
   if (managerId) params.set("managerId", managerId);
   if (year) params.set("year", String(year));
   return `/jobs?${params.toString()}`;
+}
+
+type PortfolioRow = { id: string; name: string; counts: number[]; href: string; selected: boolean };
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+// Who is carrying what, and who is stuck, by Manager or by company year end. Each figure opens those jobs below.
+function Portfolios({ rows, by, show, tabs }: { rows: PortfolioRow[]; by: "manager" | "yearend"; show?: string; tabs: { key: string; label: string; href: string }[] }) {
+  return (
+    <section aria-label="Summary" className="overflow-x-auto rounded-xl border border-line bg-white">
+      <nav aria-label="Group by" className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2 text-sm">
+        <span className="font-semibold text-navy">Group by:</span>
+        {tabs.map((tab) => (
+          <Link key={tab.key} href={tab.href} aria-current={by === tab.key ? "page" : undefined} className={`rounded-full border px-4 py-1.5 font-medium ${by === tab.key ? "border-navy bg-navy text-white" : "border-line bg-white text-navy hover:border-cobalt"}`}>
+            {tab.label}
+          </Link>
+        ))}
+      </nav>
+      <table className="w-full min-w-[40rem] text-left text-navy">
+        <thead>
+          <tr className="border-b border-line text-sm">
+            <th className="px-3 py-2">{by === "manager" ? "Manager" : "Company year end"}</th>
+            {PORTFOLIO_SHOW.map((key) => (
+              <th key={key} className="px-3 py-2">
+                {PORTFOLIO_LABELS[key]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.id} className={`border-b border-line last:border-0 ${row.selected ? "bg-readonly" : ""}`}>
+              <th scope="row" className="px-3 py-2 text-base font-semibold">
+                {row.name}
+              </th>
+              {row.counts.map((count, index) => {
+                const key = PORTFOLIO_SHOW[index];
+                const warn = count > 0 && (key === "stuck" || key === "overdue");
+                return (
+                  <td key={key} className="px-3 py-2">
+                    {count === 0 ? (
+                      <span className="text-navy/60">0</span>
+                    ) : (
+                      <Link
+                        href={`${row.href}&show=${key}`}
+                        aria-current={row.selected && show === key ? "true" : undefined}
+                        className={`inline-block min-w-12 rounded-md border px-3 py-1 text-center text-lg font-bold underline ${warn ? "border-red-700 bg-red-50 text-red-800" : "border-line text-cobalt"}`}
+                      >
+                        {warn ? "▲ " : ""}
+                        {count}
+                      </Link>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {by === "manager" && <p className="px-3 py-2 text-xs text-navy/80">A company with joint Managers is counted under each of them.</p>}
+    </section>
+  );
 }
 
 async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> }) {
@@ -74,12 +142,15 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
         period: { select: { endsOn: true } },
         stage: true,
         createdAt: true,
+        preAuditDeadline: true,
         despatchedAt: true,
         noDespatch: true,
         client: {
           select: {
             id: true,
             name: true,
+            fyeDay: true,
+            fyeMonth: true,
             closureCase: { where: { withdrawnAt: null }, select: { type: true, stage: true } },
             ownerId: true,
             managerId: true,
@@ -100,6 +171,10 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
   ]);
 
   const now = new Date();
+  // Older years still being audited, per company (the same backlog rule the company's page uses).
+  const byClient = new Map<string, typeof rows>();
+  for (const row of rows) byClient.set(row.clientId, [...(byClient.get(row.clientId) ?? []), row]);
+  const backlog = new Map([...byClient].map(([id, list]) => [id, backlogYears(list[0].client, list.map((row) => ({ year: row.year, endsOn: row.period?.endsOn.toISOString().slice(0, 10), stage: row.stage })), todayInMyt(now))]));
   const jobs = rows.map((row) => {
     const change = row.stageChanges[0];
     const checkIn = row.checkIns[0];
@@ -119,6 +194,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
       sourcedByViewer: row.client.ownerId === viewer.id,
       lastActivity: lastActivity([row.createdAt, checkIn?.createdAt, change?.at]) ?? row.createdAt,
       daysInStage: daysSince(stageSince, now),
+      flags: portfolioFlags({ stage: row.stage, daysInStage: daysSince(stageSince, now), preAuditDeadline: row.preAuditDeadline, year: row.year }, backlog.get(row.clientId) ?? [], todayDate(now)),
       updated: updatedLabel(touched.at, touched.by, now),
       view: {
         stage: row.stage,
@@ -136,7 +212,35 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
     return jobs.filter((job) => job.mine);
   };
   const years = [...new Set(scopeOf(view).map((job) => job.year))].sort((a, b) => b - a);
-  const shown = scopeOf(view).filter((job) => matchesBoardFilters(job.view, filters));
+  const show = parseShow(Array.isArray(raw.show) ? raw.show[0] : raw.show);
+  // Company year end month: a filter, and the other way to group the Partner's summary.
+  const fye = Number(raw.fye) >= 1 && Number(raw.fye) <= 12 ? Number(raw.fye) : undefined;
+  const group: "manager" | "yearend" = raw.group === "yearend" ? "yearend" : "manager";
+  const inYearEnd = (job: (typeof jobs)[number]) => !fye || job.client.fyeMonth === fye;
+  const shown = scopeOf(view).filter((job) => matchesBoardFilters(job.view, filters) && inYearEnd(job) && (!show || job.flags[show]));
+  // For the Partner: the load per Manager or per year end, counted from the same jobs as the board, so the numbers match what a click shows.
+  const countsOf = (list: typeof jobs) => PORTFOLIO_SHOW.map((key) => list.filter((job) => job.flags[key]).length);
+  const portfolios: PortfolioRow[] =
+    viewer.role !== "PARTNER"
+      ? []
+      : group === "manager"
+        ? managers
+            .map((manager) => ({
+              id: manager.id,
+              name: manager.name,
+              counts: countsOf(scopeOf(view).filter((job) => matchesBoardFilters(job.view, { ...filters, managerId: manager.id }))),
+              href: boardHref(view, manager.id, filters.year, group),
+              selected: filters.managerId === manager.id,
+            }))
+            .filter((row) => row.counts[0] > 0)
+            .sort((a, b) => b.counts[2] - a.counts[2] || b.counts[0] - a.counts[0] || a.name.localeCompare(b.name))
+        : MONTHS.map((name, index) => ({
+            id: String(index + 1),
+            name,
+            counts: countsOf(scopeOf(view).filter((job) => matchesBoardFilters(job.view, filters) && job.client.fyeMonth === index + 1)),
+            href: boardHref(view, filters.managerId, filters.year, group, index + 1),
+            selected: fye === index + 1,
+          })).filter((row) => row.counts[0] > 0);
   const columns = boardColumns(shown);
   const data: BoardColumnData[] = BOARD_COLUMNS.map((key) => ({
     key,
@@ -189,6 +293,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
 
       <form className="flex flex-wrap items-end gap-3 text-sm">
         <input type="hidden" name="view" value={view} />
+        <input type="hidden" name="group" value={group} />
         <label className="flex flex-col gap-1 text-navy">
           Manager
           <select name="managerId" defaultValue={filters.managerId ?? ""} className={selectClass}>
@@ -218,6 +323,25 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
           Clear
         </Link>
       </form>
+      {viewer.role === "PARTNER" && (
+        <Portfolios
+          rows={portfolios}
+          by={group}
+          show={show}
+          tabs={[
+            { key: "manager", label: "Manager", href: boardHref(view, undefined, filters.year, "manager") },
+            { key: "yearend", label: "Year end", href: boardHref(view, undefined, filters.year, "yearend") },
+          ]}
+        />
+      )}
+      {(show || fye) && (
+        <p className="text-sm font-semibold text-navy">
+          Showing only: {[fye ? `year end ${MONTHS[fye - 1]}` : "", show ? PORTFOLIO_LABELS[show] : ""].filter(Boolean).join(" · ")} ({shown.length}).{" "}
+          <Link href={boardHref(view, undefined, filters.year, group)} className="text-cobalt underline">
+            Show all
+          </Link>
+        </p>
+      )}
       <BoardColumns
         columns={data}
         canSelect={anyEditable}

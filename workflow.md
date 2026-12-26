@@ -963,3 +963,6 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 
 ## 26/12/2026 Partner Home checklist
 - Partners only: four large counts, then queues in order: Pre-Audit approvals, extension requests, Partner review, overdue, other work, over budget. A line disappears once the action is saved. Replaces "Your plan for today" and "Everything waiting on you" for Partners; alerts, despatch and budget folds stay. Other roles unchanged.
+
+## 26/12/2026 Jobs: summary for the Partner
+- Partners only, above the board: group by Manager or by company year end. Open, not started, stuck (same rule as the monitor), Pre-Audit overdue and backlog; each figure opens those jobs. Board and permissions unchanged.
