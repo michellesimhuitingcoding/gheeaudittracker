@@ -50,9 +50,9 @@ describe("client validation", () => {
     expect(client.incorporationDate?.toISOString()).toBe("2020-03-15T00:00:00.000Z");
   });
 
-  it("requires name, entity type, FYE, owner and a service", () => {
+  it("requires name, entity type, FYE and a service; \"Sourced by\" may be left empty", () => {
     const result = errors({ ...valid, name: " ", entityType: "", fyeDay: "", fyeMonth: "", ownerId: "", services: [] });
-    expect(Object.keys(result).sort()).toEqual(["entityType", "fyeDay", "fyeMonth", "name", "ownerId", "services"]);
+    expect(Object.keys(result).sort()).toEqual(["entityType", "fyeDay", "fyeMonth", "name", "services"]);
   });
 
   it("rejects an FYE day that does not exist in the month", () => {

@@ -957,3 +957,6 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 
 ## 26/12/2026 Request update on a Pre-Audit
 - On the job (Pre-Audit section) the client Partner, a signing partner or its Manager can ask the person in charge why it has not moved. Once a day per job; in the audit log; no stage or approval change; nothing automatic. Answers go in internal notes.
+
+## 26/12/2026 Portfolio monitor filters and counts
+- Financial year, period and person in charge stay in view; other filters are under "More filters" with a count of those on, plus "Clear filters". Counts are larger; overdue is marked by colour, shape and word.

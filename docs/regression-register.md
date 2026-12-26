@@ -271,3 +271,9 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Unit 461 and database 399 passed; lint, types, build clean. No migration.
 - Browser: Junior saved the marked checklist and it reloaded; Partner sees the summary at 1366x768. One expectation in monitor.test.ts changed for the no-form case.
 - Not yet tested: Manager send and Partner approve on screen with checklist data; SSM extension date on screen.
+
+## 26/12/2026 Consolidated refinements, second batch
+- Sourced-by optional (migration 20270301000000), several documents per save, Request update, Monitor filters.
+- Unit 461 and database 401 passed; lint, types, build clean. Browser checks passed for monitor filters, Request update, multi-document save and the empty Sourced-by option.
+- One unit expectation changed because Sourced-by is no longer required (approved).
+- Not tested: Windows office server, other-device access, 10-user run.

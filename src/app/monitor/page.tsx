@@ -258,6 +258,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
     notRecorded: rows.filter((row) => row.engagement.overall === "NOT_RECORDED").length,
   };
 
+  const moreOn = [fq, fye, detail.stage, detail.preaudit, detail.form, detail.secretarial].filter(Boolean).length;
   return (
     <div className="flex flex-col gap-6">
       <nav className="flex flex-wrap items-center gap-2 text-sm" aria-label="Monitor filters">
@@ -265,11 +266,16 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
           <Link
             key={key}
             href={href(key)}
-            className={`rounded-full border px-4 py-1.5 font-medium ${
-              filter === key ? "border-navy bg-navy text-white" : "border-line bg-white text-navy hover:border-cobalt"
+            // Large figures; overdue carries a colour, a shape and the word, so it does not rely on colour alone.
+            className={`flex min-w-36 flex-col rounded-lg border-2 px-4 py-2 font-medium ${
+              filter === key ? "border-navy bg-navy text-white" : key === "overdue" && count(key) > 0 ? "border-red-700 bg-red-50 text-red-800" : "border-line bg-white text-navy hover:border-cobalt"
             }`}
           >
-            {MONITOR_FILTER_LABELS[key]} · {count(key)}
+            <span className="text-2xl font-bold leading-tight">
+              {key === "overdue" && count(key) > 0 ? "▲ " : ""}
+              {count(key)}
+            </span>
+            <span className="text-base">{MONITOR_FILTER_LABELS[key]}</span>
           </Link>
         ))}
       </nav>
@@ -309,27 +315,6 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
           </select>
         </label>
         <label className="flex flex-col gap-1 text-navy">
-          Year-end quarter
-          <select name="fq" defaultValue={fq ? String(fq) : ""} className={`${inputClass} !w-44`}>
-            <option value="">All quarters</option>
-            <option value="1">January – March</option>
-            <option value="2">April – June</option>
-            <option value="3">July – September</option>
-            <option value="4">October – December</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-navy">
-          Company year end
-          <select name="fye" defaultValue={fye ? String(fye) : ""} className={`${inputClass} !w-44`}>
-            <option value="">All year ends</option>
-            {fyeOptions.map((month) => (
-              <option key={month} value={month}>
-                {FYE_MONTHS[month - 1]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-navy">
           Financial period (year end)
           <select name="period" defaultValue={detail.period} className={`${inputClass} !w-44`}>
             <option value="">All periods</option>
@@ -338,50 +323,6 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
                 {end.split("-").reverse().join("/")}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-navy">
-          Audit stage
-          <select name="stage" defaultValue={detail.stage} className={`${inputClass} !w-44`}>
-            <option value="">Any stage</option>
-            <option value={STAGE_COMPLETED}>Completed (archived)</option>
-            <option value={STAGE_NOT_OPENED}>Not opened</option>
-            {stageOptions.map((stage) => (
-              <option key={stage} value={stage}>
-                {stageLabel(stage as Parameters<typeof stageLabel>[0])}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-navy">
-          Pre-Audit
-          <select name="preaudit" defaultValue={detail.preaudit} className={`${inputClass} !w-44`}>
-            <option value="">Any</option>
-            <option value="NONE">Not started</option>
-            <option value="DRAFT">Being prepared</option>
-            <option value="SUBMITTED">Waiting for Manager</option>
-            <option value="SENT_TO_PARTNER">Waiting for Partner</option>
-            <option value="APPROVED">Approved</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-navy">
-          Tax form
-          <select name="form" defaultValue={detail.form} className={`${inputClass} !w-44`}>
-            <option value="">All forms</option>
-            {formOptions.map((form) => (
-              <option key={form} value={form}>
-                {TAX_FORM_LABELS[form as keyof typeof TAX_FORM_LABELS] ?? form}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-navy">
-          Secretarial
-          <select name="secretarial" defaultValue={detail.secretarial} className={`${inputClass} !w-52`}>
-            <option value="">Any</option>
-            <option value="ack_pending">Report not acknowledged</option>
-            <option value="mbrs_pending">MBRS not submitted</option>
-            <option value="mbrs_done">MBRS submitted</option>
           </select>
         </label>
         <label className="flex flex-col gap-1 text-navy">
@@ -395,9 +336,83 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
             ))}
           </select>
         </label>
+        {/* The less used filters are folded away; they still apply while closed, and the count says how many are on. */}
+        <details className="basis-full">
+          <summary className="cursor-pointer font-semibold text-cobalt">More filters{moreOn > 0 ? ` (${moreOn} on)` : ""}</summary>
+          <div className="mt-2 flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-navy">
+            Year-end quarter
+            <select name="fq" defaultValue={fq ? String(fq) : ""} className={`${inputClass} !w-44`}>
+              <option value="">All quarters</option>
+              <option value="1">January – March</option>
+              <option value="2">April – June</option>
+              <option value="3">July – September</option>
+              <option value="4">October – December</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-navy">
+            Company year end
+            <select name="fye" defaultValue={fye ? String(fye) : ""} className={`${inputClass} !w-44`}>
+              <option value="">All year ends</option>
+              {fyeOptions.map((month) => (
+                <option key={month} value={month}>
+                  {FYE_MONTHS[month - 1]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-navy">
+            Audit stage
+            <select name="stage" defaultValue={detail.stage} className={`${inputClass} !w-44`}>
+              <option value="">Any stage</option>
+              <option value={STAGE_COMPLETED}>Completed (archived)</option>
+              <option value={STAGE_NOT_OPENED}>Not opened</option>
+              {stageOptions.map((stage) => (
+                <option key={stage} value={stage}>
+                  {stageLabel(stage as Parameters<typeof stageLabel>[0])}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-navy">
+            Pre-Audit
+            <select name="preaudit" defaultValue={detail.preaudit} className={`${inputClass} !w-44`}>
+              <option value="">Any</option>
+              <option value="NONE">Not started</option>
+              <option value="DRAFT">Being prepared</option>
+              <option value="SUBMITTED">Waiting for Manager</option>
+              <option value="SENT_TO_PARTNER">Waiting for Partner</option>
+              <option value="APPROVED">Approved</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-navy">
+            Tax form
+            <select name="form" defaultValue={detail.form} className={`${inputClass} !w-44`}>
+              <option value="">All forms</option>
+              {formOptions.map((form) => (
+                <option key={form} value={form}>
+                  {TAX_FORM_LABELS[form as keyof typeof TAX_FORM_LABELS] ?? form}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-navy">
+            Secretarial
+            <select name="secretarial" defaultValue={detail.secretarial} className={`${inputClass} !w-52`}>
+              <option value="">Any</option>
+              <option value="ack_pending">Report not acknowledged</option>
+              <option value="mbrs_pending">MBRS not submitted</option>
+              <option value="mbrs_done">MBRS submitted</option>
+            </select>
+          </label>
+          </div>
+        </details>
         <button type="submit" className={secondaryButtonClass}>
           Apply
         </button>
+        <Link href={`/monitor?filter=${filter}${ownOnly ? "&own=1" : ""}${detail.service !== "all" ? `&service=${detail.service}` : ""}`} className="py-2 font-semibold text-cobalt underline">
+          Clear filters
+        </Link>
       </form>
 
       <section aria-label="Totals" className="rounded-lg border border-line bg-white p-3 text-sm text-navy">
