@@ -301,7 +301,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           <Detail label="TIN" value={client.tin} />
           <Detail label="FYE" value={formatFye(client.fyeDay, client.fyeMonth)} />
           <Detail label="Incorporation date" value={dateOnly(client.incorporationDate)} />
-          <Detail label="Sourced by" value={client.owner.name} />
+          <Detail label="Sourced by" value={client.owner?.name ?? "Not recorded"} />
           <Detail label="Manager" value={client.manager?.name} />
           <Detail label="Partner" value={client.partner?.name} />
           <Detail label="Person in charge" value={client.senior?.name} />

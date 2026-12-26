@@ -129,6 +129,15 @@ describe("clients (database)", () => {
     expect((await db.client.findUniqueOrThrow({ where: { id } })).investmentHolding).toBeNull();
   });
 
+  it("accepts an unknown source without inventing one, and only the usual roles may fill it in later", async () => {
+    const { id, input } = await newClient({ ownerId: "" });
+    expect((await db.client.findUniqueOrThrow({ where: { id } })).ownerId).toBeNull();
+    expect(await updateClient(manager, id, { ...input, ownerId: manager.id })).toMatchObject({ ok: false, fieldErrors: { ownerId: [expect.stringContaining("locked")] } });
+    expect((await db.client.findUniqueOrThrow({ where: { id } })).ownerId).toBeNull();
+    expect(await updateClient(admin, id, { ...input, ownerId: junior.id })).toMatchObject({ ok: true });
+    expect((await db.client.findUniqueOrThrow({ where: { id } })).ownerId).toBe(junior.id);
+  });
+
   it("lets a Junior be recorded as the source", async () => {
     expect(await createClient(intake, clientInput({ ownerId: junior.id }))).toMatchObject({ ok: true });
   });

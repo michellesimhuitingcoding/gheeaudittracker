@@ -42,7 +42,7 @@ const jobSelect = {
 type Job = Prisma.AuditJobGetPayload<{ select: typeof jobSelect }>;
 // Who is on the client, as much as the permission checks need.
 type Client = {
-  ownerId: string;
+  ownerId: string | null;
   managerId: string | null;
   jointManagers?: { staffId: string }[];
   partnerId: string | null;

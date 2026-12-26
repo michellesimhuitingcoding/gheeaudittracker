@@ -232,8 +232,8 @@ model Client {
   fyeMonth          Int
   incorporationDate DateTime?     @db.Date
   // "Sourced by" — a Manager or Partner, locked after intake.
-  ownerId           String
-  owner             Staff         @relation("ClientOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  ownerId           String?
+  owner             Staff?        @relation("ClientOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   managerId         String?
   manager           Staff?        @relation("ClientManager", fields: [managerId], references: [id], onDelete: Restrict)
   partnerId         String?

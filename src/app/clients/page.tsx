@@ -191,7 +191,7 @@ async function ClientList({ searchParams }: { searchParams: Promise<RawSearch> }
       manager: managerLabel(client.manager?.name, client.jointManagers),
       partner: client.partner?.name ?? null,
       senior: client.senior?.name ?? null,
-      sourcedBy: client.owner.name,
+      sourcedBy: client.owner?.name ?? "Not recorded",
       assigned: client.assignedStaff.map((row) => row.staff.name).filter((name) => name !== client.senior?.name),
       services: client.services.map((service) => SERVICE_LABELS[service]).join(", "),
       payment: { label: PAYMENT_STATUS_LABELS[client.paymentStatus], tone: paymentTone(client.paymentStatus) },

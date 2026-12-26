@@ -47,7 +47,7 @@ export const SECRETARIAL_HEADS_UP_STAGES: readonly AuditStage[] = ["PARTNER_REVI
 export const seesCompanyWork = (viewer: Viewer): boolean => !isSecretarialRole(viewer.role);
 
 type Viewer = { id: string; role: Role };
-type ClientPeople = { ownerId: string; managerId: string | null; partnerId: string | null; jointManagerIds?: string[] };
+type ClientPeople = { ownerId: string | null; managerId: string | null; partnerId: string | null; jointManagerIds?: string[] };
 type ClientTeam = ClientPeople & { seniorId: string | null; assignedStaffIds: string[] };
 
 const isOnTeam = (viewer: Viewer, client: ClientTeam) =>

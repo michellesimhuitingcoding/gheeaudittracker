@@ -35,7 +35,7 @@ export type WorkloadJob = {
   // For an audit at Pre-audit: where the Pre-Audit is and who acts next.
   preAuditText?: string;
   daysInStage: number;
-  ownerId: string;
+  ownerId: string | null;
   managerId: string | null;
   // Joint Managers handle the company too. Each sees it in their own list; firm totals count it once.
   jointManagerIds?: string[];

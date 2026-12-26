@@ -947,3 +947,7 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 - Pre-Audit: summary at the top (annual sales by existing permission, six marked account items, deadline, SSM accounts and Form C due dates, display only). Manager marked checklist added as optional fields on the Documents screen; it blocks nothing and stores no tax amounts.
 - A job at Pre-audit with no Pre-Audit form now waits on the team, not the Partner.
 - Status check: no application path moves an audit past Pre-audit without approval; the reported cases are seeded test data.
+
+## 26/12/2026 "Sourced by" may be Not recorded (approved, sandbox)
+- Migration 20270301000000_sourced_by_optional drops NOT NULL on Client.ownerId. Existing values unchanged. Editing authority unchanged. An empty value gives nobody extra access.
+- Not applied to the Windows trial database: needs separate approval.

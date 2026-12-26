@@ -4,7 +4,7 @@ import { MANAGER_ROLES, OPERATIONAL_ROLES, isManagerRole, AUDIT_ADMINISTRATIVE_R
 
 type Viewer = { id: string; role: Role };
 type ClientTeam = {
-  ownerId: string;
+  ownerId: string | null;
   managerId: string | null;
   jointManagerIds?: string[];
   partnerId: string | null;

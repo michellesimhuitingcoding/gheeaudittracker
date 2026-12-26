@@ -584,9 +584,13 @@ async function createFormEJobs(tx: Tx, year: number, only: { clientId?: string; 
   });
   const have = new Set(existing.map((row) => row.clientId));
   let created = 0;
+  // Who the job is recorded as opened by when the company has no Manager, "Sourced by" or Partner: the statutory job is still opened.
+  const fallback = await tx.staff.findFirst({ where: { role: "MASTER_ADMIN", active: true }, orderBy: { createdAt: "asc" }, select: { id: true } });
   for (const client of clients) {
     if (have.has(client.id) || !formEApplies(client)) continue;
-    await insertJob(tx, { id: only.createdById ?? client.managerId ?? client.ownerId }, client, "FORM_E", year, "");
+    const openedBy = only.createdById ?? client.managerId ?? client.ownerId ?? client.partnerId ?? fallback?.id;
+    if (!openedBy) continue;
+    await insertJob(tx, { id: openedBy }, client, "FORM_E", year, "");
     created += 1;
   }
   return created;

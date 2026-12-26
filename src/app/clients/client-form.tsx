@@ -34,7 +34,7 @@ export type ClientFormValues = {
   fyeDay: number;
   fyeMonth: number;
   incorporationDate: string | null;
-  ownerId: string;
+  ownerId: string | null;
   managerId: string | null;
   partnerId: string | null;
   seniorId: string | null;
@@ -229,7 +229,7 @@ export function ClientForm({
                 ["Secretarial", nameOf(values?.secretarialId, people.secretarials)],
                 ["Assisting staff", assistants.join(", ") || "—"],
                 ...(olderJobStaff.length > 0 ? [["Still working an older job", olderJobStaff.join(", ")]] : []),
-                ["Sourced by", nameOf(values?.ownerId, people.owners)],
+                ["Sourced by", values?.ownerId ? nameOf(values.ownerId, people.owners) : "Not recorded"],
               ].map(([label, name]) => (
                 <div key={label} className="flex flex-col">
                   <dt className="text-xs text-navy/80">{label}</dt>
@@ -248,20 +248,17 @@ export function ClientForm({
           <select
             name="ownerId"
             defaultValue={values?.ownerId ?? ""}
-            required
             disabled={ownerLocked}
             className={inputClass}
           >
-            <option value="" disabled>
-              Choose a staff member
-            </option>
+            <option value="">Not recorded</option>
             {people.owners.map((person) => (
               <option key={person.id} value={person.id}>
                 {optionLabel(person)}
               </option>
             ))}
           </select>
-          {ownerLocked && values && <input type="hidden" name="ownerId" value={values.ownerId} />}
+          {ownerLocked && values && <input type="hidden" name="ownerId" value={values.ownerId ?? ""} />}
           {ownerLocked && <span className="text-xs text-navy/80">Locked after intake. Ask Admin to change it.</span>}
           <FieldError state={state} name="ownerId" />
         </label>

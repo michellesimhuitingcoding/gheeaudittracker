@@ -46,7 +46,8 @@ export const clientSchema = z
       .min(1, { error: "Choose the FYE month." })
       .max(12),
     incorporationDate: optionalDate("incorporation date"),
-    ownerId: z.string({ error: "Choose who sourced this client." }).min(1, { error: "Choose who sourced this client." }),
+    // May be left empty: recorded as "Not recorded", never guessed.
+    ownerId: optionalId,
     managerId: optionalId,
     partnerId: optionalId,
     seniorId: optionalId,

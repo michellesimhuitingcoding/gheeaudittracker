@@ -131,7 +131,7 @@ async function checkPeople(
   tx: Tx,
   input: ClientInput,
   before?: {
-    ownerId: string;
+    ownerId: string | null;
     managerId: string | null;
     partnerId: string | null;
     seniorId: string | null;
@@ -172,7 +172,7 @@ async function checkPeople(
     return Boolean(member && member.active && roles.includes(member.role));
   };
 
-  if (input.ownerId !== before?.ownerId && !isActive(input.ownerId, Object.values(Role))) {
+  if (input.ownerId && input.ownerId !== before?.ownerId && !isActive(input.ownerId, Object.values(Role))) {
     errors.ownerId = ["Sourced by must be an active staff member."];
   }
   if (input.managerId && input.managerId !== before?.managerId && !isActive(input.managerId, MANAGER_ROLES)) {

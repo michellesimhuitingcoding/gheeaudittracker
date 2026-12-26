@@ -21,7 +21,7 @@ async function peopleWithRoles(roles: readonly Role[], include: (string | null |
 // Choices for the client form; current values stay listed even if that person
 // has since left or changed role.
 export async function clientPeopleOptions(current?: {
-  ownerId: string;
+  ownerId: string | null;
   managerId: string | null;
   partnerId: string | null;
   seniorId: string | null;

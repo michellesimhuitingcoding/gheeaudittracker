@@ -47,7 +47,7 @@ function DrawerActions({
     id: string;
     entityType: string;
     services: string[];
-    ownerId: string;
+    ownerId: string | null;
     managerId: string | null;
     partnerId: string | null;
     seniorId: string | null;
@@ -324,7 +324,7 @@ export async function ClientDrawer({
         <section className="flex flex-col gap-3">
           <h3 className="text-sm font-semibold uppercase tracking-wider text-navy/80">Team</h3>
           <dl className="grid grid-cols-2 gap-4">
-            <Detail label="Sourced by" value={client.owner.name} />
+            <Detail label="Sourced by" value={client.owner?.name ?? "Not recorded"} />
             <Detail label="Manager" value={client.manager?.name} />
             <Detail label="Joint Manager" value={client.jointManagers.map((row) => row.staff.name).join(", ")} />
             <Detail label="Partner" value={client.partner?.name} />
