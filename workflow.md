@@ -939,3 +939,6 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 ## 26/12/2026 "No review points" and extension request heading (approved)
 - Audit jobs: at Manager review and Partner review, ticking "No review points" replaces the typed note. It is recorded as the review note with the reviewer and time. Tax job reviews are unchanged.
 - Home: a Partner sees pending Pre-Audit extension requests under their own heading (deadline, date asked for, request number, reason, link to decide). Such a job is not repeated under "waiting on you" unless its Pre-Audit also waits for approval.
+
+## 26/12/2026 "No review points" on tax reviews (approved)
+- Tax jobs at Manager review and Partner review now offer the same tick as audit jobs. This replaces the earlier note that tax reviews were unchanged.

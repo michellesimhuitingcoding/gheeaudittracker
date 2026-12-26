@@ -262,3 +262,7 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 ## 26/12/2026 No review points and extension requests
 - Unit 459 passed; full database suite 399 passed; lint, types, build clean. No migration.
 - Browser: Partner sees the extension heading and Decide opens the decision; the tick moved a Partner review to Clear review and recorded "No review points".
+
+## 26/12/2026 No review points on tax reviews
+- Unit 459 passed; database (tax, jobs) 74 passed; lint, types, build clean. Full database suite not rerun for this step.
+- Browser: a Manager review on a Form C job cleared with the tick and recorded "No review points".

@@ -64,6 +64,8 @@ export const taxStageChangeSchema = z.object({
     .max(2000, { error: "Review note is too long." })
     .optional()
     .transform((value) => (value ? value : null)),
+  // A reviewer with nothing to raise ticks this instead of typing a note.
+  noReviewPoints: z.string().optional().transform((value) => value === "on"),
   // A Master Admin moving the job for the staff who normally would says why.
   // Enterprise and sole proprietor Form B: the preparer confirms the figures were reconciled to the books when handing over for review.
   reconciled: z.string().optional().transform((value) => value === "on" || value === "true"),
@@ -126,6 +128,7 @@ export const taxStageFormValues = (formData: FormData) => ({
   hours: text(formData, "hours"),
   nextAction: text(formData, "nextAction"),
   reviewNote: text(formData, "reviewNote"),
+  noReviewPoints: text(formData, "noReviewPoints"),
   rescueReason: text(formData, "rescueReason"),
   reconciled: text(formData, "reconciled"),
   submittedOn: text(formData, "submittedOn"),

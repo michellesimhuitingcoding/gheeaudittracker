@@ -1,3 +1,4 @@
+import { NO_REVIEW_POINTS } from "@/lib/jobs/stages";
 import { z } from "zod";
 import { scopeJob } from "@/lib/periods/on-job";
 import { Prisma } from "@/generated/prisma/client";
@@ -390,8 +391,9 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
     const rescueReason = rescue ? rescueReasonSchema.safeParse(change.rescueReason) : null;
     if (rescue && rescueReason && !rescueReason.success) return { ok: false, fieldErrors: { rescueReason: [rescueReason.error.issues[0].message] } };
     const rescueText = rescueReason?.success ? rescueReason.data : undefined;
-    if (needsTaxReviewNote(job.stage) && !change.reviewNote) {
-      return { ok: false, fieldErrors: { reviewNote: ["A review note is required to complete a review stage."] } };
+    const reviewNote = change.reviewNote ?? (needsTaxReviewNote(job.stage) && change.noReviewPoints ? NO_REVIEW_POINTS : null);
+    if (needsTaxReviewNote(job.stage) && !reviewNote) {
+      return { ok: false, fieldErrors: { reviewNote: ["Write a review note, or tick No review points."] } };
     }
 
     const stageName = (stage: typeof check.to) => taxStageName(stage, job.form, job.client.entityType);
@@ -414,7 +416,7 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
         progressNote,
         hours: change.hours,
         nextAction,
-        reviewNote: change.reviewNote,
+        reviewNote,
       },
     });
     await tx.taxJob.update({
@@ -452,7 +454,7 @@ async function applyTaxStageMove(actor: Actor, jobId: string, change: TaxStageCh
         hours: change.hours,
         progressNote,
         nextAction,
-        ...(change.reviewNote ? { reviewNote: change.reviewNote } : {}),
+        ...(reviewNote ? { reviewNote } : {}),
         ...(rescueText ? { masterAdminRescue: rescueText } : {}),
         ...(submittedOn ? { submittedOn } : {}),
       },

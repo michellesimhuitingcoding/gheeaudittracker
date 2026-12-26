@@ -111,6 +111,9 @@ const MOVES_FROM: Record<AuditStage | "START", { roles: readonly Role[]; label: 
 
 const MASTER_ADMIN_MOVES: readonly (AuditStage | null)[] = [null, "DOCUMENTS_RECEIVED", "READY", "IN_PROGRESS", "CLEAR_REVIEW"];
 
+// Recorded as the review note when a reviewer ticks that there is nothing to raise (audit and tax).
+export const NO_REVIEW_POINTS = "No review points";
+
 // WORKFLOW.md §7: completing a review stage needs a review note.
 export function needsReviewNote(current: AuditStage | null): boolean {
   return current === "MANAGER_REVIEW" || current === "PARTNER_REVIEW";

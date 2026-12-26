@@ -136,7 +136,9 @@ describe("tax jobs (database)", () => {
     expect(await move(manager, job.id, "MANAGER_REVIEW", { reviewNote: "Checked" })).toMatchObject({ ok: true });
     expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage).toBe("PARTNER_REVIEW");
     expect(await move(manager, job.id, "PARTNER_REVIEW", { reviewNote: "x" })).toMatchObject({ ok: false });
-    expect(await move(partner, job.id, "PARTNER_REVIEW", { reviewNote: "Signed off" })).toMatchObject({ ok: true });
+    // Nothing to raise: the tick is recorded as the review note, under the Partner's name.
+    expect(await move(partner, job.id, "PARTNER_REVIEW", { noReviewPoints: "on" })).toMatchObject({ ok: true });
+    expect(await db.taxStageChange.findFirstOrThrow({ where: { jobId: job.id, fromStage: "PARTNER_REVIEW" } })).toMatchObject({ byId: partner.id, reviewNote: "No review points" });
     expect((await db.taxJob.findUniqueOrThrow({ where: { id: job.id } })).stage).toBe("FINALISATION");
     expect(await move(junior, job.id, "PREPARING")).toMatchObject({ ok: false }); // stale
     expect(await move(junior, job.id, "FINALISATION")).toMatchObject({ ok: false });

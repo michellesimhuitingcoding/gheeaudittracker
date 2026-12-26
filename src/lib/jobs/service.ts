@@ -15,7 +15,7 @@ import { countFlags } from "@/lib/counts/service";
 import { saveTeam, teamProblem, teamSchema } from "@/lib/clients/team";
 import type { FormState } from "@/lib/form-state";
 import { createJobSchema, stageChangeSchema } from "@/lib/jobs/schema";
-import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, canDoClosingStep, isClosingRescue, checkStageMove, isStageRescue, closingStepDone, needsReviewNote, stageLabel } from "@/lib/jobs/stages";
+import { CLOSING_STEPS, CLOSING_STEP_LABELS, CLOSING_STEP_ROLES, type ClosingStep, canDoClosingStep, isClosingRescue, checkStageMove, isStageRescue, closingStepDone, needsReviewNote, stageLabel, NO_REVIEW_POINTS } from "@/lib/jobs/stages";
 import type { JobPeople } from "@/lib/notifications/rules";
 import { recordWork } from "@/lib/checkin/auto";
 import { ensurePeriod } from "@/lib/periods/service";
@@ -64,8 +64,6 @@ export function isAuditable(client: { entityType: string; services: string[] }):
 // A manual opening may adopt a saved plan for the period it opens: `prepare` returns the input to open with (the plan's team when the
 // Manager chose none), `done` marks the plan used in the same transaction. Rollover has its own path and does not use this.
 export type PlanAdopter = { prepare: (tx: Prisma.TransactionClient, input: unknown) => Promise<unknown>; done: (tx: Prisma.TransactionClient, result: Result) => Promise<void> };
-
-const NO_REVIEW_POINTS = "No review points";
 
 export async function createAuditJob(actor: Actor, clientId: string, input: unknown, adopter?: PlanAdopter): Promise<Result> {
   const parsed = createJobSchema.safeParse(input);

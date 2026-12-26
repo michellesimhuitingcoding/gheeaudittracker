@@ -399,6 +399,7 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             fromStage={job.stage}
             toLabel={label(move.to)}
             needsReviewNote={needsTaxReviewNote(job.stage)}
+            allowNoPoints
             submission={move.to === "FILED" ? { today } : undefined}
             rescue={isTaxStageRescue(viewer.role, job.stage)}
             reconcile={needsPrepReconciliation(job.form, job.client.entityType, job.stage)}
