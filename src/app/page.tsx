@@ -11,9 +11,12 @@ import { Notices } from "@/app/notices";
 import { TimesheetReminder } from "@/app/timesheet-reminder";
 import { WaitingList } from "@/app/waiting-list";
 import { despatchWaitingOn } from "@/lib/home/despatch-waiting";
+import { PartnerChecklist } from "@/app/partner-checklist";
 import { PageShell } from "@/components/page-shell";
 import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
+import { todayDate } from "@/lib/deadlines";
+import { partnerQueues } from "@/lib/home/partner";
 import { festiveFor } from "@/lib/home/festive";
 import { todayInMyt } from "@/lib/format";
 import { dayPlanFor } from "@/lib/home/plan-service";
@@ -46,20 +49,31 @@ async function Home({ searchParams }: { searchParams: Promise<RawSearch> }) {
   ]);
   const festive = festiveFor(holidays.map((holiday) => ({ date: holiday.date.toISOString().slice(0, 10), name: holiday.name })), today);
   const leader = isLeadershipRole(staff.role);
+  const queues = staff.role === "PARTNER" ? partnerQueues({ today: todayDate(), waiting: plan.waiting, overdue: plan.overdueList, overBudget: plan.overBudgetList }) : null;
+  // The header counts what the screen below lists.
+  const todo = queues ? queues.reduce((sum, queue) => sum + queue.rows.length, plan.extensions.length) : plan.lines.length;
 
   return (
     <div className="flex flex-col gap-6">
-      <HomeHeader viewer={staff} todo={plan.lines.length} festive={festive} />
+      <HomeHeader viewer={staff} todo={todo} festive={festive} />
       <Notices viewer={staff} />
-      <ExtensionRequestList items={plan.extensions} />
-      <DayPlan plan={plan} />
+      {queues ? (
+        <>
+          <PartnerChecklist queues={queues} extensions={plan.extensions.length} extensionList={<ExtensionRequestList items={plan.extensions} />} />
+        </>
+      ) : (
+        <>
+          <ExtensionRequestList items={plan.extensions} />
+          <DayPlan plan={plan} />
+        </>
+      )}
       <div className="flex flex-col gap-3">
         <TimesheetReminder viewer={staff} />
         <MorningBriefing viewer={staff} />
         <Fold title={`Alerts: ${plan.actionAlerts} need your action · ${plan.updates} to read`}>
           <HomeAlerts viewer={staff} />
         </Fold>
-        {plan.waiting.length > 0 && (
+        {staff.role !== "PARTNER" && plan.waiting.length > 0 && (
           <Fold title={`Everything waiting on you (${plan.waiting.length})`}>
             <WaitingList items={plan.waiting} />
           </Fold>

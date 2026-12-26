@@ -27,13 +27,13 @@ export async function despatchWaitingOn(viewer: { id: string }, now = new Date()
   for (const job of audits) {
     const finishedAt = job.stageChanges[0]?.at ?? job.createdAt;
     if (!despatchPending({ kind: "audit", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt })) continue;
-    items.push({ key: `da-${job.id}`, href: `/jobs/${job.id}#despatch`, clientName: job.client.name, what: `Audit ${fyLabel(job, ambiguous)}`, stage: "Despatch not done", days: daysSince(finishedAt, now) });
+    items.push({ key: `da-${job.id}`, href: `/jobs/${job.id}#despatch`, clientName: job.client.name, what: `Audit ${fyLabel(job, ambiguous)}`, stage: "Despatch not done", days: daysSince(finishedAt, now), queue: "other", periodEnd: null, due: null });
   }
   for (const job of taxes) {
     const finishedAt = job.stageChanges[0]?.at ?? job.createdAt;
     if (!despatchPending({ kind: "tax", stage: job.stage, despatchedAt: job.despatchedAt, noDespatch: job.noDespatch, finishedAt })) continue;
     const what = job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : `${TAX_FORM_LABELS[job.form]} ${job.periodEnd.getUTCFullYear()}`;
-    items.push({ key: `dt-${job.id}`, href: `/tax-jobs/${job.id}#${job.stage === "DESPATCH" ? "action" : "despatch"}`, clientName: job.client.name, what, stage: "Despatch not done", days: daysSince(finishedAt, now) });
+    items.push({ key: `dt-${job.id}`, href: `/tax-jobs/${job.id}#${job.stage === "DESPATCH" ? "action" : "despatch"}`, clientName: job.client.name, what, stage: "Despatch not done", days: daysSince(finishedAt, now), queue: "other", periodEnd: null, due: null });
   }
   return items.sort((a, b) => b.days - a.days);
 }

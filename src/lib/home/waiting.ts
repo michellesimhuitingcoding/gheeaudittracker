@@ -17,6 +17,10 @@ export type WaitingItem = {
   what: string;
   stage: string;
   days: number;
+  // For the Partner's checklist: which decision this is, the financial year end, and a Pre-Audit deadline.
+  queue: "preaudit" | "review" | "other";
+  periodEnd: Date | null;
+  due: Date | null;
 };
 
 const teamSelect = {
@@ -77,6 +81,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
         stage: true,
         createdAt: true,
         preAuditDelegatedAt: true,
+        preAuditDeadline: true,
         periodId: true,
         preAudit: { select: { state: true, currentNumber: true, delegatedToId: true, delegatedVersion: true } },
         printedAt: true,
@@ -114,6 +119,9 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
       what: `Audit ${fyLabel(job, ambiguous)}`,
       stage: job.stage === "PRE_AUDIT" && job.preAudit ? `${stageLabel(job.stage)}: ${PRE_AUDIT_STATE_LABELS[job.preAudit.state].toLowerCase()}` : stageLabel(job.stage),
       days: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now),
+      queue: job.stage === "PRE_AUDIT" && job.preAudit?.state === "SENT_TO_PARTNER" ? "preaudit" : job.stage === "PARTNER_REVIEW" ? "review" : "other",
+      periodEnd: job.period?.endsOn ?? null,
+      due: job.stage === "PRE_AUDIT" ? job.preAuditDeadline : null,
     });
   }
   for (const job of taxJobs) {
@@ -126,6 +134,9 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
       what: job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : `${TAX_FORM_LABELS[job.form]} ${job.periodEnd.getUTCFullYear()}`,
       stage: taxStageName(job.stage, job.form, job.client.entityType),
       days: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now),
+      queue: job.stage === "PARTNER_REVIEW" ? "review" : "other",
+      periodEnd: job.periodEnd,
+      due: null,
     });
   }
   // Secretarial: printed reports still to acknowledge, or with the MBRS still to submit. These stay on the
@@ -150,6 +161,9 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
         what: `Audit ${fyLabel(job, ambiguous)}`,
         stage: pendingSecretarialSteps(job).map((step) => SECRETARIAL_STEP_LABELS[step].todo).join("; "),
         days: daysSince(job.printedAt!, now),
+        queue: "other",
+        periodEnd: job.period?.endsOn ?? null,
+        due: null,
       });
     }
   }

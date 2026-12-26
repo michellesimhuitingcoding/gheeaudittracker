@@ -3,7 +3,7 @@ import { buildPlan, type PlanInput } from "@/lib/home/plan";
 
 const today = new Date("2026-12-18T00:00:00Z");
 const base: PlanInput = { today, overdue: [], soon: [], waiting: [], toOpen: 0, actionAlerts: 0, countPlans: [] };
-const waiting = (key: string, days: number) => ({ key, href: `/jobs/${key}`, clientName: `Co ${key}`, what: "Audit FY 2026", stage: "In progress", days });
+const waiting = (key: string, days: number) => ({ key, href: `/jobs/${key}`, clientName: `Co ${key}`, what: "Audit FY 2026", stage: "In progress", days, queue: "other" as const, periodEnd: null, due: null });
 
 describe("the day's plan", () => {
   it("is empty when nothing is planned", () => {

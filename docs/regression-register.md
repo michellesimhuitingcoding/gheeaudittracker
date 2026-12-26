@@ -277,3 +277,7 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Unit 461 and database 401 passed; lint, types, build clean. Browser checks passed for monitor filters, Request update, multi-document save and the empty Sourced-by option.
 - One unit expectation changed because Sourced-by is no longer required (approved).
 - Not tested: Windows office server, other-device access, 10-user run.
+
+## 26/12/2026 Partner Home checklist
+- Unit 462 passed; database (home, counts, dashboard) 10 passed; lint, types, build clean. Full database suite last run before this change (401 passed).
+- Browser at 1366x768: counts shown, approval link opens the review screen, Manager Home unchanged. Not checked on screen: a line disappearing after approval.

@@ -7,6 +7,8 @@ import { db } from "@/lib/db";
 import { todayDate } from "@/lib/deadlines";
 import { buildPlan, type PlanInput, type PlanLine } from "@/lib/home/plan";
 import { extensionRequestsFor, type ExtensionItem } from "@/lib/home/extensions";
+import type { Deadline } from "@/lib/dashboard/summary";
+import type { OverBudgetRef } from "@/lib/home/partner";
 import { waitingOnMe, type WaitingItem } from "@/lib/home/waiting";
 import { jobsToOpen, needsCountPlan, urgentCount } from "@/lib/jobs/to-open";
 import { canOpenJobs, toOpenFor } from "@/lib/jobs/to-open-service";
@@ -28,6 +30,9 @@ export type DayPlan = {
   extensions: ExtensionItem[];
   overdueDeadlines: number;
   overBudget: number;
+  // The same facts as lists, for the Partner's checklist.
+  overdueList: Deadline[];
+  overBudgetList: OverBudgetRef[];
 };
 
 // The companies whose person in charge is this staff member, for the stock count line.
@@ -85,5 +90,7 @@ export async function dayPlanFor(viewer: Viewer, now = new Date()): Promise<DayP
     extensions,
     overdueDeadlines: dashboard?.overdue.length ?? 0,
     overBudget: dashboard?.overBudget.length ?? 0,
+    overdueList: dashboard?.overdue ?? [],
+    overBudgetList: dashboard?.overBudget ?? [],
   };
 }

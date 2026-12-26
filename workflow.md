@@ -960,3 +960,6 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 
 ## 26/12/2026 Portfolio monitor filters and counts
 - Financial year, period and person in charge stay in view; other filters are under "More filters" with a count of those on, plus "Clear filters". Counts are larger; overdue is marked by colour, shape and word.
+
+## 26/12/2026 Partner Home checklist
+- Partners only: four large counts, then queues in order: Pre-Audit approvals, extension requests, Partner review, overdue, other work, over budget. A line disappears once the action is saved. Replaces "Your plan for today" and "Everything waiting on you" for Partners; alerts, despatch and budget folds stay. Other roles unchanged.

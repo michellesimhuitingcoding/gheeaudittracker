@@ -5,7 +5,7 @@ import { formatDate } from "@/lib/deadlines";
 export function ExtensionRequestList({ items }: { items: ExtensionItem[] }) {
   if (items.length === 0) return null;
   return (
-    <section aria-label="Pre-Audit extension requests" className="flex flex-col gap-3">
+    <section id="q-extensions" aria-label="Pre-Audit extension requests" className="flex scroll-mt-20 flex-col gap-3">
       <h2 className="text-lg font-bold text-navy">Pre-Audit extension requests ({items.length})</h2>
       <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-xl border border-line bg-white shadow-sm">
         {items.map((item) => (
