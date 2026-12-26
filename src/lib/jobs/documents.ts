@@ -38,22 +38,36 @@ export async function addAuditDocument(actor: Actor, jobId: string, input: unkno
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, fieldErrors: z.flattenError(parsed.error).fieldErrors };
   const { name, receivedOn, isAccounts } = parsed.data;
+  return addAuditDocuments(actor, jobId, { names: [name], receivedOn, isAccounts });
+}
+
+const manySchema = z.object({
+  names: z.array(z.string().trim().max(200, "Keep the name under 200 characters.")),
+  receivedOn: schema.shape.receivedOn,
+  isAccounts: z.boolean(),
+  // One acknowledgement or ABOT reference for everything received together. Optional.
+  reference: z.string().trim().max(60, "Keep the reference under 60 characters.").default(""),
+});
+
+// Several documents handed in together: ticked once, saved together or not at all.
+export async function addAuditDocuments(actor: Actor, jobId: string, input: unknown): Promise<Result> {
+  const parsed = manySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  const { receivedOn, isAccounts, reference } = parsed.data;
+  const names = [...new Set(parsed.data.names.filter(Boolean))];
+  if (names.length === 0) return { ok: false, fieldErrors: { name: ["Tick or name at least one document."] } };
+  if (isAccounts && names.length > 1) return { ok: false, error: "Tick \"These are the accounts\" only when recording the accounts on their own." };
+  const entries = names.map((name) => (reference ? `${name} (Ref ${reference})` : name));
 
   return db.$transaction(async (tx) => {
     const job = await tx.auditJob.findUnique({ where: { id: jobId }, select: { client: clientSelect } });
     if (!job) return { ok: false, error: "Audit job not found." };
     if (!canRecordDocuments(actor, job.client)) return { ok: false, error: REFUSED };
-    await tx.auditDocument.create({
-      data: { jobId, name, isAccounts, receivedOn: new Date(`${receivedOn}T00:00:00Z`), receivedById: actor.id },
-    });
-    await recordAudit(tx, {
-      action: "AUDIT_DOCUMENT_ADDED",
-      actorId: actor.id,
-      entityType: "AuditJob",
-      entityId: jobId,
-      changes: { document: name, receivedOn },
-    });
-    return { ok: true, message: `${name} recorded.` };
+    for (const name of entries) {
+      await tx.auditDocument.create({ data: { jobId, name, isAccounts, receivedOn: new Date(`${receivedOn}T00:00:00Z`), receivedById: actor.id } });
+      await recordAudit(tx, { action: "AUDIT_DOCUMENT_ADDED", actorId: actor.id, entityType: "AuditJob", entityId: jobId, changes: { document: name, receivedOn } });
+    }
+    return { ok: true, message: entries.length === 1 ? `${entries[0]} recorded.` : `${entries.length} documents recorded.` };
   });
 }
 

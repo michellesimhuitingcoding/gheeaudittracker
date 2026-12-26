@@ -9,7 +9,7 @@ import { stageChangeFormValues } from "@/lib/jobs/schema";
 import { recordDespatch, recordNoDespatch } from "@/lib/jobs/despatch";
 import { answerQuery, closeQuery, raiseQuery } from "@/lib/jobs/queries";
 import { archiveAudit, recordMitrs, recordXbrl } from "@/lib/jobs/completion";
-import { addAuditDocument, removeAuditDocument } from "@/lib/jobs/documents";
+import { addAuditDocuments, removeAuditDocument } from "@/lib/jobs/documents";
 import { completeSecretarialStep } from "@/lib/jobs/secretarial";
 import { completeAdminStep, moveAuditStage } from "@/lib/jobs/service";
 import { formText } from "@/lib/timecost/schema";
@@ -109,8 +109,9 @@ export async function recordMitrsAction(taxJobId: string, _prev: FormState, form
 
 export async function addAuditDocumentAction(jobId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const actor = await requireStaff();
-  const result = await addAuditDocument(actor, jobId, {
-    name: formText(formData, "name"),
+  const result = await addAuditDocuments(actor, jobId, {
+    names: [...formData.getAll("names").filter((value): value is string => typeof value === "string"), formText(formData, "name") ?? ""],
+    reference: formText(formData, "reference") ?? "",
     receivedOn: formText(formData, "receivedOn"),
     isAccounts: formData.get("isAccounts") !== null,
   });

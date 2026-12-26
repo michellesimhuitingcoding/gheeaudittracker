@@ -15,12 +15,15 @@ export function AddDocumentForm({
   today,
   accounts = true,
   suggestions = SUGGESTIONS,
+  many = false,
 }: {
   action: Action;
   today: string;
   // Audit jobs mark which entry is the accounts.
   accounts?: boolean;
   suggestions?: readonly string[];
+  // Audit jobs: tick several of the usual documents and save once.
+  many?: boolean;
 }) {
   const [state, onSubmit, pending] = useFormAction(action);
   const form = useRef<HTMLFormElement>(null);
@@ -31,9 +34,19 @@ export function AddDocumentForm({
 
   return (
     <form ref={form} onSubmit={onSubmit} className="flex max-w-sm flex-col gap-3">
+      {many && (
+        <fieldset className="flex flex-col gap-1">
+          <legend className="text-sm font-medium text-navy">Tick everything received together</legend>
+          {suggestions.map((name) => (
+            <label key={name} className="flex items-center gap-2 text-sm text-navy">
+              <input type="checkbox" name="names" value={name} className="h-4 w-4" /> {name}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <label className={labelClass}>
-        Document
-        <input name="name" required maxLength={200} list="document-names" className={inputClass} />
+        {many ? "Other document (if not listed)" : "Document"}
+        <input name="name" required={!many} maxLength={200} list="document-names" className={inputClass} />
         <datalist id="document-names">
           {suggestions.map((name) => (
             <option key={name} value={name} />
@@ -46,6 +59,13 @@ export function AddDocumentForm({
         <input name="receivedOn" type="date" required defaultValue={today} max={today} className={`${inputClass} !w-48`} />
         <FieldError state={state} name="receivedOn" />
       </label>
+      {many && (
+        <label className={labelClass}>
+          Acknowledgement or ABOT reference (optional)
+          <input name="reference" maxLength={60} className={inputClass} />
+          <FieldError state={state} name="reference" />
+        </label>
+      )}
       {accounts && (
         <label className="flex items-center gap-2 text-sm text-navy">
           <input name="isAccounts" type="checkbox" /> These are the accounts

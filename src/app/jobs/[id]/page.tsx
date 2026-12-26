@@ -365,7 +365,7 @@ async function JobDetails({ params }: { params: Promise<{ id: string }> }) {
             ))}
           </ul>
         )}
-        {canRecordDocuments(viewer, job.client) && <AddDocumentForm action={addAuditDocumentAction.bind(null, job.id)} today={todayInMyt()} />}
+        {canRecordDocuments(viewer, job.client) && <AddDocumentForm action={addAuditDocumentAction.bind(null, job.id)} today={todayInMyt()} many />}
       </Card>
       </div>
       </JobPanel>

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { Role } from "@/generated/prisma/enums";
 import { db } from "@/lib/db";
-import { addAuditDocument, removeAuditDocument } from "@/lib/jobs/documents";
+import { addAuditDocument, addAuditDocuments, removeAuditDocument } from "@/lib/jobs/documents";
 
 const tag = () => randomUUID().slice(0, 8);
 
@@ -31,6 +31,14 @@ describe("documents received (database)", () => {
     expect(await addAuditDocument(admin, job.id, { ...input, name: "  " })).toMatchObject({ ok: false, fieldErrors: { name: expect.any(Array) } });
     expect(await addAuditDocument(admin, job.id, { ...input, receivedOn: "2999-01-01" })).toMatchObject({ ok: false, fieldErrors: { receivedOn: expect.any(Array) } });
     expect(await addAuditDocument(admin, job.id, input)).toMatchObject({ ok: true });
+    // Several ticked together with one reference: all or nothing, one entry each, same permission.
+    const many = { names: ["Bank statements", "Stock list", "Stock list", ""], receivedOn: "2026-12-01", isAccounts: false, reference: "ABOT-9" };
+    expect(await addAuditDocuments(outsider, job.id, many)).toMatchObject({ ok: false });
+    expect(await addAuditDocuments(admin, job.id, { ...many, names: [""] })).toMatchObject({ ok: false, fieldErrors: { name: expect.any(Array) } });
+    expect(await addAuditDocuments(admin, job.id, { ...many, isAccounts: true })).toMatchObject({ ok: false });
+    expect(await addAuditDocuments(admin, job.id, many)).toMatchObject({ ok: true, message: "2 documents recorded." });
+    expect((await db.auditDocument.findMany({ where: { jobId: job.id, name: { contains: "ABOT-9" } } })).map((row) => row.name).sort()).toEqual(["Bank statements (Ref ABOT-9)", "Stock list (Ref ABOT-9)"]);
+    await db.auditDocument.deleteMany({ where: { jobId: job.id, name: { contains: "ABOT-9" } } });
     expect(await addAuditDocument(auditAdmin, job.id, { name: "Accounts", receivedOn: "2026-12-02", isAccounts: true })).toMatchObject({ ok: true });
 
     const [first] = await db.auditDocument.findMany({ where: { jobId: job.id }, orderBy: { receivedOn: "asc" } });
