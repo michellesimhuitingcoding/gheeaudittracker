@@ -931,3 +931,7 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 - Entity label "Enterprise" is now "Sole proprietorship" (wording only; stored value unchanged).
 - Annual sales form closes after a successful save; the button then reads "Add another period".
 - Firm rule approved: Partnership tax jobs skip Partner Review, as sole proprietorship and Individual already do. Sdn Bhd and PLT are unchanged. A Partnership job already at Partner Review still needs the Partner to move it.
+
+## 26/12/2026 Trial feedback: Partner comments (during trial)
+- Pre-Audit Manager review: evidence reference, materiality, risk response and reviewer note are folded under "Audit file details". Still recorded and required; the fold opens while one of the first three is empty and editable.
+- Home: an overdue or nearly due Pre-Audit line now says who acts next, naming the person in charge for a draft.

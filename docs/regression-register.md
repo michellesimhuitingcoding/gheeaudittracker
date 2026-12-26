@@ -254,3 +254,7 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 ## 26/12/2026 Trial feedback quick fixes
 - Unit: 458 passed. Database: 398 passed, 1 five-second timeout in settings.db.test.ts that passed when rerun alone. Build clean.
 - Browser: entity list shows Sole proprietorship; sales form closes after save and the figure shows. Partnership skip is covered by the unit test only (no Partnership company in the trial data).
+
+## 26/12/2026 Folded review details and next-step line
+- Unit 459 passed; database (preaudit, dashboard, home, jobs) 65 passed; lint, types and build clean. Full database suite not rerun.
+- Browser: Partner and Manager see the fold closed; next-step lines checked for draft, submitted and sent-to-Partner.

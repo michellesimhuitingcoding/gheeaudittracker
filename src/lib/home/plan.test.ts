@@ -29,6 +29,11 @@ describe("the day's plan", () => {
     expect(plan[6].text).toBe("XYZ Trading: plan the Stock and PPE count");
   });
 
+  it("says who acts next on an overdue Pre-Audit", () => {
+    const plan = buildPlan({ ...base, overdue: [{ date: new Date("2026-12-16T00:00:00Z"), kind: "PRE_AUDIT", label: "Pre-audit: Alpha", href: "/jobs/a", next: "Next: Aina to submit" }] });
+    expect(plan[0].why).toBe("Deadline passed 2 days ago · Next: Aina to submit");
+  });
+
   it("keeps the order it was given within a group, and says today and singular properly", () => {
     const plan = buildPlan({ ...base, waiting: [waiting("a", 0), waiting("b", 1)], toOpen: 1, actionAlerts: 1 });
     expect(plan.map((line) => line.key)).toEqual(["open-jobs", "w-a", "w-b", "alerts"]);

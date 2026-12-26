@@ -46,3 +46,25 @@ export function preAuditStatusText(wait: PreAuditWait | null | undefined, nameOf
   if (wait.state === "SENT_TO_PARTNER") return wait.delegatedToId && wait.delegatedVersion === wait.currentNumber ? `Pre-Audit waiting for ${nameOf(wait.delegatedToId)} (named by the Partner)` : "Pre-Audit waiting for the Partner";
   return "Pre-Audit approved";
 }
+
+// Who must act next, by name, for an overdue or nearly due Pre-Audit. The person in charge (PIC) submits; where a job has
+// no PIC the Juniors on it may.
+export async function preAuditNextSteps(jobs: JobRef[]): Promise<Map<string, string>> {
+  const waits = await preAuditWaitFor(jobs);
+  const ids = jobs.flatMap((job) => {
+    const wait = waits.get(job.id);
+    return wait ? [...wait.submitterIds, ...(wait.delegatedToId ? [wait.delegatedToId] : [])] : job.client.seniorId ? [job.client.seniorId] : [];
+  });
+  const names = new Map((await db.staff.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, name: true } })).map((row) => [row.id, row.name]));
+  const nameOf = (id: string) => names.get(id) ?? "Not named";
+  return new Map(
+    jobs.map((job) => {
+      const wait = waits.get(job.id);
+      if (!wait) return [job.id, job.client.seniorId ? `Pre-Audit not started. PIC: ${nameOf(job.client.seniorId)}` : "Pre-Audit not started. No PIC named"];
+      if (wait.state === "DRAFT") return [job.id, wait.submitterIds.length > 0 ? `Next: ${wait.submitterIds.map(nameOf).join(", ")} to submit` : "Next: Manager to name a PIC"];
+      if (wait.state === "SUBMITTED") return [job.id, "Next: Manager to review"];
+      if (wait.state === "SENT_TO_PARTNER") return [job.id, wait.delegatedToId && wait.delegatedVersion === wait.currentNumber ? `Next: ${nameOf(wait.delegatedToId)} to approve` : "Next: Partner to approve"];
+      return [job.id, "Pre-Audit approved"];
+    }),
+  );
+}

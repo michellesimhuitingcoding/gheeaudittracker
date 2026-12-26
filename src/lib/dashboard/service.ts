@@ -1,3 +1,4 @@
+import { preAuditNextSteps } from "@/lib/preaudit/next";
 import { PRE_AUDIT_STATE_LABELS } from "@/lib/preaudit/labels";
 import { stillOurClient } from "@/lib/clients/working";
 import type { AuditStage, Role } from "@/generated/prisma/enums";
@@ -69,7 +70,7 @@ export async function managerDashboard(viewer: { id: string; role: Role }, now =
         preAuditDeadline: { lte: horizon },
         OR: [{ stage: null }, { stage: { in: [...BEFORE_READY] } }],
       },
-      select: { id: true, year: true, clientId: true, period: { select: { endsOn: true } }, preAuditDeadline: true, preAudit: { select: { state: true } }, client: { select: { name: true } } },
+      select: { id: true, year: true, clientId: true, period: { select: { endsOn: true } }, preAuditDeadline: true, periodId: true, preAudit: { select: { state: true, currentNumber: true, delegatedToId: true, delegatedVersion: true } }, client: { select: { name: true, seniorId: true, assignedStaff: { select: { staffId: true, retainedForPeriodId: true } } } } },
     }),
     db.taxExtension.findMany(),
   ]);
@@ -132,11 +133,13 @@ export async function managerDashboard(viewer: { id: string; role: Role }, now =
         return [{ date: new Date(`${date}T00:00:00Z`), kind: "FORM_C" as const, label: `Form C · ${client.name} · year end ${end.split("-").reverse().join("/")}`, href: `/clients/${client.id}` }];
       });
     });
+  const nextSteps = await preAuditNextSteps(preAudit);
   const deadlines: Deadline[] = [
     ...formCDue,
     ...preAudit.map((job) => ({
       date: job.preAuditDeadline!,
       kind: "PRE_AUDIT" as const,
+      next: nextSteps.get(job.id),
       label: `Pre-audit · ${job.client.name} ${fyLabel(job, ambiguous)}${job.preAudit ? ` · ${PRE_AUDIT_STATE_LABELS[job.preAudit.state]}` : ""}`,
       href: `/jobs/${job.id}/pre-audit`,
     })),

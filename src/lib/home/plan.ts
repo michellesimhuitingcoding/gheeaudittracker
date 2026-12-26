@@ -36,7 +36,7 @@ export function buildPlan(input: PlanInput): PlanLine[] {
   const lines: PlanLine[] = [];
   for (const deadline of input.overdue) {
     const late = -daysFrom(deadline.date, input.today);
-    lines.push({ key: `o-${deadline.href}-${deadline.kind}`, group: "overdue", text: deadline.label, why: `Deadline passed ${plural(late, "day")} ago`, href: deadline.href, action: "Open job" });
+    lines.push({ key: `o-${deadline.href}-${deadline.kind}`, group: "overdue", text: deadline.label, why: `Deadline passed ${plural(late, "day")} ago${deadline.next ? ` · ${deadline.next}` : ""}`, href: deadline.href, action: "Open job" });
   }
   if (input.toOpen > 0) {
     lines.push({

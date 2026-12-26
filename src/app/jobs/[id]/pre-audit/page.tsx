@@ -420,13 +420,19 @@ function ReviewPanel({ id, v, review, content, editable }: { id: string; v: numb
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Pick name="r.acceptance" label="Engagement acceptance" value={review.acceptance} options={yes} readOnly={!editable} />
         <Pick name="r.independence" label="Independence" value={review.independence} options={yes} readOnly={!editable} />
-        <Line name="r.evidenceRef" label="Acceptance and independence evidence reference" value={review.evidenceRef} readOnly={!editable} />
-        <Line name="r.materiality" label="Materiality" value={review.materiality} readOnly={!editable} />
         <Pick name="r.technical" label="Technical review" value={review.technical} options={TECHNICAL.map((s) => [s, TECHNICAL_LABELS[s]] as const)} readOnly={!editable} />
         <Pick name="r.readiness" label="Readiness" value={review.readiness} options={READINESS.map((s) => [s, READINESS_LABELS[s]] as const)} readOnly={!editable} />
       </div>
-      <Area name="r.riskResponse" label="Risk response and approach" value={review.riskResponse} readOnly={!editable} />
-      <Area name="r.note" label="Reviewer note" value={review.note} rows={2} readOnly={!editable} />
+      {/* Folded at the Partner's request (26/12/2026). Still recorded and still required; opens itself while the Manager has one to fill. */}
+      <details open={editable && !(review.evidenceRef && review.materiality && review.riskResponse)} className="rounded-md border border-line px-3 py-2">
+        <summary className="cursor-pointer text-sm font-medium text-navy">Audit file details: evidence reference, materiality, risk response, reviewer note</summary>
+        <div className="mt-2 flex flex-col gap-3">
+          <Line name="r.evidenceRef" label="Acceptance and independence evidence reference" value={review.evidenceRef} readOnly={!editable} />
+          <Line name="r.materiality" label="Materiality" value={review.materiality} readOnly={!editable} />
+          <Area name="r.riskResponse" label="Risk response and approach" value={review.riskResponse} readOnly={!editable} />
+          <Area name="r.note" label="Reviewer note" value={review.note} rows={2} readOnly={!editable} />
+        </div>
+      </details>
       <fieldset className="flex flex-col gap-1">
         <legend className="text-sm font-medium text-navy">Documents that must be in hand before work starts</legend>
         {DOC_CATEGORIES.map(({ key, label }) => (

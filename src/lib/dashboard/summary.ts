@@ -3,7 +3,7 @@ import type { JobTimecost } from "@/lib/timecost/timecost";
 // Deadlines falling within this many days of today count as due soon.
 export const DUE_SOON_DAYS = 7;
 
-export type Deadline = { date: Date; kind: "FORM_C" | "PRE_AUDIT"; label: string; href: string };
+export type Deadline = { date: Date; kind: "FORM_C" | "PRE_AUDIT"; label: string; href: string; next?: string };
 
 const DAY_MS = 86_400_000;
 
