@@ -6,9 +6,9 @@ import type { StatutoryItem } from "@/lib/home/statutory";
 import type { WaitingItem } from "@/lib/home/waiting";
 
 export type OverBudgetRef = { id: string; clientName: string; fy: string };
-export type ChecklistRow = { key: string; title: string; detail: string; href: string; action: string; statutory?: boolean };
+export type ChecklistRow = { key: string; title: string; detail: string; href: string; action: string; statutory?: boolean; group?: string };
 // A quiet list is folded away and is not counted as something to do today.
-export type ChecklistQueue = { id: string; title: string; rows: ChecklistRow[]; quiet?: boolean };
+export type ChecklistQueue = { id: string; title: string; rows: ChecklistRow[]; quiet?: boolean; groups?: readonly { key: string; label: string }[] };
 
 const day = (date: Date) => date.toISOString().slice(0, 10).split("-").reverse().join("/");
 const waited = (days: number) => (days === 0 ? "since today" : `${days} day${days === 1 ? "" : "s"}`);

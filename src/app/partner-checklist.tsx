@@ -21,6 +21,26 @@ function Rows({ rows }: { rows: ChecklistQueue["rows"] }) {
   );
 }
 
+// One group open at a time, with every group's count on show. Lines keep their order: your turn first, then oldest date.
+function Grouped({ queue }: { queue: ChecklistQueue }) {
+  const groups = (queue.groups ?? []).map((group) => ({ ...group, rows: queue.rows.filter((row) => row.group === group.key) })).filter((group) => group.rows.length > 0);
+  return (
+    <>
+      <p className="border-b border-line px-4 py-2 text-sm text-navy/80">Choose a group. Start at the top: your turn first, then the oldest date.</p>
+      {groups.map((group, index) => (
+        <details key={group.key} name={`group-${queue.id}`} open={index === 0} className="border-b border-line last:border-b-0">
+          <summary className="cursor-pointer bg-alabaster px-4 py-3 text-base font-semibold text-navy">
+            {group.label} ({group.rows.length})
+          </summary>
+          <div className="max-h-[22rem] overflow-y-auto">
+            <Rows rows={group.rows} />
+          </div>
+        </details>
+      ))}
+    </>
+  );
+}
+
 // The Home checklist: the same three counts for everyone, then the lists. Long lists are shortened or scroll, and the count always shows.
 export function HomeChecklist({ queues, extensions, extensionList }: { queues: ChecklistQueue[]; extensions: number; extensionList: ReactNode }) {
   const [today, week, urgent, verify] = queues;
@@ -38,7 +58,9 @@ export function HomeChecklist({ queues, extensions, extensionList }: { queues: C
           {queue.title} ({queue.rows.length})
         </h2>
         {/* Statutory items are never folded away: the urgent list scrolls within its own box. */}
-        {full ? (
+        {queue.groups ? (
+          <Grouped queue={queue} />
+        ) : full ? (
           <div className="max-h-[26rem] overflow-y-auto">
             <Rows rows={queue.rows} />
           </div>

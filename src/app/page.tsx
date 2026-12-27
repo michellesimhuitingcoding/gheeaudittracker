@@ -17,6 +17,7 @@ import { requireStaff } from "@/lib/current-staff";
 import { db } from "@/lib/db";
 import { todayDate } from "@/lib/deadlines";
 import { homeQueues } from "@/lib/home/partner";
+import { withUrgentGroups } from "@/lib/home/urgent-groups";
 import { festiveFor } from "@/lib/home/festive";
 import { todayInMyt } from "@/lib/format";
 import { dayPlanFor } from "@/lib/home/plan-service";
@@ -50,7 +51,7 @@ async function Home({ searchParams }: { searchParams: Promise<RawSearch> }) {
   const festive = festiveFor(holidays.map((holiday) => ({ date: holiday.date.toISOString().slice(0, 10), name: holiday.name })), today);
   const leader = isLeadershipRole(staff.role);
   const partner = staff.role === "PARTNER";
-  const queues = homeQueues({ role: staff.role, today: todayDate(), waiting: plan.waiting, others: plan.waitingOthers, statutory: plan.statutory, overdue: plan.overdueList, soon: plan.soonList, toOpen: plan.toOpen, countPlans: plan.countPlans, cp204: plan.cp204 });
+  const queues = await withUrgentGroups(homeQueues({ role: staff.role, today: todayDate(), waiting: plan.waiting, others: plan.waitingOthers, statutory: plan.statutory, overdue: plan.overdueList, soon: plan.soonList, toOpen: plan.toOpen, countPlans: plan.countPlans, cp204: plan.cp204 }));
   // The header counts today's priorities; with none, it says so without calling the day clear while items are outstanding.
   const todo = queues[0].rows.length + plan.extensions.length;
   const outstanding = queues[2].rows.length;
