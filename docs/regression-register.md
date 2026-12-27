@@ -292,3 +292,4 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Migrations: fresh install (95) and upgrade of a copy from 93 applied; client, audit job and staff counts unchanged; no schema drift.
 - Browser: 14 main pages for each account that can log in, no server or script errors; locked, inactive and former accounts could not log in. A Partner approval from the Home checklist moved the job to Ready and removed the line.
 - Not tested: Windows office server, other-device access, 10-user load, the retest sheet with real staff.
+- 27/12/2026: owner approved applying migration 20270301000000 (Sourced-by optional) to the office trial database, after a backup. Not yet applied.
