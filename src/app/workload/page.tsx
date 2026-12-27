@@ -54,10 +54,10 @@ function PersonCommercial({ portfolios, managerLike }: { portfolios: PersonPortf
 }
 
 const TYPES = [
-  { key: "", label: "All companies", entityType: null },
-  { key: "sdn", label: "Sdn Bhd", entityType: "SDN_BHD" },
-  { key: "sole", label: "Sole proprietor", entityType: "ENTERPRISE" },
-] as const;
+  { key: "", label: "All companies", entityTypes: null },
+  { key: "sdn", label: "Sdn Bhd", entityTypes: ["SDN_BHD"] },
+  { key: "sole", label: "Sole proprietor & partnership", entityTypes: ["ENTERPRISE", "PARTNERSHIP"] },
+];
 
 function JobChip({ job, href }: { job: WorkloadJob; href: string }) {
   return (
@@ -232,7 +232,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
   ];
   // Company type filter for the job lists. Sales and fee totals are not filtered.
   const type = TYPES.find((option) => option.key === rawParams.type) ?? TYPES[0];
-  const ofType = new Set([...rows, ...taxRows].filter((row) => !type.entityType || row.client.entityType === type.entityType).map((row) => row.id));
+  const ofType = new Set([...rows, ...taxRows].filter((row) => !type.entityTypes || type.entityTypes.includes(row.client.entityType)).map((row) => row.id));
   const { groups, unassigned, totals } = buildWorkload(staff, jobs.filter((job) => ofType.has(job.id)));
   const listHref = (next: { type?: string; finished?: boolean; plan?: number }) => {
     const query = new URLSearchParams();
