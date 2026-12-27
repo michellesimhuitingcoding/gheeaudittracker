@@ -92,7 +92,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
             <th>Stage</th>
             <th>Submitted</th>
             <th>MITRS</th>
-            <th>Tax paid</th>
+            {showDone && <th>Tax paid</th>}
             <th>Manager</th>
             <th>PIC</th>
           </tr>
@@ -119,7 +119,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
                 </td>
                 <td className="whitespace-nowrap">{job.submittedOn ? formatDate(job.submittedOn) : "—"}</td>
                 <td className="whitespace-nowrap">{job.mitrsUploadedAt ? formatDate(job.mitrsUploadedAt) : "—"}</td>
-                <td className="whitespace-nowrap">{job.taxPaidOn ? formatDate(job.taxPaidOn) : "—"}</td>
+                {showDone && <td className="whitespace-nowrap">{job.taxPaidOn ? formatDate(job.taxPaidOn) : "—"}</td>}
                 <td>{job.client.manager?.name ?? "—"}</td>
                 <td>{picLine(job.client.senior?.name, job.client.assignedStaff.map((row) => row.staff.name))}</td>
               </tr>
@@ -127,7 +127,7 @@ async function TaxJobs({ searchParams }: { searchParams: Promise<Search> }) {
           })}
           {jobs.length === 0 && (
             <tr>
-              <td colSpan={9} className="text-navy/80">
+              <td colSpan={showDone ? 9 : 8} className="text-navy/80">
                 No tax jobs here. Open one from a client&rsquo;s page.
               </td>
             </tr>

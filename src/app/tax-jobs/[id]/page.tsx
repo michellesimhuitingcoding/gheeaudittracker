@@ -21,7 +21,7 @@ import {
   skipsPartnerReview,
   stagesFor,
 } from "@/lib/tax/forms";
-import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, needsMitrs, mitrsDueDate, MITRS_DAYS, recordsTaxPaid, TAX_FORM_NAMES } from "@/lib/tax/forms";
+import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, needsMitrs, mitrsDueDate, MITRS_DAYS, recordsTaxPaid, SUBMITTED_STAGES, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { teamOf } from "@/lib/tax/service";
 import { RECON_LABELS, needsPrepReconciliation, readSourceFacts, reconciliationState } from "@/lib/tax/reconcile";
 import { OPERATIONAL_ROLES, isManagerRole } from "@/lib/roles";
@@ -227,7 +227,8 @@ async function TaxJobDetails({ params }: { params: Promise<{ id: string }> }) {
             )}
           </div>
         )}
-        {recordsTaxPaid(job.form) &&
+        {/* Tax is paid with the return, so the date is asked for only once it has been submitted. */}
+        {recordsTaxPaid(job.form) && (job.submittedOn || job.taxPaidOn || SUBMITTED_STAGES.includes(job.stage)) &&
           (canRecordDocuments(viewer, job.client) ? (
             <TaxPaidForm action={setTaxPaidDateAction.bind(null, job.id)} current={job.taxPaidOn ? job.taxPaidOn.toISOString().slice(0, 10) : ""} today={today} />
           ) : (
