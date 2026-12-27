@@ -81,7 +81,7 @@ async function Capacity({ searchParams }: { searchParams: Promise<Record<string,
   const horizon = (await getSettings()).planningHorizonMonths;
   const seen = attentionFor(viewer, attention, isManagerRole);
   const showAttention = viewer.role === "MASTER_ADMIN" || isLeadershipRole(viewer.role);
-  const working = rows.filter((r) => r.asPic.companies + r.asAssistant.companies + r.asManager.companies + r.auditJobs + r.taxJobs + r.unopened > 0 || (planned?.get(r.id)?.pic ?? 0) + (planned?.get(r.id)?.assistant ?? 0) + (planned?.get(r.id)?.undecided ?? 0) > 0);
+  const working = rows.filter((r) => r.asPic.companies + r.asAssistant.companies + r.asManager.companies + r.auditJobs + r.taxJobs + r.taxAudits + r.unopened > 0 || (planned?.get(r.id)?.pic ?? 0) + (planned?.get(r.id)?.assistant ?? 0) + (planned?.get(r.id)?.undecided ?? 0) > 0);
   const totals = working.reduce((t, r) => ({ backlog: t.backlog + r.backlog, overdue: t.overdue + r.overdue, unopened: t.unopened + r.unopened }), { backlog: 0, overdue: 0, unopened: 0 });
   return (
     <div className="flex flex-col gap-3">
@@ -96,6 +96,7 @@ async function Capacity({ searchParams }: { searchParams: Promise<Record<string,
         <summary className="cursor-pointer">What the columns mean</summary>
         <ul className="mt-1 list-disc pl-5">
           <li>Jobs follow the team recorded for each financial period. A later team change does not move older work.</li>
+          <li><b>Tax audit / investigation</b>: open &ldquo;Other tax service&rdquo; jobs named tax audit, investigation, audit cukai or siasatan. They are not repeated under Open tax. Open audit means statutory audits.</li>
           <li><b>Backlog</b>: unfinished work for a period older than the company&rsquo;s latest ended period, however the newer period stands.</li>
           <li><b>Overdue</b>: past a statutory date (tax due date; audited accounts lodgement, after any SSM extension). The firm&rsquo;s own Pre-Audit deadline is not counted here.</li>
           <li><b>Planned</b>: companies each person would lead or assist in the planning horizon, from ready plans or the standing team carried forward. Work on a row that still needs a decision (a draft, someone leaving) is shown separately as not confirmed. Now against planned, so you can see who gains or loses work. A company counts once per person.</li>
@@ -113,6 +114,7 @@ async function Capacity({ searchParams }: { searchParams: Promise<Record<string,
               {planned && <th>Planned, next {horizon} months</th>}
               <th>Open audit</th>
               <th>Open tax</th>
+              <th>Tax audit / investigation</th>
               <th>Backlog</th>
               <th>Overdue</th>
               <th>Job not opened</th>
@@ -153,6 +155,7 @@ async function Capacity({ searchParams }: { searchParams: Promise<Record<string,
                   )}
                   <td>{r.auditJobs}</td>
                   <td>{r.taxJobs}</td>
+                  <td>{r.taxAudits}</td>
                   <td>{r.backlog > 0 ? <span className="font-semibold text-gold-ink">{r.backlog}</span> : 0}</td>
                   <td>{r.overdue > 0 ? <span className="font-semibold text-red-700">{r.overdue}</span> : 0}</td>
                   <td>

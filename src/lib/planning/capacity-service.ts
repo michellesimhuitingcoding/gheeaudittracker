@@ -13,7 +13,7 @@ import { historicallyLodged } from "@/lib/status/lodgement";
 import { openTaxJobWhere } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
 import { periodFirstDay, pickInForce, serviceTeamRows } from "@/lib/teams/service-team";
-import { buildCapacity, type CapClient, type CapJob, type Team } from "@/lib/planning/capacity";
+import { buildCapacity, isTaxAudit, type CapClient, type CapJob, type Team } from "@/lib/planning/capacity";
 
 // The newest team recorded for each period. Periods with no record are left out, so callers fall back to the standing team.
 export async function newestPeriodTeams(ids: (string | null)[]): Promise<Map<string, Team>> {
@@ -111,6 +111,7 @@ export async function loadCapacity(now = new Date(), types: readonly EntityType[
       return {
         kind: "tax" as const,
         id: j.id,
+        taxAudit: isTaxAudit(j),
         clientId: j.clientId,
         label: `${taxFormName(j)} ${isoDate(j.periodEnd).slice(0, 4)}`,
         periodEnd: isoDate(j.periodEnd),

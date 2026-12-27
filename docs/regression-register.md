@@ -319,3 +319,4 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Changed the same day by instruction: sole proprietor and partnership share one filter button. PLT and Individual stay under All companies only.
 - Then associations joined the same button (instruction). No due date changed: Form TF stays 30 April, or 30 June with business income (edited on the job).
 - Staff Capacity given the same company type buttons (instruction).
+- Tax audit / investigation column added to Staff Capacity (instruction); matched on the job name.

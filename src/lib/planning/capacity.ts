@@ -46,6 +46,8 @@ export type CapJob = {
   label: string;
   // The period end the job is for, ISO. Null when unknown.
   periodEnd: string | null;
+  // An LHDN tax audit or investigation: counted on its own, not under open tax.
+  taxAudit?: boolean;
   // Only jobs tied to a financial period can be backlog: calendar-year forms are judged by due date alone.
   periodLinked: boolean;
   // The date the work is due (tax due date; audited accounts lodgement for audit, after any SSM extension). ISO or null.
@@ -91,6 +93,7 @@ export type CapacityRow = {
   asManager: ClientMix;
   auditJobs: number;
   taxJobs: number;
+  taxAudits: number;
   backlog: number;
   overdue: number;
   unopened: number;
@@ -210,7 +213,8 @@ export function buildCapacity(input: CapacityInput): { rows: CapacityRow[]; atte
         asAssistant: mixOf(assistOf.get(s.id) ?? []),
         asManager: mixOf(manageOf.get(s.id) ?? []),
         auditJobs: mine.filter((j) => j.kind === "audit").length,
-        taxJobs: mine.filter((j) => j.kind === "tax").length,
+        taxJobs: mine.filter((j) => j.kind === "tax" && !j.taxAudit).length,
+        taxAudits: mine.filter((j) => j.taxAudit).length,
         backlog: mine.filter((j) => isBacklog(j, latest.get(j.clientId) ?? null)).length,
         overdue: mine.filter((j) => isOverdue(j, today)).length,
         unopened: unopened.length,
@@ -227,6 +231,9 @@ export function buildCapacity(input: CapacityInput): { rows: CapacityRow[]; atte
 export function mayReadAwayReason(viewer: { id: string; role: Role }, personId: string, isLeader: (role: Role) => boolean): boolean {
   return viewer.id === personId || viewer.role === "MASTER_ADMIN" || isLeader(viewer.role);
 }
+
+// There is no separate tax audit form: it is an "Other tax service" named by hand.
+export const isTaxAudit = (job: { form: string; title: string }) => job.form === "OTHER" && /tax\s*audit|investigation|audit\s*cukai|siasatan/i.test(job.title);
 
 // Which attention items a viewer sees: the company's own Manager(s) and Partner; Partners and the Master Admin see the
 // whole firm (firm-wide monitoring). Others see none.

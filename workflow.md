@@ -987,3 +987,4 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 - Job Planning uses the same full width as the other tabs. Current Allocation job tables sit under the person's name and wrap, so they fit a 1366-wide screen.
 - Current Allocation can show All companies, Sdn Bhd, or Sole proprietor, partnership & association (one button). Individuals and PLT appear under All companies. Sales and fee totals are not filtered.
 - Staff Capacity has the same company type buttons. Under a type, counts cover that type only; planned work and fees are hidden (they are per person across all companies); the attention list still covers every company.
+- Staff Capacity counts tax audit / investigation jobs in their own column (an "Other tax service" whose name says tax audit, investigation, audit cukai or siasatan). Name the job that way for it to count. Backlog and Overdue still include them.
