@@ -21,7 +21,7 @@ import {
   skipsPartnerReview,
   stagesFor,
 } from "@/lib/tax/forms";
-import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, needsMitrs, mitrsDueDate, MITRS_DAYS, recordsTaxPaid, SUBMITTED_STAGES, TAX_FORM_NAMES } from "@/lib/tax/forms";
+import { hasClosingSteps, isNilFormE, isTaxJobFinished, taxStageName, needsMitrs, mitrsDueDate, MITRS_DAYS, recordsTaxPaid, TAX_FORM_NAMES } from "@/lib/tax/forms";
 import { teamOf } from "@/lib/tax/service";
 import { RECON_LABELS, needsPrepReconciliation, readSourceFacts, reconciliationState } from "@/lib/tax/reconcile";
 import { OPERATIONAL_ROLES, isManagerRole } from "@/lib/roles";
