@@ -179,7 +179,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       };
     });
     // Urgency covers every open period (older backlog too) and the steps still owed after filing, not only the newest job.
-    const result = withPeriodUrgency(assess(audit, tax, today), engagement.backlog, engagement.afterFiling);
+    const result = withPeriodUrgency(assess(audit, tax, today), engagement.backlog, engagement.afterFiling, engagement.late);
     const next = nextTaxDue(client.taxJobs, today);
     return {
       client,
@@ -188,6 +188,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       audit,
       tax,
       ...result,
+      unopened: pf.unopened.length > 0,
       next,
       nextDue: iso(next?.due ?? null),
     };
@@ -603,7 +604,8 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
         </nav>
       )}
       <p className="text-xs text-navy/80">
-        Needs attention: tax overdue or due within 14 days, an audit stuck over 14 days, or a pre-audit deadline that has passed.
+        Overdue: past a statutory date. Pre-Audit late: our own deadline has passed. Backlog: an older year still unfinished. Job not opened: no job created for the period.
+        Needs attention: tax overdue or due within 14 days, an audit stuck over 14 days, or a Pre-Audit that is late.
         Watch: tax due within 30 days, a tax job with no activity for 14 days when it is due within 60 days, or an audit with no update for 8 to 14 days. Filed tax jobs are not chased.
       </p>
     </div>

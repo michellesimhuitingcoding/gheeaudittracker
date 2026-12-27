@@ -52,7 +52,7 @@ Use test clients only. Do not type real client, tax or salary details.
 
 | # | Try this | You should see | Result |
 |---|---|---|---|
-| H1 | Open **Home** | Large counts for your own work, then the lists | |
+| H1 | Open **Home** | Three counts: statutory overdue, today, this week. Later work is folded | |
 | H2 | Audit Administrative: check **CP204 follow-up** | Submissions and revision questions, with **Follow up** | |
 | H3 | Look for backlog years | Folded under **Backlog accounts**, not shown as alerts | |
 

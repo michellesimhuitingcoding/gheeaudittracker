@@ -35,7 +35,7 @@ describe("audit flags", () => {
 
   it("is red once the pre-audit deadline has passed before fieldwork starts, not after", () => {
     const late = { stage: "PRE_AUDIT" as const, daysInStage: 2, preAuditDeadline: "2026-12-10" };
-    expect(assessAudit(late, today)).toMatchObject({ flag: "red", overdue: true });
+    expect(assessAudit(late, today)).toMatchObject({ flag: "red", overdue: false, preAuditLate: true });
     expect(assessAudit({ ...late, stage: "IN_PROGRESS" }, today).flag).toBe("green");
     expect(assessAudit({ ...late, preAuditDeadline: "2026-12-20" }, today).flag).toBe("green");
   });

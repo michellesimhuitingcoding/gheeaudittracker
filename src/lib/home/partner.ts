@@ -1,6 +1,8 @@
 import type { Role } from "@/generated/prisma/enums";
+import { isManagerRole } from "@/lib/roles";
 import type { Deadline } from "@/lib/dashboard/summary";
 import type { Cp204Item } from "@/lib/home/cp204";
+import type { StatutoryItem } from "@/lib/home/statutory";
 import type { WaitingItem } from "@/lib/home/waiting";
 
 export type OverBudgetRef = { id: string; clientName: string; fy: string };
@@ -31,44 +33,103 @@ export type HomeInput = {
   role: Role;
   today: Date;
   waiting: readonly WaitingItem[];
+  others: readonly WaitingItem[];
+  statutory: readonly StatutoryItem[];
   overdue: readonly Deadline[];
   soon: readonly Deadline[];
   toOpen: number;
-  actionAlerts: number;
   countPlans: readonly { clientId: string; client: string; daysToYearEnd: number; counts: string[] }[];
   cp204: readonly Cp204Item[];
 };
 
-// Everyone's Home, one kind of task at a time, in the order to settle them. Built only from facts the system already holds,
-// so a line disappears once the action has really been saved. Over budget is deliberately not a reminder here.
+type When = "today" | "week" | "urgent" | "future";
+const DAY_MS = 86_400_000;
+
+// Everyone's Home has the same shape: today, the rest of this week, urgent outstanding, then the folded lists.
+// Over budget is deliberately not a reminder here. A line disappears once the action has really been saved.
 export function homeQueues(input: HomeInput): ChecklistQueue[] {
   const partner = input.role === "PARTNER";
-  // Someone is waiting on an approval or a review, so those stay in view even for a backlog year.
-  const isQuiet = (item: WaitingItem) => item.backlog === true && item.queue !== "preaudit" && item.queue !== "review";
-  const of = (queue: WaitingItem["queue"]) => input.waiting.filter((item) => item.queue === queue && !isQuiet(item)).map((item) => waitingRow(item, input.today, partner));
-  // A job already listed to approve or prepare is not repeated under its deadline.
-  const listed = new Set(input.waiting.filter((item) => item.queue === "preaudit" || item.queue === "prepare").map((item) => jobPath(item.href)));
+  // Partners and Managers oversee CP204; Audit Administrative follow it up line by line.
+  const oversees = partner || isManagerRole(input.role);
+  const todayIso = input.today.toISOString().slice(0, 10);
+  const weekIso = new Date(input.today.getTime() + 7 * DAY_MS).toISOString().slice(0, 10);
+  const whenOf = (date: Date | string): When => {
+    const value = typeof date === "string" ? date : date.toISOString().slice(0, 10);
+    return value < todayIso ? "urgent" : value === todayIso ? "today" : value <= weekIso ? "week" : "future";
+  };
+  const list: Record<When | "backlog", ChecklistRow[]> = { today: [], week: [], urgent: [], future: [], backlog: [] };
+  const tagged = (row: ChecklistRow, tag: string): ChecklistRow => ({ ...row, detail: `${tag} · ${row.detail}` });
+  const isDecision = (item: WaitingItem) => item.queue === "preaudit" || item.queue === "review";
+
+  // Statutory overdue comes first in the urgent list, backlog year or not. A job that is also your turn is shown once, with its action.
+  const mine = new Map(input.waiting.map((item) => [jobPath(item.href), item]));
+  const covered = new Set<string>();
+  const cp204Late = input.statutory.filter((item) => item.cp204);
+  for (const item of input.statutory) {
+    if (partner && item.cp204) continue;
+    const turn = mine.get(item.href);
+    if (turn) covered.add(item.href);
+    const row = { key: item.key, title: item.client, detail: `Statutory overdue · ${item.what} · was due ${day(new Date(`${item.due}T00:00:00Z`))}${item.backlog ? " · backlog year" : ""}`, href: item.href, action: "Open" };
+    list.urgent.push(turn ? { ...row, href: turn.queue === "preaudit" ? `${turn.href}?s=review` : turn.href, action: actionFor(turn.queue, partner), detail: `${row.detail} · your turn` } : row);
+  }
+  // Audit Administrative: a CP204 submission past its date is statutory.
+  if (!oversees) {
+    for (const item of input.cp204.filter((row) => row.overdue && row.key.startsWith("s-"))) {
+      list.urgent.push({ key: item.key, title: item.client, detail: `Statutory overdue · ${item.detail}`, href: item.href, action: "Follow up" });
+    }
+  }
+  if (partner && cp204Late.length > 0) {
+    list.urgent.push({ key: "cp204-late", title: `CP204: ${cp204Late.length} overdue`, detail: "Statutory overdue · followed up by Audit Administrative", href: "/monitor?filter=overdue", action: "See which" });
+  }
+
+  // Work at your turn, by when it is needed.
+  for (const item of input.waiting) {
+    if (covered.has(jobPath(item.href))) continue;
+    const row = waitingRow(item, input.today, partner);
+    // Someone is waiting on a decision or a correction, so those come today whatever their year.
+    if (isDecision(item) || item.returned) list.today.push(tagged(row, item.returned ? "Sent back to you" : item.queue === "preaudit" ? "Pre-Audit" : "Review"));
+    else if (item.backlog) list.backlog.push(row);
+    else if (item.due) list[whenOf(item.due)].push(row);
+    else list[item.closing ? "week" : "future"].push(row);
+  }
+
+  // Internal Pre-Audit deadlines (not statutory).
+  const listed = new Set([...input.waiting.map((item) => jobPath(item.href)), ...input.statutory.map((item) => item.href)]);
   const deadlineRow = (deadline: Deadline, detail: string): ChecklistRow => ({ key: `${deadline.href}-${deadline.kind}-${deadline.label}`, title: deadline.label, detail, href: deadline.href, action: "Open" });
-  const fresh = (list: readonly Deadline[]) => list.filter((deadline) => !deadline.backlog && !listed.has(jobPath(deadline.href)));
-  const backlog = [
-    ...input.waiting.filter(isQuiet).map((item) => waitingRow(item, input.today, partner)),
-    ...input.overdue.filter((deadline) => deadline.backlog && !listed.has(jobPath(deadline.href))).map((deadline) => deadlineRow(deadline, `Backlog · Pre-Audit not yet done${deadline.next ? ` · ${deadline.next}` : ""}`)),
-  ];
-  const single = (key: string, title: string, detail: string, href: string, action: string): ChecklistRow[] => [{ key, title, detail, href, action }];
-  const cp204Late = input.cp204.filter((item) => item.overdue).length;
+  for (const deadline of input.overdue) {
+    if (listed.has(jobPath(deadline.href))) continue;
+    const next = deadline.next ? ` · ${deadline.next}` : "";
+    if (deadline.backlog) list.backlog.push(deadlineRow(deadline, `Backlog · Pre-Audit not yet done${next}`));
+    else list.urgent.push(deadlineRow(deadline, `Pre-Audit late since ${day(deadline.date)}${next}`));
+  }
+  for (const deadline of input.soon) {
+    if (listed.has(jobPath(deadline.href))) continue;
+    list[whenOf(deadline.date)].push(deadlineRow(deadline, `Due ${day(deadline.date)}`));
+  }
+
+  // CP204 follow-up.
+  const open = input.cp204.filter((item) => !(item.overdue && item.key.startsWith("s-")));
+  if (oversees) {
+    if (open.length > 0) list.week.push({ key: "cp204-open", title: `CP204: ${open.length} to follow up`, detail: "Followed up by Audit Administrative", href: "/cp204", action: "See CP204" });
+  } else {
+    for (const item of open) list[item.overdue ? "urgent" : whenOf(item.on)].push({ key: item.key, title: item.client, detail: item.detail, href: item.href, action: "Follow up" });
+  }
+
+  if (input.toOpen > 0) list.week.push({ key: "open-jobs", title: `${input.toOpen} ${input.toOpen === 1 ? "company" : "companies"} with a job not opened`, detail: "Staff cannot be assigned until the job is opened", href: "/open-jobs", action: "Open jobs" });
+  for (const plan of input.countPlans) {
+    list[plan.daysToYearEnd <= 7 ? "week" : "future"].push({ key: `c-${plan.clientId}`, title: plan.client, detail: `Plan the ${plan.counts.join(" and ")} count · year end in ${plan.daysToYearEnd} days`, href: `/clients/${plan.clientId}`, action: "See company" });
+  }
+
+  const others = input.others.map((item) => {
+    const row = waitingRow(item, input.today, partner);
+    return { ...row, action: "Open", detail: `With ${item.waitingFor} · ${row.detail}` };
+  });
   return [
-    { id: "preaudit", title: partner ? "Pre-Audit approvals" : "Pre-Audit to check", rows: of("preaudit") },
-    { id: "review", title: partner ? "Partner review to clear" : "Review to clear", rows: of("review") },
-    // The Partner sees CP204 as one line further down; Audit Administrative follow each one.
-    { id: "cp204", title: "CP204 follow-up", rows: partner ? [] : input.cp204.map((item) => ({ key: item.key, title: item.client, detail: item.detail, href: item.href, action: "Follow up" })) },
-    { id: "overdue", title: "Overdue", rows: fresh(input.overdue).map((deadline) => deadlineRow(deadline, `Was due ${day(deadline.date)}${deadline.next ? ` · ${deadline.next}` : ""}`)) },
-    { id: "open", title: "Jobs to open", rows: input.toOpen > 0 ? single("open-jobs", `${input.toOpen} ${input.toOpen === 1 ? "company" : "companies"} waiting for a job to be opened`, "Staff cannot be assigned until the job is opened", "/open-jobs", "Open jobs") : [] },
-    { id: "prepare", title: "Pre-Audit to prepare", rows: of("prepare") },
-    { id: "other", title: "Other work waiting on you", rows: of("other") },
-    { id: "soon", title: "Due in 7 days", rows: fresh(input.soon).map((deadline) => deadlineRow(deadline, `Due ${day(deadline.date)}`)) },
-    { id: "alerts", title: "Alerts to act on", rows: input.actionAlerts > 0 ? single("alerts", `${input.actionAlerts} alert${input.actionAlerts === 1 ? "" : "s"}`, "Queries and requests sent to you", "/notifications", "See alerts") : [] },
-    { id: "count", title: "Stock and cash counts to plan", rows: input.countPlans.map((plan) => ({ key: `c-${plan.clientId}`, title: plan.client, detail: `Plan the ${plan.counts.join(" and ")} count · year end in ${plan.daysToYearEnd} days`, href: `/clients/${plan.clientId}`, action: "See company" })) },
-    { id: "cp204-overview", title: "CP204 overview", quiet: true, rows: partner && input.cp204.length > 0 ? single("cp204-all", `${cp204Late} overdue, ${input.cp204.length - cp204Late} to follow up`, "Followed up by Audit Administrative", "/cp204", "See CP204") : [] },
-    { id: "backlog", title: "Backlog accounts", quiet: true, rows: backlog },
+    { id: "today", title: "Today's priorities", rows: list.today },
+    { id: "week", title: "Rest of this week", rows: list.week },
+    { id: "urgent", title: "Urgent outstanding", rows: list.urgent },
+    { id: "backlog", title: "Backlog accounts", quiet: true, rows: list.backlog },
+    { id: "future", title: "Upcoming and undated work", quiet: true, rows: list.future },
+    { id: "others", title: "Waiting for others", quiet: true, rows: others },
   ];
 }

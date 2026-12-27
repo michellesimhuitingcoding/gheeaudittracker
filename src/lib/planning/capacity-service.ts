@@ -58,7 +58,7 @@ export async function loadCapacity(now = new Date()) {
     }),
     db.auditJob.findMany({
       where: { AND: [openAuditJobWhere, { archivedAt: null }, { client: { AND: [stillOurClient, { status: "ACTIVE" }] } }] },
-      select: { id: true, clientId: true, year: true, periodId: true, period: { select: { endsOn: true } } },
+      select: { id: true, clientId: true, year: true, periodId: true, mbrsSubmittedAt: true, period: { select: { endsOn: true } } },
     }),
     db.taxJob.findMany({
       where: { AND: [openTaxJobWhere, { client: { AND: [stillOurClient, { status: "ACTIVE" }] } }] },
@@ -97,7 +97,7 @@ export async function loadCapacity(now = new Date()) {
         label: `Audit ${end ? `FYE ${end.slice(8, 10)}/${end.slice(5, 7)}/${end.slice(0, 4)}` : j.year}`,
         periodEnd: end,
         periodLinked: !!j.periodId,
-        due: end ? (extended.get(`${j.clientId}|${end}`) ?? ssmDue("FINANCIAL_STATEMENTS", end, settings)) : null,
+        due: end && !j.mbrsSubmittedAt ? (extended.get(`${j.clientId}|${end}`) ?? ssmDue("FINANCIAL_STATEMENTS", end, settings)) : null,
         periodTeam: j.periodId ? (newest.get(j.periodId) ?? null) : null,
       };
     }),

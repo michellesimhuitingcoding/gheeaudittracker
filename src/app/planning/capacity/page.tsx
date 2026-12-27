@@ -84,7 +84,7 @@ async function Capacity() {
     <div className="flex flex-col gap-3">
       <p className="text-sm text-navy">
         <span className="font-semibold">{working.length} staff with work</span> · counted per person, so a shared job appears under each person on it.
-        Backlog {totals.backlog} · Overdue {totals.overdue} · Not yet opened {totals.unopened}.
+        Backlog {totals.backlog} · Overdue {totals.overdue} · Job not opened {totals.unopened}.
       </p>
       {showAttention && <AttentionList items={seen} />}
       <details className="text-sm text-navy/80">
@@ -92,9 +92,9 @@ async function Capacity() {
         <ul className="mt-1 list-disc pl-5">
           <li>Jobs follow the team recorded for each financial period. A later team change does not move older work.</li>
           <li><b>Backlog</b>: unfinished work for a period older than the company&rsquo;s latest ended period, however the newer period stands.</li>
-          <li><b>Overdue</b>: past its due date (tax due date; audited accounts lodgement, after any SSM extension).</li>
+          <li><b>Overdue</b>: past a statutory date (tax due date; audited accounts lodgement, after any SSM extension). The firm&rsquo;s own Pre-Audit deadline is not counted here.</li>
           <li><b>Planned</b>: companies each person would lead or assist in the planning horizon, from ready plans or the standing team carried forward. Work on a row that still needs a decision (a draft, someone leaving) is shown separately as not confirmed. Now against planned, so you can see who gains or loses work. A company counts once per person.</li>
-          <li><b>Not yet opened</b>: jobs that should be open now. Overdue ones are shown in brackets.</li>
+          <li><b>Job not opened</b>: jobs that should be open now. Overdue ones are shown in brackets.</li>
           <li>Dormant and investment holding are counted separately, so one company can be both.</li>
           <li>Away dates are a warning only. Work is never moved automatically.</li>
         </ul>
@@ -110,7 +110,7 @@ async function Capacity() {
               <th>Open tax</th>
               <th>Backlog</th>
               <th>Overdue</th>
-              <th>Not yet opened</th>
+              <th>Job not opened</th>
               <th>Availability</th>
               {overview && <th>Sales and agreed fees (as PIC)</th>}
             </tr>

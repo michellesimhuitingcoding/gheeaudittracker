@@ -970,3 +970,10 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 ## 28/12/2026 Home page after Partner feedback
 - Owner instructions: over budget is not a Home reminder (details stay folded and in Budget and billing); backlog-year Pre-Audit is not an alert on Home, and the Partner is not copied on its overdue reminder; Audit Administrative and the assistant get a CP204 follow-up list (submissions due within 30 days or late, and open revision questions); the Partner sees CP204 totals only; every role gets the same checklist layout.
 - No change to CP204 dates, approvals, permissions or database.
+
+## 28/12/2026 One Home structure and one meaning for overdue
+- Home order for every role: Today's priorities, Rest of this week, Urgent outstanding, Backlog accounts, Upcoming and undated work, Waiting for others, Budget summary (leadership only). The last four are folded.
+- Overdue = past a statutory date (tax due date including extensions, MITRS, audited accounts lodgement after any SSM extension, unopened job past its due date). Never folded away, whatever the year.
+- Pre-Audit late = the firm's own deadline. Backlog = an older year still unfinished, overdue only if past its date. Job not opened = no job yet. Same words on Home, Portfolio monitor, Jobs, Staff Capacity and Job Planning.
+- An audit with the MBRS submission date recorded is no longer counted as lodgement overdue.
+- CP204, CP204A and CP204B follow-up: Audit Administrative and Assistant line by line; Managers and Partners an overview. No dates, reminders, permissions or approvals changed.

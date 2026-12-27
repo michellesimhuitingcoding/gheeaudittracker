@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { ChecklistQueue } from "@/lib/home/partner";
 
-const SHOWN = 3;
+const SHOWN = 5;
 
 function Rows({ rows }: { rows: ChecklistQueue["rows"] }) {
   return (
@@ -21,50 +21,58 @@ function Rows({ rows }: { rows: ChecklistQueue["rows"] }) {
   );
 }
 
-// The Home checklist: large counts first, then each list with its first few lines.
-export function HomeChecklist({ queues, partner, extensions, extensionList }: { queues: ChecklistQueue[]; partner: boolean; extensions: number; extensionList: ReactNode }) {
-  const open = queues.filter((queue) => !queue.quiet && queue.rows.length > 0);
-  const byId = (id: string) => queues.find((queue) => queue.id === id)!;
-  // The Partner always sees the same four counts; everyone else sees their own first four.
-  const tiles = partner ? [byId("preaudit"), { id: "extensions", title: "Extension requests", rows: { length: extensions } }, byId("review"), byId("overdue")] : open.slice(0, 4);
-  const section = (queue: ChecklistQueue) => (
-    <section key={queue.id} id={`q-${queue.id}`} aria-label={queue.title} className="scroll-mt-20 overflow-hidden rounded-xl border border-line bg-white shadow-sm">
-      <h2 className="border-b border-line px-4 py-3 text-lg font-bold text-navy">
-        {queue.title} ({queue.rows.length})
-      </h2>
-      <Rows rows={queue.rows.slice(0, SHOWN)} />
-      {queue.rows.length > SHOWN && (
-        <details className="border-t border-line">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-cobalt">Show {queue.rows.length - SHOWN} more</summary>
-          <Rows rows={queue.rows.slice(SHOWN)} />
-        </details>
-      )}
-    </section>
-  );
+// The Home checklist: the same three counts for everyone, then the lists. Long lists are shortened or scroll, and the count always shows.
+export function HomeChecklist({ queues, extensions, extensionList }: { queues: ChecklistQueue[]; extensions: number; extensionList: ReactNode }) {
+  const [today, week, urgent] = queues;
+  const tiles = [{ ...today, rows: { length: today.rows.length + extensions } }, week, urgent];
+  const section = (queue: ChecklistQueue) => {
+    if (queue.rows.length === 0) return null;
+    const red = queue.id === "urgent";
+    return (
+      <section key={queue.id} id={`q-${queue.id}`} aria-label={queue.title} className={`scroll-mt-20 overflow-hidden rounded-xl border bg-white shadow-sm ${red ? "border-red-700" : "border-line"}`}>
+        <h2 className={`border-b border-line px-4 py-3 text-lg font-bold ${red ? "bg-red-50 text-red-800" : "text-navy"}`}>
+          {queue.title} ({queue.rows.length})
+        </h2>
+        {/* Statutory items are never folded away: the urgent list scrolls within its own box. */}
+        {red ? (
+          <div className="max-h-[26rem] overflow-y-auto">
+            <Rows rows={queue.rows} />
+          </div>
+        ) : (
+          <>
+            <Rows rows={queue.rows.slice(0, SHOWN)} />
+            {queue.rows.length > SHOWN && (
+              <details className="border-t border-line">
+                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-cobalt">Show {queue.rows.length - SHOWN} more</summary>
+                <Rows rows={queue.rows.slice(SHOWN)} />
+              </details>
+            )}
+          </>
+        )}
+      </section>
+    );
+  };
   return (
     <div className="flex flex-col gap-4">
-      {tiles.length > 0 && (
-        <nav aria-label="What needs you" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {tiles.map((tile) => (
-            <a key={tile.id} href={`#q-${tile.id}`} className={`rounded-xl border-2 bg-white p-4 ${tile.rows.length === 0 ? "border-line" : tile.id === "overdue" ? "border-red-700 bg-red-50 text-red-800" : "border-gold"}`}>
-              <span className="block text-3xl font-bold leading-tight">
-                {tile.id === "overdue" && tile.rows.length > 0 ? "▲ " : ""}
-                {tile.rows.length}
-              </span>
-              <span className="text-base font-medium">{tile.title}</span>
-            </a>
-          ))}
-        </nav>
-      )}
-      {partner && open.length === 0 && extensions === 0 && <p className="rounded-xl border-2 border-dashed border-gold bg-white p-6 text-center text-base font-medium text-navy">All settled. Nothing is waiting on you.</p>}
-      {/* In the order to settle them: approvals, then extension requests, then the rest. */}
-      {open.filter((queue) => queue.id === "preaudit").map(section)}
+      <nav aria-label="What needs you" className="grid grid-cols-3 gap-3">
+        {tiles.map((tile) => (
+          <a key={tile.id} href={`#q-${tile.id}`} className={`rounded-xl border-2 bg-white p-4 ${tile.rows.length === 0 ? "border-line" : tile.id === "urgent" ? "border-red-700 bg-red-50 text-red-800" : "border-gold"}`}>
+            <span className="block text-3xl font-bold leading-tight">
+              {tile.id === "urgent" && tile.rows.length > 0 ? "▲ " : ""}
+              {tile.rows.length}
+            </span>
+            <span className="text-base font-medium">{tile.title}</span>
+          </a>
+        ))}
+      </nav>
+      {section(today)}
       {extensionList}
-      {open.filter((queue) => queue.id !== "preaudit").map(section)}
+      {section(week)}
+      {section(urgent)}
       {queues
         .filter((queue) => queue.quiet && queue.rows.length > 0)
         .map((queue) => (
-          <details key={queue.id} className="overflow-hidden rounded-xl border border-line bg-white">
+          <details key={queue.id} id={`q-${queue.id}`} className="overflow-hidden rounded-xl border border-line bg-white">
             <summary className="cursor-pointer px-4 py-3 text-base font-semibold text-navy">
               {queue.title} ({queue.rows.length})
             </summary>

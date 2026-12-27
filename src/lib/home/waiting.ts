@@ -22,6 +22,10 @@ export type WaitingItem = {
   queue: "preaudit" | "review" | "prepare" | "other";
   // An older year still being audited: followed up quietly, never shown as an alert.
   backlog?: boolean;
+  // Sent back to be corrected; at printing or billing; or, on the "waiting for others" list, who it waits for.
+  returned?: boolean;
+  closing?: boolean;
+  waitingFor?: string;
   periodEnd: Date | null;
   due: Date | null;
 };
@@ -77,8 +81,13 @@ function auditQueue(stage: string | null, preAudit: string | undefined): Waiting
   return stage === "MANAGER_REVIEW" || stage === "PARTNER_REVIEW" ? "review" : "other";
 }
 
+// A company this person is responsible for, as Partner, Manager, person in charge or assigned staff.
+const isOwnCompany = (id: string, team: Team) =>
+  team.partnerId === id || team.managerId === id || team.seniorId === id || (team.jointManagers?.some((row) => row.staffId === id) ?? false) || team.signingPartners.some((row) => row.partnerId === id) || team.assignedStaff.some((row) => row.staffId === id);
+
 // Every open audit and tax job that is waiting on this person right now, longest wait first.
-export async function waitingOnMe(viewer: { id: string; role: Role }, now = new Date()): Promise<WaitingItem[]> {
+// `others`, when given, collects the open work on this person's own companies that is waiting on somebody else.
+export async function waitingOnMe(viewer: { id: string; role: Role }, now = new Date(), others?: WaitingItem[]): Promise<WaitingItem[]> {
   const ambiguous = await ambiguousYears();
   const [auditJobs, taxJobs] = await Promise.all([
     db.auditJob.findMany({
@@ -109,6 +118,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
         stage: true,
         createdAt: true,
         periodEnd: true,
+        dueDate: true,
         printedAt: true,
         billedAt: true,
         client: { select: teamSelect },
@@ -122,9 +132,14 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
   const backlog = await backlogJobIds(auditJobs.map((job) => job.clientId), now);
   for (const job of auditJobs) {
     const closing = { printed: job.printedAt !== null, billed: job.billedAt !== null };
-    if (!isMyTurn(viewer, auditWaiting(job.stage, peopleOf(job.client), job.preAuditDelegatedAt !== null, closing, preAudits.get(job.id)), job.client, job)) continue;
-    items.push({
+    const waiting = auditWaiting(job.stage, peopleOf(job.client), job.preAuditDelegatedAt !== null, closing, preAudits.get(job.id));
+    const mine = isMyTurn(viewer, waiting, job.client, job);
+    if (!mine && !(others && isOwnCompany(viewer.id, job.client))) continue;
+    (mine ? items : others!).push({
       key: `a-${job.id}`,
+      waitingFor: mine ? undefined : waiting.who,
+      returned: job.stage === "CLEAR_REVIEW",
+      closing: job.stage === "PRINTING" || job.stage === "BILL",
       href: job.stage === "PRE_AUDIT" && job.preAudit ? `/jobs/${job.id}/pre-audit` : `/jobs/${job.id}`,
       clientName: job.client.name,
       what: `Audit ${fyLabel(job, ambiguous)}`,
@@ -138,8 +153,10 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
   }
   for (const job of taxJobs) {
     const closing = { printed: job.printedAt !== null, billed: job.billedAt !== null };
-    if (!isMyTurn(viewer, taxWaiting(job.stage, peopleOf(job.client), closing), job.client, job)) continue;
-    items.push({
+    const waiting = taxWaiting(job.stage, peopleOf(job.client), closing);
+    const mine = isMyTurn(viewer, waiting, job.client, job);
+    if (!mine && !(others && isOwnCompany(viewer.id, job.client))) continue;
+    (mine ? items : others!).push({
       key: `t-${job.id}`,
       href: `/tax-jobs/${job.id}`,
       clientName: job.client.name,
@@ -148,7 +165,9 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
       days: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now),
       queue: job.stage === "PARTNER_REVIEW" || job.stage === "MANAGER_REVIEW" ? "review" : "other",
       periodEnd: job.periodEnd,
-      due: null,
+      due: job.stage === "FILED" ? null : job.dueDate,
+      waitingFor: mine ? undefined : waiting.who,
+      closing: job.stage === "PRINTING" || job.stage === "BILL",
     });
   }
   // Secretarial: printed reports still to acknowledge, or with the MBRS still to submit. These stay on the

@@ -32,7 +32,8 @@ function DeadlineList({ title, deadlines, empty }: { title: string; deadlines: D
 const variance = (value: number | null, format: (value: number) => string) =>
   value === null ? "—" : value > 0 ? `+${format(value)}` : format(value);
 
-export async function HomeDashboard({ raw }: { raw: Record<string, string | string[] | undefined> }) {
+// `budgetOnly`: Home already lists the deadlines in its own sections.
+export async function HomeDashboard({ raw, budgetOnly = false }: { raw: Record<string, string | string[] | undefined>; budgetOnly?: boolean }) {
   const viewer = await requireStaff();
   if (!isLeadershipRole(viewer.role)) return null;
   const firm = viewer.role === "PARTNER";
@@ -41,7 +42,7 @@ export async function HomeDashboard({ raw }: { raw: Record<string, string | stri
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {!budgetOnly && <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <DeadlineList
           title="Overdue pre-audit deadlines"
           deadlines={overdue}
@@ -52,7 +53,7 @@ export async function HomeDashboard({ raw }: { raw: Record<string, string | stri
           deadlines={dueSoon}
           empty={`No Form C or pre-audit deadlines in the next ${DUE_SOON_DAYS} days.`}
         />
-      </div>
+      </div>}
 
       <section id="over-budget" className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-navy/80">Jobs over budget</h2>

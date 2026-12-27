@@ -53,6 +53,12 @@ export async function engagementsFor(clients: readonly EngagementClient[], today
           .filter((job) => openTaxIds.has(job.id) && !filedOf(job) && expectedEnd && iso(job.periodEnd)! < expectedEnd && !CALENDAR_FORMS.includes(job.form))
           .map((job) => ({ label: `${TAX_FORM_LABELS[job.form]} ${dmy(iso(job.periodEnd)!)}`, overdue: false })),
       ];
+      // The same statutory test for the latest ended period (and any newer one), so it is not missed for not being backlog.
+      const late = audits
+        .filter((job) => openAuditIds.has(job.id) && !job.mbrsSubmittedAt && client.entityType === "SDN_BHD" && job.period && !(expectedEnd && iso(job.period.endsOn)! < expectedEnd))
+        .map((job) => iso(job.period!.endsOn)!)
+        .filter((end) => (extended.get(`${client.id}|${end}`) ?? ssmDue("FINANCIAL_STATEMENTS", end, settings)) < today)
+        .map((end) => `Audit FYE ${dmy(end)}`);
       // Steps still owed after the filing itself is done: shown on their own, never folded into "Audit complete" or "Filed".
       const afterFiling = [
         ...(client.services.includes("SECRETARIAL")
@@ -76,7 +82,7 @@ export async function engagementsFor(clients: readonly EngagementClient[], today
       };
       return [
         client.id,
-        { backlog, afterFiling, periodFacts, ...engagementOf({
+        { backlog, late, afterFiling, periodFacts, ...engagementOf({
           expectedEnd,
           services: client.services,
           entityType: client.entityType,
