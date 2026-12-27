@@ -48,6 +48,14 @@ Use test clients only. Do not type real client, tax or salary details.
 | X1 | Admin: save a timesheet | It saves | |
 | X2 | Secretarial: open **Master Listing** | Payment Status and Sourced by show but cannot be edited | |
 
+## Everyone: Home page (version after the first retest)
+
+| # | Try this | You should see | Result |
+|---|---|---|---|
+| H1 | Open **Home** | Large counts for your own work, then the lists | |
+| H2 | Audit Administrative: check **CP204 follow-up** | Submissions and revision questions, with **Follow up** | |
+| H3 | Look for backlog years | Folded under **Backlog accounts**, not shown as alerts | |
+
 ## Last question for everyone
 
 - How easy was it, from **1** (very hard) to **5** (very easy)?

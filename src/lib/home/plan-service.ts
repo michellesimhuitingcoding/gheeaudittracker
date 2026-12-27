@@ -9,6 +9,7 @@ import { buildPlan, type PlanInput, type PlanLine } from "@/lib/home/plan";
 import { extensionRequestsFor, type ExtensionItem } from "@/lib/home/extensions";
 import type { Deadline } from "@/lib/dashboard/summary";
 import type { OverBudgetRef } from "@/lib/home/partner";
+import { cp204ForHome, type Cp204Item } from "@/lib/home/cp204";
 import { waitingOnMe, type WaitingItem } from "@/lib/home/waiting";
 import { jobsToOpen, needsCountPlan, urgentCount } from "@/lib/jobs/to-open";
 import { canOpenJobs, toOpenFor } from "@/lib/jobs/to-open-service";
@@ -30,9 +31,13 @@ export type DayPlan = {
   extensions: ExtensionItem[];
   overdueDeadlines: number;
   overBudget: number;
-  // The same facts as lists, for the Partner's checklist.
+  // The same facts as lists, for the Home checklist.
   overdueList: Deadline[];
   overBudgetList: OverBudgetRef[];
+  soonList: Deadline[];
+  toOpen: number;
+  countPlans: PlanInput["countPlans"];
+  cp204: Cp204Item[];
 };
 
 // The companies whose person in charge is this staff member, for the stock count line.
@@ -58,13 +63,14 @@ async function countPlansFor(viewer: Viewer, now: Date): Promise<PlanInput["coun
 // deadlines coming up, alerts and, for a Manager, jobs waiting to be opened.
 export async function dayPlanFor(viewer: Viewer, now = new Date()): Promise<DayPlan> {
   const leader = isLeadershipRole(viewer.role);
-  const [allWaiting, counts, dashboard, toOpen, countPlans, extensions] = await Promise.all([
+  const [allWaiting, counts, dashboard, toOpen, countPlans, extensions, cp204] = await Promise.all([
     waitingOnMe(viewer, now),
     openCounts(viewer.id),
     leader ? managerDashboard(viewer, now) : null,
     canOpenJobs(viewer.role) ? toOpenFor(viewer).then((result) => urgentCount(result.rows)) : 0,
     countPlansFor(viewer, now),
     extensionRequestsFor(viewer),
+    cp204ForHome(viewer, now),
   ]);
   // A job listed as an extension request is not repeated as ordinary waiting work, unless its Pre-Audit also waits for approval.
   const listedApart = new Set(extensions.filter((item) => !item.alsoApproval).map((item) => `a-${item.jobId}`));
@@ -92,5 +98,9 @@ export async function dayPlanFor(viewer: Viewer, now = new Date()): Promise<DayP
     overBudget: dashboard?.overBudget.length ?? 0,
     overdueList: dashboard?.overdue ?? [],
     overBudgetList: dashboard?.overBudget ?? [],
+    soonList: dashboard?.dueSoon ?? [],
+    toOpen,
+    countPlans,
+    cp204,
   };
 }

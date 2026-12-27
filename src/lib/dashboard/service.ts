@@ -1,3 +1,4 @@
+import { backlogJobIds } from "@/lib/jobs/backlog-ids";
 import { preAuditNextSteps } from "@/lib/preaudit/next";
 import { PRE_AUDIT_STATE_LABELS } from "@/lib/preaudit/labels";
 import { stillOurClient } from "@/lib/clients/working";
@@ -134,12 +135,14 @@ export async function managerDashboard(viewer: { id: string; role: Role }, now =
       });
     });
   const nextSteps = await preAuditNextSteps(preAudit);
+  const backlog = await backlogJobIds(preAudit.map((job) => job.clientId), now);
   const deadlines: Deadline[] = [
     ...formCDue,
     ...preAudit.map((job) => ({
       date: job.preAuditDeadline!,
       kind: "PRE_AUDIT" as const,
       next: nextSteps.get(job.id),
+      backlog: backlog.has(job.id),
       label: `Pre-audit · ${job.client.name} ${fyLabel(job, ambiguous)}${job.preAudit ? ` · ${PRE_AUDIT_STATE_LABELS[job.preAudit.state]}` : ""}`,
       href: `/jobs/${job.id}/pre-audit`,
     })),

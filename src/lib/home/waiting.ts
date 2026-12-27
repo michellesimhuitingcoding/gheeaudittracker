@@ -1,3 +1,4 @@
+import { backlogJobIds } from "@/lib/jobs/backlog-ids";
 import { ambiguousYears, fyLabel } from "@/lib/periods/label";
 import { stillOurClient } from "@/lib/clients/working";
 import { JOINT_NOW } from "@/lib/clients/manager-of";
@@ -18,7 +19,9 @@ export type WaitingItem = {
   stage: string;
   days: number;
   // For the Partner's checklist: which decision this is, the financial year end, and a Pre-Audit deadline.
-  queue: "preaudit" | "review" | "other";
+  queue: "preaudit" | "review" | "prepare" | "other";
+  // An older year still being audited: followed up quietly, never shown as an alert.
+  backlog?: boolean;
   periodEnd: Date | null;
   due: Date | null;
 };
@@ -67,6 +70,13 @@ function isMyTurn(
   return waiting.ids.includes(viewer.id);
 }
 
+// Which part of the Home checklist an audit job belongs to.
+function auditQueue(stage: string | null, preAudit: string | undefined): WaitingItem["queue"] {
+  if (stage === "PRE_AUDIT" && (preAudit === "SUBMITTED" || preAudit === "SENT_TO_PARTNER")) return "preaudit";
+  if (stage === null || stage === "DOCUMENTS_RECEIVED" || stage === "PRE_AUDIT") return "prepare";
+  return stage === "MANAGER_REVIEW" || stage === "PARTNER_REVIEW" ? "review" : "other";
+}
+
 // Every open audit and tax job that is waiting on this person right now, longest wait first.
 export async function waitingOnMe(viewer: { id: string; role: Role }, now = new Date()): Promise<WaitingItem[]> {
   const ambiguous = await ambiguousYears();
@@ -109,6 +119,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
 
   const items: WaitingItem[] = [];
   const preAudits = await preAuditWaitFor(auditJobs);
+  const backlog = await backlogJobIds(auditJobs.map((job) => job.clientId), now);
   for (const job of auditJobs) {
     const closing = { printed: job.printedAt !== null, billed: job.billedAt !== null };
     if (!isMyTurn(viewer, auditWaiting(job.stage, peopleOf(job.client), job.preAuditDelegatedAt !== null, closing, preAudits.get(job.id)), job.client, job)) continue;
@@ -119,7 +130,8 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
       what: `Audit ${fyLabel(job, ambiguous)}`,
       stage: job.stage === "PRE_AUDIT" && job.preAudit ? `${stageLabel(job.stage)}: ${PRE_AUDIT_STATE_LABELS[job.preAudit.state].toLowerCase()}` : stageLabel(job.stage),
       days: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now),
-      queue: job.stage === "PRE_AUDIT" && job.preAudit?.state === "SENT_TO_PARTNER" ? "preaudit" : job.stage === "PARTNER_REVIEW" ? "review" : "other",
+      queue: auditQueue(job.stage, job.preAudit?.state),
+      backlog: backlog.has(job.id),
       periodEnd: job.period?.endsOn ?? null,
       due: job.stage === "PRE_AUDIT" ? job.preAuditDeadline : null,
     });
@@ -134,7 +146,7 @@ export async function waitingOnMe(viewer: { id: string; role: Role }, now = new 
       what: job.title ? `${TAX_FORM_LABELS[job.form]}: ${job.title}` : `${TAX_FORM_LABELS[job.form]} ${job.periodEnd.getUTCFullYear()}`,
       stage: taxStageName(job.stage, job.form, job.client.entityType),
       days: daysSince(job.stageChanges[0]?.at ?? job.createdAt, now),
-      queue: job.stage === "PARTNER_REVIEW" ? "review" : "other",
+      queue: job.stage === "PARTNER_REVIEW" || job.stage === "MANAGER_REVIEW" ? "review" : "other",
       periodEnd: job.periodEnd,
       due: null,
     });

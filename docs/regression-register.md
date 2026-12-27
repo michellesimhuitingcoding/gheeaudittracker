@@ -293,3 +293,8 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Browser: 14 main pages for each account that can log in, no server or script errors; locked, inactive and former accounts could not log in. A Partner approval from the Home checklist moved the job to Ready and removed the line.
 - Not tested: Windows office server, other-device access, 10-user load, the retest sheet with real staff.
 - 27/12/2026: owner approved applying migration 20270301000000 (Sourced-by optional) to the office trial database, after a backup. Not yet applied.
+
+## 28/12/2026 Home checklist for all roles
+- Unit 465 passed; database 401 passed on an empty database; types, lint and build clean.
+- Browser: Home opened for 9 roles with the expected lists.
+- Not tested: Windows office server; a database test for the CP204 list and for the Partner no longer being copied on backlog reminders.

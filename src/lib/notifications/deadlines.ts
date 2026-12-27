@@ -1,3 +1,4 @@
+import { backlogJobIds } from "@/lib/jobs/backlog-ids";
 import { ambiguousYears, fyLabel } from "@/lib/periods/label";
 import { stillOurClient } from "@/lib/clients/working";
 import { JOINT_NOW, managerIdsOf } from "@/lib/clients/manager-of";
@@ -108,6 +109,7 @@ export async function raiseDeadlineReminders(now = new Date(), settings?: Settin
     .map((row) => row.id);
   if (closeIds.length > 0) await db.notification.updateMany({ where: { id: { in: closeIds } }, data: { closedAt: now } });
 
+  const backlog = await backlogJobIds(auditJobs.map((job) => job.clientId), now);
   let raised = 0;
   for (const item of pending) {
     const left = daysUntil(iso(item.due), today);
@@ -122,7 +124,8 @@ export async function raiseDeadlineReminders(now = new Date(), settings?: Settin
       if (daysUntil(today, todayInMyt(last)) < rules.overdueEveryDays) continue;
     }
     const when = left < 0 ? `is overdue (was due ${date})` : left === 0 ? `is due today (${date})` : `is due in ${left} day${left === 1 ? "" : "s"} (${date})`;
-    const to = recipients(item.client, level, rules.overdueCopyPartner);
+    // A backlog year is followed up by the team; the Partner is not alerted about it.
+    const to = recipients(item.client, level, rules.overdueCopyPartner && !("jobId" in item.target && backlog.has(item.target.jobId as string)));
     const active = await db.staff.findMany({ where: { id: { in: to }, active: true }, select: { id: true } });
     if (active.length === 0) continue;
     // A more urgent reminder replaces the earlier one.

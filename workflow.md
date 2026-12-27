@@ -966,3 +966,7 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 
 ## 26/12/2026 Jobs: summary for the Partner
 - Partners only, above the board: group by Manager or by company year end. Open, not started, stuck (same rule as the monitor), Pre-Audit overdue and backlog; each figure opens those jobs. Board and permissions unchanged.
+
+## 28/12/2026 Home page after Partner feedback
+- Owner instructions: over budget is not a Home reminder (details stay folded and in Budget and billing); backlog-year Pre-Audit is not an alert on Home, and the Partner is not copied on its overdue reminder; Audit Administrative and the assistant get a CP204 follow-up list (submissions due within 30 days or late, and open revision questions); the Partner sees CP204 totals only; every role gets the same checklist layout.
+- No change to CP204 dates, approvals, permissions or database.
