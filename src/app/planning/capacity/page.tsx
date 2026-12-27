@@ -5,6 +5,7 @@ import { SummaryLine } from "@/components/commercial-figures";
 import { NoPermission } from "@/components/no-permission";
 import { PageShell } from "@/components/page-shell";
 import { PlanningTabsBar } from "@/components/planning-tabs";
+import { TypeFilter, typeFilterOf } from "@/components/type-filter";
 import { mayListFees } from "@/lib/commercial/permissions";
 import { commercialOverview } from "@/lib/commercial/portfolio";
 import { requireStaff } from "@/lib/current-staff";
@@ -68,13 +69,15 @@ function AttentionList({ items }: { items: Attention[] }) {
   );
 }
 
-async function Capacity() {
+async function Capacity({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const type = typeFilterOf((await searchParams).type);
   const viewer = await requireStaff();
   if (!canViewWorkload(viewer.role)) return <NoPermission />;
-  const { today, rows, attention } = await loadCapacity();
-  const overview = mayListFees(viewer.role) ? await commercialOverview(viewer, Number(today.slice(0, 4))) : null;
+  const { today, rows, attention } = await loadCapacity(new Date(), type.entityTypes);
+  // Planned work and fees are kept per person for all companies, so they are shown only without a type filter.
+  const overview = !type.entityTypes && mayListFees(viewer.role) ? await commercialOverview(viewer, Number(today.slice(0, 4))) : null;
   // Planned load: counts only, for those who may read plans. Staff with planned work but nothing now still appear.
-  const planned = canViewPlans(viewer.role) ? await firmPlannedLoad() : null;
+  const planned = !type.entityTypes && canViewPlans(viewer.role) ? await firmPlannedLoad() : null;
   const horizon = (await getSettings()).planningHorizonMonths;
   const seen = attentionFor(viewer, attention, isManagerRole);
   const showAttention = viewer.role === "MASTER_ADMIN" || isLeadershipRole(viewer.role);
@@ -86,6 +89,8 @@ async function Capacity() {
         <span className="font-semibold">{working.length} staff with work</span> · counted per person, so a shared job appears under each person on it.
         Backlog {totals.backlog} · Overdue {totals.overdue} · Job not opened {totals.unopened}.
       </p>
+      <TypeFilter active={type.key} hrefOf={(key) => (key ? `/planning/capacity?type=${key}` : "/planning/capacity")} />
+      {type.entityTypes && <p className="text-xs text-navy/80">Planned work and sales and fees are shown under All companies only.</p>}
       {showAttention && <AttentionList items={seen} />}
       <details className="text-sm text-navy/80">
         <summary className="cursor-pointer">What the columns mean</summary>
@@ -172,19 +177,19 @@ async function Capacity() {
           </tbody>
         </table>
       </div>
-      {!overview && <p className="text-xs text-navy/80">Sales and fees are shown only to people who may see them.</p>}
+      {!type.entityTypes && !overview && <p className="text-xs text-navy/80">Sales and fees are shown only to people who may see them.</p>}
     </div>
   );
 }
 
-export default function CapacityPage() {
+export default function CapacityPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
     <PageShell title="Job Planning & Allocation">
       <Suspense fallback={null}>
         <PlanningTabsBar active="capacity" />
       </Suspense>
       <Suspense fallback={null}>
-        <Capacity />
+        <Capacity searchParams={searchParams} />
       </Suspense>
     </PageShell>
   );

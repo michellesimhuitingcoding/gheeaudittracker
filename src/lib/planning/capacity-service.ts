@@ -1,3 +1,4 @@
+import type { EntityType } from "@/generated/prisma/enums";
 import { JOINT_NOW } from "@/lib/clients/manager-of";
 import { stillOurClient } from "@/lib/clients/working";
 import { db } from "@/lib/db";
@@ -36,7 +37,8 @@ const lastYearEnd = (fyeDay: number, fyeMonth: number, today: string) => {
 
 // Reads the firm's current workload for Staff Capacity. Company list, open audit and tax jobs, their period teams and the
 // jobs not yet opened. Nothing is written.
-export async function loadCapacity(now = new Date()) {
+// With "types", the counts cover only those company types. The attention list always covers every company.
+export async function loadCapacity(now = new Date(), types: readonly EntityType[] | null = null) {
   const today = todayInMyt(now);
   const [staff, clients, auditJobs, taxJobs, settings, extensions, toOpenCompanies] = await Promise.all([
     db.staff.findMany({ select: { id: true, name: true, role: true, active: true, lastDay: true, unavailableFrom: true, unavailableTo: true, unavailableReason: true }, orderBy: { name: "asc" } }),
@@ -45,6 +47,7 @@ export async function loadCapacity(now = new Date()) {
       select: {
         id: true,
         name: true,
+        entityType: true,
         dormant: true,
         investmentHolding: true,
         fyeDay: true,
@@ -132,23 +135,25 @@ export async function loadCapacity(now = new Date()) {
     .filter((r) => r.status !== "plan")
     .map((r) => ({ clientId: r.clientId, label: r.label, due: r.due, overdue: r.status === "overdue" }));
 
-  return {
+  const input = {
     today,
-    ...buildCapacity({
-      today,
-      staff: staff.map((s) => ({
-        id: s.id,
-        name: s.name,
-        role: s.role,
-        active: s.active,
-        lastDay: s.lastDay ? isoDate(s.lastDay) : null,
-        awayFrom: s.unavailableFrom ? isoDate(s.unavailableFrom) : null,
-        awayTo: s.unavailableTo ? isoDate(s.unavailableTo) : null,
-        awayReason: s.unavailableReason,
-      })),
-      clients: capClients,
-      jobs,
-      unopened,
-    }),
+    staff: staff.map((s) => ({
+      id: s.id,
+      name: s.name,
+      role: s.role,
+      active: s.active,
+      lastDay: s.lastDay ? isoDate(s.lastDay) : null,
+      awayFrom: s.unavailableFrom ? isoDate(s.unavailableFrom) : null,
+      awayTo: s.unavailableTo ? isoDate(s.unavailableTo) : null,
+      awayReason: s.unavailableReason,
+    })),
+    clients: capClients,
+    jobs,
+    unopened,
   };
+  const all = buildCapacity(input);
+  if (!types) return { today, ...all };
+  const ids = new Set(clients.filter((c) => types.includes(c.entityType)).map((c) => c.id));
+  const only = buildCapacity({ ...input, clients: capClients.filter((c) => ids.has(c.id)), jobs: jobs.filter((j) => ids.has(j.clientId)), unopened: unopened.filter((u) => ids.has(u.clientId)) });
+  return { today, rows: only.rows, attention: all.attention };
 }

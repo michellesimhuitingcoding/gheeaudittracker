@@ -8,6 +8,7 @@ import { ActivityBadge } from "@/components/activity-badge";
 import { AvailabilityBadge } from "@/components/availability-badge";
 import { formatDateTime, todayInMyt } from "@/lib/format";
 import { CommercialCells, CommercialHeads, SummaryLine } from "@/components/commercial-figures";
+import { TypeFilter, typeFilterOf } from "@/components/type-filter";
 import { commercialOverview, type CommercialOverview, type PersonPortfolios } from "@/lib/commercial/portfolio";
 import { mayListFees } from "@/lib/commercial/permissions";
 import { teamOverview, type TeamMember } from "@/lib/team/service";
@@ -52,12 +53,6 @@ function PersonCommercial({ portfolios, managerLike }: { portfolios: PersonPortf
     </div>
   );
 }
-
-const TYPES = [
-  { key: "", label: "All companies", entityTypes: null },
-  { key: "sdn", label: "Sdn Bhd", entityTypes: ["SDN_BHD"] },
-  { key: "sole", label: "Sole proprietor, partnership & association", entityTypes: ["ENTERPRISE", "PARTNERSHIP", "ASSOCIATION"] },
-];
 
 function JobChip({ job, href }: { job: WorkloadJob; href: string }) {
   return (
@@ -231,7 +226,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
     })),
   ];
   // Company type filter for the job lists. Sales and fee totals are not filtered.
-  const type = TYPES.find((option) => option.key === rawParams.type) ?? TYPES[0];
+  const type = typeFilterOf(rawParams.type);
   const ofType = new Set([...rows, ...taxRows].filter((row) => !type.entityTypes || type.entityTypes.includes(row.client.entityType)).map((row) => row.id));
   const { groups, unassigned, totals } = buildWorkload(staff, jobs.filter((job) => ofType.has(job.id)));
   const listHref = (next: { type?: string; finished?: boolean; plan?: number }) => {
@@ -276,13 +271,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
         )}
       </div>
 
-      <nav aria-label="Company type" className="flex flex-wrap items-center gap-2 text-sm">
-        {TYPES.map((option) => (
-          <Link key={option.key} href={listHref({ type: option.key })} aria-current={option === type ? "true" : undefined} className={`rounded-full border px-4 py-1.5 font-medium ${option === type ? "border-navy bg-navy text-white" : "border-line bg-white text-navy hover:border-cobalt"}`}>
-            {option.label}
-          </Link>
-        ))}
-      </nav>
+      <TypeFilter active={type.key} hrefOf={(key) => listHref({ type: key })} />
 
       {commercial && (
         <section aria-label="Sales and agreed fees" className="flex flex-col gap-2 rounded-lg border border-line bg-white p-3">
