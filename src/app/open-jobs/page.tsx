@@ -280,7 +280,7 @@ async function OpenJobs({ searchParams }: { searchParams: Search }) {
   return (
     <div className="flex flex-col gap-6">
       {switcher}
-      <div className="flex max-w-6xl flex-col gap-4">
+      <div className="flex flex-col gap-4">
         <div className="flex min-w-0 flex-col gap-4">
           <Card title={`To open · ${count("overdue")} overdue, ${count("now")} to open now, ${count("plan")} to plan ahead`}>
             <Filters rows={all} month={month} overdue={overdue} />

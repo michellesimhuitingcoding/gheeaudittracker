@@ -311,3 +311,8 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Browser: record on a company page, Home and monitor verify lists, Jobs summary. Correction and withdrawal checked by database test only.
 - Expectation changed by instruction: an older year's unrecorded lodgement is "to verify", not confirmed overdue.
 - Gaps: no file upload (evidence is a reference); periods not recorded in the system cannot be chosen; Calendar still lists the statutory date; not tested on the office server.
+
+## 28/12/2026 Allocation page fit and company type filter
+- Unit 467 passed; types, lint, build clean. Database tests not rerun (display only, no data change).
+- Browser: four Job Planning tabs at 1366 and 1920 wide with no sideways scroll; filter All 154, Sdn Bhd 140, Sole proprietor 7 open jobs.
+- Not tested: phone widths, the office PC.

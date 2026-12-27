@@ -53,6 +53,12 @@ function PersonCommercial({ portfolios, managerLike }: { portfolios: PersonPortf
   );
 }
 
+const TYPES = [
+  { key: "", label: "All companies", entityType: null },
+  { key: "sdn", label: "Sdn Bhd", entityType: "SDN_BHD" },
+  { key: "sole", label: "Sole proprietor", entityType: "ENTERPRISE" },
+] as const;
+
 function JobChip({ job, href }: { job: WorkloadJob; href: string }) {
   return (
     <Link href={href} className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-line bg-alabaster px-2.5 py-1.5 text-sm hover:border-cobalt">
@@ -64,8 +70,8 @@ function JobChip({ job, href }: { job: WorkloadJob; href: string }) {
 
 function JobTable({ personId, jobs, hrefOf, commercial }: { personId: string; jobs: WorkloadJob[]; hrefOf: (job: WorkloadJob) => string; commercial: CommercialOverview | null }) {
   return (
-    <div className="min-w-0 flex-1 overflow-x-auto">
-      <table className="data-table">
+    <div className="w-full min-w-0 overflow-x-auto">
+      <table className="data-table fit-table">
         <thead>
           <tr>
             <th>Client</th>
@@ -85,7 +91,7 @@ function JobTable({ personId, jobs, hrefOf, commercial }: { personId: string; jo
                   {job.clientName}
                 </Link>
               </td>
-              <td className="whitespace-nowrap">{job.tax ? job.tax.name : `Audit ${job.fy ?? `FY ${job.year}`}`}</td>
+              <td>{job.tax ? job.tax.name : `Audit ${job.fy ?? `FY ${job.year}`}`}</td>
               <td>
                 <StatusPill tone={job.tax ? "muted" : stageTone(job.stage)}>{job.tax ? job.tax.stage : stageLabel(job.stage)}</StatusPill>
                 {job.preAuditText && (
@@ -97,9 +103,9 @@ function JobTable({ personId, jobs, hrefOf, commercial }: { personId: string; jo
               <td>
                 <StatusPill tone={daysInStageTone(job.daysInStage)}>{job.daysInStage}d</StatusPill>
               </td>
-              <td className="whitespace-nowrap">{job.managerName ?? "—"}</td>
+              <td>{job.managerName ?? "—"}</td>
               {commercial && <CommercialCells row={commercial.byClient.get(job.clientId)} />}
-              <td className="whitespace-nowrap">{job.allocatedBy?.[personId] ?? "—"}</td>
+              <td>{job.allocatedBy?.[personId] ?? "—"}</td>
             </tr>
           ))}
         </tbody>
@@ -124,6 +130,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
   const clientPeople = {
     id: true,
     name: true,
+    entityType: true,
     ownerId: true,
     managerId: true,
     jointManagers: JOINT_NAMED,
@@ -164,7 +171,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
         periodEnd: true,
         periodId: true,
         createdAt: true,
-        client: { select: { ...clientPeople, entityType: true } },
+        client: { select: clientPeople },
         stageChanges: { orderBy: { at: "desc" }, take: 1, select: { at: true } },
       },
     }),
@@ -223,7 +230,18 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
       },
     })),
   ];
-  const { groups, unassigned, totals } = buildWorkload(staff, jobs);
+  // Company type filter for the job lists. Sales and fee totals are not filtered.
+  const type = TYPES.find((option) => option.key === rawParams.type) ?? TYPES[0];
+  const ofType = new Set([...rows, ...taxRows].filter((row) => !type.entityType || row.client.entityType === type.entityType).map((row) => row.id));
+  const { groups, unassigned, totals } = buildWorkload(staff, jobs.filter((job) => ofType.has(job.id)));
+  const listHref = (next: { type?: string; finished?: boolean; plan?: number }) => {
+    const query = new URLSearchParams();
+    const typeKey = next.type ?? type.key;
+    if (typeKey) query.set("type", typeKey);
+    if (next.finished ?? showFinalised) query.set("finished", "1");
+    if (next.plan ?? planParam) query.set("plan", String(next.plan ?? planParam));
+    return query.size ? `/workload?${query}` : "/workload";
+  };
   // Sales and agreed fees are for Managers, Partners and the Admin side only, and only for companies the person may see.
   const thisYear = Number(todayInMyt().slice(0, 4));
   const planParam = Number(Array.isArray(rawParams.plan) ? rawParams.plan[0] : rawParams.plan);
@@ -246,7 +264,7 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
           <strong>{unassigned.length}</strong> with nobody assigned
         </span>
         <Link
-          href={showFinalised ? "/workload" : "/workload?finished=1"}
+          href={listHref({ finished: !showFinalised })}
           className="text-navy/80 underline"
         >
           {showFinalised ? "Hide finished jobs" : "Show finished jobs"}
@@ -258,12 +276,20 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
         )}
       </div>
 
+      <nav aria-label="Company type" className="flex flex-wrap items-center gap-2 text-sm">
+        {TYPES.map((option) => (
+          <Link key={option.key} href={listHref({ type: option.key })} aria-current={option === type ? "true" : undefined} className={`rounded-full border px-4 py-1.5 font-medium ${option === type ? "border-navy bg-navy text-white" : "border-line bg-white text-navy hover:border-cobalt"}`}>
+            {option.label}
+          </Link>
+        ))}
+      </nav>
+
       {commercial && (
         <section aria-label="Sales and agreed fees" className="flex flex-col gap-2 rounded-lg border border-line bg-white p-3">
           <div className="flex flex-wrap items-center gap-3 text-sm text-navy">
             <h2 className="text-sm font-bold uppercase tracking-wider">Sales and agreed fees, year ending {planYear}</h2>
             {[thisYear, thisYear + 1].map((year) => (
-              <Link key={year} href={`/workload?plan=${year}${showFinalised ? "&finished=1" : ""}`} className={year === planYear ? "font-semibold underline" : "text-navy/80 underline"}>
+              <Link key={year} href={listHref({ plan: year })} className={year === planYear ? "font-semibold underline" : "text-navy/80 underline"}>
                 {year}
               </Link>
             ))}
@@ -318,8 +344,8 @@ async function Workload({ searchParams }: { searchParams: Promise<Record<string,
                 );
               }
               return (
-                <li key={person.id} className="flex flex-col gap-2 p-3 md:flex-row md:gap-4">
-                  <div className="flex shrink-0 flex-col items-start gap-1 md:w-56">
+                <li key={person.id} className="flex flex-col gap-2 p-3">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="font-medium text-navy">{person.name}</span>
                     <span className="text-xs text-navy/80">
                       {ROLE_LABELS[person.role]} · {handled.length} {handled.length === 1 ? "job" : "jobs"}

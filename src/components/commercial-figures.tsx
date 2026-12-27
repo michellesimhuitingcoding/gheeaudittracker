@@ -18,7 +18,7 @@ export const CommercialHeads = () => <th>Sales and agreed fees</th>;
 
 export function CommercialCells({ row }: { row: BaselineRow | undefined }) {
   return (
-    <td className="min-w-52 text-xs">
+    <td className="min-w-40 text-xs">
       <div>Sales: <FigureCell figure={row?.sales ?? null} /></div>
       <div>Audit: <FigureCell figure={row?.audit ?? null} /></div>
       <div>Tax: <FigureCell figure={row?.tax ?? null} /></div>

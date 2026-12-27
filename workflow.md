@@ -982,3 +982,7 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 - A company page records accounts lodged with SSM before Ghee Space: financial period, date lodged, SSM acknowledgement reference, where the evidence is kept, recorded by and when. The same people who record the MBRS date; no approval step. One record per period; corrections and withdrawals need a reason and are kept in the history and audit log.
 - It changes no audit stage, approval, XBRL, acknowledgement, billing, Form C or MITRS.
 - Audit completion no longer hides lodgement. Past the date with nothing recorded: "Overdue" when the latest year's audit is not yet signed; "Lodgement not recorded: verify" when the audit is at Finalisation or later, or the year is older. Both stay visible on Home and Portfolio monitor.
+
+## 28/12/2026 Job Planning & Allocation: page fit and company type
+- Job Planning uses the same full width as the other tabs. Current Allocation job tables sit under the person's name and wrap, so they fit a 1366-wide screen.
+- Current Allocation can show All companies, Sdn Bhd or Sole proprietor. Individuals and other types appear under All companies. Sales and fee totals are not filtered.
