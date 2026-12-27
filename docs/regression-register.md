@@ -300,7 +300,7 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Not tested: Windows office server; a database test for the CP204 list and for the Partner no longer being copied on backlog reminders.
 
 ## 28/12/2026 Consolidated regression (Home, overdue wording, CP204 oversight)
-- Lint, types, build clean. Unit 465 passed. Database 401 passed on an empty database. No migration.
+- Lint, types, build clean. Unit 466 passed (after keeping decisions in Today). Database 401 passed on an empty database; the last change is Home display only. No migration.
 - Browser: Home for 9 accounts; monitor filters; Jobs summary; Staff Capacity.
 - Expectations changed by instruction: a late Pre-Audit is no longer counted as statutory overdue on the monitor.
 - Open: statutory overdue lists are long on trial data (66 to 201); SSM annual return has no completion record so is not listed; Windows office server not tested.

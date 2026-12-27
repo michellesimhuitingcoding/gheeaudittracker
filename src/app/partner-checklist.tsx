@@ -28,6 +28,8 @@ export function HomeChecklist({ queues, extensions, extensionList }: { queues: C
   const section = (queue: ChecklistQueue) => {
     if (queue.rows.length === 0) return null;
     const red = queue.id === "urgent";
+    // Statutory items are never behind "Show more".
+    const shown = Math.max(SHOWN, queue.rows.filter((row) => row.statutory).length);
     return (
       <section key={queue.id} id={`q-${queue.id}`} aria-label={queue.title} className={`scroll-mt-20 overflow-hidden rounded-xl border bg-white shadow-sm ${red ? "border-red-700" : "border-line"}`}>
         <h2 className={`border-b border-line px-4 py-3 text-lg font-bold ${red ? "bg-red-50 text-red-800" : "text-navy"}`}>
@@ -40,11 +42,11 @@ export function HomeChecklist({ queues, extensions, extensionList }: { queues: C
           </div>
         ) : (
           <>
-            <Rows rows={queue.rows.slice(0, SHOWN)} />
-            {queue.rows.length > SHOWN && (
+            <Rows rows={queue.rows.slice(0, shown)} />
+            {queue.rows.length > shown && (
               <details className="border-t border-line">
-                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-cobalt">Show {queue.rows.length - SHOWN} more</summary>
-                <Rows rows={queue.rows.slice(SHOWN)} />
+                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-cobalt">Show {queue.rows.length - shown} more</summary>
+                <Rows rows={queue.rows.slice(shown)} />
               </details>
             )}
           </>

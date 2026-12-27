@@ -12,7 +12,7 @@ export function dayLine(todo: number): string {
   return `${todo} things to do first.`;
 }
 
-export function HomeHeader({ viewer, todo, festive, now = new Date() }: { viewer: { name: string }; todo: number; festive?: Festive | null; now?: Date }) {
+export function HomeHeader({ viewer, todo, note, festive, now = new Date() }: { viewer: { name: string }; todo: number; note?: string; festive?: Festive | null; now?: Date }) {
   return (
     <section aria-label="Welcome">
       <div>
@@ -20,7 +20,7 @@ export function HomeHeader({ viewer, todo, festive, now = new Date() }: { viewer
           {greeting(hourInMyt(now))}, {viewer.name}
         </h2>
         <p className="text-base text-navy/80">
-          {dateLabel(now)} · {dayLine(todo)}
+          {dateLabel(now)} · {note ?? dayLine(todo)}
         </p>
         {festive && (
           <p className="mt-2 inline-flex flex-wrap items-center gap-x-2 rounded-full border border-gold bg-gold/15 px-4 py-1.5 text-sm text-navy">

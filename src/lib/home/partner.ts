@@ -6,7 +6,7 @@ import type { StatutoryItem } from "@/lib/home/statutory";
 import type { WaitingItem } from "@/lib/home/waiting";
 
 export type OverBudgetRef = { id: string; clientName: string; fy: string };
-export type ChecklistRow = { key: string; title: string; detail: string; href: string; action: string };
+export type ChecklistRow = { key: string; title: string; detail: string; href: string; action: string; statutory?: boolean };
 // A quiet list is folded away and is not counted as something to do today.
 export type ChecklistQueue = { id: string; title: string; rows: ChecklistRow[]; quiet?: boolean };
 
@@ -68,6 +68,8 @@ export function homeQueues(input: HomeInput): ChecklistQueue[] {
   for (const item of input.statutory) {
     if (partner && item.cp204) continue;
     const turn = mine.get(item.href);
+    // A decision or correction waiting on you stays in today's priorities, marked there as statutory overdue.
+    if (turn && (isDecision(turn) || turn.returned)) continue;
     if (turn) covered.add(item.href);
     const row = { key: item.key, title: item.client, detail: `Statutory overdue · ${item.what} · was due ${day(new Date(`${item.due}T00:00:00Z`))}${item.backlog ? " · backlog year" : ""}`, href: item.href, action: "Open" };
     list.urgent.push(turn ? { ...row, href: turn.queue === "preaudit" ? `${turn.href}?s=review` : turn.href, action: actionFor(turn.queue, partner), detail: `${row.detail} · your turn` } : row);
@@ -94,6 +96,15 @@ export function homeQueues(input: HomeInput): ChecklistQueue[] {
   }
 
   // Internal Pre-Audit deadlines (not statutory).
+  const lateByHref = new Map(input.statutory.map((item) => [item.href, item]));
+  list.today = list.today.map((row) => {
+    const late = lateByHref.get(row.href.replace("?s=review", "").replace(/\/pre-audit$/, ""));
+    return late ? { ...row, statutory: true, detail: `${row.detail} · statutory overdue since ${day(new Date(`${late.due}T00:00:00Z`))}` } : row;
+  });
+  list.today.sort((a, b) => Number(b.statutory ?? false) - Number(a.statutory ?? false));
+  // Your own turn first in the urgent list.
+  list.urgent.sort((a, b) => Number(b.detail.includes("your turn")) - Number(a.detail.includes("your turn")));
+
   const listed = new Set([...input.waiting.map((item) => jobPath(item.href)), ...input.statutory.map((item) => item.href)]);
   const deadlineRow = (deadline: Deadline, detail: string): ChecklistRow => ({ key: `${deadline.href}-${deadline.kind}-${deadline.label}`, title: deadline.label, detail, href: deadline.href, action: "Open" });
   for (const deadline of input.overdue) {

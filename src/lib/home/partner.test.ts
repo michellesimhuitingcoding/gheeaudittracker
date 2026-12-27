@@ -53,4 +53,16 @@ describe("the Home checklist", () => {
     expect(rows(partner)).toEqual({ urgent: 1, week: 1 });
     expect(get(partner, "urgent").rows[0].title).toBe("CP204: 1 overdue");
   });
+
+  it("keeps a decision in today's priorities even when the job is statutory overdue", () => {
+    const queues = homeQueues({
+      ...base,
+      role: "PARTNER",
+      waiting: [item("a", "preaudit", "/jobs/1/pre-audit"), item("b", "review", "/jobs/2")],
+      statutory: [{ key: "s2", client: "b", what: "Audited accounts to SSM", due: "2026-07-30", href: "/jobs/2" }],
+    });
+    expect(rows(queues)).toEqual({ today: 2 });
+    expect(get(queues, "today").rows[0]).toMatchObject({ title: "b", statutory: true, action: "Clear review" });
+    expect(get(queues, "today").rows[0].detail).toContain("statutory overdue since 30/07/2026");
+  });
 });

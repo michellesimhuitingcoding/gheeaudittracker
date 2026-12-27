@@ -51,16 +51,18 @@ async function Home({ searchParams }: { searchParams: Promise<RawSearch> }) {
   const leader = isLeadershipRole(staff.role);
   const partner = staff.role === "PARTNER";
   const queues = homeQueues({ role: staff.role, today: todayDate(), waiting: plan.waiting, others: plan.waitingOthers, statutory: plan.statutory, overdue: plan.overdueList, soon: plan.soonList, toOpen: plan.toOpen, countPlans: plan.countPlans, cp204: plan.cp204 });
-  // The header counts what must be done first: today's priorities and urgent outstanding work.
-  const todo = queues[0].rows.length + queues[2].rows.length + plan.extensions.length;
+  // The header counts today's priorities; with none, it says so without calling the day clear while items are outstanding.
+  const todo = queues[0].rows.length + plan.extensions.length;
+  const outstanding = queues[2].rows.length;
+  const note = todo === 0 && outstanding > 0 ? "Nothing due today. Please look at the urgent list." : undefined;
 
   return (
     <div className="flex flex-col gap-6">
-      <HomeHeader viewer={staff} todo={todo} festive={festive} />
+      <HomeHeader viewer={staff} todo={todo} note={note} festive={festive} />
       <Notices viewer={staff} />
       <HomeChecklist queues={queues} extensions={plan.extensions.length} extensionList={<ExtensionRequestList items={plan.extensions} />} />
       {/* With nothing to list, the plan's own "all clear" or "no jobs assigned" message is shown. */}
-      {!partner && todo === 0 && queues[1].rows.length === 0 && <DayPlan plan={{ ...plan, lines: [] }} />}
+      {!partner && todo === 0 && outstanding === 0 && queues[1].rows.length === 0 && <DayPlan plan={{ ...plan, lines: [] }} />}
       {leader && (
         <Fold title="Budget summary">
           <HomeDashboard raw={raw} budgetOnly />
