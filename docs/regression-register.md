@@ -317,3 +317,4 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Browser: four Job Planning tabs at 1366 and 1920 wide with no sideways scroll; filter All 154, Sdn Bhd 140, Sole proprietor 7 open jobs.
 - Not tested: phone widths, the office PC.
 - Changed the same day by instruction: sole proprietor and partnership share one filter button. PLT and Individual stay under All companies only.
+- Then associations joined the same button (instruction). No due date changed: Form TF stays 30 April, or 30 June with business income (edited on the job).

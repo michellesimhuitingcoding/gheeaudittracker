@@ -985,4 +985,4 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 
 ## 28/12/2026 Job Planning & Allocation: page fit and company type
 - Job Planning uses the same full width as the other tabs. Current Allocation job tables sit under the person's name and wrap, so they fit a 1366-wide screen.
-- Current Allocation can show All companies, Sdn Bhd, or Sole proprietor & partnership (one button). Individuals, PLT and other types appear under All companies. Sales and fee totals are not filtered.
+- Current Allocation can show All companies, Sdn Bhd, or Sole proprietor, partnership & association (one button). Individuals and PLT appear under All companies. Sales and fee totals are not filtered.

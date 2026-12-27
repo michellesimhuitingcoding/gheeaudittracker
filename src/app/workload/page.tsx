@@ -56,7 +56,7 @@ function PersonCommercial({ portfolios, managerLike }: { portfolios: PersonPortf
 const TYPES = [
   { key: "", label: "All companies", entityTypes: null },
   { key: "sdn", label: "Sdn Bhd", entityTypes: ["SDN_BHD"] },
-  { key: "sole", label: "Sole proprietor & partnership", entityTypes: ["ENTERPRISE", "PARTNERSHIP"] },
+  { key: "sole", label: "Sole proprietor, partnership & association", entityTypes: ["ENTERPRISE", "PARTNERSHIP", "ASSOCIATION"] },
 ];
 
 function JobChip({ job, href }: { job: WorkloadJob; href: string }) {
