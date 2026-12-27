@@ -9,7 +9,7 @@ import { stillOurClient } from "@/lib/clients/working";
 import { todayDate } from "@/lib/deadlines";
 import { todayInMyt } from "@/lib/format";
 import { getSettings } from "@/lib/settings/service";
-import { lodgementDates } from "@/lib/status/lodgement";
+import { historicallyLodged, lodgementDates, lodgementStatus } from "@/lib/status/lodgement";
 import { backlogYears } from "@/lib/jobs/backlog";
 import { PORTFOLIO_LABELS, PORTFOLIO_SHOW, parseShow, portfolioFlags } from "@/lib/jobs/portfolio";
 import { SecretarialJobs } from "@/app/jobs/secretarial-jobs";
@@ -180,6 +180,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
   for (const row of rows) byClient.set(row.clientId, [...(byClient.get(row.clientId) ?? []), row]);
   const backlog = new Map([...byClient].map(([id, list]) => [id, backlogYears(list[0].client, list.map((row) => ({ year: row.year, endsOn: row.period?.endsOn.toISOString().slice(0, 10), stage: row.stage })), todayInMyt(now))]));
   const lodgement = await lodgementDates(await getSettings());
+  const recorded = await historicallyLodged();
   const jobs = rows.map((row) => {
     const change = row.stageChanges[0];
     const checkIn = row.checkIns[0];
@@ -199,7 +200,7 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
       sourcedByViewer: row.client.ownerId === viewer.id,
       lastActivity: lastActivity([row.createdAt, checkIn?.createdAt, change?.at]) ?? row.createdAt,
       daysInStage: daysSince(stageSince, now),
-      flags: portfolioFlags({ stage: row.stage, daysInStage: daysSince(stageSince, now), preAuditDeadline: row.preAuditDeadline, year: row.year, lodgementDue: row.client.entityType === "SDN_BHD" && row.period && !row.mbrsSubmittedAt ? lodgement(row.clientId, row.period.endsOn.toISOString().slice(0, 10)) : null }, backlog.get(row.clientId) ?? [], todayDate(now)),
+      flags: portfolioFlags({ stage: row.stage, daysInStage: daysSince(stageSince, now), preAuditDeadline: row.preAuditDeadline, year: row.year, lodgement: row.client.entityType === "SDN_BHD" && row.period && !row.mbrsSubmittedAt ? lodgementStatus({ due: lodgement(row.clientId, row.period.endsOn.toISOString().slice(0, 10)), stage: row.stage, backlog: (backlog.get(row.clientId) ?? []).includes(row.year), recorded: recorded.has(`${row.clientId}|${row.period.endsOn.toISOString().slice(0, 10)}`) }, todayInMyt(now)) : null }, backlog.get(row.clientId) ?? [], todayDate(now)),
       updated: updatedLabel(touched.at, touched.by, now),
       view: {
         stage: row.stage,
@@ -237,8 +238,8 @@ async function JobsBoard({ searchParams }: { searchParams: Promise<RawSearch> })
               href: boardHref(view, manager.id, filters.year, group),
               selected: filters.managerId === manager.id,
             }))
-            .filter((row) => row.counts[0] > 0)
-            .sort((a, b) => b.counts[2] - a.counts[2] || b.counts[4] - a.counts[4] || b.counts[0] - a.counts[0] || a.name.localeCompare(b.name))
+            .filter((row) => row.counts.some((count) => count > 0))
+            .sort((a, b) => b.counts[2] - a.counts[2] || b.counts[5] - a.counts[5] || b.counts[0] - a.counts[0] || a.name.localeCompare(b.name))
         : MONTHS.map((name, index) => ({
             id: String(index + 1),
             name,

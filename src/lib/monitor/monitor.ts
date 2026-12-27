@@ -55,6 +55,8 @@ export type Assessment = {
   preAuditLate?: boolean;
   backlog?: boolean;
   unopened?: boolean;
+  // Past the lodgement date with no lodgement recorded: to be checked, not counted as confirmed overdue.
+  verify?: boolean;
   due30: boolean;
   stuck: boolean;
   // The audit is in its closing steps: printing and billing.
@@ -133,7 +135,7 @@ export type PeriodUrgency = { label: string; overdue: boolean };
 // Adds every older open period and every step still owed after filing to a company's urgency, so the flag never rests on the
 // newest job alone. An older period still open is amber; red once its own due date has passed. A step owed after filing
 // (MBRS after the audit, MITRS after Form C or PT) is amber and is also kept apart, so it can be shown on its own line.
-export function withPeriodUrgency(base: Assessment, backlog: readonly PeriodUrgency[], afterFiling: readonly string[], late: readonly string[] = []): Assessment & { afterFiling: string[] } {
+export function withPeriodUrgency(base: Assessment, backlog: readonly PeriodUrgency[], afterFiling: readonly string[], late: readonly string[] = [], verify: readonly string[] = []): Assessment & { afterFiling: string[] } {
   const out = { ...base, backlog: backlog.length > 0, reasons: [...base.reasons], afterFiling: [...afterFiling] };
   // The latest ended period past its lodgement date.
   for (const label of late) {
@@ -145,6 +147,11 @@ export function withPeriodUrgency(base: Assessment, backlog: readonly PeriodUrge
     out.flag = worse(out.flag, period.overdue ? "red" : "amber");
     if (period.overdue) out.overdue = true;
     out.reasons.push(`${period.label}: older period still open${period.overdue ? ", past its due date" : ""}`);
+  }
+  for (const label of verify) {
+    out.flag = worse(out.flag, "amber");
+    out.verify = true;
+    out.reasons.push(`${label}: lodgement not recorded, please verify`);
   }
   if (afterFiling.length > 0) out.flag = worse(out.flag, "amber");
   return out;
@@ -223,12 +230,13 @@ export function waitingText(audit: AuditItem | null, tax: readonly TaxItem[], pe
   return parts.join(" · ") || "—";
 }
 
-export const MONITOR_FILTERS = ["all", "overdue", "preaudit", "backlog", "unopened", "due30", "stuck", "closing"] as const;
+export const MONITOR_FILTERS = ["all", "overdue", "verify", "preaudit", "backlog", "unopened", "due30", "stuck", "closing"] as const;
 export type MonitorFilter = (typeof MONITOR_FILTERS)[number];
 
 export const MONITOR_FILTER_LABELS: Record<MonitorFilter, string> = {
   all: "All clients",
   overdue: "Overdue (statutory)",
+  verify: "Lodgement to verify",
   preaudit: "Pre-Audit late",
   backlog: "Backlog",
   unopened: "Job not opened",
@@ -241,10 +249,11 @@ export function parseMonitorFilter(value: string | undefined): MonitorFilter {
   return (MONITOR_FILTERS as readonly string[]).includes(value ?? "") ? (value as MonitorFilter) : "all";
 }
 
-type Matchable = Pick<Assessment, "overdue" | "due30" | "stuck" | "closing" | "preAuditLate" | "backlog" | "unopened">;
+type Matchable = Pick<Assessment, "overdue" | "due30" | "stuck" | "closing" | "preAuditLate" | "backlog" | "unopened" | "verify">;
 
 export function matchesMonitorFilter(filter: MonitorFilter, row: Matchable): boolean {
   if (filter === "overdue") return row.overdue;
+  if (filter === "verify") return row.verify === true;
   if (filter === "preaudit") return row.preAuditLate === true;
   if (filter === "backlog") return row.backlog === true;
   if (filter === "unopened") return row.unopened === true;

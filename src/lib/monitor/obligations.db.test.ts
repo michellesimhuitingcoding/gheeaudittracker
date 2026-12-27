@@ -73,15 +73,17 @@ describe("Monitor obligations (database)", () => {
     expect(rows.filter((row) => row.form === "FORM_B").map((row) => row.yearEnd)).not.toContain("2026-06-30");
   });
 
-  it("Urgency: an older open audit is counted even when a newer one exists, and past its due date it is overdue", async () => {
+  it("Urgency: an older open audit is counted even when a newer one exists, and past its date it is listed to verify", async () => {
     const c = await company("SDN_BHD", ["AUDIT", "TAX"]);
     const p24 = await period(c.id, "2024-12-31", "2024-01-01");
     const p25 = await period(c.id, "2025-12-31", "2025-01-01");
     await db.auditJob.create({ data: { clientId: c.id, year: 2024, periodId: p24.id, stage: "IN_PROGRESS", createdById: manager.id } });
     await db.auditJob.create({ data: { clientId: c.id, year: 2025, periodId: p25.id, stage: "IN_PROGRESS", createdById: manager.id } });
     const row = (await engagementsFor([c], TODAY)).get(c.id)!;
-    // FY2024 accounts were due 30/07/2025 (6 months plus 30 days): overdue. FY2025 is the latest ended period, not backlog.
-    expect(row.backlog).toEqual([{ label: "Audit FYE 31/12/2024", overdue: true }]);
+    // FY2024 accounts were due 30/07/2025 (6 months plus 30 days). An older year with no lodgement recorded is to be
+    // verified, not assumed overdue. FY2025 is the latest ended period and still being audited: confirmed overdue.
+    expect(row.backlog).toEqual([{ label: "Audit FYE 31/12/2024", overdue: false }]);
+    expect(row.verify).toEqual(["Audit FYE 31/12/2024"]);
   });
 
   it("After filing: MBRS after a complete audit and MITRS after a filed Form C are listed separately", async () => {

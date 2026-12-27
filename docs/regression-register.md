@@ -304,3 +304,10 @@ Two new migrations (`20270220000000_rollover_ledger`, `20270221000000_rollover_i
 - Browser: Home for 9 accounts; monitor filters; Jobs summary; Staff Capacity.
 - Expectations changed by instruction: a late Pre-Audit is no longer counted as statutory overdue on the monitor.
 - Open: statutory overdue lists are long on trial data (66 to 201); SSM annual return has no completion record so is not listed; Windows office server not tested.
+
+## 28/12/2026 Historical lodgement (migration 20270302000000, additive, sandbox only)
+- Unit 467 and database 402 passed (empty database); types, lint, build clean.
+- Migration applied to a copy of the sandbox: client, audit job and period counts unchanged; no schema drift.
+- Browser: record on a company page, Home and monitor verify lists, Jobs summary. Correction and withdrawal checked by database test only.
+- Expectation changed by instruction: an older year's unrecorded lodgement is "to verify", not confirmed overdue.
+- Gaps: no file upload (evidence is a reference); periods not recorded in the system cannot be chosen; Calendar still lists the statutory date; not tested on the office server.

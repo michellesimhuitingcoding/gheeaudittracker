@@ -8,6 +8,7 @@ import { jobsToOpen } from "@/lib/jobs/to-open";
 import { companiesToOpenFor } from "@/lib/jobs/to-open-service";
 import { getSettings } from "@/lib/settings/service";
 import { ssmDue } from "@/lib/ssm/dates";
+import { historicallyLodged } from "@/lib/status/lodgement";
 import { openTaxJobWhere } from "@/lib/tax/forms";
 import { taxFormName } from "@/lib/tax/summary";
 import { periodFirstDay, pickInForce, serviceTeamRows } from "@/lib/teams/service-team";
@@ -69,6 +70,7 @@ export async function loadCapacity(now = new Date()) {
     companiesToOpenFor({ id: "", role: "MASTER_ADMIN" }),
   ]);
 
+  const recorded = await historicallyLodged();
   const newest = await newestPeriodTeams([...auditJobs.map((j) => j.periodId), ...taxJobs.map((j) => j.periodId)]);
   const extended = new Map(extensions.map((e) => [`${e.clientId}|${isoDate(e.forDate)}`, isoDate(e.newDue)]));
 
@@ -97,7 +99,7 @@ export async function loadCapacity(now = new Date()) {
         label: `Audit ${end ? `FYE ${end.slice(8, 10)}/${end.slice(5, 7)}/${end.slice(0, 4)}` : j.year}`,
         periodEnd: end,
         periodLinked: !!j.periodId,
-        due: end && !j.mbrsSubmittedAt ? (extended.get(`${j.clientId}|${end}`) ?? ssmDue("FINANCIAL_STATEMENTS", end, settings)) : null,
+        due: end && !j.mbrsSubmittedAt && !recorded.has(`${j.clientId}|${end}`) ? (extended.get(`${j.clientId}|${end}`) ?? ssmDue("FINANCIAL_STATEMENTS", end, settings)) : null,
         periodTeam: j.periodId ? (newest.get(j.periodId) ?? null) : null,
       };
     }),

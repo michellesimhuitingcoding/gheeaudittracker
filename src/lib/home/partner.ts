@@ -57,7 +57,7 @@ export function homeQueues(input: HomeInput): ChecklistQueue[] {
     const value = typeof date === "string" ? date : date.toISOString().slice(0, 10);
     return value < todayIso ? "urgent" : value === todayIso ? "today" : value <= weekIso ? "week" : "future";
   };
-  const list: Record<When | "backlog", ChecklistRow[]> = { today: [], week: [], urgent: [], future: [], backlog: [] };
+  const list: Record<When | "backlog" | "verify", ChecklistRow[]> = { today: [], week: [], urgent: [], verify: [], future: [], backlog: [] };
   const tagged = (row: ChecklistRow, tag: string): ChecklistRow => ({ ...row, detail: `${tag} · ${row.detail}` });
   const isDecision = (item: WaitingItem) => item.queue === "preaudit" || item.queue === "review";
 
@@ -71,8 +71,8 @@ export function homeQueues(input: HomeInput): ChecklistQueue[] {
     // A decision or correction waiting on you stays in today's priorities, marked there as statutory overdue.
     if (turn && (isDecision(turn) || turn.returned)) continue;
     if (turn) covered.add(item.href);
-    const row = { key: item.key, title: item.client, detail: `Statutory overdue · ${item.what} · was due ${day(new Date(`${item.due}T00:00:00Z`))}${item.backlog ? " · backlog year" : ""}`, href: item.href, action: "Open" };
-    list.urgent.push(turn ? { ...row, href: turn.queue === "preaudit" ? `${turn.href}?s=review` : turn.href, action: actionFor(turn.queue, partner), detail: `${row.detail} · your turn` } : row);
+    const row = { key: item.key, title: item.client, detail: `${item.verify ? "Lodgement not recorded, please verify" : "Statutory overdue"} · ${item.what} · ${item.verify ? "due date was" : "was due"} ${day(new Date(`${item.due}T00:00:00Z`))}${item.backlog ? " · backlog year" : ""}`, href: item.verify ? (item.record ?? item.href) : item.href, action: item.verify ? "Check" : "Open" };
+    list[item.verify ? "verify" : "urgent"].push(turn ? { ...row, href: turn.queue === "preaudit" ? `${turn.href}?s=review` : turn.href, action: actionFor(turn.queue, partner), detail: `${row.detail} · your turn` } : row);
   }
   // Audit Administrative: a CP204 submission past its date is statutory.
   if (!oversees) {
@@ -99,7 +99,7 @@ export function homeQueues(input: HomeInput): ChecklistQueue[] {
   const lateByHref = new Map(input.statutory.map((item) => [item.href, item]));
   list.today = list.today.map((row) => {
     const late = lateByHref.get(row.href.replace("?s=review", "").replace(/\/pre-audit$/, ""));
-    return late ? { ...row, statutory: true, detail: `${row.detail} · statutory overdue since ${day(new Date(`${late.due}T00:00:00Z`))}` } : row;
+    return late ? { ...row, statutory: true, detail: `${row.detail} · ${late.verify ? "lodgement not recorded, due" : "statutory overdue since"} ${day(new Date(`${late.due}T00:00:00Z`))}` } : row;
   });
   list.today.sort((a, b) => Number(b.statutory ?? false) - Number(a.statutory ?? false));
   // Your own turn first in the urgent list.
@@ -139,6 +139,7 @@ export function homeQueues(input: HomeInput): ChecklistQueue[] {
     { id: "today", title: "Today's priorities", rows: list.today },
     { id: "week", title: "Rest of this week", rows: list.week },
     { id: "urgent", title: "Urgent outstanding", rows: list.urgent },
+    { id: "verify", title: "Lodgement not recorded: verify", rows: list.verify },
     { id: "backlog", title: "Backlog accounts", quiet: true, rows: list.backlog },
     { id: "future", title: "Upcoming and undated work", quiet: true, rows: list.future },
     { id: "others", title: "Waiting for others", quiet: true, rows: others },

@@ -22,6 +22,7 @@ const COUNTED = [
   ["PeriodTeam", "period team records"],
   ["ClientAssignedStaff", "team assignments"],
   ["JobPlan", "saved job plans"],
+  ["HistoricalLodgement", "historical lodgements"],
   ["RolloverRun", "rollover runs"],
   ["RolloverItem", "rollover ledger entries"],
   ["TimesheetEntry", "timesheet entries"],

@@ -179,7 +179,7 @@ async function Monitor({ searchParams }: { searchParams: Promise<Raw> }) {
       };
     });
     // Urgency covers every open period (older backlog too) and the steps still owed after filing, not only the newest job.
-    const result = withPeriodUrgency(assess(audit, tax, today), engagement.backlog, engagement.afterFiling, engagement.late);
+    const result = withPeriodUrgency(assess(audit, tax, today), engagement.backlog, engagement.afterFiling, engagement.late, engagement.verify);
     const next = nextTaxDue(client.taxJobs, today);
     return {
       client,

@@ -1,3 +1,4 @@
+import { historicallyLodged, lodgementStatus } from "@/lib/status/lodgement";
 import type { EntityType } from "@/generated/prisma/enums";
 import { periodEnds } from "@/lib/calendar-deadlines";
 import { db } from "@/lib/db";
@@ -28,6 +29,7 @@ export async function engagementsFor(clients: readonly EngagementClient[], today
   ]);
   const [settings, extensions] = await Promise.all([getSettings(), db.ssmExtension.findMany({ where: { clientId: { in: clientIds }, kind: "FINANCIAL_STATEMENTS" }, select: { clientId: true, forDate: true, newDue: true } })]);
   const extended = new Map(extensions.map((row) => [`${row.clientId}|${iso(row.forDate)}`, iso(row.newDue)!]));
+  const lodged = await historicallyLodged();
   const openAuditIds = new Set(openAudit.map((job) => job.id));
   const openTaxIds = new Set(openTax.map((job) => job.id));
   const year = Number(today.slice(0, 4));
@@ -44,25 +46,26 @@ export async function engagementsFor(clients: readonly EngagementClient[], today
       const backlog: PeriodUrgency[] = [
         ...audits
           .filter((job) => openAuditIds.has(job.id) && job.period && expectedEnd && iso(job.period.endsOn)! < expectedEnd)
-          .map((job) => {
-            const end = iso(job.period!.endsOn)!;
-            const due = extended.get(`${client.id}|${end}`) ?? ssmDue("FINANCIAL_STATEMENTS", end, settings);
-            return { label: `Audit FYE ${dmy(end)}`, overdue: due < today };
-          }),
+          // An older year's lodgement is listed under "to verify" below, never assumed overdue.
+          .map((job) => ({ label: `Audit FYE ${dmy(iso(job.period!.endsOn)!)}`, overdue: false })),
         ...taxes
           .filter((job) => openTaxIds.has(job.id) && !filedOf(job) && expectedEnd && iso(job.periodEnd)! < expectedEnd && !CALENDAR_FORMS.includes(job.form))
           .map((job) => ({ label: `${TAX_FORM_LABELS[job.form]} ${dmy(iso(job.periodEnd)!)}`, overdue: false })),
       ];
-      // The same statutory test for the latest ended period (and any newer one), so it is not missed for not being backlog.
-      const late = audits
-        .filter((job) => openAuditIds.has(job.id) && !job.mbrsSubmittedAt && client.entityType === "SDN_BHD" && job.period && !(expectedEnd && iso(job.period.endsOn)! < expectedEnd))
-        .map((job) => iso(job.period!.endsOn)!)
-        .filter((end) => (extended.get(`${client.id}|${end}`) ?? ssmDue("FINANCIAL_STATEMENTS", end, settings)) < today)
-        .map((end) => `Audit FYE ${dmy(end)}`);
+      // The same lodgement rule as Home, for every audit of the company, completed ones included.
+      const statuses = audits
+        .filter((job) => job.period && !job.mbrsSubmittedAt && client.entityType === "SDN_BHD")
+        .map((job) => {
+          const end = iso(job.period!.endsOn)!;
+          const due = extended.get(`${client.id}|${end}`) ?? ssmDue("FINANCIAL_STATEMENTS", end, settings);
+          return { label: `Audit FYE ${dmy(end)}`, status: lodgementStatus({ due, stage: job.stage, backlog: Boolean(expectedEnd && end < expectedEnd), recorded: lodged.has(`${client.id}|${end}`) }, today) };
+        });
+      const late = statuses.filter((row) => row.status === "overdue").map((row) => row.label);
+      const verify = statuses.filter((row) => row.status === "verify").map((row) => row.label);
       // Steps still owed after the filing itself is done: shown on their own, never folded into "Audit complete" or "Filed".
       const afterFiling = [
         ...(client.services.includes("SECRETARIAL")
-          ? audits.filter((job) => job.stage === "DESPATCH" && !job.archivedAt && !job.mbrsSubmittedAt).map((job) => `MBRS outstanding after audit completion (${job.period ? `FYE ${dmy(iso(job.period.endsOn)!)}` : job.year})`)
+          ? audits.filter((job) => job.stage === "DESPATCH" && !job.archivedAt && !job.mbrsSubmittedAt && !(job.period && lodged.has(`${client.id}|${iso(job.period.endsOn)}`))).map((job) => `MBRS outstanding after audit completion (${job.period ? `FYE ${dmy(iso(job.period.endsOn)!)}` : job.year})`)
           : []),
         ...taxes.filter((job) => (job.form === "FORM_C" || job.form === "FORM_PT") && filedOf(job) && !job.mitrsUploadedAt).map((job) => `MITRS outstanding after ${TAX_FORM_LABELS[job.form]} filing (${dmy(iso(job.periodEnd)!)})`),
       ];
@@ -82,7 +85,7 @@ export async function engagementsFor(clients: readonly EngagementClient[], today
       };
       return [
         client.id,
-        { backlog, late, afterFiling, periodFacts, ...engagementOf({
+        { backlog, late, verify, afterFiling, periodFacts, ...engagementOf({
           expectedEnd,
           services: client.services,
           entityType: client.entityType,

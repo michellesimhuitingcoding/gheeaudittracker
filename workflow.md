@@ -977,3 +977,8 @@ Secretarial and Secretarial Assistant may view the Payment status and Sourced-by
 - Pre-Audit late = the firm's own deadline. Backlog = an older year still unfinished, overdue only if past its date. Job not opened = no job yet. Same words on Home, Portfolio monitor, Jobs, Staff Capacity and Job Planning.
 - An audit with the MBRS submission date recorded is no longer counted as lodgement overdue.
 - CP204, CP204A and CP204B follow-up: Audit Administrative and Assistant line by line; Managers and Partners an overview. No dates, reminders, permissions or approvals changed.
+
+## 28/12/2026 Historical lodgement and verification
+- A company page records accounts lodged with SSM before Ghee Space: financial period, date lodged, SSM acknowledgement reference, where the evidence is kept, recorded by and when. The same people who record the MBRS date; no approval step. One record per period; corrections and withdrawals need a reason and are kept in the history and audit log.
+- It changes no audit stage, approval, XBRL, acknowledgement, billing, Form C or MITRS.
+- Audit completion no longer hides lodgement. Past the date with nothing recorded: "Overdue" when the latest year's audit is not yet signed; "Lodgement not recorded: verify" when the audit is at Finalisation or later, or the year is older. Both stay visible on Home and Portfolio monitor.

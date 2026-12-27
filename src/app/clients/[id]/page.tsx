@@ -29,6 +29,7 @@ import {
 } from "@/lib/clients/permissions";
 import { ManagersCardBody } from "./managers-card";
 import { ServiceTeamsCardBody } from "./service-teams-card";
+import { LodgementCard } from "./lodgement-card";
 import { returnToSharedAction, setServiceTeamAction } from "./service-team-actions";
 import { MAY_SET_SERVICE_TEAMS, serviceTeamsOverview } from "@/lib/teams/service-team";
 import { PIC_ROLES, isManagerRole as isMgrRole } from "@/lib/roles";
@@ -148,6 +149,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           </dl>
           <ViewOnly>View only. You can read these details but not change them.</ViewOnly>
         </Card>
+        <LodgementCard viewer={viewer} clientId={client.id} entityType={client.entityType} />
         {client.auditJobs.some((job) => secretarialSeesJob(job.stage)) && (
           <Card title="Audit jobs for Secretarial">
             <ul className="flex flex-col gap-1 text-sm">
@@ -350,6 +352,7 @@ async function ClientDetails({ params }: { params: Promise<{ id: string }> }) {
           />
         </Card>
       </div>
+      <LodgementCard viewer={viewer} clientId={client.id} entityType={client.entityType} />
       <div id="periods" className="scroll-mt-20">
         <Card title="Financial periods">
           <PeriodsCardBody rows={periods} canCorrect={canConfirmPeriods} showJobs={!isSecretarialRole(viewer.role)} confirm={confirmPeriodAction} correct={correctPeriodAction} />

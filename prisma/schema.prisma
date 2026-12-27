@@ -28,6 +28,7 @@ enum Role {
 }
 
 model Staff {
+  historicalLodgements HistoricalLodgement[]
   id                 String    @id @default(cuid())
   staffId            String    @unique
   name               String
@@ -222,6 +223,7 @@ enum AuditBy {
 
 // WORKFLOW.md §5 client fields.
 model Client {
+  historicalLodgements HistoricalLodgement[]
   adminTimeBillings TimeBilling[]
   id                String        @id @default(cuid())
   name              String
@@ -1332,6 +1334,7 @@ enum PeriodBasis {
 // One financial period of one company. Jobs, sales and fees point at the period, so a later change of year end
 // cannot move an old job's dates. Rows are never deleted.
 model FinancialPeriod {
+  historicalLodgement HistoricalLodgement?
   id          String      @id @default(cuid())
   clientId    String
   client      Client      @relation(fields: [clientId], references: [id], onDelete: Restrict)
@@ -1644,4 +1647,24 @@ model PilotFeedback {
   @@index([staffRowId, createdAt])
   @@index([status])
   @@index([module])
+}
+
+// Accounts lodged with SSM before Ghee Space held the record. One row per financial period; corrections are kept in the audit log.
+// It records the lodgement only: no audit stage, approval, XBRL, acknowledgement, billing, Form C or MITRS follows from it.
+model HistoricalLodgement {
+  id           String          @id @default(cuid())
+  clientId     String
+  client       Client          @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  periodId     String          @unique
+  period       FinancialPeriod @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  lodgedOn     DateTime        @db.Date
+  ssmReference String
+  evidence     String
+  recordedById String
+  recordedBy   Staff           @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  recordedAt   DateTime        @default(now())
+  // Set when the record was entered in error. It then counts for nothing until recorded again.
+  withdrawnAt  DateTime?
+
+  @@index([clientId])
 }

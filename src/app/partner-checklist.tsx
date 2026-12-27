@@ -23,11 +23,13 @@ function Rows({ rows }: { rows: ChecklistQueue["rows"] }) {
 
 // The Home checklist: the same three counts for everyone, then the lists. Long lists are shortened or scroll, and the count always shows.
 export function HomeChecklist({ queues, extensions, extensionList }: { queues: ChecklistQueue[]; extensions: number; extensionList: ReactNode }) {
-  const [today, week, urgent] = queues;
+  const [today, week, urgent, verify] = queues;
   const tiles = [{ ...today, rows: { length: today.rows.length + extensions } }, week, urgent];
   const section = (queue: ChecklistQueue) => {
     if (queue.rows.length === 0) return null;
     const red = queue.id === "urgent";
+    // Neither confirmed overdue nor lodgement still to be checked is folded away: both scroll within their own box.
+    const full = red || queue.id === "verify";
     // Statutory items are never behind "Show more".
     const shown = Math.max(SHOWN, queue.rows.filter((row) => row.statutory).length);
     return (
@@ -36,7 +38,7 @@ export function HomeChecklist({ queues, extensions, extensionList }: { queues: C
           {queue.title} ({queue.rows.length})
         </h2>
         {/* Statutory items are never folded away: the urgent list scrolls within its own box. */}
-        {red ? (
+        {full ? (
           <div className="max-h-[26rem] overflow-y-auto">
             <Rows rows={queue.rows} />
           </div>
@@ -71,6 +73,7 @@ export function HomeChecklist({ queues, extensions, extensionList }: { queues: C
       {extensionList}
       {section(week)}
       {section(urgent)}
+      {section(verify)}
       {queues
         .filter((queue) => queue.quiet && queue.rows.length > 0)
         .map((queue) => (
